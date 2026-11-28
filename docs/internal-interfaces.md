@@ -345,6 +345,7 @@ function useMe(): { me: Me | null; isLoading: boolean };
 function useExamStatus(examId: string, options?: { onNotice?: (notice: Notice) => void }): {
   status: ExamStatus | null;
   serverOffsetMs: number;   // server time minus browser time
+  error: Error | null;      // the last poll's error; null again once a poll succeeds
   refresh(): void;          // poll now
 };
 ```
@@ -356,6 +357,7 @@ function useExamStatus(examId: string, options?: { onNotice?: (notice: Notice) =
 3. Call `onNotice` once per new notice, in order, and advance the cursor to the newest notice received (not to `latestNoticeId`). When more than `LIMITS.noticesPerPoll` notices are new, the rest then arrive over the next polls instead of being skipped. `onNotice` gets only the notices that arrive while its hook is mounted: a notice is a live event, not history. When several mounted hooks pass `onNotice` for the same exam, each of them gets every new notice once.
 4. `serverOffsetMs` = `Date.parse(serverTime)` minus the midpoint of the request's send and receive times.
 5. `refresh()` refetches the same query at once; a poll already running is reused, not doubled.
+6. When a poll fails, `status` keeps the last good answer and `error` holds the failure, so a page can show `t(errorKey(error))` and that the status may be out of date. The next successful poll sets `error` back to `null`.
 
 `useCountdown(closesAt, serverOffsetMs, onZero)` [timursic2] computes the time left from the browser clock plus `serverOffsetMs`. It calls `onZero` once when the time left reaches zero, and again if `closesAt` later moves and the time left reaches zero again. The exam page passes `refresh` from `useExamStatus` as `onZero`, so the page polls the status once more at zero.
 
@@ -394,7 +396,7 @@ The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
 1. When its script has loaded, the runner page posts `{ type: 'ready', pyodideVersion }` to `window.parent` with `targetOrigin = VITE_APP_ORIGIN`.
 2. The app page sends one `RunnerRequest` at a time and waits for its `result` or `error` before sending the next.
 3. The runner page ignores any message whose `event.origin` isn't `VITE_APP_ORIGIN`. It answers a message that fails the `RunnerRequest` schema with `error` `BAD_REQUEST`.
-4. For each request, the runner page starts a **new** Web Worker, which loads Pyodide from the runner site.
+4. For each request, the runner page starts a **new** Web Worker, which loads Pyodide from the runner site. Every Web Worker the runner page starts, here and in steps 6 and 9, gets at most `LIMITS.pyodideLoadMs` to load Pyodide. If it takes longer, the runner page terminates it, and Pyodide has failed to load (step 9).
 5. For each input, in order: the runner page starts a timer of `timeLimitMs`, and the Web Worker runs the code with a fresh globals dictionary and the input on standard input (EOF after the input). Interpreter start-up isn't timed.
 6. On timeout: terminate the Web Worker, return `{ stdout: '', stderr: '', exitCode: -1, timedOut: true, durationMs: timeLimitMs }` for that input, and start a new Web Worker for the remaining inputs.
 7. An uncaught exception gives `exitCode: 1` and the traceback in `stderr`. `SystemExit(n)` gives `exitCode: n`.
