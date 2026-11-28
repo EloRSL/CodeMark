@@ -2,6 +2,7 @@
   "common": {
     "appName": "CodeMark",
     "demoBanner": "Demo način: vsi uporabniki in podatki so izmišljeni.",
+    "home": "Na začetno stran",
     "language": "Jezik",
     "locales": {
       "sl": "Slovenščina",
@@ -9,6 +10,7 @@
     },
     "loading": "Nalaganje …",
     "networkError": "Strežnik se ne odziva. Preverite povezavo in poskusite znova.",
+    "notFound": "Na naslovu {{path}} ni nobene strani.",
     "signOut": "Odjava"
   },
   "accounts": {

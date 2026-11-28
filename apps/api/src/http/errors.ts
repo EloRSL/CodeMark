@@ -40,8 +40,11 @@ export function errorResponse(c: Context, code: ErrorCode, message: string, deta
 /** A thrown ApiError becomes its error body; anything else is logged and becomes 500 INTERNAL. */
 export const onError: ErrorHandler = (error, c) => {
   if (error instanceof ApiError) return errorResponse(c, error.code, error.message, error.details);
-  console.error(error);
-  return errorResponse(c, 'INTERNAL', 'Internal error');
+  // Cloudflare's Ray ID ties a reported "Internal error" to this log line.
+  const ray = c.req.header('cf-ray');
+  const rayText = ray ? ` (Ray ID ${ray})` : '';
+  console.error(`${c.req.method} ${c.req.path} failed${rayText}`, error);
+  return errorResponse(c, 'INTERNAL', `Internal error${rayText}`);
 };
 
 export const notFound: NotFoundHandler = (c) =>

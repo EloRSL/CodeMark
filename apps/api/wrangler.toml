@@ -2,6 +2,10 @@ name = "codemark"
 main = "src/app.ts"
 compatibility_date = "2026-11-01"
 
+# Workers Logs keep console output, with each error's stack, readable in the dashboard later (G21).
+[observability]
+enabled = true
+
 # The built React app (A-1). Locally Vite serves it, so pnpm dev starts with an empty folder.
 [assets]
 directory = "../web/dist"

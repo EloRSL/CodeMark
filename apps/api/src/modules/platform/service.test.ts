@@ -104,6 +104,7 @@ describe('runDueJobs', () => {
   });
 
   it('retries after 1, 5, 15 and 60 minutes, then fails and calls onFailed', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await enqueue(db, job(1), T);
     const { handlers, run, onFailed } = spyHandlers(async () => {
       throw new Error('x'.repeat(1200));
@@ -123,6 +124,13 @@ describe('runDueJobs', () => {
     expect(run.mock.calls.map(([, ctx]) => ctx.attempt)).toEqual([1, 2, 3, 4, 5]);
     expect(onFailed).toHaveBeenCalledOnce();
     expect(onFailed.mock.calls[0]![1].attempt).toBe(5);
+    // Each failed attempt is logged with its error, so the stack isn't lost.
+    expect(log).toHaveBeenCalledTimes(5);
+    expect(log).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^job .+ \(grade\.submission\) failed on attempt 5$/),
+      expect.any(Error),
+    );
+    log.mockRestore();
   });
 
   it('spends no attempt on a budget wait', async () => {
@@ -139,6 +147,7 @@ describe('runDueJobs', () => {
   });
 
   it('fails a bad payload at once, without running it or calling onFailed', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await db.insert(jobs).values({
       id: crypto.randomUUID(),
       type: 'grade.submission',
@@ -156,6 +165,11 @@ describe('runDueJobs', () => {
     expect(after.lastError).toContain('submissionId');
     expect(run).not.toHaveBeenCalled();
     expect(onFailed).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('(grade.submission) has a payload that breaks its schema'),
+      expect.anything(),
+    );
+    log.mockRestore();
   });
 
   it('logs an onFailed that throws, keeps the job failed and goes on', async () => {
@@ -175,7 +189,8 @@ describe('runDueJobs', () => {
     });
     expect(await row('grade:2')).toMatchObject({ status: 'done' });
     expect(run).toHaveBeenCalledTimes(2);
-    expect(error).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledTimes(2); // the failed run, then onFailed
+    expect(error).toHaveBeenLastCalledWith(expect.stringContaining('onFailed'), expect.any(Error));
     error.mockRestore();
   });
 

@@ -47,7 +47,12 @@ describe('api()', () => {
     );
     const error = await api('me.get', {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiClientError);
-    expect(error).toMatchObject({ code: 'ENROLMENT_TAKEN', status: 409, details });
+    expect(error).toMatchObject({
+      code: 'ENROLMENT_TAKEN',
+      status: 409,
+      details,
+      message: 'me.get: taken', // names the endpoint, for the console log
+    });
   });
 
   it('keeps a 503 that carries an ApiErrorBody as ApiClientError', async () => {

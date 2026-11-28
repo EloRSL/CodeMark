@@ -161,6 +161,10 @@ export async function runDueJobs(
     // 4. A payload that fails its schema can't run, and onFailed can't take it either.
     const payload = JobPayloads[job.type].safeParse(job.payload);
     if (!payload.success) {
+      console.error(
+        `job ${job.id} (${job.type}) has a payload that breaks its schema`,
+        payload.error,
+      );
       await setJob(job.id, { status: 'failed', lastError: errorText(payload.error) });
       continue;
     }
@@ -170,6 +174,8 @@ export async function runDueJobs(
     try {
       outcome = await handlers[job.type].run(payload.data, { db, env, now, attempt: job.attempts });
     } catch (error) {
+      // last_error keeps only the message; the log keeps the stack.
+      console.error(`job ${job.id} (${job.type}) failed on attempt ${job.attempts}`, error);
       const delay = LIMITS.jobRetryDelaysMs[job.attempts - 1];
       if (job.attempts < LIMITS.jobMaxAttempts && delay !== undefined) {
         await setJob(job.id, {
