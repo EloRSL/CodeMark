@@ -23,10 +23,10 @@ export function nextCursor(cursor: number | null, status: ExamStatus): number {
 export function useExamStatus(
   examId: string,
   options?: { onNotice?: (notice: Notice) => void },
-): { status: ExamStatus | null; serverOffsetMs: number; refresh(): void } {
+): { status: ExamStatus | null; serverOffsetMs: number; error: Error | null; refresh(): void } {
   const client = useQueryClient();
   const queryKey = ['exams.status', examId];
-  const { data, refetch } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey,
     queryFn: async (): Promise<StatusData> => {
       const cursor = client.getQueryData<StatusData>(queryKey)?.cursor ?? null;
@@ -57,5 +57,11 @@ export function useExamStatus(
   }, [data, examId]);
 
   const refresh = useCallback(() => void refetch({ cancelRefetch: false }), [refetch]);
-  return { status: data?.status ?? null, serverOffsetMs: data?.serverOffsetMs ?? 0, refresh };
+  // A failed poll keeps the last good status and sets error until a poll succeeds (G21).
+  return {
+    status: data?.status ?? null,
+    serverOffsetMs: data?.serverOffsetMs ?? 0,
+    error,
+    refresh,
+  };
 }

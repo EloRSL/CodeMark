@@ -2,6 +2,7 @@
   "common": {
     "appName": "CodeMark",
     "demoBanner": "Demo mode: all users and data are made up.",
+    "home": "Go to the home page",
     "language": "Language",
     "locales": {
       "sl": "Slovenščina",
@@ -9,6 +10,7 @@
     },
     "loading": "Loading …",
     "networkError": "The server isn't answering. Check your connection and try again.",
+    "notFound": "There's no page at {{path}}.",
     "signOut": "Sign out"
   },
   "accounts": {

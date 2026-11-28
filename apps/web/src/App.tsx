@@ -1,15 +1,17 @@
 import {
+  MutationCache,
+  QueryCache,
   QueryClient,
   QueryClientProvider,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { setLocale } from '@/i18n';
-import { api, errorKey } from '@/lib/api';
+import { ApiClientError, api, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
@@ -19,7 +21,19 @@ import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamLayout } from '@/modules/exams/ExamLayout';
 import { ExamPreviewPage } from '@/modules/exams/ExamPreviewPage';
 
-const queryClient = new QueryClient();
+/** Screens show only errors.<CODE>; the console gets the rest, so a failed request can be traced (G21). */
+function logError(source: unknown, error: Error) {
+  const fields =
+    error instanceof ApiClientError
+      ? [{ code: error.code, status: error.status, details: error.details }]
+      : [];
+  console.error(source, error, ...fields);
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (error, query) => logError(query.queryKey, error) }),
+  mutationCache: new MutationCache({ onError: (error) => logError('mutation', error) }),
+});
 
 /** The app shell: providers, the Demo banner on every page, and the routes. */
 export function App() {
@@ -28,21 +42,77 @@ export function App() {
       <BrowserRouter>
         <DemoBanner />
         <UserLocale />
-        <Routes>
-          <Route path="/sign-in" element={<SignInPage />} />
-          <Route element={<SignedInLayout />}>
-            <Route index element={<HomePage />} />
-            <Route path="exams/:examId" element={<ExamLayout />}>
-              <Route element={<ExamPage />}>
-                <Route index element={<></>} />
-                <Route path="preview" element={<ExamPreviewPage />} />
+        <PageErrorBoundary>
+          <Routes>
+            <Route path="/sign-in" element={<SignInPage />} />
+            <Route element={<SignedInLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="exams/:examId" element={<ExamLayout />}>
+                <Route element={<ExamPage />}>
+                  <Route index element={<></>} />
+                  <Route path="preview" element={<ExamPreviewPage />} />
+                </Route>
               </Route>
             </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </PageErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
+  );
+}
+
+/** A link to a page that doesn't exist says so and keeps the URL, instead of quietly going home. */
+function NotFoundPage() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  return (
+    <div className="space-y-2 p-6">
+      <p role="alert">{t('common.notFound', { path: pathname })}</p>
+      <Link className="text-blue-700 underline" to="/">
+        {t('common.home')}
+      </Link>
+    </div>
+  );
+}
+
+/** Going to another page clears the error, so the back button works after a crash. */
+function PageErrorBoundary({ children }: { children: ReactNode }) {
+  return <ErrorBoundary resetKey={useLocation().pathname}>{children}</ErrorBoundary>;
+}
+
+/**
+ * A page that throws while rendering shows the error instead of a blank app. React already logs
+ * the caught error (createRoot's default onCaughtError).
+ */
+class ErrorBoundary extends Component<
+  { resetKey: string; children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidUpdate(previous: { resetKey: string }) {
+    if (this.state.error && previous.resetKey !== this.props.resetKey)
+      this.setState({ error: null });
+  }
+
+  render() {
+    if (this.state.error) return <PageError error={this.state.error} />;
+    return this.props.children;
+  }
+}
+
+function PageError({ error }: { error: Error }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="space-y-2 p-6">
+      <p className="text-destructive">{t('errors.INTERNAL')}</p>
+      <p className="text-sm text-muted-foreground">{error.message}</p>
+    </div>
   );
 }
 

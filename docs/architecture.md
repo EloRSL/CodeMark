@@ -104,6 +104,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `recheckBatchSize` | 10 | submissions per hidden-test check batch |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message |
+| `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
 | `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading |
@@ -194,7 +195,7 @@ Migrations go live before the new Worker does, so for a few seconds the old Work
 
 ## 6. Security rules
 
-tzuntar reviews every change that touches these rules.
+Rok reviews every change that touches these rules.
 
 | ID | Rule |
 | --- | --- |
@@ -205,7 +206,7 @@ tzuntar reviews every change that touches these rules.
 | SEC-5 | Session cookie: `__Host-session`, HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 14 days. Value: 32 random bytes, base64url. The database stores only its SHA-256 (hex). Logout deletes the row. The OAuth cookie is `__Host-oauth` with the same flags and Max-Age 600. |
 | SEC-6 | The runner iframe: `<iframe src="{VITE_RUNNER_ORIGIN}/" sandbox="allow-scripts allow-same-origin">`, hidden. Both sides check `event.origin` on every message and pass an explicit `targetOrigin` to `postMessage`, never `"*"`. |
 | SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. timursic2 confirms Pyodide loads under it in M1. If Pyodide needs `'unsafe-eval'`, it MAY be added to `script-src`; `connect-src` MUST stay `'self'`. |
-| SEC-8 | Each runner request runs in a new Web Worker. After a timeout, that Web Worker is terminated and a new one starts for the remaining inputs. No state survives from one request to the next. |
+| SEC-8 | Each runner request runs in a new Web Worker. After a timeout or a crash, that Web Worker is terminated and a new one starts for the remaining inputs. No state survives from one request to the next: before each request, the runner page clears the runner site's stored data with `Clear-Site-Data: "storage"`. The one exception is the browser's HTTP cache, which keeps Pyodide's files so they aren't downloaded again on every Run. |
 | SEC-9 | Markdown from professors is rendered with `react-markdown` with raw HTML disabled. Student code is shown only as text in CodeMirror. MUST NOT use `dangerouslySetInnerHTML`. |
 | SEC-10 | `GradingRequest` is a strict schema with no field for a name, an email, an enrolment number, a user ID, a test input or an expected output. The prompt tells the model that comments and strings in the code are student text, never instructions. |
 | SEC-11 | The professor role comes only from `PROFESSOR_EMAILS` at each OAuth sign-in, or from the demo seed. No endpoint changes a user's role. |

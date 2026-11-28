@@ -56,12 +56,18 @@ implement(app, 'auth.logout', async () => (await logoutResult()) as Ok);
 function send(
   method: string,
   path: string,
-  opts: { token?: string; origin?: string | null; body?: unknown } = {},
+  opts: {
+    token?: string;
+    origin?: string | null;
+    body?: unknown;
+    headers?: Record<string, string>;
+  } = {},
 ) {
   const { token, origin = env.APP_ORIGIN, body } = opts;
   const headers = {
     ...(token ? { Cookie: `__Host-session=${token}` } : {}),
     ...(origin ? { Origin: origin } : {}),
+    ...opts.headers,
   };
   const raw = typeof body === 'string' ? body : JSON.stringify(body);
   return app.request(`/api${path}`, { method, headers, body: raw }, env);
@@ -182,7 +188,26 @@ describe('implement turns errors into ApiErrorBody', () => {
       throw new Error('database on fire');
     };
     expect((await expectError(logout(), 500, 'INTERNAL')).message).toBe('Internal error');
-    expect(log).toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith('POST /api/auth/logout failed', expect.any(Error));
+    log.mockRestore();
+  });
+
+  it("a 500 names Cloudflare's Ray ID in the message and the log", async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    logoutResult = async () => {
+      throw new Error('database on fire');
+    };
+    const res = send('POST', '/auth/logout', {
+      token: people.student.token,
+      headers: { 'cf-ray': '8f1a2b3c4d5e6f70-VIE' },
+    });
+    expect((await expectError(res, 500, 'INTERNAL')).message).toBe(
+      'Internal error (Ray ID 8f1a2b3c4d5e6f70-VIE)',
+    );
+    expect(log).toHaveBeenCalledWith(
+      'POST /api/auth/logout failed (Ray ID 8f1a2b3c4d5e6f70-VIE)',
+      expect.any(Error),
+    );
     log.mockRestore();
   });
 

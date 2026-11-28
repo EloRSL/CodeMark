@@ -4,6 +4,7 @@ import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { createElement, StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetworkError } from './api';
 import { nextCursor, serverOffset, useExamStatus } from './status';
 
 const T = Date.parse('2026-12-01T10:00:00.000Z');
@@ -48,12 +49,14 @@ describe('useExamStatus helpers', () => {
 let served: Notice[];
 let latencyMs: number;
 let skewMs: number;
+let down: boolean; // fetch gets no answer while true
 // Fake timers give a 0 ms timer made during a tick 1 ms of delay, so a tick(0) would never
 // run react-query's setTimeout(0) batches or a 0 ms sleep. Microtasks run inside every tick.
 notifyManager.setScheduler(queueMicrotask);
 const sleep = (ms: number) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : null);
 const fetchMock = vi.fn<typeof fetch>(async (input) => {
   const since = new URL(String(input), 'http://localhost').searchParams.get('since');
+  if (down) throw new TypeError('Failed to fetch');
   await sleep(latencyMs / 2);
   const serverTime = new Date(Date.now() + skewMs).toISOString();
   await sleep(latencyMs / 2);
@@ -97,6 +100,7 @@ beforeEach(() => {
   served = [];
   latencyMs = 0;
   skewMs = 0;
+  down = false;
   visibility = 'visible';
   client = new QueryClient();
   fetchMock.mockClear();
@@ -190,5 +194,20 @@ describe('useExamStatus', () => {
     expect(hook.result.current).toMatchObject({ status: null, serverOffsetMs: 0 });
     await tick(latencyMs);
     expect(hook.result.current.serverOffsetMs).toBe(5000);
+  });
+
+  it('keeps the last status and reports a failing poll until one succeeds', async () => {
+    served = [notice(1)];
+    const { result } = await mountStatus();
+    expect(result.current.error).toBeNull();
+    down = true;
+    await tick(POLL);
+    await tick(7000); // react-query's three retries, after 1, 2 and 4 seconds
+    expect(result.current.error).toBeInstanceOf(NetworkError);
+    expect(result.current.status?.latestNoticeId).toBe(1);
+    down = false;
+    act(() => result.current.refresh());
+    await tick(0);
+    expect(result.current.error).toBeNull();
   });
 });

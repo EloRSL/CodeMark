@@ -39,7 +39,7 @@
 | --- | --- | --- |
 | `getExam`, `stateOf` for the status endpoint | butarca | M1, delivered first |
 | `closeDueExams` for the cron | butarca | call nothing for closing until M2 |
-| `gradeSubmissionJob` for the job handlers | lukaazman | a stand-in handler that returns `done` |
+| `gradeSubmissionJob` for the job handlers | lukaazman | a stand-in handler that returns `wait` with `runAfter` an hour later, so each job stays queued until the real handler grades it (a wait spends no attempt) |
 | The fake provider through `createAiProvider`, for CI and the Gate 1 script | lukaazman | M1 |
 | `submissionExamId` and `scoreRecordExamId`, the scope resolvers you wire in `app.ts` | tzuntar, bjaksic84 | routes with those scopes fail with `500 INTERNAL` (`internal-interfaces.md` section 3) |
 | Every role's screens for the Gate 1 script | everyone | API calls in the test instead of UI steps |
@@ -54,7 +54,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 2. CI on every pull request: install, typecheck, lint, `format:check`, `check:i18n`, Vitest, build, Playwright.
 3. `packages/contracts` exactly as `types.md`, the registry as `api.md`, every endpoint registered with `stub`; `endpoints.test.ts`.
 4. D1 with Drizzle, `db:generate`, `db:reset`; the accounts and platform tables.
-5. `implement`, the API-5 check order, `ApiError`, the clock middleware, `test.clock`. `sha256Hex` in `packages/core/src/hash.ts` (tzuntar reviews it).
+5. `implement`, the API-5 check order, `ApiError`, the clock middleware, `test.clock`. `sha256Hex` in `packages/core/src/hash.ts`.
 6. Sessions (SEC-5), `auth.demo`, `auth.logout`, `me.get`, `me.update` (the API part only).
 7. i18n with `sl.json`, `en.json`, the language switch (saves `locale` with `me.update`), `errors.<CODE>` for every code, `check:i18n`. Then the web part of task 6, so every text is written once: `api()`, `useMe`, the app shell, the sign-in page with demo buttons, `DemoBanner`.
 8. Jobs, notices, `runDueJobs`, the cron, `pnpm cron`; `exams.status`; `useExamStatus`; `test.runJobs`, which calls nothing for closing exams until butarca delivers `closeDueExams`.
