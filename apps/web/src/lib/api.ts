@@ -59,7 +59,7 @@ export async function api<K extends EndpointKey>(
   const body = ApiErrorBody.safeParse(await res.json().catch(() => null));
   if (body.success) {
     const { code, message, details } = body.data.error;
-    throw new ApiClientError(code, res.status, message, details);
+    throw new ApiClientError(code, res.status, `${key}: ${message}`, details);
   }
   // A proxy or Cloudflare error page, not our API: treat it like a dropped connection.
   if (res.status === 502 || res.status === 503 || res.status === 504) {
