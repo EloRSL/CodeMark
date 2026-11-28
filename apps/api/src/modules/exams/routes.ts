@@ -36,7 +36,7 @@ export function buildGradesCsvRows(
   }[],
   adjustments: TaskAdjustment[],
   settings: ExamSettings,
-): (string | number)[][] {
+): string[][] {
   const scoresByStudent = Map.groupBy(confirmedScores, (score) => score.studentId);
   const gradeTasks = tasks.map((task) => ({
     taskId: task.id,
@@ -168,9 +168,8 @@ export function examRoutes(app: Hono<AppEnv>): void {
       adjustments,
       exam.settings,
     );
-    const csvEscape = (value: string | number) => {
-      const text = String(value);
-      const safeValue = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    const csvEscape = (value: string) => {
+      const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
       return /[;"\r\n]/.test(safeValue) ? `"${safeValue.replace(/"/g, '""')}"` : safeValue;
     };
     const csv = `\ufeff${[headers, ...rowValues].map((row) => row.map(csvEscape).join(';')).join('\r\n')}\r\n`;

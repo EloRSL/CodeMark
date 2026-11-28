@@ -367,9 +367,10 @@ describe('exams endpoints', () => {
       practice: false,
     });
     const exam = (await create.json()) as { id: string };
+    const taskId = crypto.randomUUID();
     const criterionId = crypto.randomUUID();
     const task = {
-      id: criterionId,
+      id: taskId,
       title: '=HYPERLINK("x");\ncontinued',
       instructions: '',
       tips: '',
@@ -377,7 +378,7 @@ describe('exams endpoints', () => {
       timeLimitMs: 2000,
       criteria: [
         {
-          id: crypto.randomUUID(),
+          id: criterionId,
           name: 'Correctness',
           description: '',
           maxPoints: 1,
