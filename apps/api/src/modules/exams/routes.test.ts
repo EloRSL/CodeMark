@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { ApiErrorBody } from '@codemark/contracts';
+import { ApiErrorBody, DEFAULT_SETTINGS } from '@codemark/contracts';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -7,6 +7,7 @@ import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, notices, taskAdjustments, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
+import { buildGradesCsvRows } from './routes';
 import { getExam } from './service';
 
 const db = createDb(env.DB);
@@ -140,7 +141,7 @@ describe('exams endpoints', () => {
               name: 'Correctness',
               description: '',
               maxPoints: 1,
-              kind: 'ai',
+              kind: 'ai' as const,
             },
           ],
           tests: [
@@ -350,8 +351,14 @@ describe('exams endpoints', () => {
   it('tests CSV format and localized headers after closing', async () => {
     clock.set(T0);
     const professor = await signIn('professor');
+    const student1 = await signIn('student1');
     const student = await signIn('student2');
     const originalUser = await db.select().from(users).where(eq(users.id, professor.me.id)).get();
+    const originalStudent1 = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, student1.me.id))
+      .get();
     const originalStudent = await db.select().from(users).where(eq(users.id, student.me.id)).get();
     const create = await professor.request('POST', '/exams', {
       title: 'CSV',
@@ -360,8 +367,9 @@ describe('exams endpoints', () => {
       practice: false,
     });
     const exam = (await create.json()) as { id: string };
+    const criterionId = crypto.randomUUID();
     const task = {
-      id: crypto.randomUUID(),
+      id: criterionId,
       title: '=HYPERLINK("x");\ncontinued',
       instructions: '',
       tips: '',
@@ -373,7 +381,7 @@ describe('exams endpoints', () => {
           name: 'Correctness',
           description: '',
           maxPoints: 1,
-          kind: 'ai',
+          kind: 'ai' as const,
         },
       ],
       tests: [],
@@ -381,13 +389,71 @@ describe('exams endpoints', () => {
     await professor.request('PUT', `/exams/${exam.id}/draft`, { schemaVersion: 1, tasks: [task] });
     const publish = await professor.request('POST', `/exams/${exam.id}/publish`);
     expect(publish.status).toBe(200);
-    await db.insert(examMembers).values({
-      examId: exam.id,
-      userId: student.me.id,
-      role: 'student',
-      enrolmentNo: '63240002',
-      joinedAt: T0,
-    });
+    await db.insert(examMembers).values([
+      {
+        examId: exam.id,
+        userId: student1.me.id,
+        role: 'student',
+        enrolmentNo: '63240001',
+        joinedAt: T0,
+      },
+      {
+        examId: exam.id,
+        userId: student.me.id,
+        role: 'student',
+        enrolmentNo: '63240002',
+        joinedAt: T0,
+      },
+    ]);
+    const perStudentRows = buildGradesCsvRows(
+      [
+        {
+          userId: student1.me.id,
+          name: student1.me.name,
+          enrolmentNo: '63240001',
+        },
+        {
+          userId: student.me.id,
+          name: '=HYPERLINK("x")',
+          enrolmentNo: '63240002',
+        },
+      ],
+      [task],
+      [
+        {
+          studentId: student1.me.id,
+          taskId: task.id,
+          criterionId,
+          points: 0.5,
+        },
+        {
+          studentId: student.me.id,
+          taskId: task.id,
+          criterionId,
+          points: 1,
+        },
+      ],
+      [],
+      DEFAULT_SETTINGS,
+    );
+    expect(perStudentRows[0]).toEqual([
+      '63240001',
+      student1.me.name,
+      '0,50',
+      '0,50',
+      '1,00',
+      '50,00',
+      '6',
+    ]);
+    expect(perStudentRows[1]).toEqual([
+      '63240002',
+      '=HYPERLINK("x")',
+      '1,00',
+      '1,00',
+      '1,00',
+      '100,00',
+      '10',
+    ]);
     await db.update(users).set({ name: '=HYPERLINK("x")' }).where(eq(users.id, student.me.id));
     await db.update(exams).set({ closedAt: T0 }).where(eq(exams.id, exam.id));
 
@@ -423,6 +489,12 @@ describe('exams endpoints', () => {
           .update(users)
           .set({ name: originalStudent.name })
           .where(eq(users.id, student.me.id));
+      }
+      if (originalStudent1) {
+        await db
+          .update(users)
+          .set({ name: originalStudent1.name })
+          .where(eq(users.id, student1.me.id));
       }
     }
   });

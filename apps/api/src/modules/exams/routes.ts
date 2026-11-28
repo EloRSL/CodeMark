@@ -1,4 +1,5 @@
 import { grade, stateOf } from '@codemark/core';
+import type { ExamContent, ExamSettings, TaskAdjustment } from '@codemark/contracts';
 import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { implement } from '../../http/registry';
@@ -22,6 +23,57 @@ import { ApiError } from '../../http/errors';
 function requireExamId(examId: string | null): string {
   if (!examId) throw new ApiError('NOT_FOUND', 'No such exam');
   return examId;
+}
+
+export function buildGradesCsvRows(
+  members: { userId: string; name: string; enrolmentNo: string | null }[],
+  tasks: ExamContent['tasks'],
+  confirmedScores: {
+    studentId: string;
+    taskId: string;
+    criterionId: string;
+    points: number;
+  }[],
+  adjustments: TaskAdjustment[],
+  settings: ExamSettings,
+): (string | number)[][] {
+  const scoresByStudent = Map.groupBy(confirmedScores, (score) => score.studentId);
+  const gradeTasks = tasks.map((task) => ({
+    taskId: task.id,
+    criteria: task.criteria.map((criterion) => ({
+      criterionId: criterion.id,
+      maxPoints: criterion.maxPoints,
+    })),
+  }));
+  const gradeAdjustments = adjustments.map((adjustment) => ({
+    taskId: adjustment.taskId,
+    removed: adjustment.removed,
+    keepAsBonus: adjustment.keepAsBonus,
+  }));
+  const decimal = (value: number) => value.toFixed(2).replace('.', ',');
+  return members.map((member) => {
+    const studentScores = scoresByStudent.get(member.userId) ?? [];
+    const result = grade({
+      tasks: gradeTasks,
+      confirmed: studentScores,
+      adjustments: gradeAdjustments,
+      settings,
+    });
+    return [
+      member.enrolmentNo ?? '',
+      member.name,
+      ...tasks.map((task) => {
+        const taskScores = studentScores.filter((score) => score.taskId === task.id);
+        return taskScores.length
+          ? decimal(taskScores.reduce((total, score) => total + score.points, 0))
+          : '';
+      }),
+      decimal(result.total),
+      decimal(result.max),
+      decimal(result.percent),
+      String(result.grade),
+    ];
+  });
 }
 
 export function examRoutes(app: Hono<AppEnv>): void {
@@ -82,18 +134,6 @@ export function examRoutes(app: Hono<AppEnv>): void {
       adjustments.map((adjustment) => [adjustment.taskId, adjustment]),
     );
     const tasks = finalVersion.snapshot.tasks;
-    const gradeTasks = tasks.map((task) => ({
-      taskId: task.id,
-      criteria: task.criteria.map((criterion) => ({
-        criterionId: criterion.id,
-        maxPoints: criterion.maxPoints,
-      })),
-    }));
-    const gradeAdjustments = adjustments.map((adjustment) => ({
-      taskId: adjustment.taskId,
-      removed: adjustment.removed,
-      keepAsBonus: adjustment.keepAsBonus,
-    }));
     const locale = user.locale;
     const removedSuffix = locale === 'sl' ? ' (odstranjena)' : ' (removed)';
     const headers =
@@ -121,32 +161,16 @@ export function examRoutes(app: Hono<AppEnv>): void {
             'Grade',
           ];
 
-    const decimal = (value: number) => value.toFixed(2).replace('.', ',');
-    const rowValues = members.map((member) => {
-      const studentScores = confirmedScores.filter((score) => score.studentId === member.userId);
-      const result = grade({
-        tasks: gradeTasks,
-        confirmed: studentScores,
-        adjustments: gradeAdjustments,
-        settings: exam.settings,
-      });
-      return [
-        member.enrolmentNo ?? '',
-        member.name,
-        ...tasks.map((task) => {
-          const taskScores = studentScores.filter((score) => score.taskId === task.id);
-          return taskScores.length
-            ? decimal(taskScores.reduce((total, score) => total + score.points, 0))
-            : '';
-        }),
-        decimal(result.total),
-        decimal(result.max),
-        decimal(result.percent),
-        String(result.grade),
-      ];
-    });
-    const csvEscape = (value: string) => {
-      const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    const rowValues = buildGradesCsvRows(
+      members,
+      tasks,
+      confirmedScores,
+      adjustments,
+      exam.settings,
+    );
+    const csvEscape = (value: string | number) => {
+      const text = String(value);
+      const safeValue = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
       return /[;"\r\n]/.test(safeValue) ? `"${safeValue.replace(/"/g, '""')}"` : safeValue;
     };
     const csv = `\ufeff${[headers, ...rowValues].map((row) => row.map(csvEscape).join(';')).join('\r\n')}\r\n`;
