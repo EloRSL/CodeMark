@@ -12,7 +12,7 @@ import {
   type ExamContent,
   type ExamVersionInfo,
 } from '@codemark/contracts';
-import { stateOf } from '@codemark/core';
+import { buildStudentView, stateOf } from '@codemark/core';
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
@@ -35,6 +35,12 @@ export function generateJoinCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const code = [...bytes].map((byte) => JOIN_CHARS[byte % JOIN_CHARS.length]).join('');
   return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+function isUniqueConstraintViolation(error: unknown, constraint: string): boolean {
+  return (
+    error instanceof Error && error.message.includes(`UNIQUE constraint failed: ${constraint}`)
+  );
 }
 
 async function examRow(db: Db, examId: string) {
@@ -130,17 +136,10 @@ function summary(
   role: 'professor' | 'student',
   now: number,
 ): ExamSummary {
-  const exam: ExamTiming = {
-    phase: row.phase,
-    opensAt: row.opensAt,
-    closesAt: row.closesAt,
-    closedAt: row.closedAt,
-    practice: row.practice,
-  };
   return {
     id: row.id,
     title: row.title,
-    state: stateOf(exam, now),
+    state: stateOf(row, now),
     opensAt: new Date(row.opensAt).toISOString(),
     closesAt: row.closesAt === null ? null : new Date(row.closesAt).toISOString(),
     currentVersion: row.currentVersion,
@@ -190,7 +189,7 @@ export async function createExam(
       ]);
       return summary(row, 'professor', now);
     } catch (error) {
-      if (attempt === 4) throw error;
+      if (attempt === 4 || !isUniqueConstraintViolation(error, 'exams.join_code')) throw error;
     }
   }
   throw new ApiError('INTERNAL', 'Could not generate a unique join code');
@@ -239,10 +238,13 @@ export async function getExamDetail(
         .orderBy(asc(examVersions.version)),
       db.select().from(taskAdjustments).where(eq(taskAdjustments.examId, examId)),
       db
-        .select({ snapshot: examVersions.snapshot })
+        .select({
+          id: sql<string>`json_extract(task.value, '$.id')`,
+          title: sql<string>`json_extract(task.value, '$.title')`,
+        })
         .from(examVersions)
-        .where(and(eq(examVersions.examId, examId), eq(examVersions.version, row.currentVersion)))
-        .limit(1),
+        .innerJoin(sql`json_each(${examVersions.snapshot}, '$.tasks') AS task`, sql`true`)
+        .where(and(eq(examVersions.examId, examId), eq(examVersions.version, row.currentVersion))),
     ]);
     const versionInfo: ExamVersionInfo[] = versions.map((version) => ({
       version: version.version,
@@ -255,8 +257,7 @@ export async function getExamDetail(
       joinCode: row.joinCode,
       settings: row.settings,
       draft: row.draft,
-      finalVersionTasks:
-        finalVersionRows[0]?.snapshot.tasks.map(({ id, title }) => ({ id, title })) ?? [],
+      finalVersionTasks: finalVersionRows,
       versions: versionInfo,
       adjustments: adjustments.map((rowAdjustment) => ({
         taskId: rowAdjustment.taskId,
@@ -283,16 +284,7 @@ export async function getExamDetail(
     .get();
   if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
   const examSummary = summary(row, 'student', now);
-  const state = stateOf(
-    {
-      phase: row.phase,
-      opensAt: row.opensAt,
-      closesAt: row.closesAt,
-      closedAt: row.closedAt,
-      practice: row.practice,
-    },
-    now,
-  );
+  const state = stateOf(row, now);
   let view = null;
   if (state !== 'draft' && state !== 'scheduled') {
     const version = await db
@@ -322,16 +314,7 @@ export async function updateExamSettings(
 ): Promise<ExamSummary> {
   const row = await examRow(db, examId);
   if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
-  const state = stateOf(
-    {
-      phase: row.phase,
-      opensAt: row.opensAt,
-      closesAt: row.closesAt,
-      closedAt: row.closedAt,
-      practice: row.practice,
-    },
-    now,
-  );
+  const state = stateOf(row, now);
 
   const fields: Partial<typeof exams.$inferInsert> = {};
   if (body.title !== undefined) fields.title = body.title;
@@ -368,50 +351,38 @@ export async function updateExamSettings(
 export async function publishExam(db: Db, examId: string, now: number) {
   const row = await examRow(db, examId);
   if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
-  const state = stateOf(
-    {
-      phase: row.phase,
-      opensAt: row.opensAt,
-      closesAt: row.closesAt,
-      closedAt: row.closedAt,
-      practice: row.practice,
-    },
-    now,
-  );
+  const state = stateOf(row, now);
   if (state !== 'draft') throw new ApiError('CONFLICT', 'Publish is allowed only in draft');
   if (row.draft.tasks.length === 0) throw new ApiError('BAD_REQUEST', 'The draft has no task');
-  const { buildStudentView } = await import('@codemark/core');
   const studentView = buildStudentView(row.draft);
-  await db.batch([
-    db.insert(examVersions).values({
-      examId,
-      version: 1,
-      snapshot: row.draft,
-      studentView,
-      note: '',
-      createdAt: now,
-    }),
-    db
-      .update(exams)
-      .set({ phase: 'published', currentVersion: 1, updatedAt: now })
-      .where(eq(exams.id, examId)),
-  ]);
+  try {
+    await db.batch([
+      db.insert(examVersions).values({
+        examId,
+        version: 1,
+        snapshot: row.draft,
+        studentView,
+        note: '',
+        createdAt: now,
+      }),
+      db
+        .update(exams)
+        .set({ phase: 'published', currentVersion: 1, updatedAt: now })
+        .where(eq(exams.id, examId)),
+    ]);
+  } catch (error) {
+    if (isUniqueConstraintViolation(error, 'exam_versions.exam_id, exam_versions.version')) {
+      throw new ApiError('CONFLICT', 'The exam was published by another request');
+    }
+    throw error;
+  }
   return { version: 1 };
 }
 
 export async function newExamVersion(db: Db, examId: string, note: string, now: number) {
   const row = await examRow(db, examId);
   if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
-  const state = stateOf(
-    {
-      phase: row.phase,
-      opensAt: row.opensAt,
-      closesAt: row.closesAt,
-      closedAt: row.closedAt,
-      practice: row.practice,
-    },
-    now,
-  );
+  const state = stateOf(row, now);
   if (state === 'draft') throw new ApiError('CONFLICT', 'Publish the exam first');
   if (state === 'closed' || state === 'released') {
     throw new ApiError('EXAM_CLOSED', 'The exam is closed');
@@ -424,7 +395,6 @@ export async function newExamVersion(db: Db, examId: string, note: string, now: 
     throw new ApiError('CONFLICT', 'The draft is unchanged');
   }
   const version = row.currentVersion + 1;
-  const { buildStudentView } = await import('@codemark/core');
   const studentView = buildStudentView(row.draft);
   const statements: BatchItem[] = [
     db.insert(examVersions).values({
@@ -446,8 +416,15 @@ export async function newExamVersion(db: Db, examId: string, note: string, now: 
       ),
     );
   }
-  if (statements.length === 2) await db.batch([statements[0]!, statements[1]!]);
-  else await db.batch([statements[0]!, statements[1]!, statements[2]!]);
+  try {
+    if (statements.length === 2) await db.batch([statements[0]!, statements[1]!]);
+    else await db.batch([statements[0]!, statements[1]!, statements[2]!]);
+  } catch (error) {
+    if (isUniqueConstraintViolation(error, 'exam_versions.exam_id, exam_versions.version')) {
+      throw new ApiError('CONFLICT', 'A new version was created by another request');
+    }
+    throw error;
+  }
   return { version };
 }
 
@@ -505,16 +482,7 @@ export async function adjustTask(
 ) {
   const row = await examRow(db, examId);
   if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
-  const state = stateOf(
-    {
-      phase: row.phase,
-      opensAt: row.opensAt,
-      closesAt: row.closesAt,
-      closedAt: row.closedAt,
-      practice: row.practice,
-    },
-    now,
-  );
+  const state = stateOf(row, now);
   if (state !== 'closed' && state !== 'released') {
     throw new ApiError('CONFLICT', 'Task adjustments are allowed only after closing');
   }

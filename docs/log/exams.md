@@ -28,6 +28,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ### CSV confirmed-score source
 - Docs: `exams.gradesCsv` reads confirmed scores through `review.getConfirmedScores`.
-- Code: The review module does not export that function yet, so CSV currently uses an empty confirmed-score list and reports zero totals.
-- Why: The review module is not implemented in this checkout, so the role's documented empty-list stand-in remains in use.
-- Added: 2026-11-22, pull request #5
+- Code: The route uses the review interface, the accounts student-member query, and computes each student's task points and grade from confirmed scores. The current review implementation still returns the documented empty stand-in until M2.
+- Why: `review.getConfirmedScores` remains the documented empty-list stand-in until review's M2 implementation.
+- Added: 2026-11-28, pending review.
+
+### Grades CSV formula safety and exam API race handling
+- Where: `apps/api/src/modules/exams/`.
+- What: CSV text beginning with spreadsheet formula characters is prefixed with an apostrophe. Exam creation retries only join-code uniqueness collisions; concurrent publish/version collisions return `409 CONFLICT`. Professor detail selects task IDs and titles via SQLite JSON extraction rather than decoding the full final snapshot.
+- Added: 2026-11-28, pending review.

@@ -1,11 +1,13 @@
-import { grade } from '@codemark/core';
+import { grade, stateOf } from '@codemark/core';
 import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { implement } from '../../http/registry';
+import { listStudentMembers } from '../accounts';
+import { getConfirmedScores } from '../review';
 import {
-  getExamState,
+  getExam,
   getExamDetail,
-  getFinalVersion,
+  getVersion,
   getTaskAdjustments,
   adjustTask,
   createExam,
@@ -15,9 +17,12 @@ import {
   saveDraft,
   updateExamSettings,
 } from './service';
-import { examMembers, users, exams } from '../../db/schema';
-import { and, asc, eq } from 'drizzle-orm';
 import { ApiError } from '../../http/errors';
+
+function requireExamId(examId: string | null): string {
+  if (!examId) throw new ApiError('NOT_FOUND', 'No such exam');
+  return examId;
+}
 
 export function examRoutes(app: Hono<AppEnv>): void {
   implement(app, 'exams.create', async ({ db, user, body, now }) =>
@@ -31,41 +36,64 @@ export function examRoutes(app: Hono<AppEnv>): void {
   implement(app, 'exams.get', async ({ db, user, examId, membership, now }) =>
     getExamDetail(
       db,
-      examId!,
+      requireExamId(examId),
       user.id,
-      membership!.role === 'professor' ? 'professor' : 'student',
+      membership?.role === 'professor' ? 'professor' : 'student',
       now,
     ),
   );
 
   implement(app, 'exams.saveDraft', async ({ db, examId, body, now }) =>
-    saveDraft(db, examId!, body, now),
+    saveDraft(db, requireExamId(examId), body, now),
   );
 
   implement(app, 'exams.updateSettings', async ({ db, examId, body, now }) =>
-    updateExamSettings(db, examId!, body, now),
+    updateExamSettings(db, requireExamId(examId), body, now),
   );
 
-  implement(app, 'exams.publish', async ({ db, examId, now }) => publishExam(db, examId!, now));
+  implement(app, 'exams.publish', async ({ db, examId, now }) =>
+    publishExam(db, requireExamId(examId), now),
+  );
 
   implement(app, 'exams.newVersion', async ({ db, examId, body, now }) =>
-    newExamVersion(db, examId!, body.note, now),
+    newExamVersion(db, requireExamId(examId), body.note, now),
   );
 
   implement(app, 'exams.adjustTask', async ({ db, examId, params, body, now, user }) =>
-    adjustTask(db, examId!, params.taskId, body, now, user.id),
+    adjustTask(db, requireExamId(examId), params.taskId, body, now, user.id),
   );
 
   implement(app, 'exams.gradesCsv', async ({ db, examId, now, user }) => {
-    const state = await getExamState(db, examId!, now);
+    const id = requireExamId(examId);
+    const exam = await getExam(db, id);
+    if (!exam) throw new ApiError('NOT_FOUND', 'No such exam');
+    const state = stateOf(exam, now);
     if (state !== 'closed' && state !== 'released') {
       throw new ApiError('CONFLICT', 'CSV export is allowed only after closing');
     }
-    const finalVersion = await getFinalVersion(db, examId!);
-    const adjustments = await getTaskAdjustments(db, examId!);
+    const [finalVersion, adjustments, members, confirmedScores] = await Promise.all([
+      getVersion(db, id, exam.currentVersion),
+      getTaskAdjustments(db, id),
+      listStudentMembers(db, id),
+      getConfirmedScores(db, id),
+    ]);
+    if (!finalVersion) throw new ApiError('NOT_FOUND', 'The exam has no final version');
     const adjustmentByTask = new Map(
       adjustments.map((adjustment) => [adjustment.taskId, adjustment]),
     );
+    const tasks = finalVersion.snapshot.tasks;
+    const gradeTasks = tasks.map((task) => ({
+      taskId: task.id,
+      criteria: task.criteria.map((criterion) => ({
+        criterionId: criterion.id,
+        maxPoints: criterion.maxPoints,
+      })),
+    }));
+    const gradeAdjustments = adjustments.map((adjustment) => ({
+      taskId: adjustment.taskId,
+      removed: adjustment.removed,
+      keepAsBonus: adjustment.keepAsBonus,
+    }));
     const locale = user.locale;
     const removedSuffix = locale === 'sl' ? ' (odstranjena)' : ' (removed)';
     const headers =
@@ -73,7 +101,7 @@ export function examRoutes(app: Hono<AppEnv>): void {
         ? [
             'Vpisna številka',
             'Ime',
-            ...finalVersion.snapshot.tasks.map((task) =>
+            ...tasks.map((task) =>
               adjustmentByTask.get(task.id)?.removed ? `${task.title}${removedSuffix}` : task.title,
             ),
             'Skupaj',
@@ -84,7 +112,7 @@ export function examRoutes(app: Hono<AppEnv>): void {
         : [
             'Enrolment number',
             'Name',
-            ...finalVersion.snapshot.tasks.map((task) =>
+            ...tasks.map((task) =>
               adjustmentByTask.get(task.id)?.removed ? `${task.title}${removedSuffix}` : task.title,
             ),
             'Total',
@@ -93,53 +121,39 @@ export function examRoutes(app: Hono<AppEnv>): void {
             'Grade',
           ];
 
-    const members = await db
-      .select({ enrolmentNo: examMembers.enrolmentNo, name: users.name })
-      .from(examMembers)
-      .innerJoin(users, eq(examMembers.userId, users.id))
-      .where(and(eq(examMembers.examId, examId!), eq(examMembers.role, 'student')))
-      .orderBy(asc(examMembers.enrolmentNo));
-
-    const examRow = await db
-      .select({ settings: exams.settings })
-      .from(exams)
-      .where(eq(exams.id, examId!))
-      .get();
-    if (!examRow) throw new ApiError('NOT_FOUND', 'No such exam');
-    const grades = grade({
-      tasks: finalVersion.snapshot.tasks.map((task) => ({
-        taskId: task.id,
-        criteria: task.criteria.map((criterion) => ({
-          criterionId: criterion.id,
-          maxPoints: criterion.maxPoints,
-        })),
-      })),
-      confirmed: [],
-      adjustments: adjustments.map((adjustment) => ({
-        taskId: adjustment.taskId,
-        removed: adjustment.removed,
-        keepAsBonus: adjustment.keepAsBonus,
-      })),
-      settings: examRow.settings,
-    });
-
     const decimal = (value: number) => value.toFixed(2).replace('.', ',');
-    const rowValues = members.map((member) => [
-      member.enrolmentNo ?? '',
-      member.name,
-      ...finalVersion.snapshot.tasks.map(() => ''),
-      decimal(grades.total),
-      decimal(grades.max),
-      decimal(grades.percent),
-      String(grades.grade),
-    ]);
-    const csvEscape = (value: string) =>
-      /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    const rowValues = members.map((member) => {
+      const studentScores = confirmedScores.filter((score) => score.studentId === member.userId);
+      const result = grade({
+        tasks: gradeTasks,
+        confirmed: studentScores,
+        adjustments: gradeAdjustments,
+        settings: exam.settings,
+      });
+      return [
+        member.enrolmentNo ?? '',
+        member.name,
+        ...tasks.map((task) => {
+          const taskScores = studentScores.filter((score) => score.taskId === task.id);
+          return taskScores.length
+            ? decimal(taskScores.reduce((total, score) => total + score.points, 0))
+            : '';
+        }),
+        decimal(result.total),
+        decimal(result.max),
+        decimal(result.percent),
+        String(result.grade),
+      ];
+    });
+    const csvEscape = (value: string) => {
+      const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+      return /[;"\r\n]/.test(safeValue) ? `"${safeValue.replace(/"/g, '""')}"` : safeValue;
+    };
     const csv = `\ufeff${[headers, ...rowValues].map((row) => row.map(csvEscape).join(';')).join('\r\n')}\r\n`;
     return new Response(csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="grades-${examId}.csv"`,
+        'Content-Disposition': `attachment; filename="grades-${id}.csv"`,
       },
     });
   });
