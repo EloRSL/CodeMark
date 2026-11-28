@@ -1,4 +1,4 @@
-# tzuntar: Submissions and hidden tests (security lead)
+# tzuntar: Submissions and hidden tests
 
 **Goal:** every submission is stored safely and every hidden test result can be trusted.
 
@@ -15,7 +15,7 @@
 | Web | `apps/web/src/modules/submissions/`: `HiddenTestCheck`, the live submissions list, late decisions |
 | Tables | `submissions`, `hidden_results` |
 | Endpoints | #20 to #25 |
-| Security lead | review of every change to access rules, sessions, secrets, the hidden-test check and the runner site; second administrator of the Cloudflare account (D23) |
+| Cloudflare | second administrator of the Cloudflare account (D23) |
 
 ## You provide
 
@@ -41,14 +41,14 @@
 
 ### M1, by 2026-11-29
 
-1. Review EloRSL's `sha256Hex`; `submissions` and `hidden_results` tables.
+1. `submissions` and `hidden_results` tables.
 2. `submissions.create` with every rule in `api.md` #20, in that order.
-3. Shared comparison cases with timursic2. Security review of the runner site and the CSP.
+3. Shared comparison cases with timursic2.
 
 ### M2, by 2026-12-06
 
 4. `getCountedSubmissions` with the counted rule, and the other `index.ts` functions under "You provide": `isCounted`, `getSubmission`, `getCheckResult`, `submissionExamId`.
-5. `recheck.next` and `recheck.submit` (S22, S23): only inputs go out, the server compares the outputs, and the results and the grading jobs are written in one batch.
+5. `recheck.next` and `recheck.submit` (S22, S23): only inputs go out, the server compares the outputs, and the results and the grading jobs are written in one batch. Measure `recheck.submit` on the deployed Worker with a full batch (`LIMITS.recheckBatchSize` submissions, 20 hidden tests each, outputs near `LIMITS.storedOutputBytes`), as in the limits test (`architecture.md` section 4). If it goes over the 10 ms CPU limit, tell Rok, who lowers `recheckBatchSize`.
 6. `HiddenTestCheck` with the fake runner, then the real one.
 7. `submissions.mine`; `expectNoHiddenData`, and the SEC-1 tests for `api.md` #13, #20 and #21.
 

@@ -35,7 +35,7 @@
 
 - The Part 2 sandbox can replace the runner site directly once it passes the same cases.
 - Tasks must state their output format exactly.
-- A fresh interpreter adds an estimated 1 to 2 seconds per submission; timursic2 measures it in M1.
+- A fresh interpreter adds about 1.8 seconds per submission (timursic2's median in M1, pull request #20).
 - A tolerance for decimal outputs and tasks with several correct outputs come after Part 2.
 
 ## Action items
@@ -43,7 +43,7 @@
 | Item | Who | By |
 | --- | --- | --- |
 | Runner site, protocol, CSP; prove Pyodide loads under the CSP and student code has no network | timursic2 | M1 |
-| Security review of the runner | tzuntar | M1 |
+| Security review of the runner | Rok | M1 |
 | Shared cases in `compare.cases.json`: line endings, trailing spaces, trailing empty lines, empty output, non-English characters; a crash and a timeout in the `testPassed` tests | timursic2, tzuntar | M1 |
 | CI runs both sides against the cases | EloRSL | M1 |
 | Test that one program can't change the next one's result | tzuntar | M2 |

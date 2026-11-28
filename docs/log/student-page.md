@@ -11,8 +11,4 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Changed
 
-### Runner HTTP cache exception
-- Docs: SEC-8.
-- Code: SEC-8 holds except for the browser's HTTP cache.
-- Why: The HTTP cache is kept so that Pyodide isn't downloaded again on every Run.
-- Added: 2026-11-28, pull request #20.
+Nothing yet.

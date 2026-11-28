@@ -54,7 +54,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 2. CI on every pull request: install, typecheck, lint, `format:check`, `check:i18n`, Vitest, build, Playwright.
 3. `packages/contracts` exactly as `types.md`, the registry as `api.md`, every endpoint registered with `stub`; `endpoints.test.ts`.
 4. D1 with Drizzle, `db:generate`, `db:reset`; the accounts and platform tables.
-5. `implement`, the API-5 check order, `ApiError`, the clock middleware, `test.clock`. `sha256Hex` in `packages/core/src/hash.ts` (tzuntar reviews it).
+5. `implement`, the API-5 check order, `ApiError`, the clock middleware, `test.clock`. `sha256Hex` in `packages/core/src/hash.ts`.
 6. Sessions (SEC-5), `auth.demo`, `auth.logout`, `me.get`, `me.update` (the API part only).
 7. i18n with `sl.json`, `en.json`, the language switch (saves `locale` with `me.update`), `errors.<CODE>` for every code, `check:i18n`. Then the web part of task 6, so every text is written once: `api()`, `useMe`, the app shell, the sign-in page with demo buttons, `DemoBanner`.
 8. Jobs, notices, `runDueJobs`, the cron, `pnpm cron`; `exams.status`; `useExamStatus`; `test.runJobs`, which calls nothing for closing exams until butarca delivers `closeDueExams`.
