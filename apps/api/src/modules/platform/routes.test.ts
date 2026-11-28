@@ -70,6 +70,9 @@ describe('test.runJobs and the cron', () => {
   };
   const runJobs = (target = app) => target.request('/api/test/run-jobs', { method: 'POST' }, env);
   const statuses = async () => (await db.select({ s: jobs.status }).from(jobs)).map((j) => j.s);
+  // the stand-in gradeSubmissionJob returns wait (an hour later), so a job that ran stays queued with a later run_after
+  const ranCount = async () =>
+    (await db.select({ runAfter: jobs.runAfter }).from(jobs)).filter((j) => j.runAfter > T).length;
 
   it('runs every due job on the fake clock, without an Origin header', async () => {
     await db.delete(jobs);
@@ -81,7 +84,8 @@ describe('test.runJobs and the cron', () => {
     });
     await setClock(app, '2026-12-01T10:00:00.000Z');
     expect(await (await runJobs()).json()).toEqual({ examsClosed: 0, jobsRun: 5 });
-    expect(await statuses()).toEqual(Array(5).fill('done'));
+    expect(await statuses()).toEqual(Array(5).fill('queued'));
+    expect(await ranCount()).toBe(5);
   });
 
   it('stops at 100 jobs', async () => {
@@ -89,7 +93,7 @@ describe('test.runJobs and the cron', () => {
     await queue(101, T);
     await setClock(app, '2026-12-01T10:00:00.000Z');
     expect(await (await runJobs()).json()).toEqual({ examsClosed: 0, jobsRun: 100 });
-    expect(await db.select().from(jobs).where(eq(jobs.status, 'queued'))).toHaveLength(1);
+    expect(await ranCount()).toBe(100);
   });
 
   it('does not exist outside APP_ENV test', async () => {
@@ -104,8 +108,7 @@ describe('test.runJobs and the cron', () => {
     expect(await statuses()).toEqual(Array(3).fill('queued'));
     await setClock(app, '2026-12-01T10:00:00.000Z');
     await runCron();
-    const done = (await statuses()).filter((status) => status === 'done');
-    expect(done).toHaveLength(LIMITS.jobsPerCronRun);
+    expect(await ranCount()).toBe(LIMITS.jobsPerCronRun);
   });
 });
 
