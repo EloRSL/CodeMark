@@ -163,6 +163,7 @@ async function runRequest(request: RunnerRequest): Promise<void> {
   let session: Awaited<ReturnType<typeof createWorkerSession>> | undefined;
 
   try {
+    await fetch('/clear.txt', { cache: 'no-store' });
     await clearRunnerStorage();
 
     session = await createWorkerSession();

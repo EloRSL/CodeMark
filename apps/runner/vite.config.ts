@@ -2,8 +2,14 @@ import { readFileSync, createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
+import type { ServerResponse } from 'node:http';
 
 const require = createRequire(import.meta.url);
+const clearStorage = (_req: unknown, res: ServerResponse) => {
+  res.setHeader('Clear-Site-Data', '"storage"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end('ok');
+};
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
@@ -58,6 +64,18 @@ export default defineConfig(({ mode }) => {
 
     plugins: [
       {
+        name: 'runner-clear-storage',
+
+        configureServer(server) {
+          server.middlewares.use('/clear.txt', clearStorage);
+        },
+
+        configurePreviewServer(server) {
+          server.middlewares.use('/clear.txt', clearStorage);
+        },
+      },
+
+      {
         name: 'runner-pyodide-assets',
 
         configureServer(server) {
@@ -102,8 +120,14 @@ export default defineConfig(({ mode }) => {
         generateBundle() {
           this.emitFile({
             type: 'asset',
+            fileName: 'clear.txt',
+            source: 'ok',
+          });
+
+          this.emitFile({
+            type: 'asset',
             fileName: '_headers',
-            source: `/*\n  Content-Security-Policy: ${csp}\n`,
+            source: `/*\n  Content-Security-Policy: ${csp}\n/clear.txt\n  Clear-Site-Data: "storage"\n`,
           });
         },
       },

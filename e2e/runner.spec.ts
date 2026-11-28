@@ -550,8 +550,14 @@ test('clears persistent storage between requests', async ({ page }) => {
       return await worker.evaluate(async (write) => {
         const name = 'codemark-storage-test';
         const root = await navigator.storage.getDirectory();
-
+        const { storageBuckets } = navigator as typeof navigator & {
+          storageBuckets: {
+            open(name: string): Promise<unknown>;
+            keys(): Promise<string[]>;
+          };
+        };
         if (write) {
+          await storageBuckets.open(name);
           const db = await new Promise<IDBDatabase>((resolve, reject) => {
             const request = indexedDB.open(name, 1);
 
@@ -602,6 +608,7 @@ test('clears persistent storage between requests', async ({ page }) => {
           indexedDB: databases.some((database) => database.name === name),
           cache: cacheNames.includes(name),
           opfs: files.includes(name),
+          bucket: (await storageBuckets.keys()).includes(name),
         };
       }, write);
     } finally {
@@ -622,11 +629,13 @@ test('clears persistent storage between requests', async ({ page }) => {
     indexedDB: true,
     cache: true,
     opfs: true,
+    bucket: true,
   });
 
   expect(await probe(false)).toEqual({
     indexedDB: false,
     cache: false,
     opfs: false,
+    bucket: false,
   });
 });
