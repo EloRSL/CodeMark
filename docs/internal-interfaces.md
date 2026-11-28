@@ -367,6 +367,8 @@ function createFakeRunner(): Runner;     // stand-in: echoes input to stdout, ex
 function useRunner(): Runner;            // one shared hidden iframe per page
 ```
 
+`createIframeRunner` waits at most `LIMITS.runnerReadyMs` for the iframe's `ready` message. If it doesn't arrive (the runner site is down, or refuses to be framed), it removes the iframe and rejects `run()` with an error, and the next `run()` creates a new iframe.
+
 ### Shared components
 
 | Component | File | Owner | Props |
