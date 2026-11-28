@@ -1,6 +1,6 @@
 import type { JobHandlerDef } from '../platform';
 
-// shortcut: stand-in that marks the job done without grading, until M2 task 4
+// shortcut: grades nothing and re-queues each job an hour later (a wait spends no attempt), until grading task 4 (M2)
 export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
-  run: async () => ({ kind: 'done' }),
+  run: async (_payload, ctx) => ({ kind: 'wait', runAfter: ctx.now + 3_600_000 }),
 };
