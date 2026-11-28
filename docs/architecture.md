@@ -104,6 +104,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `recheckBatchSize` | 10 | submissions per hidden-test check batch |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message |
+| `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
 | `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading |

@@ -16,6 +16,7 @@ export const LIMITS = {
   recheckBatchSize: 10,
   runnerInputsPerRequest: 20,
   runnerReadyMs: 20000,
+  pyodideLoadMs: 60000,
   aiReasonChars: 600,
   aiDailyNeuronQuota: 10000,
   aiDailyGradingBudget: 9000,

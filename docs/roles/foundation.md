@@ -39,7 +39,7 @@
 | --- | --- | --- |
 | `getExam`, `stateOf` for the status endpoint | butarca | M1, delivered first |
 | `closeDueExams` for the cron | butarca | call nothing for closing until M2 |
-| `gradeSubmissionJob` for the job handlers | lukaazman | a stand-in handler that returns `done` |
+| `gradeSubmissionJob` for the job handlers | lukaazman | a stand-in handler that returns `wait` with `runAfter` an hour later, so each job stays queued until the real handler grades it (a wait spends no attempt) |
 | The fake provider through `createAiProvider`, for CI and the Gate 1 script | lukaazman | M1 |
 | `submissionExamId` and `scoreRecordExamId`, the scope resolvers you wire in `app.ts` | tzuntar, bjaksic84 | routes with those scopes fail with `500 INTERNAL` (`internal-interfaces.md` section 3) |
 | Every role's screens for the Gate 1 script | everyone | API calls in the test instead of UI steps |
