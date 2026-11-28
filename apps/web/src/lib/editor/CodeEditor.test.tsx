@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { act, cleanup, render } from '@testing-library/react';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -100,4 +100,28 @@ describe('CodeEditor', () => {
     expect(highlighted).toHaveLength(1);
     expect(highlighted[0]?.textContent).toBe('x = 2');
   });
+});
+
+it('respects the autocomplete setting', () => {
+  const { container, rerender } = render(<CodeEditor value="pri" autocomplete={false} />);
+
+  const view = getEditor(container);
+
+  act(() => {
+    view.dispatch({
+      selection: { anchor: 3 },
+    });
+
+    startCompletion(view);
+  });
+
+  expect(completionStatus(view.state)).toBeNull();
+
+  rerender(<CodeEditor value="pri" autocomplete={true} />);
+
+  act(() => {
+    startCompletion(view);
+  });
+
+  expect(completionStatus(view.state)).not.toBeNull();
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RunnerRequest } from '@codemark/contracts';
+import { LIMITS, RunnerRequest } from '@codemark/contracts';
 import { createFakeRunner } from './createFakeRunner';
 import { createIframeRunner } from './createIframeRunner';
 
@@ -9,6 +9,7 @@ afterEach(() => {
   document.querySelectorAll('iframe').forEach((frame) => frame.remove());
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 describe('createFakeRunner', () => {
@@ -134,4 +135,81 @@ describe('createIframeRunner', () => {
 
     expect(await pending).toEqual([result]);
   });
+});
+
+it('recovers when the iframe startup times out', async () => {
+  vi.useFakeTimers();
+
+  const origin = 'http://localhost:5174';
+  vi.stubEnv('VITE_RUNNER_ORIGIN', origin);
+
+  const runner = createIframeRunner();
+
+  const first = runner.run('print("first")', [''], 2000);
+
+  const rejection = expect(first).rejects.toThrow('Runner iframe startup timed out');
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  const oldFrame = document.querySelector('iframe');
+
+  expect(oldFrame).not.toBeNull();
+
+  await vi.advanceTimersByTimeAsync(LIMITS.runnerReadyMs);
+  await rejection;
+
+  expect(document.querySelector('iframe')).toBeNull();
+
+  const second = runner.run('print("second")', [''], 2000);
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  const newFrame = document.querySelector('iframe');
+  const target = newFrame?.contentWindow;
+
+  expect(newFrame).not.toBeNull();
+  expect(newFrame).not.toBe(oldFrame);
+
+  if (!target) {
+    throw new Error('New runner iframe is missing');
+  }
+
+  const post = vi.spyOn(target, 'postMessage').mockImplementation(() => {});
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: target,
+      data: {
+        type: 'ready',
+        pyodideVersion: '314.0.8',
+      },
+    }),
+  );
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  const request = RunnerRequest.parse(post.mock.calls[0]?.[0]);
+
+  const result = {
+    stdout: 'second\n',
+    stderr: '',
+    exitCode: 0,
+    timedOut: false,
+    durationMs: 1,
+  };
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: target,
+      data: {
+        type: 'result',
+        requestId: request.requestId,
+        results: [result],
+      },
+    }),
+  );
+
+  expect(await second).toEqual([result]);
 });

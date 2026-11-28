@@ -1,4 +1,10 @@
-import { RunnerRequest, RunnerResponse, type Runner, type RunResult } from '@codemark/contracts';
+import {
+  LIMITS,
+  RunnerRequest,
+  RunnerResponse,
+  type Runner,
+  type RunResult,
+} from '@codemark/contracts';
 
 export function createIframeRunner(): Runner {
   const configuredOrigin: string | undefined = import.meta.env.VITE_RUNNER_ORIGIN;
@@ -31,6 +37,7 @@ export function createIframeRunner(): Runner {
       iframe.src = `${origin}/`;
 
       function cleanup(): void {
+        clearTimeout(timer);
         window.removeEventListener('message', onMessage);
         iframe.removeEventListener('error', onError);
       }
@@ -55,6 +62,12 @@ export function createIframeRunner(): Runner {
         cleanup();
         resolve(iframe);
       }
+
+      const timer = setTimeout(() => {
+        cleanup();
+        iframe.remove();
+        reject(new Error('Runner iframe startup timed out'));
+      }, LIMITS.runnerReadyMs);
 
       window.addEventListener('message', onMessage);
       iframe.addEventListener('error', onError);

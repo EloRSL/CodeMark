@@ -1,4 +1,3 @@
-
 import type { Runner } from '@codemark/contracts';
 
 export function createFakeRunner(): Runner {
