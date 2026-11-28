@@ -1,10 +1,4 @@
-import type {
-  Criterion,
-  ExamContent,
-  Task,
-  TestCase,
-  UpdateSettingsBody,
-} from '@codemark/contracts';
+import type { ExamContent, Task, UpdateSettingsBody } from '@codemark/contracts';
 import { LIMITS } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,6 +7,9 @@ import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { api, errorKey } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
+import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
+import { ExamVersionsSection } from './ExamVersionsSection';
+import { TaskEditor, type TimeUnit } from './TaskEditor';
 import { TaskTextContent } from './TaskTextContent';
 
 function defaultTask(title: string): Task {
@@ -22,7 +19,7 @@ function defaultTask(title: string): Task {
     instructions: '',
     tips: '',
     starterCode: '',
-    timeLimitMs: 2000,
+    timeLimitMs: LIMITS.timeLimitMs.default,
     criteria: [
       {
         id: crypto.randomUUID(),
@@ -36,12 +33,6 @@ function defaultTask(title: string): Task {
   };
 }
 
-const gradingStateOptions = [
-  { key: 'counted', color: 'bg-emerald-600' },
-  { key: 'bonusOnly', color: 'bg-amber-500' },
-  { key: 'excluded', color: 'bg-red-600' },
-] as const;
-
 export function ExamPage() {
   const { examId = '' } = useParams();
   const navigate = useNavigate();
@@ -51,17 +42,13 @@ export function ExamPage() {
     queryKey: ['exam', examId],
     queryFn: () => api('exams.get', { params: { examId } }),
   });
+  // All state lives here, not in the sections: the editor unmounts while the preview shows.
   const [draft, setDraft] = useState<ExamContent | null>(null);
   const isPreviewRoute = useMatch('/exams/:examId/preview') !== null;
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [settingsTitle, setSettingsTitle] = useState('');
-  const [opensAt, setOpensAt] = useState('');
-  const [closesAt, setClosesAt] = useState('');
-  const [scale, setScale] = useState<'points' | 'percent'>('percent');
-  const [thresholds, setThresholds] = useState({ '6': 50, '7': 60, '8': 70, '9': 80, '10': 90 });
-  const [autocomplete, setAutocomplete] = useState(true);
-  const [timeUnit, setTimeUnit] = useState<'milliseconds' | 'seconds'>('milliseconds');
+  const [settingsForm, setSettingsForm] = useState<SettingsForm | null>(null);
+  const [timeUnit, setTimeUnit] = useState<TimeUnit>('milliseconds');
   const initializedExamId = useRef<string | null>(null);
   const savedDraftJson = useRef<string | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -74,14 +61,7 @@ export function ExamPage() {
       setSavedDraftJsonForFeedback(savedDraftJson.current);
       setDraft(detail.data.draft);
       setActiveTaskId(detail.data.draft.tasks[0]?.id ?? null);
-      setSettingsTitle(detail.data.exam.title);
-      setOpensAt(formatLjubljanaDateTime(detail.data.exam.opensAt));
-      setClosesAt(
-        detail.data.exam.closesAt ? formatLjubljanaDateTime(detail.data.exam.closesAt) : '',
-      );
-      setScale(detail.data.settings.scale);
-      setThresholds(detail.data.settings.thresholds);
-      setAutocomplete(detail.data.settings.autocomplete);
+      setSettingsForm(settingsFormOf(detail.data));
     }
   }, [detail.data, examId]);
 
@@ -107,21 +87,26 @@ export function ExamPage() {
   });
   const updateSettings = useMutation({
     mutationFn: () => {
-      if (detail.data?.role !== 'professor') throw new Error('Professor exam data is unavailable');
-      const { exam, settings } = detail.data;
+      if (detail.data?.role !== 'professor' || !settingsForm)
+        throw new Error('Professor exam data is unavailable');
+      const form = settingsForm;
+      const saved = settingsFormOf(detail.data);
       const body: UpdateSettingsBody = {};
-      if (settingsTitle !== exam.title) body.title = settingsTitle;
-      if (opensAt !== formatLjubljanaDateTime(exam.opensAt))
-        body.opensAt = parseLjubljanaDateTime(opensAt);
-      if (closesAt !== (exam.closesAt ? formatLjubljanaDateTime(exam.closesAt) : '') && closesAt) {
-        body.closesAt = parseLjubljanaDateTime(closesAt);
+      if (form.title !== saved.title) body.title = form.title;
+      if (form.opensAt !== saved.opensAt) body.opensAt = parseLjubljanaDateTime(form.opensAt);
+      if (form.closesAt !== saved.closesAt && form.closesAt) {
+        body.closesAt = parseLjubljanaDateTime(form.closesAt);
       }
       if (
-        scale !== settings.scale ||
-        JSON.stringify(thresholds) !== JSON.stringify(settings.thresholds) ||
-        autocomplete !== settings.autocomplete
+        form.scale !== saved.scale ||
+        JSON.stringify(form.thresholds) !== JSON.stringify(saved.thresholds) ||
+        form.autocomplete !== saved.autocomplete
       ) {
-        body.settings = { scale, thresholds, autocomplete };
+        body.settings = {
+          scale: form.scale,
+          thresholds: form.thresholds,
+          autocomplete: form.autocomplete,
+        };
       }
       return api('exams.updateSettings', { params: { examId }, body });
     },
@@ -181,15 +166,10 @@ export function ExamPage() {
 
   const professor = detail.data;
   if (isPreviewRoute) return <Outlet context={draft} />;
+  // The form's key order never changes, so comparing JSON compares every field.
   const settingsChanged =
-    draft !== null &&
-    (settingsTitle !== professor.exam.title ||
-      opensAt !== formatLjubljanaDateTime(professor.exam.opensAt) ||
-      closesAt !==
-        (professor.exam.closesAt ? formatLjubljanaDateTime(professor.exam.closesAt) : '') ||
-      scale !== professor.settings.scale ||
-      JSON.stringify(thresholds) !== JSON.stringify(professor.settings.thresholds) ||
-      autocomplete !== professor.settings.autocomplete);
+    settingsForm !== null &&
+    JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
   const goBack = () => {
     if ((settingsChanged || draftChanged) && !window.confirm(t('exams.unsavedChangesConfirm')))
@@ -220,47 +200,8 @@ export function ExamPage() {
     );
   };
 
-  const updateTask = (index: number, patch: Partial<Task>) => {
-    if (!draft) return;
-    setDraft({
-      ...draft,
-      tasks: draft.tasks.map((task, i) => (i === index ? { ...task, ...patch } : task)),
-    });
-  };
-  const updateCriterion = (
-    taskIndex: number,
-    criterionIndex: number,
-    patch: Partial<Criterion>,
-  ) => {
-    if (!draft) return;
-    setDraft({
-      ...draft,
-      tasks: draft.tasks.map((task, i) =>
-        i === taskIndex
-          ? {
-              ...task,
-              criteria: task.criteria.map((criterion, j) =>
-                j === criterionIndex ? { ...criterion, ...patch } : criterion,
-              ),
-            }
-          : task,
-      ),
-    });
-  };
-  const updateTest = (taskIndex: number, testIndex: number, patch: Partial<TestCase>) => {
-    if (!draft) return;
-    setDraft({
-      ...draft,
-      tasks: draft.tasks.map((task, i) =>
-        i === taskIndex
-          ? {
-              ...task,
-              tests: task.tests.map((test, j) => (j === testIndex ? { ...test, ...patch } : test)),
-            }
-          : task,
-      ),
-    });
-  };
+  const activeIndex = draft ? draft.tasks.findIndex((task) => task.id === activeTaskId) : -1;
+  const activeTask = draft?.tasks[activeIndex];
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -302,435 +243,57 @@ export function ExamPage() {
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="space-y-6">
-          <details open className="rounded border p-4">
-            <summary className="cursor-pointer font-medium">{t('exams.settings')}</summary>
-            <div className="mt-3 space-y-3">
-              <div className="grid gap-3 md:grid-cols-2">
-                <input
-                  className="rounded border px-3 py-2"
-                  value={settingsTitle}
-                  onChange={(e) => setSettingsTitle(e.target.value)}
-                />
-                <select
-                  className="rounded border px-3 py-2"
-                  value={scale}
-                  onChange={(e) => setScale(e.target.value as 'points' | 'percent')}
-                >
-                  <option value="percent">{t('exams.percent')}</option>
-                  <option value="points">{t('exams.points')}</option>
-                </select>
-                {(professor.exam.state === 'draft' || professor.exam.state === 'scheduled') && (
-                  <input
-                    className="rounded border px-3 py-2"
-                    type="datetime-local"
-                    value={opensAt}
-                    onChange={(e) => setOpensAt(e.target.value)}
-                  />
-                )}
-                {(professor.exam.state === 'draft' ||
-                  professor.exam.state === 'scheduled' ||
-                  professor.exam.state === 'open') && (
-                  <input
-                    className="rounded border px-3 py-2"
-                    type="datetime-local"
-                    value={closesAt}
-                    disabled={professor.exam.practice}
-                    onChange={(e) => setClosesAt(e.target.value)}
-                  />
-                )}
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={autocomplete}
-                    onChange={(e) => setAutocomplete(e.target.checked)}
-                  />
-                  {t('exams.autocomplete')}
-                </label>
-              </div>
-              <p className="text-sm text-muted-foreground">{t('exams.timeZone')}</p>
-              <div className="grid grid-cols-5 gap-2">
-                {(['6', '7', '8', '9', '10'] as const).map((grade) => (
-                  <label key={grade} className="space-y-1">
-                    <span>{grade}</span>
-                    <input
-                      className="w-full rounded border px-2 py-1"
-                      type="number"
-                      step="0.5"
-                      value={thresholds[grade]}
-                      onChange={(e) =>
-                        setThresholds({ ...thresholds, [grade]: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  disabled={
-                    !settingsChanged ||
-                    !settingsTitle.trim() ||
-                    !opensAt ||
-                    (!professor.exam.practice && !closesAt)
-                  }
-                  onClick={() => updateSettings.mutate()}
-                >
-                  {t('exams.saveSettings')}
-                </Button>
-                {(professor.exam.state === 'draft' || professor.exam.state === 'open') &&
-                  !professor.exam.practice && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        const instant = new Date().toISOString();
-                        setClosesAt(formatLjubljanaDateTime(instant));
-                        closeNow.mutate(instant);
-                      }}
-                    >
-                      {t('exams.closeNow')}
-                    </Button>
-                  )}
-              </div>
-              {updateSettings.isError && (
-                <p
-                  role="alert"
-                  className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-                >
-                  {t(errorKey(updateSettings.error))}
-                </p>
-              )}
-              {updateSettings.isSuccess && !settingsChanged && (
-                <p
-                  role="status"
-                  className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
-                >
-                  {t('exams.settingsSaveSuccess')}
-                </p>
-              )}
-              {closeNow.isError && (
-                <p
-                  role="alert"
-                  className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-                >
-                  {t(errorKey(closeNow.error))}
-                </p>
-              )}
-              {closeNow.isSuccess && (
-                <p
-                  role="status"
-                  className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
-                >
-                  {t('exams.settingsSaveSuccess')}
-                </p>
-              )}
-            </div>
-          </details>
+          {settingsForm && (
+            <ExamSettingsSection
+              exam={professor.exam}
+              form={settingsForm}
+              onFormChange={setSettingsForm}
+              changed={settingsChanged}
+              onSave={() => updateSettings.mutate()}
+              onCloseNow={() => {
+                const instant = new Date().toISOString();
+                setSettingsForm({ ...settingsForm, closesAt: formatLjubljanaDateTime(instant) });
+                closeNow.mutate(instant);
+              }}
+              saveFeedback={updateSettings}
+              closeNowFeedback={closeNow}
+            />
+          )}
           {professor.exam.state !== 'draft' && (
-            <details open className="rounded border p-4">
-              <summary className="cursor-pointer font-medium">{t('exams.versions')}</summary>
-              <div className="mt-3 space-y-3">
-                <ol className="list-disc pl-5">
-                  {professor.versions.map((item) => (
-                    <li key={item.version}>
-                      {item.version}: {item.note || '—'}
-                    </li>
-                  ))}
-                </ol>
-                {(professor.exam.state === 'scheduled' || professor.exam.state === 'open') && (
-                  <div className="flex gap-2">
-                    <input
-                      className="rounded border px-3 py-2"
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder={t('exams.versionNote')}
-                    />
-                    <Button
-                      variant="outline"
-                      disabled={version.isPending || save.isPending}
-                      onClick={publishVersion}
-                    >
-                      {t('exams.newVersion')}
-                    </Button>
-                  </div>
-                )}
-                {(professor.exam.state === 'closed' || professor.exam.state === 'released') && (
-                  <div className="space-y-2">
-                    {professor.finalVersionTasks.map((task) => {
-                      const adjustment = professor.adjustments.find(
-                        (item) => item.taskId === task.id,
-                      );
-                      const gradingState = adjustment?.removed
-                        ? adjustment.keepAsBonus
-                          ? 'bonusOnly'
-                          : 'excluded'
-                        : 'counted';
-                      const gradingStateLabel = t(`exams.gradingStates.${gradingState}`);
-                      return (
-                        <div key={task.id} className="flex items-center gap-2">
-                          <span
-                            className={`h-3 w-3 shrink-0 rounded-full ${
-                              gradingState === 'counted'
-                                ? 'bg-emerald-600'
-                                : gradingState === 'bonusOnly'
-                                  ? 'bg-amber-500'
-                                  : 'bg-red-600'
-                            }`}
-                            role="img"
-                            aria-label={gradingStateLabel}
-                            title={gradingStateLabel}
-                          />
-                          <Button
-                            className="w-full justify-start"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              updateTaskAdjustment.mutate({
-                                taskId: task.id,
-                                removed: !(adjustment?.removed ?? false),
-                                keepAsBonus: adjustment?.keepAsBonus ?? false,
-                              })
-                            }
-                          >
-                            {task.title}:{' '}
-                            {adjustment?.removed
-                              ? t('exams.restoreTask')
-                              : t('exams.removeForGrade')}
-                          </Button>
-                        </div>
-                      );
-                    })}
-                    <div className="space-y-1 text-xs text-muted-foreground">
-                      {gradingStateOptions.map(({ key, color }) => (
-                        <div key={key} className="flex items-center gap-2">
-                          <span className={`h-2.5 w-2.5 rounded-full ${color}`} aria-hidden />
-                          {t(`exams.gradingStates.${key}`)}
-                        </div>
-                      ))}
-                    </div>
-                    <a
-                      className="inline-block text-blue-700 underline"
-                      href={`/api/exams/${examId}/grades.csv`}
-                    >
-                      {t('exams.downloadCsv')}
-                    </a>
-                  </div>
-                )}
-              </div>
-            </details>
+            <ExamVersionsSection
+              examId={examId}
+              professor={professor}
+              note={note}
+              onNoteChange={setNote}
+              newVersionDisabled={version.isPending || save.isPending}
+              onNewVersion={publishVersion}
+              onAdjustTask={(values) => updateTaskAdjustment.mutate(values)}
+            />
           )}
           {draft && (
             <div className="space-y-4">
-              {draft.tasks
-                .filter((task) => task.id === activeTaskId)
-                .map((task) => {
-                  const taskIndex = draft.tasks.findIndex((item) => item.id === task.id);
-                  return (
-                    <section key={task.id} className="space-y-3 rounded border p-4">
-                      <div className="flex justify-between">
-                        <h2 className="font-medium">
-                          {t('exams.task')} {taskIndex + 1}
-                        </h2>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const remaining = draft.tasks.filter((_, i) => i !== taskIndex);
-                            setDraft({ ...draft, tasks: remaining });
-                            if (task.id === activeTaskId) {
-                              setActiveTaskId(
-                                remaining[Math.min(taskIndex, remaining.length - 1)]?.id ?? null,
-                              );
-                            }
-                          }}
-                        >
-                          {t('exams.removeTask')}
-                        </Button>
-                      </div>
-                      <input
-                        className="w-full rounded border px-3 py-2"
-                        aria-label={t('exams.fields.taskTitle')}
-                        value={task.title}
-                        onChange={(e) => updateTask(taskIndex, { title: e.target.value })}
-                      />
-                      <textarea
-                        className="w-full min-h-32 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-                        aria-label={t('exams.fields.instructions')}
-                        maxLength={10000}
-                        value={task.instructions}
-                        onChange={(e) => updateTask(taskIndex, { instructions: e.target.value })}
-                      />
-                      <textarea
-                        className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-                        aria-label={t('exams.fields.tips')}
-                        maxLength={10000}
-                        value={task.tips}
-                        onChange={(e) => updateTask(taskIndex, { tips: e.target.value })}
-                      />
-                      <textarea
-                        className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-                        aria-label={t('exams.fields.starterCode')}
-                        maxLength={LIMITS.codeBytes}
-                        value={task.starterCode}
-                        onChange={(e) => updateTask(taskIndex, { starterCode: e.target.value })}
-                      />
-                      <p className="text-sm text-muted-foreground">
-                        {t('exams.markdownSupported')}
-                      </p>
-                      <div className="space-y-1">
-                        <span className="block">{t('exams.fields.solvingTime')}</span>
-                        <div className="flex gap-2">
-                          <input
-                            className="min-w-0 flex-1 rounded border px-3 py-2"
-                            aria-label={t('exams.fields.solvingTime')}
-                            type="number"
-                            min={
-                              timeUnit === 'seconds'
-                                ? LIMITS.timeLimitMs.min / 1000
-                                : LIMITS.timeLimitMs.min
-                            }
-                            max={
-                              timeUnit === 'seconds'
-                                ? LIMITS.timeLimitMs.max / 1000
-                                : LIMITS.timeLimitMs.max
-                            }
-                            step={timeUnit === 'seconds' ? 0.001 : 1}
-                            value={
-                              timeUnit === 'seconds'
-                                ? (task.timeLimitMs / 1000).toFixed(3)
-                                : task.timeLimitMs
-                            }
-                            onChange={(e) => {
-                              const value = Number(e.target.value);
-                              updateTask(taskIndex, {
-                                timeLimitMs: Math.round(
-                                  timeUnit === 'seconds' ? value * 1000 : value,
-                                ),
-                              });
-                            }}
-                          />
-                          <select
-                            className="rounded border px-3 py-2"
-                            aria-label={t('exams.fields.timeUnit')}
-                            value={timeUnit}
-                            onChange={(e) =>
-                              setTimeUnit(e.target.value as 'milliseconds' | 'seconds')
-                            }
-                          >
-                            <option value="milliseconds">
-                              {t('exams.timeUnits.milliseconds')}
-                            </option>
-                            <option value="seconds">{t('exams.timeUnits.seconds')}</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <h3 className="font-medium">{t('exams.criteria')}</h3>
-                        {task.criteria.map((criterion, criterionIndex) => (
-                          <div
-                            key={criterion.id}
-                            className="grid gap-2 rounded border p-3 md:grid-cols-4"
-                          >
-                            <input
-                              className="rounded border px-2 py-1"
-                              value={criterion.name}
-                              onChange={(e) =>
-                                updateCriterion(taskIndex, criterionIndex, { name: e.target.value })
-                              }
-                            />
-                            <select
-                              className="rounded border px-2 py-1"
-                              value={criterion.kind}
-                              onChange={(e) =>
-                                updateCriterion(taskIndex, criterionIndex, {
-                                  kind: e.target.value as 'ai' | 'runs',
-                                })
-                              }
-                            >
-                              <option value="ai">AI</option>
-                              <option value="runs">{t('exams.criterionKinds.runs')}</option>
-                            </select>
-                            <input
-                              className="rounded border px-2 py-1"
-                              type="number"
-                              step="0.5"
-                              min="0.5"
-                              value={criterion.maxPoints}
-                              onChange={(e) =>
-                                updateCriterion(taskIndex, criterionIndex, {
-                                  maxPoints: Number(e.target.value),
-                                })
-                              }
-                            />
-                            <input
-                              className="rounded border px-2 py-1"
-                              value={criterion.description}
-                              onChange={(e) =>
-                                updateCriterion(taskIndex, criterionIndex, {
-                                  description: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      <div className="space-y-2">
-                        <h3 className="font-medium">{t('exams.tests')}</h3>
-                        {task.tests.map((test, testIndex) => (
-                          <div
-                            key={test.id}
-                            className="grid gap-2 rounded border p-3 md:grid-cols-3"
-                          >
-                            <select
-                              className="rounded border px-2 py-1"
-                              value={test.visibility}
-                              onChange={(e) =>
-                                updateTest(taskIndex, testIndex, {
-                                  visibility: e.target.value as 'public' | 'hidden',
-                                })
-                              }
-                            >
-                              <option value="public">{t('exams.public')}</option>
-                              <option value="hidden">{t('exams.hidden')}</option>
-                            </select>
-                            <textarea
-                              className="min-h-20 max-h-64 resize-y overflow-y-auto rounded border px-2 py-1"
-                              value={test.input}
-                              onChange={(e) =>
-                                updateTest(taskIndex, testIndex, { input: e.target.value })
-                              }
-                            />
-                            <textarea
-                              className="min-h-20 max-h-64 resize-y overflow-y-auto rounded border px-2 py-1"
-                              value={test.expectedOutput}
-                              onChange={(e) =>
-                                updateTest(taskIndex, testIndex, { expectedOutput: e.target.value })
-                              }
-                            />
-                          </div>
-                        ))}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            updateTask(taskIndex, {
-                              tests: [
-                                ...task.tests,
-                                {
-                                  id: crypto.randomUUID(),
-                                  visibility: 'public',
-                                  input: '',
-                                  expectedOutput: '',
-                                },
-                              ],
-                            })
-                          }
-                        >
-                          {t('exams.addTest')}
-                        </Button>
-                      </div>
-                    </section>
-                  );
-                })}
+              {activeTask && (
+                <TaskEditor
+                  key={activeTask.id}
+                  task={activeTask}
+                  number={activeIndex + 1}
+                  timeUnit={timeUnit}
+                  onTimeUnitChange={setTimeUnit}
+                  onChange={(task) =>
+                    setDraft({
+                      ...draft,
+                      tasks: draft.tasks.map((item, i) => (i === activeIndex ? task : item)),
+                    })
+                  }
+                  onRemove={() => {
+                    const remaining = draft.tasks.filter((_, i) => i !== activeIndex);
+                    setDraft({ ...draft, tasks: remaining });
+                    setActiveTaskId(
+                      remaining[Math.min(activeIndex, remaining.length - 1)]?.id ?? null,
+                    );
+                  }}
+                />
+              )}
               <Button
                 onClick={() => {
                   void persistDraft(draft).catch(() => undefined);
@@ -776,7 +339,7 @@ export function ExamPage() {
                 </Button>
               ))}
             </div>
-            {draft.tasks.length < 10 && (
+            {draft.tasks.length < LIMITS.tasksPerExam && (
               <Button
                 type="button"
                 variant="outline"
