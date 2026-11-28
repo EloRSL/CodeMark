@@ -155,7 +155,7 @@ function buildStudentView(content: ExamContent): StudentExamView;
 
 Copies every task field except `tests`; `publicTests` = the public tests as `{ id, input, expectedOutput }`; `hiddenTestCount` = number of hidden tests. A test asserts that no hidden test's ID, input or expected output appears anywhere in the result.
 
-### hash.ts [tzuntar; EloRSL writes it in M1 because sessions need it, tzuntar reviews and owns it]
+### hash.ts [tzuntar; EloRSL writes it in M1 because sessions need it, tzuntar owns it]
 
 ```ts
 function sha256Hex(text: string): Promise<string>;   // SHA-256 of UTF-8 bytes, 64 lowercase hex characters
@@ -377,7 +377,7 @@ function useRunner(): Runner;            // one shared hidden iframe per page
 | `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | tzuntar | `examId: string; onDone?: () => void` |
 | `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | EloRSL | none |
 
-`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". It starts on mount and stops on unmount.
+`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". It starts on mount and stops on unmount. If `run()` rejects (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
 ### Translations [EloRSL owns the files]
 
@@ -387,7 +387,7 @@ Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_
 
 Translation keys are typed from `en.json`: a key that isn't in the files fails typecheck, so add the key to both files before you use it.
 
-## 6. Runner protocol [timursic2, reviewed by tzuntar]
+## 6. Runner protocol [timursic2]
 
 The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
 
@@ -399,5 +399,5 @@ The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
 6. On timeout: terminate the Web Worker, return `{ stdout: '', stderr: '', exitCode: -1, timedOut: true, durationMs: timeLimitMs }` for that input, and start a new Web Worker for the remaining inputs.
 7. An uncaught exception gives `exitCode: 1` and the traceback in `stderr`. `SystemExit(n)` gives `exitCode: n`.
 8. After the last input, terminate the Web Worker and post `{ type: 'result', requestId, results }`.
-9. If Pyodide fails to load or the Web Worker dies unexpectedly, post `{ type: 'error', requestId, code: 'RUNNER_CRASHED', message }`.
+9. If the Web Worker dies unexpectedly after Pyodide has loaded (student code can cause this), the input it is running, or the next input if none is running, gets `{ stdout: '', stderr: 'The program crashed the runner.', exitCode: 1, timedOut: false, durationMs }`, with `durationMs` measured from the start of that input. Then a new Web Worker starts for the remaining inputs, as in step 6. Only when Pyodide fails to load, post `{ type: 'error', requestId, code: 'RUNNER_CRASHED', message }`.
 10. Student code MUST NOT be able to reach the network (SEC-7) or the next request's interpreter (SEC-8). Playwright tests prove both.
