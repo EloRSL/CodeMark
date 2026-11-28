@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
@@ -13,7 +13,13 @@ export default defineConfig(({ mode }) => {
   const manifest = JSON.parse(readFileSync(join(pyodideDir, 'package.json'), 'utf8')) as {
     version: string;
   };
-
+  const pyodideFiles = [
+    'pyodide.mjs',
+    'pyodide.asm.mjs',
+    'pyodide.asm.wasm',
+    'pyodide-lock.json',
+    'python_stdlib.zip',
+  ];
   const csp = [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
@@ -25,7 +31,7 @@ export default defineConfig(({ mode }) => {
   ].join('; ');
 
   return {
-    publicDir: pyodideDir,
+    publicDir: false,
 
     server: {
       port: 5174,
@@ -51,6 +57,44 @@ export default defineConfig(({ mode }) => {
     },
 
     plugins: [
+      {
+        name: 'runner-pyodide-assets',
+
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const file = req.url?.split('?')[0]?.slice(1);
+
+            if (!file || !pyodideFiles.includes(file)) {
+              next();
+              return;
+            }
+
+            res.setHeader(
+              'Content-Type',
+              file.endsWith('.mjs')
+                ? 'text/javascript'
+                : file.endsWith('.wasm')
+                  ? 'application/wasm'
+                  : file.endsWith('.json')
+                    ? 'application/json'
+                    : 'application/octet-stream',
+            );
+
+            createReadStream(join(pyodideDir, file)).pipe(res);
+          });
+        },
+
+        generateBundle() {
+          for (const file of pyodideFiles) {
+            this.emitFile({
+              type: 'asset',
+              fileName: file,
+              source: readFileSync(join(pyodideDir, file)),
+            });
+          }
+        },
+      },
+
       {
         name: 'runner-security-headers',
         apply: 'build',

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
+import { env } from 'node:process';
 import { LIMITS, RunnerResponse, type RunnerRequest } from '@codemark/contracts';
 
 const appOrigin = 'http://localhost:5173';
@@ -57,26 +57,6 @@ async function run(
 }
 
 test.beforeEach(async ({ page }) => {
-  page.on('console', (message) => {
-    console.log(`[Browser ${message.type()}] ${message.text()}`);
-  });
-
-  page.on('pageerror', (error) => {
-    console.log('[Page error]', error.message);
-  });
-
-  page.on('requestfailed', (request) => {
-    console.log('[Request failed]', request.url(), request.failure()?.errorText);
-  });
-
-  page.on('framenavigated', (frame) => {
-    console.log('[Frame]', frame.url());
-  });
-
-  page.on('response', (response) => {
-    console.log('[HTTP]', response.status(), response.url());
-  });
-
   await page.goto(`${appOrigin}/`);
 
   const ready = await page.evaluate((runnerOrigin) => {
@@ -444,6 +424,7 @@ test('reports an unexpected worker crash', async ({ page }) => {
 });
 
 test('measures fresh interpreter startup time', async ({ page }) => {
+  test.skip(env.RUN_RUNNER_BENCHMARK !== '1', 'Startup benchmark is opt-in');
   const samples: number[] = [];
 
   const frame = page.frame({
@@ -499,4 +480,153 @@ test('measures fresh interpreter startup time', async ({ page }) => {
   console.log(`Maximum: ${Math.max(...samples).toFixed(2)} ms`);
   console.log(`Median: ${median.toFixed(2)} ms`);
   console.log('---------------------------------\n');
+});
+
+test('does not leak unread stdin between inputs', async ({ page }) => {
+  const response = await run(page, 'print(input())', ['1\n2\n', '3\n']);
+
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [
+      {
+        stdout: '1\n',
+        exitCode: 0,
+        timedOut: false,
+      },
+      {
+        stdout: '3\n',
+        exitCode: 0,
+        timedOut: false,
+      },
+    ],
+  });
+});
+
+test('caps decoded invalid UTF-8 output', async ({ page }) => {
+  const response = await run(page, 'import sys\nsys.stdout.buffer.write(b"\\x80" * 5000)', ['']);
+
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [
+      {
+        exitCode: 0,
+        timedOut: false,
+      },
+    ],
+  });
+
+  if (response.type !== 'result') {
+    throw new Error('Expected runner results');
+  }
+
+  const result = response.results[0];
+
+  if (!result) {
+    throw new Error('Missing runner result');
+  }
+
+  expect(result.stdout).toBe('\uFFFD'.repeat(Math.floor(LIMITS.storedOutputBytes / 3)));
+
+  expect(new TextEncoder().encode(result.stdout).length).toBeLessThanOrEqual(
+    LIMITS.storedOutputBytes,
+  );
+});
+
+test('clears persistent storage between requests', async ({ page }) => {
+  async function probe(write: boolean) {
+    const { promise: unblock, resolve: release } = Promise.withResolvers<void>();
+
+    await page.context().route('**/pyodide.mjs', async (route) => {
+      await unblock;
+      await route.continue();
+    });
+
+    const workerPromise = page.waitForEvent('worker');
+    const responsePromise = run(page, 'print("ok")', ['']);
+
+    try {
+      const worker = await workerPromise;
+
+      return await worker.evaluate(async (write) => {
+        const name = 'codemark-storage-test';
+        const root = await navigator.storage.getDirectory();
+
+        if (write) {
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open(name, 1);
+
+            request.onupgradeneeded = () => {
+              request.result.createObjectStore('values');
+            };
+
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+
+          await new Promise<void>((resolve, reject) => {
+            const transaction = db.transaction('values', 'readwrite');
+
+            transaction.objectStore('values').put('secret', 'key');
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+          });
+
+          db.close();
+
+          const cache = await caches.open(name);
+          await cache.put('/storage-probe', new Response('secret'));
+
+          const directory = await root.getDirectoryHandle(name, {
+            create: true,
+          });
+
+          const file = await directory.getFileHandle('secret.txt', {
+            create: true,
+          });
+
+          const writable = await file.createWritable();
+
+          await writable.write('secret');
+          await writable.close();
+        }
+
+        const databases = await indexedDB.databases();
+        const cacheNames = await caches.keys();
+        const files: string[] = [];
+
+        for await (const entry of root.keys()) {
+          files.push(entry);
+        }
+
+        return {
+          indexedDB: databases.some((database) => database.name === name),
+          cache: cacheNames.includes(name),
+          opfs: files.includes(name),
+        };
+      }, write);
+    } finally {
+      release();
+
+      const response = await responsePromise;
+
+      await page.context().unroute('**/pyodide.mjs');
+
+      expect(response).toMatchObject({
+        type: 'result',
+        results: [{ stdout: 'ok\n', exitCode: 0 }],
+      });
+    }
+  }
+
+  expect(await probe(true)).toEqual({
+    indexedDB: true,
+    cache: true,
+    opfs: true,
+  });
+
+  expect(await probe(false)).toEqual({
+    indexedDB: false,
+    cache: false,
+    opfs: false,
+  });
 });

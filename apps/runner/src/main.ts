@@ -125,12 +125,46 @@ async function createWorkerSession() {
   }
 }
 
+async function clearRunnerStorage(): Promise<void> {
+  const databases = await indexedDB.databases();
+
+  for (const database of databases) {
+    if (database.name === undefined) {
+      continue;
+    }
+
+    const name = database.name;
+
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(new Error(`Failed to delete database: ${name}`));
+      request.onblocked = () => reject(new Error(`Database deletion blocked: ${name}`));
+    });
+  }
+
+  const cacheNames = await caches.keys();
+
+  for (const name of cacheNames) {
+    await caches.delete(name);
+  }
+
+  const root = await navigator.storage.getDirectory();
+
+  for await (const name of root.keys()) {
+    await root.removeEntry(name, { recursive: true });
+  }
+}
+
 async function runRequest(request: RunnerRequest): Promise<void> {
   const results: RunResult[] = [];
 
   let session: Awaited<ReturnType<typeof createWorkerSession>> | undefined;
 
   try {
+    await clearRunnerStorage();
+
     session = await createWorkerSession();
 
     for (const input of request.inputs) {

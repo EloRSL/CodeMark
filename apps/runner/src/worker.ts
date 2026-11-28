@@ -8,6 +8,8 @@ const pythonWrapper = `
 import sys
 import traceback
 
+sys.stdin = open(0, encoding="utf-8", closefd=False)
+
 stdout = sys.stdout
 stderr = sys.stderr
 exit_code = 0
@@ -50,10 +52,11 @@ function createOutputBuffer() {
     },
 
     text(): string {
-      return (
+      const text =
         decoder.decode(buffer.subarray(0, length), { stream: true }) +
-        decoder.decode().replace(/\uFFFD$/, '')
-      );
+        decoder.decode().replace(/\uFFFD$/, '');
+
+      return text.slice(0, encoder.encodeInto(text, new Uint8Array(LIMITS.storedOutputBytes)).read);
     },
   };
 }
