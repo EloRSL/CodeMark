@@ -1,11 +1,12 @@
 /// <reference types="vite/client" />
 
-import { RunnerRequest, RunnerResponse, type RunResult } from '@codemark/contracts';
+import { LIMITS, RunnerRequest, RunnerResponse, type RunResult } from '@codemark/contracts';
 
 const appOrigin: string = import.meta.env.VITE_APP_ORIGIN;
 const pyodideVersion: string = import.meta.env.VITE_PYODIDE_VERSION;
 
 let busy = false;
+class WorkerCrashError extends Error {}
 
 function reply(response: RunnerResponse): void {
   window.parent.postMessage(response, appOrigin);
@@ -21,21 +22,26 @@ async function createWorkerSession() {
   let failure: Error | undefined;
   let rejectPending: ((error: Error) => void) | undefined;
 
-  function fail(message: string): void {
-    failure = new Error(message);
+  function fail(error: Error): void {
+    failure = error;
+    console.error(error);
     rejectPending?.(failure);
   }
 
-  worker.addEventListener('error', () => {
-    fail('Runner worker crashed');
+  worker.addEventListener('error', (event) => {
+    fail(
+      new WorkerCrashError(
+        `Runner worker crashed: ${event.message} (${event.filename}:${event.lineno})`,
+      ),
+    );
   });
 
   worker.addEventListener('messageerror', () => {
-    fail('Invalid worker message');
+    fail(new Error('Invalid worker message'));
   });
 
   port.addEventListener('messageerror', () => {
-    fail('Invalid runner response');
+    fail(new Error('Invalid runner response'));
   });
 
   function close(): void {
@@ -74,7 +80,7 @@ async function createWorkerSession() {
         const parsed = RunnerResponse.safeParse(event.data);
 
         if (!parsed.success) {
-          rejectExchange(new Error('Invalid runner response'));
+          rejectExchange(new Error(`Invalid runner response: ${parsed.error.message}`));
           return;
         }
 
@@ -88,7 +94,8 @@ async function createWorkerSession() {
       try {
         send();
       } catch (error: unknown) {
-        rejectExchange(new Error(String(error)));
+        console.error(error);
+        rejectExchange(error instanceof Error ? error : new Error(String(error)));
       }
     });
   }
@@ -96,7 +103,11 @@ async function createWorkerSession() {
   try {
     const ready = await exchange(() => {
       worker.postMessage(null, [channel.port2]);
-    });
+    }, LIMITS.pyodideLoadMs);
+
+    if (ready === null) {
+      throw new Error('Pyodide loading timed out');
+    }
 
     if (ready?.type !== 'ready') {
       throw new Error(ready?.type === 'error' ? ready.message : 'Worker initialization failed');
@@ -163,7 +174,12 @@ async function runRequest(request: RunnerRequest): Promise<void> {
   let session: Awaited<ReturnType<typeof createWorkerSession>> | undefined;
 
   try {
-    await fetch('/clear.txt', { cache: 'no-store' });
+    const cleared = await fetch('/clear.txt', { cache: 'no-store' });
+
+    if (!cleared.ok || (await cleared.text()) !== 'ok') {
+      throw new Error(`clear.txt answered ${cleared.status} without "ok"`);
+    }
+
     await clearRunnerStorage();
 
     session = await createWorkerSession();
@@ -171,7 +187,34 @@ async function runRequest(request: RunnerRequest): Promise<void> {
     for (const input of request.inputs) {
       session ??= await createWorkerSession();
 
-      const response = await session.run(request, input);
+      const startedAt = performance.now();
+      let response: RunnerResponse | null;
+
+      try {
+        response = await session.run(request, input);
+
+        if (response?.type === 'error' && response.code === 'RUNNER_CRASHED') {
+          throw new WorkerCrashError(response.message);
+        }
+      } catch (error: unknown) {
+        if (!(error instanceof WorkerCrashError)) {
+          throw error;
+        }
+
+        console.error(error);
+        session.close();
+        session = undefined;
+
+        results.push({
+          stdout: '',
+          stderr: 'The program crashed the runner.',
+          exitCode: 1,
+          timedOut: false,
+          durationMs: performance.now() - startedAt,
+        });
+
+        continue;
+      }
 
       if (response === null) {
         session.close();
@@ -215,6 +258,7 @@ async function runRequest(request: RunnerRequest): Promise<void> {
       results,
     });
   } catch (error: unknown) {
+    console.error(error);
     reply({
       type: 'error',
       requestId: request.requestId,
@@ -239,7 +283,7 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
       type: 'error',
       requestId: null,
       code: 'BAD_REQUEST',
-      message: 'Invalid runner request',
+      message: `Invalid runner request: ${parsed.error.message}`,
     });
 
     return;

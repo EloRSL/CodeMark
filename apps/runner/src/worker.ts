@@ -128,7 +128,7 @@ async function initialize(port: MessagePort): Promise<void> {
           type: 'error',
           requestId: null,
           code: 'BAD_REQUEST',
-          message: 'Invalid runner request',
+          message: `Invalid runner request: ${parsed.error.message}`,
         });
 
         return;
@@ -145,6 +145,7 @@ async function initialize(port: MessagePort): Promise<void> {
           results,
         });
       } catch (error: unknown) {
+        console.error(error);
         reply({
           type: 'error',
           requestId: request.requestId,
@@ -159,6 +160,7 @@ async function initialize(port: MessagePort): Promise<void> {
       pyodideVersion: pyodide.version,
     });
   } catch (error: unknown) {
+    console.error(error);
     reply({
       type: 'error',
       requestId: null,
