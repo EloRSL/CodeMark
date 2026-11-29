@@ -221,7 +221,7 @@ type ScopeResolvers = {
 function resolveScopeExamId(db: Db, scope: Scope, params: Record<string, string>, resolvers: Partial<ScopeResolvers>): Promise<string | null>;
 ```
 
-`resolveScopeExamId` maps `exam` to `params.examId` without reading `exams`: a missing exam has no membership, so the membership check (API-5 step 3) already gives `404`. `submission` and `scoreRecord` call the resolver that `apps/api/src/app.ts` passes in, because `accounts` comes before `submissions` and `review` (A-4). Until tzuntar and bjaksic84 export `submissions.submissionExamId` and `review.scoreRecordExamId` and `app.ts` wires them in, a route with scope `submission` or `scoreRecord` that isn't a `stub` fails with `500 INTERNAL` and the message "scope resolver not wired".
+`resolveScopeExamId` maps `exam` to `params.examId` without reading `exams`: a missing exam has no membership, so the membership check (API-5 step 3) already gives `404`. `submission` and `scoreRecord` call the resolver that `apps/api/src/app.ts` passes in, because `accounts` comes before `submissions` and `review` (A-4). Until bjaksic84 exports `submissions.submissionExamId` and `review.scoreRecordExamId` and `app.ts` wires them in, a route with scope `submission` or `scoreRecord` that isn't a `stub` fails with `500 INTERNAL` and the message "scope resolver not wired".
 
 ### exams [butarca]: `apps/api/src/modules/exams/index.ts`
 
@@ -244,7 +244,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 - `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each: `UPDATE exams SET closed_at = now WHERE id = ? AND closed_at IS NULL`; only if one row changed, `notify` the professor (`created_by`) with `exam_closed {}`. Returns the number closed. A second run finds nothing (ADR-002).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
-### submissions [tzuntar]: `apps/api/src/modules/submissions/index.ts`
+### submissions [bjaksic84]: `apps/api/src/modules/submissions/index.ts`
 
 ```ts
 type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean };
@@ -376,14 +376,14 @@ function useRunner(): Runner;            // one shared hidden iframe per page
 | Component | File | Owner | Props |
 | --- | --- | --- | --- |
 | `CodeEditor` | `apps/web/src/lib/editor/CodeEditor.tsx` | timursic2 | `value: string; onChange?: (v: string) => void; readOnly?: boolean; autocomplete: boolean; highlightLines?: number[]` |
-| `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | tzuntar | `examId: string; onDone?: () => void` |
+| `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | timursic2 | `examId: string; onDone?: () => void` |
 | `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | EloRSL | none |
 
 `HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". It starts on mount and stops on unmount. If `run()` rejects (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
 ### Translations [EloRSL owns the files]
 
-Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (EloRSL), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (tzuntar), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
+Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (EloRSL), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (bjaksic84, timursic2), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
 
 Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_few`, `_other`), English two (`_one`, `_other`). Pass `count` and let i18next pick the form. `check:i18n` compares keys with those suffixes removed and fails when a plural key in `sl.json` lacks one of its four forms.
 

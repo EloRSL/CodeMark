@@ -31,10 +31,10 @@ A role log (`docs/log/`) is merged only after Rok's review, so it describes its 
 | --- | --- | --- | --- |
 | `EloRSL` (Rok, lead) | Foundation, accounts, jobs, notices, translations, deployment | `roles/foundation.md` | ADR-001, ADR-005 |
 | `butarca` | Exam builder, exam lifecycle, grades, CSV | `roles/exams.md` | ADR-002, ADR-003 |
-| `timursic2` | Student exam page, editor, code runner | `roles/student-page.md` | ADR-004, ADR-002 |
-| `tzuntar` | Submissions, late work, hidden-test check | `roles/submissions.md` | ADR-004, ADR-002, ADR-006 |
-| `lukaazman` | AI grading | `roles/grading.md` | ADR-006, ADR-003, ADR-005 |
-| `bjaksic84` | Review screen, release, results page | `roles/review.md` | ADR-003, ADR-002 |
+| `timursic2` | Student exam page, editor, code runner, hidden-test check | `roles/student-page.md` | ADR-004, ADR-002 |
+| `tzuntar` | Submitting, the SEC-1 check, Workers AI quality runs | `roles/submissions.md` | ADR-004, ADR-002, ADR-006 |
+| `lukaazman` | AI grading, storing hidden-test results | `roles/grading.md` | ADR-006, ADR-003, ADR-005, ADR-004 |
+| `bjaksic84` | Review screen, release, results page, submissions and late work | `roles/review.md` | ADR-003, ADR-002, ADR-004 |
 
 Every role also reads `glossary.md`, `types.md`, and the sections of `api.md` and `internal-interfaces.md` that its role file points to. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names.
 
@@ -94,7 +94,7 @@ Every workspace package is named `@codemark/<folder>` (for example `@codemark/co
 | Users, sessions, membership, access | `accounts` | `accounts` | EloRSL |
 | Exams, versions, lifecycle, grades | `exams` | `exams` | butarca |
 | Student exam page, editor, runner | (none) | `student`, `src/lib/runner`, `src/lib/editor`, plus `apps/runner` | timursic2 |
-| Submissions, hidden-test check | `submissions` | `submissions` | tzuntar |
+| Submissions, hidden-test check | `submissions` | `submissions` | bjaksic84; timursic2 and lukaazman write the hidden-test check, tzuntar the submit endpoints |
 | AI grading | `grading` | `grading` | lukaazman |
 | Score records, review, results | `review` | `review` | bjaksic84 |
 | Shared UI components (shadcn/ui) | (none) | `src/components/ui/` | EloRSL; anyone adds a component with the shadcn CLI, EloRSL reviews |
@@ -166,7 +166,7 @@ Everything in `docs/` is planning and system design, and it is committed. So is 
 
 ## 11. Role logs (G20)
 
-Each role has one role log in `docs/log/`, named like its role file: `foundation.md`, `exams.md`, `student-page.md`, `submissions.md`, `grading.md`, `review.md`. It tells the other roles and their agents what the role's code adds to the docs and where the code differs from them. You edit only your own role log; it is the one file in `docs/` you MAY change. Rok reviews every change to `docs/` (CODEOWNERS), so a merged entry is approved. From time to time, Rok moves entries into the main docs and deletes them from the log.
+Each role has one role log in `docs/log/`, named like its role file: `foundation.md`, `exams.md`, `student-page.md`, `submissions.md`, `grading.md`, `review.md`. It tells the other roles and their agents what the role's code adds to the docs and where the code differs from them. You edit only your own role log; it is the one file in `docs/` you MAY change. The one exception is `submissions.md`: bjaksic84, lukaazman, timursic2 and tzuntar all write the `submissions` module, so each of them adds the entries for their part there. Rok reviews every change to `docs/` (CODEOWNERS), so a merged entry is approved. From time to time, Rok moves entries into the main docs and deletes them from the log.
 
 **What needs an entry**
 
@@ -240,14 +240,17 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - The deployment's database has migrations `0000` to `0002` (`0001` adds the exam tables, `0002` the score tables). It holds the four demo accounts and no exams. The full demo seed is foundation task 15 (M3).
 - Every teammate has accepted the GitHub invitation and has write access. Rok and tzuntar are the Cloudflare administrators.
 - Nothing from tzuntar (submissions) is in `main` yet.
+- Since 2026-11-29, bjaksic84 owns the `submissions` module, timursic2 writes `recheck.next` and `HiddenTestCheck`, and lukaazman writes `recheck.submit`. tzuntar keeps #20, #21, `expectNoHiddenData`, the ADR-004 isolation test and the runs that need a Cloudflare login: the `recheck.submit` measurement and the quality test.
 - The cron closes due exams with butarca's `closeDueExams`, then runs one `grade.submission` job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test) with lukaazman's `gradeSubmissionJob`.
 - Stand-ins in `main` (G21), with what each can't do and what replaces it:
   - `gradeSubmissionJob` (`apps/api/src/modules/grading/job.ts`) grades nothing. It returns `wait` with `runAfter` an hour later, so each `grade.submission` job stays queued (a wait spends no attempt) until grading task 4 (M2) replaces it.
-  - `createAiProvider` (`apps/api/src/modules/grading/provider.ts`) has only the AI fake. Any other `AI_PROVIDER`, `workers-ai` included, throws until the Workers AI provider (grading task 5, M3).
-  - `review.getConfirmedScores` (`apps/api/src/modules/review/service.ts`) returns an empty list, so the grades CSV has no confirmed points and every total is 0. Review task 3 (M2) replaces it.
+  - `createAiProvider` (`apps/api/src/modules/grading/provider.ts`) has only the AI fake. Any other `AI_PROVIDER`, `workers-ai` included, throws until the Workers AI provider (grading task 6, M3).
+  - `review.getConfirmedScores` (`apps/api/src/modules/review/service.ts`) returns an empty list, so the grades CSV has no confirmed points and every total is 0. Review task 4 (M2) replaces it.
   - `review.scoreRecordExamId` (the same file) throws. Nothing uses it yet: `app.ts` wires it when bjaksic84's M2 replaces it.
 - Not in the exam editor yet (planned for butarca's next pull request): adding and removing criteria (a task made in the editor has exactly one), removing tests, showing the join code, the bonus choice when removing a task (S26), visible field labels with the schema's errors, and saving the draft when the page is closed within 2 seconds of an edit.
 - Open from the code scan on 2026-11-28: issue #29 (timursic2, runner failures), #31 (bjaksic84, `shortcut:` comments on the review stand-ins) and #32 (butarca, exam fixes).
 - Next for timursic2, before the M2 exam page: the crash rule in `internal-interfaces.md` section 6 step 9. A Web Worker that dies after Pyodide has loaded fails only that input, and the runner goes on with a new Web Worker; `RUNNER_CRASHED` is left only for Pyodide failing to load. Update the Playwright crash test to match.
-- Next for lukaazman, M2 (by 2026-12-06): task 4, the `ai_requests` table and the real `gradeSubmissionJob`, which writes through `review.suggest` (already in `main`). In the limits test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4). For the quality test in M3, both raters' scores and the agreed reference scores are in; tzuntar runs the script against Workers AI (ADR-006).
+- Next for lukaazman, M2 (by 2026-12-06): task 4, the `ai_requests` table and the real `gradeSubmissionJob`, which writes through `review.suggest` (already in `main`). In the limits test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4). For the quality test in M3, both raters' scores and the agreed reference scores are in; tzuntar runs the script against Workers AI (ADR-006). Then task 5, `recheck.submit`.
+- Next for bjaksic84, M2 (by 2026-12-06): task 2, the `submissions` index functions, first, because lukaazman, timursic2 and EloRSL (`app.ts`) wait for them.
+- Next for tzuntar: the fixes asked for in pull request #36, then `expectNoHiddenData` first in M2, because every SEC-1 test and the Gate 1 script use it.
 - Next for EloRSL, M2 (by 2026-12-06): task 11, `e2e/gate1.spec.ts`, and task 12, OAuth with Google and GitHub.

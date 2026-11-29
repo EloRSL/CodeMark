@@ -36,10 +36,18 @@ describe('stub', () => {
     expect(body.error.message).toContain(key);
   });
 
-  it('names the owner by GitHub name, as docs/api.md does', async () => {
-    const res = await stubs.request('/api/exams', { method: 'GET' }, env);
-    expect(ApiErrorBody.parse(await res.json()).error.message).toContain('(owner: butarca)');
-  });
+  it.each([
+    ['GET', '/api/exams', 'butarca'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/submissions', 'bjaksic84'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/recheck', 'timursic2'],
+    ['POST', '/api/exams/00000000-0000-4000-8000-000000000001/recheck', 'lukaazman'],
+  ])(
+    'names the owner of %s %s by GitHub name, as docs/api.md does',
+    async (method, path, owner) => {
+      const res = await stubs.request(path, { method }, env);
+      expect(ApiErrorBody.parse(await res.json()).error.message).toContain(`(owner: ${owner})`);
+    },
+  );
 
   it('leaves an implemented endpoint alone', () => {
     const me = app.routes.filter((r) => r.method === 'GET' && r.path === '/api/me');
