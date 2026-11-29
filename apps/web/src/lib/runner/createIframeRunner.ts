@@ -55,7 +55,14 @@ export function createIframeRunner(): Runner {
 
         const response = RunnerResponse.safeParse(event.data);
 
-        if (!response.success || response.data.type !== 'ready') {
+        if (!response.success) {
+          cleanup();
+          iframe.remove();
+          reject(new Error(`Runner reply breaks RunnerResponse: ${response.error.message}`));
+          return;
+        }
+
+        if (response.data.type !== 'ready') {
           return;
         }
 
@@ -114,6 +121,8 @@ export function createIframeRunner(): Runner {
         const parsed = RunnerResponse.safeParse(event.data);
 
         if (!parsed.success) {
+          cleanup();
+          reject(new Error(`Runner reply breaks RunnerResponse: ${parsed.error.message}`));
           return;
         }
 

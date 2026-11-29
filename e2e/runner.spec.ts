@@ -393,11 +393,13 @@ test('reports a runner initialization failure', async ({ page }) => {
   });
 });
 
-test('reports an unexpected worker crash', async ({ page }) => {
-  await page.context().route(/\/assets\/worker-[^/]+\.js$/, (route) =>
-    route.fulfill({
-      contentType: 'application/javascript',
-      body: `
+test('recovers from an unexpected worker crash', async ({ page }) => {
+  await page.context().route(
+    /\/assets\/worker-[^/]+\.js$/,
+    (route) =>
+      route.fulfill({
+        contentType: 'application/javascript',
+        body: `
           self.addEventListener('message', (event) => {
             const port = event.ports[0];
 
@@ -411,15 +413,83 @@ test('reports an unexpected worker crash', async ({ page }) => {
             });
           });
         `,
-    }),
+      }),
+    { times: 1 },
   );
 
-  const response = await run(page, 'print("hello")', ['']);
+  const response = await run(page, 'print(input())', ['crash\n', 'ok\n']);
+
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [
+      {
+        stdout: '',
+        stderr: 'The program crashed the runner.',
+        exitCode: 1,
+        timedOut: false,
+        durationMs: expect.any(Number),
+      },
+      {
+        stdout: 'ok\n',
+        stderr: '',
+        exitCode: 0,
+        timedOut: false,
+      },
+    ],
+  });
+});
+
+test('recovers when the worker reports RUNNER_CRASHED', async ({ page }) => {
+  const response = await run(
+    page,
+    "import os\nif input() == 'exit':\n    os._exit(3)\nprint('ok')",
+    ['exit\n', 'ok\n'],
+  );
+
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [
+      {
+        stdout: '',
+        stderr: 'The program crashed the runner.',
+        exitCode: 1,
+        timedOut: false,
+        durationMs: expect.any(Number),
+      },
+      {
+        stdout: 'ok\n',
+        stderr: '',
+        exitCode: 0,
+        timedOut: false,
+      },
+    ],
+  });
+});
+
+test('times out when Pyodide never loads', async ({ page }) => {
+  test.setTimeout(30_000);
+
+  await page.clock.install();
+
+  let loadingStarted = false;
+
+  await page.context().route('**/pyodide.mjs', () => {
+    // Leave the download pending to simulate a stalled connection.
+    loadingStarted = true;
+  });
+
+  const pending = run(page, 'print("hello")', ['']);
+
+  await expect.poll(() => loadingStarted).toBe(true);
+
+  await page.clock.runFor(LIMITS.pyodideLoadMs);
+
+  const response = await pending;
 
   expect(response).toMatchObject({
     type: 'error',
     code: 'RUNNER_CRASHED',
-    message: expect.any(String),
+    message: expect.stringContaining('Pyodide loading timed out'),
   });
 });
 
@@ -637,5 +707,41 @@ test('clears persistent storage between requests', async ({ page }) => {
     cache: false,
     opfs: false,
     bucket: false,
+  });
+});
+
+test('rejects a run when clear.txt returns unexpected content', async ({ page }) => {
+  await page.context().route('**/clear.txt', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<html><body>Not found</body></html>',
+    }),
+  );
+
+  const response = await run(page, 'print("hello")', ['']);
+
+  expect(response).toMatchObject({
+    type: 'error',
+    code: 'RUNNER_CRASHED',
+    message: expect.stringContaining('clear.txt answered 200 without "ok"'),
+  });
+});
+
+test('clear.txt sends the Clear-Site-Data header', async ({ page }) => {
+  const clearResponse = page.waitForResponse(`${runnerOrigin}/clear.txt`);
+
+  const response = await run(page, 'print("hello")', ['']);
+
+  const cleared = await clearResponse;
+  const headers = await cleared.allHeaders();
+
+  expect(cleared.status()).toBe(200);
+  expect(headers['clear-site-data']).toBe('"storage"');
+  expect(await cleared.text()).toBe('ok');
+
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [{ stdout: 'hello\n', exitCode: 0 }],
   });
 });
