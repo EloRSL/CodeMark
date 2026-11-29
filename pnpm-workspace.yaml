@@ -48,6 +48,8 @@ catalog:
   '@testing-library/dom': 10.4.2
   '@testing-library/react': 16.3.3
   '@vitejs/plugin-react': 6.3.0
+  # test coverage; istanbul because the Workers pool doesn't support v8 coverage
+  '@vitest/coverage-istanbul': 5.1.1
   drizzle-kit: 0.31.11
   jsdom: 31.0.1
   eslint: 10.15.0

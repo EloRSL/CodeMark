@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",
     "tsx": "catalog:",

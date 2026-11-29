@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
+  // A test.only left in a commit fails CI instead of quietly skipping every other test.
+  forbidOnly: !!process.env.CI,
+  // A failed test keeps its trace in test-results/, which CI uploads.
+  use: { trace: 'retain-on-failure' },
 
   projects: [
     {
