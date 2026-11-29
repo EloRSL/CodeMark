@@ -12,7 +12,7 @@ CodeMark is one frontend and one backend on one database, split into modules. Ea
 | `platform` | EloRSL | `jobs`, `notices`; the translation files | `enqueue`, `notify`, the status endpoint (ADR-005) |
 | `exams` | butarca | `exams`, `exam_versions`, `task_adjustments` | exam state (ADR-002), versions, `grade` (ADR-003) |
 | exam page | timursic2 | nothing on the server | the runner and the comparison rule (ADR-004) |
-| `submissions` | tzuntar | `submissions`, `hidden_results` | counted submissions, check results |
+| `submissions` | bjaksic84 | `submissions`, `hidden_results` | counted submissions, check results |
 | `grading` | lukaazman | `ai_requests` | score suggestions through the AI interface (ADR-006) |
 | `review` | bjaksic84 | `score_records`, `score_history` | `suggest`, `confirm`, `release` (ADR-003) |
 

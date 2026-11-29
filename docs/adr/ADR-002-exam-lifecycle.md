@@ -39,5 +39,5 @@ Every exam is in one of five states: `draft`, `scheduled`, `open`, `closed`, `re
 | `stateOf` and `isOnTime` with their edge-case tests | butarca | M1 |
 | The fake clock used by the Gate 1 script | EloRSL | M1 |
 | Call `stateOf` instead of comparing times | timursic2, tzuntar, lukaazman, bjaksic84 | always |
-| Test that an accepted late submission is graded before and after release | tzuntar, lukaazman | M4 |
+| Test that an accepted late submission is graded before and after release | bjaksic84, lukaazman | M4 |
 | Tests at 1 s before closing, inside the grace period, at exactly `closes_at + 60 s`, and 1 s after | butarca | M1 |

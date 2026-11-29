@@ -79,8 +79,8 @@ If time runs short, Part 1's non-Core items that missed M4 come before any Part 
 | S15 | Core | **Run public tests** runs the public tests in the runner. The page says these results don't decide the grade. | timursic2 | | M3 |
 | S16 | Core | **Submit for grading** asks for confirmation, then shows "Submitted at HH:MM" and the receipt: submission ID and SHA-256 of the code. | timursic2 | tzuntar (endpoint) | M3 |
 | S17 | Core | A countdown based on the server's time shows the time left. The page warns when the editor's code differs from the last submission. | timursic2 | | M3 |
-| S18 | Core | The server records each submission's arrival time by its own clock, with a 60-second grace period the page doesn't show. Later work is stored, marked late, and the professor accepts or rejects it. | tzuntar | | M3 |
-| S19 | Core | Only submitted code counts. The counted submission is the latest accepted late one, otherwise the latest on-time one. | tzuntar | | M3 |
+| S18 | Core | The server records each submission's arrival time by its own clock, with a 60-second grace period the page doesn't show. Later work is stored, marked late, and the professor accepts or rejects it. | tzuntar | bjaksic84 (late decisions) | M3 |
+| S19 | Core | Only submitted code counts. The counted submission is the latest accepted late one, otherwise the latest on-time one. | bjaksic84 | | M3 |
 
 ### Hidden tests
 
@@ -88,8 +88,8 @@ If time runs short, Part 1's non-Core items that missed M4 come before any Part 
 | --- | --- | --- | --- | --- | --- |
 | S20 | Core | On submit, the server stores the code with its hash and arrival time before replying. The student gets the receipt and nothing else. | tzuntar | | M3 |
 | S21 | Core | Students never receive a hidden test's input or expected output. Expected outputs never go to the runner or the AI. Each endpoint has a test for this (SEC-1). | tzuntar | everyone | M3 |
-| S22 | Core | After the exam closes, the professor's review screen runs every counted submission against the final version's hidden tests in the runner, one submission at a time, each in a fresh interpreter with no network access and a time limit per test. If the page closes, the next visit continues where it stopped. | tzuntar | timursic2 (runner), bjaksic84 (screen) | M3 |
-| S23 | Core | The server compares outputs with the comparison rule, stores pass or fail with the exam version, and students see the results only after the release. | tzuntar | timursic2 (rule) | M3 |
+| S22 | Core | After the exam closes, the professor's review screen runs every counted submission against the final version's hidden tests in the runner, one submission at a time, each in a fresh interpreter with no network access and a time limit per test. If the page closes, the next visit continues where it stopped. | timursic2 | bjaksic84 (screen) | M3 |
+| S23 | Core | The server compares outputs with the comparison rule, stores pass or fail with the exam version, and students see the results only after the release. | lukaazman | timursic2 (rule) | M3 |
 
 ### Changes to the exam
 
@@ -112,8 +112,8 @@ If time runs short, Part 1's non-Core items that missed M4 come before any Part 
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S31 | | During and after the exam, the professor sees who has submitted, including late work, and accepts or rejects late submissions. | tzuntar | | M4 |
-| S32 | Core | When the review screen opens after the exam, the hidden-test check starts on its own and shows progress. Submissions not checked yet are marked. | tzuntar | bjaksic84 (screen) | M3 |
+| S31 | | During and after the exam, the professor sees who has submitted, including late work, and accepts or rejects late submissions. | bjaksic84 | | M4 |
+| S32 | Core | When the review screen opens after the exam, the hidden-test check starts on its own and shows progress. Submissions not checked yet are marked. | timursic2 | bjaksic84 (screen) | M3 |
 | S33 | Core | The review screen shows the student's code with the AI's quoted lines highlighted, next to the suggested points and reasons. | bjaksic84 | | M3 |
 | S34 | Core | The professor confirms or changes each score, or accepts all of one submission's scores, then jumps to the next submission. A filter shows what still needs review. | bjaksic84 | | M3 |
 | S35 | | Every score shows whether it came from the AI, the tests or the professor, with a history of changes. | bjaksic84 | | M4 |

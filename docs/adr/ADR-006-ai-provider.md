@@ -54,5 +54,5 @@ The results, including the real token count per grading, go in `docs/ai-quality.
 | The quality-test samples, script and `docs/ai-quality.md` | lukaazman | M3 |
 | Rater B's scores and the agreed reference scores | bjaksic84, with lukaazman | M3 |
 | The quality-test runs against Workers AI | tzuntar | M3 |
-| Fake as default in local and CI (M1); `AI_PROVIDER=workers-ai` and the `AI` binding in the deployment's config once the Workers AI provider is merged (grading task 5) | EloRSL | M3 |
+| Fake as default in local and CI (M1); `AI_PROVIDER=workers-ai` and the `AI` binding in the deployment's config once the Workers AI provider is merged (grading task 6) | EloRSL | M3 |
 | Score records built against `ScoreSuggestion` | bjaksic84 | M2 |
