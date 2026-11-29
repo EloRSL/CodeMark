@@ -44,10 +44,10 @@ Index:
 | 19 | `exams.gradesCsv` | GET `/api/exams/{examId}/grades.csv` | professor, exam | exams | butarca |
 | 20 | `submissions.create` | POST `/api/exams/{examId}/tasks/{taskId}/submissions` | student, exam | submissions | tzuntar |
 | 21 | `submissions.mine` | GET `/api/exams/{examId}/my-submissions` | student, exam | submissions | tzuntar |
-| 22 | `submissions.list` | GET `/api/exams/{examId}/submissions` | professor, exam | submissions | tzuntar |
-| 23 | `submissions.lateDecision` | POST `/api/submissions/{submissionId}/late-decision` | professor, submission | submissions | tzuntar |
-| 24 | `recheck.next` | GET `/api/exams/{examId}/recheck` | professor, exam | submissions | tzuntar |
-| 25 | `recheck.submit` | POST `/api/exams/{examId}/recheck` | professor, exam | submissions | tzuntar |
+| 22 | `submissions.list` | GET `/api/exams/{examId}/submissions` | professor, exam | submissions | bjaksic84 |
+| 23 | `submissions.lateDecision` | POST `/api/submissions/{submissionId}/late-decision` | professor, submission | submissions | bjaksic84 |
+| 24 | `recheck.next` | GET `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
+| 25 | `recheck.submit` | POST `/api/exams/{examId}/recheck` | professor, exam | submissions | lukaazman |
 | 26 | `grading.trial` | POST `/api/exams/{examId}/tasks/{taskId}/trial-grade` | professor, exam | grading | lukaazman |
 | 27 | `grading.aiStatus` | GET `/api/exams/{examId}/ai-status` | professor, exam | grading | lukaazman |
 | 28 | `review.queue` | GET `/api/exams/{examId}/review` | professor, exam | review | bjaksic84 |
@@ -215,7 +215,7 @@ Index:
 
 ---
 
-## submissions (tzuntar)
+## submissions (bjaksic84; #20 and #21 tzuntar, #24 timursic2, #25 lukaazman)
 
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 

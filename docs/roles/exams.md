@@ -21,7 +21,7 @@
 | What | To | By |
 | --- | --- | --- |
 | `stateOf`, `isOnTime` with edge-case tests | everyone | M1 (first, before any page) |
-| `getExam`, `getExamState`, `getVersion`, `getFinalVersion`, `getTaskAdjustments` | EloRSL, tzuntar, lukaazman, bjaksic84 | M1 |
+| `getExam`, `getExamState`, `getVersion`, `getFinalVersion`, `getTaskAdjustments` | EloRSL, timursic2, tzuntar, lukaazman, bjaksic84 | M1 |
 | `exams.create`, `exams.get`, `exams.saveDraft`, `exams.publish` | EloRSL (limits test), timursic2 | 2026-11-27 |
 | `buildStudentView` | you (`exams.get` for students, the preview) | M1 |
 | `closeDueExams`, `releaseQuery` | EloRSL (cron), bjaksic84 (release) | M2 |

@@ -40,5 +40,5 @@ The review module owns one score record per criterion per counted submission (`s
 | `score_records`, `score_history`, `suggest` with the batch rule | bjaksic84 | M1 (stub), M2 (real) |
 | Write suggestions only through `suggest`; use a stand-in until it exists | lukaazman | M2 |
 | `grade()` with table-driven tests: both scales, removed task with and without bonus, cap at 10 | butarca | M2 |
-| `getCheckResult` for the "runs" criterion | tzuntar | M2 |
+| `getCheckResult` for the "runs" criterion | bjaksic84 | M2 |
 | Test: a late AI suggestion never overwrites a confirmed score | bjaksic84 | M3 |

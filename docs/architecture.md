@@ -192,7 +192,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - The `[vars]` in `apps/api/wrangler.toml` are only the local values; the deploy replaces every one of them. To change a deployed value, Rok changes the repository variable, and the new value takes effect at the next deploy.
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` will hold real emails, so Rok decides how to set it before OAuth lands (M2).
-- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 5, M3; `AI_PROVIDER` stays `fake` until then), and the OAuth secrets, which a Cloudflare administrator sets as Cloudflare secrets (`wrangler secret put`) when OAuth lands in M2.
+- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 6, M3; `AI_PROVIDER` stays `fake` until then), and the OAuth secrets, which a Cloudflare administrator sets as Cloudflare secrets (`wrangler secret put`) when OAuth lands in M2.
 - The deployment's database was seeded once, on 2026-11-21. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed is plain `INSERT` statements, so running it again on a seeded database fails on the first existing row.
 
 ## 6. Security rules

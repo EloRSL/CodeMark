@@ -24,7 +24,7 @@ Rules:
 | 8 | Submit | **Submit for grading**, confirm (`submissions.create`) | a receipt each: `late: false`, `version: 1`, `sha256` equals `sha256Hex(code)`; "Submitted at 10:11" (Ljubljana time) | timursic2, tzuntar |
 | 9 | Close now | settings, "Close now" (`exams.updateSettings`, `closesAt` = now) at T0 + 12 min | `closesAt` T0 + 12 min; state still `open` (grace) | butarca |
 | 10 | The exam closes | `test.clock` T0 + 13 min + 1 s; `test.runJobs` | `examsClosed: 1`; state `closed`; the professor's status has an `exam_closed` notice | EloRSL, butarca |
-| 11 | Hidden-test check | the professor opens the review screen; `HiddenTestCheck` runs (`recheck.next`, `recheck.submit`) | 3 stored, 3 jobs queued, `notChecked` 0; Ana 3 of 3, Bor 2 of 3 (first failure `error`), Cvetka 0 of 3 | tzuntar, bjaksic84 |
+| 11 | Hidden-test check | the professor opens the review screen; `HiddenTestCheck` runs (`recheck.next`, `recheck.submit`) | 3 stored, 3 jobs queued, `notChecked` 0; Ana 3 of 3, Bor 2 of 3 (first failure `error`), Cvetka 0 of 3 | timursic2, lukaazman, bjaksic84 |
 | 12 | AI grading | `test.runJobs` | `jobsRun: 3`; suggestions as in the table below | lukaazman |
 | 13 | Review | Ana: **Accept all**. Bor: change "Uses a loop over the digits" from 1 to 2 with the comment "Correct loop; negative numbers are scored separately.", then **Accept all**. Cvetka: **Accept all**. | every record confirmed; Bor's history shows the change | bjaksic84 |
 | 14 | Release | release button (`review.release`) | `releasedAt` set; each student's next poll has `results_released` | bjaksic84 |

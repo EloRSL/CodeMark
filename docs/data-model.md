@@ -19,7 +19,7 @@ Conventions:
 | EloRSL | accounts | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` |
 | EloRSL | platform | `jobs`, `notices` |
 | butarca | exams | `exams`, `exam_versions`, `task_adjustments` |
-| tzuntar | submissions | `submissions`, `hidden_results` |
+| bjaksic84 | submissions | `submissions`, `hidden_results` |
 | lukaazman | grading | `ai_requests` |
 | bjaksic84 | review | `score_records`, `score_history` |
 
@@ -170,7 +170,7 @@ Primary key `(exam_id, version)`. Rows are never updated or deleted. Once the ex
 
 Primary key `(exam_id, task_id)`. No row means the task counts normally.
 
-## submissions (tzuntar)
+## submissions (bjaksic84)
 
 ### submissions
 

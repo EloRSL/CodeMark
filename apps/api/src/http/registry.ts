@@ -25,9 +25,17 @@ const owners: Record<ModuleName, string> = {
   platform: 'EloRSL',
   accounts: 'EloRSL',
   exams: 'butarca',
-  submissions: 'tzuntar',
+  submissions: 'bjaksic84',
   grading: 'lukaazman',
   review: 'bjaksic84',
+};
+
+// Endpoints written by someone other than their module's owner (docs/api.md index).
+const endpointOwners: Partial<Record<EndpointKey, string>> = {
+  'submissions.create': 'tzuntar',
+  'submissions.mine': 'tzuntar',
+  'recheck.next': 'timursic2',
+  'recheck.submit': 'lukaazman',
 };
 
 /** internal-interfaces.md section 1, with user, examId and membership narrowed by the registry. */
@@ -103,6 +111,10 @@ export function stub(app: Hono<AppEnv>, key: EndpointKey): void {
   // Skip endpoints a module already implemented. stub runs none of the API-5 checks.
   if (app.routes.some((r) => r.method === method && r.path === `/api${path}`)) return;
   app.on(method, `/api${path}`, (c) =>
-    errorResponse(c, 'NOT_IMPLEMENTED', `${key} is not implemented yet (owner: ${owners[module]})`),
+    errorResponse(
+      c,
+      'NOT_IMPLEMENTED',
+      `${key} is not implemented yet (owner: ${endpointOwners[key] ?? owners[module]})`,
+    ),
   );
 }
