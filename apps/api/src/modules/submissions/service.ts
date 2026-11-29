@@ -1,6 +1,6 @@
 import { LIMITS, type Receipt, type SubmitBody } from '@codemark/contracts';
 import { isOnTime, sha256Hex, stateOf } from '@codemark/core';
-import { and, count, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { getExam, getVersion } from '../exams';
@@ -38,9 +38,13 @@ export async function createSubmission(
   const existing = await findByRetryKey(db, studentId, body.retryKey);
   if (existing) return receiptOf(existing);
 
-  // 2. State, version, task and count.
+  // 2. State, version and task. The count is checked in the insert (step 4), so that
+  // submissions sent at the same time can't get past the limit.
   const exam = await getExam(db, examId);
-  if (!exam) throw new ApiError('NOT_FOUND', 'No such exam');
+  if (!exam) {
+    // The access check already found the caller's membership, and no endpoint deletes an exam.
+    throw new Error(`Exam ${examId} has a member but no row`);
+  }
   const state = stateOf(exam, now);
   if (state === 'draft' || state === 'scheduled') {
     throw new ApiError('EXAM_NOT_OPEN', 'The exam has not opened yet');
@@ -55,23 +59,6 @@ export async function createSubmission(
   }
   if (!current.snapshot.tasks.some((task) => task.id === taskId)) {
     throw new ApiError('NOT_FOUND', 'The task is not in the current version');
-  }
-  const counted = await db
-    .select({ n: count() })
-    .from(submissions)
-    .where(
-      and(
-        eq(submissions.examId, examId),
-        eq(submissions.taskId, taskId),
-        eq(submissions.studentId, studentId),
-      ),
-    )
-    .get();
-  if ((counted?.n ?? 0) >= LIMITS.submissionsPerTask) {
-    throw new ApiError(
-      'LIMIT_EXCEEDED',
-      `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
-    );
   }
 
   // 3. Hash, arrival time and the late flag. A practice exam is never late (isOnTime);
@@ -93,17 +80,21 @@ export async function createSubmission(
     retryKey: body.retryKey,
   };
 
-  // 4. Insert, then return the receipt. A concurrent resend with the same retry key
-  // hits the unique key: read the row that won and return its receipt.
-  const inserted = await db
-    .insert(submissions)
-    .values(row)
-    .onConflictDoNothing({ target: [submissions.studentId, submissions.retryKey] })
-    .returning({ id: submissions.id });
+  // 4. Insert only while the student has fewer than LIMITS.submissionsPerTask submissions for
+  // this task, in one statement, so D1 counts and writes together. When no row comes back,
+  // either a resend with the same retry key won the unique key, or the limit was reached.
+  const inserted = await db.all<{ id: string }>(sql`
+    INSERT INTO submissions (id, exam_id, task_id, student_id, version, code, sha256, arrived_at, late, late_decision, retry_key)
+    SELECT ${row.id}, ${examId}, ${taskId}, ${studentId}, ${row.version}, ${row.code}, ${row.sha256}, ${now}, ${late ? 1 : 0}, ${row.lateDecision}, ${row.retryKey}
+    WHERE (SELECT count(*) FROM submissions
+           WHERE exam_id = ${examId} AND task_id = ${taskId} AND student_id = ${studentId}) < ${LIMITS.submissionsPerTask}
+    ON CONFLICT (student_id, retry_key) DO NOTHING
+    RETURNING id`);
   if (inserted.length === 1) return receiptOf(row);
   const winner = await findByRetryKey(db, studentId, body.retryKey);
-  if (!winner) {
-    throw new Error(`The insert for retry key ${body.retryKey} conflicted, but no row has it`);
-  }
-  return receiptOf(winner);
+  if (winner) return receiptOf(winner);
+  throw new ApiError(
+    'LIMIT_EXCEEDED',
+    `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
+  );
 }

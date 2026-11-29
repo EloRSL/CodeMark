@@ -311,6 +311,25 @@ describe('submissions.create', () => {
     expect(rows).toHaveLength(LIMITS.submissionsPerTask);
   });
 
+  it('keeps the limit when more submissions than it allows are sent at once', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const extra = 20;
+    const responses = await Promise.all(
+      Array.from({ length: LIMITS.submissionsPerTask + extra }, () =>
+        student.request('POST', path(examId, taskId), body()),
+      ),
+    );
+    const statuses = responses.map((res) => res.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(LIMITS.submissionsPerTask);
+    const refused = responses.filter((res) => res.status !== 200);
+    expect(refused).toHaveLength(extra);
+    for (const res of refused) {
+      expect(await errorOf(res)).toEqual({ status: 422, code: 'LIMIT_EXCEEDED' });
+    }
+    expect(await rowsFor(examId)).toHaveLength(LIMITS.submissionsPerTask);
+  });
+
   it('marks a submission late from the end of the grace period', async () => {
     const { examId, taskId } = await makeExam();
     const cases = [
