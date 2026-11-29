@@ -31,7 +31,9 @@ async function createWorkerSession() {
   worker.addEventListener('error', (event) => {
     fail(
       new WorkerCrashError(
-        `Runner worker crashed: ${event.message} (${event.filename}:${event.lineno})`,
+        event instanceof ErrorEvent
+          ? `Runner worker crashed: ${event.message} (${event.filename}:${event.lineno})`
+          : 'Runner worker script failed to load',
       ),
     );
   });

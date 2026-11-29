@@ -439,14 +439,52 @@ test('recovers from an unexpected worker crash', async ({ page }) => {
   });
 });
 
+test('recovers when the worker reports RUNNER_CRASHED', async ({ page }) => {
+  const response = await run(
+    page,
+    "import os\nif input() == 'exit':\n    os._exit(3)\nprint('ok')",
+    ['exit\n', 'ok\n'],
+  );
+
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [
+      {
+        stdout: '',
+        stderr: 'The program crashed the runner.',
+        exitCode: 1,
+        timedOut: false,
+        durationMs: expect.any(Number),
+      },
+      {
+        stdout: 'ok\n',
+        stderr: '',
+        exitCode: 0,
+        timedOut: false,
+      },
+    ],
+  });
+});
+
 test('times out when Pyodide never loads', async ({ page }) => {
-  test.setTimeout(LIMITS.pyodideLoadMs + 30_000);
+  test.setTimeout(30_000);
+
+  await page.clock.install();
+
+  let loadingStarted = false;
 
   await page.context().route('**/pyodide.mjs', () => {
     // Leave the download pending to simulate a stalled connection.
+    loadingStarted = true;
   });
 
-  const response = await run(page, 'print("hello")', ['']);
+  const pending = run(page, 'print("hello")', ['']);
+
+  await expect.poll(() => loadingStarted).toBe(true);
+
+  await page.clock.runFor(LIMITS.pyodideLoadMs);
+
+  const response = await pending;
 
   expect(response).toMatchObject({
     type: 'error',
