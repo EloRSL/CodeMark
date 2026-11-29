@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Keeps the actions the workflows pin to a commit up to date. The npm packages stay pinned by hand
+  # in pnpm-workspace.yaml (docs/architecture.md section 2); Dependabot alerts still report their advisories.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

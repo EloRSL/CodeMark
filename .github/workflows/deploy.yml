@@ -16,6 +16,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # A deploy takes about a minute; a hung step fails here instead of after six hours (G21).
+    timeout-minutes: 15
     # The secrets live in this environment, which only main may use, so a workflow on another branch can't read them.
     environment: production
     env:
@@ -34,9 +36,10 @@ jobs:
           for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID APP_ORIGIN RUNNER_ORIGIN DEMO_MODE AI_PROVIDER AI_MODEL; do
             if [ -z "${!name}" ]; then echo "::error::$name is not set"; exit 1; fi
           done
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      # Pinned to a commit, because these actions run next to the Cloudflare token; Dependabot updates them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
@@ -60,3 +63,24 @@ jobs:
             --var "PROFESSOR_EMAILS:$PROFESSOR_EMAILS"
       - name: Deploy the runner site
         run: pnpm --filter @codemark/api exec wrangler pages deploy ../runner/dist --project-name codemark-runner --branch main
+      - name: Check the deployment
+        # A deploy that runs but serves a broken app turns this run red instead of staying green (G21).
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          get() { curl --silent --show-error --max-time 20 --retry 2 "$@"; }
+          status=$(get -o "$RUNNER_TEMP/home.html" -w '%{http_code}' "$APP_ORIGIN/")
+          [ "$status" = 200 ] && grep -q '<div id="root">' "$RUNNER_TEMP/home.html" ||
+            fail "$APP_ORIGIN/ answered $status without the app"
+          status=$(get -o "$RUNNER_TEMP/me.json" -w '%{http_code}' "$APP_ORIGIN/api/me")
+          [ "$status" = 401 ] && grep -q '"UNAUTHENTICATED"' "$RUNNER_TEMP/me.json" ||
+            fail "/api/me answered $status for a signed-out caller: $(cat "$RUNNER_TEMP/me.json")"
+          status=$(get -o /dev/null -w '%{http_code}' -X POST "$APP_ORIGIN/api/test/clock")
+          [ "$status" = 404 ] ||
+            fail "/api/test/clock answered $status; the test endpoints must not exist in production"
+          headers=$(get -D - -o /dev/null "$RUNNER_ORIGIN/")
+          grep -qi "^content-security-policy:.*default-src 'self'" <<<"$headers" ||
+            fail "$RUNNER_ORIGIN/ has no Content-Security-Policy with default-src 'self' (SEC-7)"
+          headers=$(get -D - -o /dev/null "$RUNNER_ORIGIN/clear.txt")
+          grep -qi '^clear-site-data:' <<<"$headers" ||
+            fail "$RUNNER_ORIGIN/clear.txt has no Clear-Site-Data header (SEC-8)"
+          echo "The app, the API and the runner site answer as they should."
