@@ -173,7 +173,7 @@ The deploy workflow runs these steps. When one fails, the ones after it don't ru
 3. Apply new migrations to `codemark-db` (`wrangler d1 migrations apply codemark-db --remote`).
 4. Deploy the Worker, passing every Worker variable as `--var`. `APP_ENV` is always `production`, so the test endpoints never exist there.
 5. Deploy the runner site (`wrangler pages deploy`).
-6. Check the deployment: the app's page loads, `GET /api/me` answers `401 UNAUTHENTICATED`, `POST /api/test/clock` answers `404`, the runner site sends its CSP (SEC-7) and `clear.txt` its `Clear-Site-Data` header. When a check fails, the run turns red and names it; the new version stays live, because the migrations can't be undone, so Rok fixes it with a new pull request.
+6. Check the deployment: the app's page loads, `GET /api/me` answers `401 UNAUTHENTICATED`, `POST /api/test/clock` answers `404`, the runner site sends its CSP (SEC-7) and `clear.txt` its `Clear-Site-Data` header and exactly the text `ok`. When a check fails, the run turns red and names it; the new version stays live, because the migrations can't be undone, so Rok fixes it with a new pull request.
 
 The job stops after 15 minutes; a deploy takes about a minute. Migrations go live before the new Worker does, so for a few seconds the old Worker runs against the new schema. If step 4 fails, the old Worker keeps running against the new schema until the next deploy. So a migration that the old Worker's code can't work with breaks the demo.
 
