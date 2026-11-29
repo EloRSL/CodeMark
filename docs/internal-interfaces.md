@@ -371,6 +371,8 @@ function useRunner(): Runner;            // one shared hidden iframe per page
 
 `createIframeRunner` waits at most `LIMITS.runnerReadyMs` for the iframe's `ready` message. If it doesn't arrive (the runner site is down, or refuses to be framed), it removes the iframe and rejects `run()` with an error, and the next `run()` creates a new iframe.
 
+After it sends a request, `createIframeRunner` waits at most `LIMITS.runnerReadyMs + LIMITS.pyodideLoadMs + inputs.length × (timeLimitMs + LIMITS.pyodideLoadMs)` for its `result` or `error`: the `clear.txt` download, the first Pyodide load, and for each input its time limit plus a new Web Worker after a timeout or crash (section 6). If no reply comes in time (for example, the runner iframe's process died), it removes the iframe and rejects `run()` with an error, and the next `run()` creates a new iframe, so a runner page that is still busy can't block later runs.
+
 ### Shared components
 
 | Component | File | Owner | Props |
@@ -379,7 +381,7 @@ function useRunner(): Runner;            // one shared hidden iframe per page
 | `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | timursic2 | `examId: string; onDone?: () => void` |
 | `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | EloRSL | none |
 
-`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". It starts on mount and stops on unmount. If `run()` rejects (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
+`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". It starts on mount and stops on unmount. If `run()` rejects (the runner site or Pyodide didn't load, or the runner stopped answering), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
 ### Translations [EloRSL owns the files]
 
@@ -396,10 +398,10 @@ The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
 1. When its script has loaded, the runner page posts `{ type: 'ready', pyodideVersion }` to `window.parent` with `targetOrigin = VITE_APP_ORIGIN`.
 2. The app page sends one `RunnerRequest` at a time and waits for its `result` or `error` before sending the next.
 3. The runner page ignores any message whose `event.origin` isn't `VITE_APP_ORIGIN`. It answers a message that fails the `RunnerRequest` schema with `error` `BAD_REQUEST`.
-4. For each request, the runner page starts a **new** Web Worker, which loads Pyodide from the runner site. Every Web Worker the runner page starts, here and in steps 6 and 9, gets at most `LIMITS.pyodideLoadMs` to load Pyodide. If it takes longer, the runner page terminates it, and Pyodide has failed to load (step 9).
+4. For each request, the runner page first fetches `/clear.txt` from the runner site, which answers `200` with exactly the text `ok` and clears the site's stored data with `Clear-Site-Data: "storage"` (SEC-8). It waits at most `LIMITS.runnerReadyMs` for that answer. Then it starts a **new** Web Worker, which loads Pyodide from the runner site. Every Web Worker the runner page starts, here and in steps 6 and 9, gets at most `LIMITS.pyodideLoadMs` to load Pyodide. If it takes longer, the runner page terminates it, and Pyodide has failed to load (step 9).
 5. For each input, in order: the runner page starts a timer of `timeLimitMs`, and the Web Worker runs the code with a fresh globals dictionary and the input on standard input (EOF after the input). Interpreter start-up isn't timed.
 6. On timeout: terminate the Web Worker, return `{ stdout: '', stderr: '', exitCode: -1, timedOut: true, durationMs: timeLimitMs }` for that input, and start a new Web Worker for the remaining inputs.
 7. An uncaught exception gives `exitCode: 1` and the traceback in `stderr`. `SystemExit(n)` gives `exitCode: n`.
 8. After the last input, terminate the Web Worker and post `{ type: 'result', requestId, results }`.
-9. If the Web Worker dies unexpectedly after Pyodide has loaded (student code can cause this), the input it is running, or the next input if none is running, gets `{ stdout: '', stderr: 'The program crashed the runner.', exitCode: 1, timedOut: false, durationMs }`, with `durationMs` measured from the start of that input. Then a new Web Worker starts for the remaining inputs, as in step 6. Only when Pyodide fails to load, post `{ type: 'error', requestId, code: 'RUNNER_CRASHED', message }`.
+9. If the Web Worker dies unexpectedly after Pyodide has loaded (student code can cause this), the input it is running, or the next input if none is running, gets `{ stdout: '', stderr: 'The program crashed the runner.', exitCode: 1, timedOut: false, durationMs }`, with `durationMs` measured from the start of that input. Then a new Web Worker starts for the remaining inputs, as in step 6. Only when `clear.txt` doesn't answer as step 4 says, or Pyodide fails to load, post `{ type: 'error', requestId, code: 'RUNNER_CRASHED', message }`.
 10. Student code MUST NOT be able to reach the network (SEC-7) or the next request's interpreter (SEC-8). Playwright tests prove both.
