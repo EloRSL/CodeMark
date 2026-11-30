@@ -74,6 +74,7 @@
 - Runner (Playwright): standard input, time limit, crash, exit codes, no network, no state between requests, wrong origin ignored, non-English output.
 - Exam page (Playwright): run public tests, submit with retry, countdown with a server offset, banner after a new version.
 - `recheck.next`: no expected output in its response.
+- `HiddenTestCheck` (Vitest, with a runner whose `run()` rejects with `RunnerNoReplyError`): the submission runs again one input per request, an input that gets no answer again gets the crash result, after two such inputs the rest get it without running, and the batch is submitted. Any other rejection stops without submitting.
 
 ## MUST NOT
 

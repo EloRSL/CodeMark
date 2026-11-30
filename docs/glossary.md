@@ -46,7 +46,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | --- | --- | --- |
 | Submission | `submissions` row | Code a student sent for one task, with the server's arrival time and the exam version they were looking at. |
 | Receipt | `Receipt` | What the student gets back after submitting: submission ID, task ID, version, SHA-256 of the code, arrival time and the late flag. Nothing else. |
-| Retry key | `retryKey` | A UUID the browser creates once per click on Submit. A resend with the same key returns the first receipt and stores nothing new. |
+| Retry key | `retryKey` | A UUID the browser creates once per click on Submit. A resend with the same key for the same task returns the first receipt and stores nothing new; the same key on another task answers `409 CONFLICT`. |
 | On time | `isOnTime()` | Arrived before the closing time plus the grace period. |
 | Late submission | `late: true` | Arrived at or after the closing time plus the grace period, while the exam is closed. Stored and shown to the professor, who decides on it. |
 | Late decision | `lateDecision` | The professor's decision on a late submission: `pending`, `accepted` or `rejected`. Only late submissions have one. |

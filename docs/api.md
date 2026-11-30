@@ -220,12 +220,12 @@ Index:
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 
 - **Body:** `SubmitBody`. **Response:** `Receipt`.
-- **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task).
+- **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task); `409 CONFLICT` (the caller's submission with this `retryKey` is for another exam or task).
 - **Rules:** in this order:
-  1. If the caller already has a submission with this `retryKey`, return its receipt and stop. No other check runs.
+  1. If the caller already has a submission with this `retryKey`, return its receipt when it is for this exam and task, and answer `409 CONFLICT` when it isn't. Either way, stop: no other check runs.
   2. Check the state, the version, the task and the count, with the errors above.
   3. `sha256` = SHA-256 hex of the code's UTF-8 bytes (`sha256Hex` in core). `arrivedAt` = `now`. `late` = `!isOnTime(exam, now)`. `lateDecision` = `pending` when late, otherwise null.
-  4. Insert the row, then return the receipt. If the insert hits the unique key `(student_id, retry_key)`, read the existing row and return its receipt.
+  4. Insert the row, then return the receipt. If the insert hits the unique key `(student_id, retry_key)`, read the existing row and answer as rule 1 says.
   5. A practice exam is never late. In state `closed` the submission is stored as late (S18).
   6. The response contains only the receipt (S20) and MUST arrive within 2 seconds.
 

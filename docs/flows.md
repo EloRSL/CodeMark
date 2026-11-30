@@ -70,7 +70,7 @@ What each state allows:
 ## 7. After the deadline: check, grade, review, release
 
 1. **Close.** The first cron run at or after `closes_at + 60 s` runs `closeDueExams`, which sets `closed_at` once and then sends `exam_closed` to the professor.
-2. **Hidden-test check.** The professor opens the review screen, and `HiddenTestCheck` starts on its own. `recheck.next` gives up to 10 counted submissions, with hidden inputs only. Each submission runs in the runner (one runner request per submission, in a fresh interpreter). `recheck.submit` sends the outputs.
+2. **Hidden-test check.** The professor opens the review screen, and `HiddenTestCheck` starts on its own. `recheck.next` gives up to 10 counted submissions, with hidden inputs only. Each submission runs in the runner (one runner request per submission, in a fresh interpreter). If a submission's code makes the runner stop answering (it can kill the runner's process), `HiddenTestCheck` runs that submission again one input at a time, and the input that stops the runner again gets the crash result, so one submission can't block the check (`internal-interfaces.md` section 5). `recheck.submit` sends the outputs.
 3. **Compare and queue.** `recheck.submit` compares each output with the expected output using `testPassed`. In one batch, it stores the `hidden_results` rows and one `grade.submission` job per submission.
 4. **Resume.** If the tab closes, the next visit continues: `recheck.next` returns only submissions without a check result.
 5. **Grade.** Each cron run claims one job (`LIMITS.jobsPerCronRun`). `gradeSubmissionJob` builds the `GradingRequest` (no test inputs, no expected outputs, no personal data), checks the answer, computes the "runs" points, and calls `review.suggest` once.
