@@ -1,5 +1,5 @@
-M3: S12, S13, SEC-1
+M?: [scope and rule IDs, like S12, G21, SEC-1]
 
-One to three plain sentences on what this pull request adds or changes.
+[One to three plain sentences on what this pull request adds or changes, then "Closes #N." if it fixes an issue.]
 
-Role log: nothing to add.
+Role log: [nothing to add, or what you added to docs/log/]

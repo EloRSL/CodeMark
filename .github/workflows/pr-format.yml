@@ -1,0 +1,29 @@
+name: PR format
+
+# Checks the branch name, the title and the description (docs/conventions.md section 12, G19).
+# It runs again when the title or description is edited, so it has its own workflow: in ci.yml,
+# an edit would rerun every check and cancel the one still going.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-format-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-format:
+    # Dependabot names its own branches and titles; Rok sets the title when he merges.
+    # A skipped job counts as passed for a required check.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runner's own Node is enough: the scripts use no packages.
+      - run: node --test .github/scripts/check-pr.test.mjs
+      # The script reads the title and description from the event file, so they can't run shell code.
+      - run: node .github/scripts/check-pr.mjs
