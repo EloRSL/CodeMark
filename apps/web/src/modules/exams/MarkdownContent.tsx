@@ -8,7 +8,13 @@ export function MarkdownContent({ source }: { source: string }) {
   return (
     <div className="space-y-3 break-words [&_a]:text-blue-700 [&_a]:underline [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:text-lg [&_h3]:font-medium [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5">
       <Suspense fallback={<p className="whitespace-pre-wrap">{source}</p>}>
-        <ReactMarkdown>{source}</ReactMarkdown>
+        <ReactMarkdown
+          components={{
+            a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+          }}
+        >
+          {source}
+        </ReactMarkdown>
       </Suspense>
     </div>
   );
