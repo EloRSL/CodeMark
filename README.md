@@ -22,17 +22,16 @@ CodeMark is a web platform for programming exams in Python. The professor builds
 ## How it's built
 
 ```mermaid
-flowchart LR
+flowchart TB
+    pages["Runner site<br/>Cloudflare Pages"] -. "serves the runner" .-> browser
     subgraph browser["Browser"]
-        app["React app"]
-        runner["Runner iframe<br/>Pyodide, no network"]
+        direction LR
+        app["React app"] -- "postMessage" --> runner["Runner iframe<br/>Pyodide, no network"]
     end
-    app -- "postMessage" --> runner
-    app -- "/api/*" --> worker["Cloudflare Worker<br/>Hono API and cron"]
+    browser -- "/api/*" --> worker["Cloudflare Worker<br/>Hono API and cron"]
     worker --> d1[("Cloudflare D1")]
     worker --> ai["Workers AI"]
     worker --> oauth["Google and GitHub sign-in"]
-    pages["Runner site<br/>Cloudflare Pages"] -. "serves" .-> runner
 ```
 
 | Area                  | What we use                                                      |
@@ -61,6 +60,7 @@ The full design is in [`docs/architecture.md`](docs/architecture.md) and the six
 Part 1, the basic platform, is built in milestones M1 to M5. Part 2 adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading, by M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. The team takes a break from 24 December to 2 January.
 
 ```mermaid
+%%{init: {"gantt": {"useWidth": 800}}}%%
 gantt
     title CodeMark roadmap
     dateFormat YYYY-MM-DD
