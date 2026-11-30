@@ -44,7 +44,7 @@
 
 ### M2, by 2026-12-06
 
-2. The `submissions` module's `index.ts` functions (`internal-interfaces.md` section 3 submissions): `getCountedSubmissions` with the counted rule (S19), `isCounted`, `getSubmission`, `getCheckResult` and `submissionExamId`. Do these first: lukaazman, timursic2 and EloRSL (`app.ts`) wait for them, and your review endpoints use them.
+2. The `submissions` module's `index.ts` functions (`internal-interfaces.md` section 3 submissions): `getCountedSubmissions` with the counted rule (S19), `isCounted`, `getSubmission`, `getCheckResult` and `submissionExamId`. Do these first: lukaazman, timursic2 and EloRSL (`app.ts`) wait for them, and your review endpoints use them. Then, once tzuntar's `submissions.create` (pull request #36) is in `main`, make it answer `409 CONFLICT` when the caller's submission with the request's `retryKey` is for another exam or task (`api.md` #20 rules 1 and 4, changed on 2026-11-30), with a test for each rule.
 3. `suggest` with every write rule (a new suggestion on a confirmed record sets `new_suggestion` and never changes `points` or `state`).
 4. `review.queue`, `review.submission`, `review.confirm`, `review.confirmAll`, `review.release`, `review.myResults` with their rules; `getConfirmedScores`.
 
