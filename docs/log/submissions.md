@@ -8,4 +8,8 @@ Nothing yet.
 
 ## Changed
 
-Nothing yet.
+### `api.md` #20, rules 2 and 4
+- Docs: check the count in rule 2, then insert the row in rule 4.
+- Code: the count is a condition of the insert itself (`INSERT ... SELECT ... WHERE count < LIMITS.submissionsPerTask`), so no row returned and no row for the retry key means `LIMIT_EXCEEDED`.
+- Why: as two queries, 70 submissions sent at once were all stored; one statement keeps it at 50.
+- Added: 2026-11-29, pull request #36.
