@@ -18,7 +18,7 @@ import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { addMemberQuery } from '../accounts';
 import { examMembers } from '../../db/schema';
-import { notifyClosedExamQuery, notifyQuery } from '../platform';
+import { notifyOnceQuery, notifyQuery } from '../platform';
 import { exams, examVersions, taskAdjustments } from './schema';
 
 export type ExamRecord = ExamTiming & {
@@ -249,6 +249,11 @@ export async function getExamDetail(
     if (row.currentVersion > 0 && finalVersionRows.length === 0) {
       throw new Error(`Exam ${examId} has no row for version ${row.currentVersion}`);
     }
+    if (row.currentVersion > 0) {
+      if (finalVersionRows.some(({ id, title }) => id === null || title === null)) {
+        throw new Error(`Exam ${examId} has a broken row for version ${row.currentVersion}`);
+      }
+    }
     const versionInfo: ExamVersionInfo[] = versions.map((version) => ({
       version: version.version,
       createdAt: new Date(version.createdAt).toISOString(),
@@ -457,7 +462,11 @@ export async function closeDueExams(db: Db, now: number): Promise<number> {
         .set({ closedAt: now, updatedAt: now })
         .where(and(eq(exams.id, exam.id), isNull(exams.closedAt)))
         .returning({ id: exams.id }),
-      notifyClosedExamQuery(db, exam.id, exam.createdBy, now),
+      notifyOnceQuery(
+        db,
+        { examId: exam.id, userId: exam.createdBy, kind: 'exam_closed', payload: {} },
+        now,
+      ),
     ]);
     if (closedRows.length === 1) {
       closed++;

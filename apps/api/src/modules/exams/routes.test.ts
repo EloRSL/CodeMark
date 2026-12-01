@@ -7,7 +7,6 @@ import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, notices, taskAdjustments, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
-import { notifyClosedExamQuery } from '../platform';
 import { buildGradesCsvRows } from './routes';
 import { getExam } from './service';
 
@@ -240,6 +239,53 @@ describe('exams endpoints', () => {
     expect(await errorCode(professorResponse)).toEqual({ status: 500, code: 'INTERNAL' });
     const studentResponse = await student.request('GET', `/exams/${exam.id}`);
     expect(await errorCode(studentResponse)).toEqual({ status: 500, code: 'INTERNAL' });
+  });
+
+  it('fails loudly when a published version task row is broken', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const create = await professor.request('POST', '/exams', {
+      title: 'Broken version row',
+      opensAt: new Date(T0).toISOString(),
+      closesAt: new Date(T0 + 3600000).toISOString(),
+      practice: false,
+    });
+    const exam = (await create.json()) as { id: string };
+    await db
+      .update(exams)
+      .set({ phase: 'published', currentVersion: 1 })
+      .where(eq(exams.id, exam.id));
+    await db.insert(examVersions).values({
+      examId: exam.id,
+      version: 1,
+      snapshot: {
+        schemaVersion: 1,
+        tasks: [
+          {
+            id: crypto.randomUUID(),
+            title: 'Broken task',
+            instructions: '',
+            tips: '',
+            starterCode: '',
+            timeLimitMs: 2000,
+            criteria: [],
+            tests: [],
+          },
+        ],
+      },
+      studentView: { schemaVersion: 1, tasks: [] },
+      note: 'broken',
+      createdAt: T0,
+    });
+    await db.run(
+      sql`UPDATE exam_versions
+          SET snapshot = json_remove(snapshot, '$.tasks[0].title')
+          WHERE exam_id = ${exam.id} AND version = 1`,
+    );
+    expect(await errorCode(await professor.request('GET', `/exams/${exam.id}`))).toEqual({
+      status: 500,
+      code: 'INTERNAL',
+    });
   });
 
   it('checks authentication, membership, and role on every exam endpoint', async () => {
@@ -859,6 +905,14 @@ describe('exams endpoints', () => {
     const exam = (await create.json()) as { id: string };
     await db.update(exams).set({ phase: 'published', closedAt: null }).where(eq(exams.id, exam.id));
     clock.set(T0 + 61000);
+    const runJobs = () =>
+      import('../../app').then(({ app: workerApp }) =>
+        workerApp.request(
+          '/api/test/run-jobs',
+          { method: 'POST', headers: { Origin: env.APP_ORIGIN } },
+          env,
+        ),
+      );
     await db.run(
       sql.raw(
         `CREATE TRIGGER fail_exam_closed_notice BEFORE INSERT ON notices
@@ -867,16 +921,8 @@ describe('exams endpoints', () => {
       ),
     );
     try {
-      await expect(
-        db.batch([
-          db
-            .update(exams)
-            .set({ closedAt: T0 + 61000, updatedAt: T0 + 61000 })
-            .where(and(eq(exams.id, exam.id), isNull(exams.closedAt)))
-            .returning({ id: exams.id }),
-          notifyClosedExamQuery(db, exam.id, professor.me.id, T0 + 61000),
-        ]),
-      ).rejects.toThrow('test notice failure');
+      const failedClose = await runJobs();
+      expect(failedClose.status).toBe(500);
       expect(
         await db
           .select({ closedAt: exams.closedAt })
@@ -887,14 +933,6 @@ describe('exams endpoints', () => {
     } finally {
       await db.run(sql.raw('DROP TRIGGER fail_exam_closed_notice'));
     }
-    const runJobs = () =>
-      import('../../app').then(({ app: workerApp }) =>
-        workerApp.request(
-          '/api/test/run-jobs',
-          { method: 'POST', headers: { Origin: env.APP_ORIGIN } },
-          env,
-        ),
-      );
     const closed = await runJobs();
     expect(closed.status).toBe(200);
     const firstRun = (await closed.json()) as { examsClosed: number };

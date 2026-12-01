@@ -10,7 +10,11 @@ export function MarkdownContent({ source }: { source: string }) {
       <Suspense fallback={<p className="whitespace-pre-wrap">{source}</p>}>
         <ReactMarkdown
           components={{
-            a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+            a: ({ href, title, children }) => (
+              <a href={href} title={title} target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            ),
           }}
         >
           {source}

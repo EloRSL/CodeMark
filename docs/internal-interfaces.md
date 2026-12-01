@@ -182,7 +182,6 @@ type NewNotice<K extends NoticeKind = NoticeKind> = {
 };
 function notify(db: Db, notice: NewNotice, now: number): Promise<void>;
 function notifyQuery(db: Db, notice: NewNotice, now: number): BatchItem;
-function notifyClosedExamQuery(db: Db, examId: string, userId: string, now: number): BatchItem;
 
 type JobContext = { db: Db; env: Env; now: number; attempt: number };   // attempt starts at 1
 type JobOutcome = { kind: 'done' } | { kind: 'wait'; runAfter: number };
@@ -197,7 +196,6 @@ function runDueJobs(db: Db, env: Env, now: number, limit: number, handlers: JobH
 
 - `enqueue` and `enqueueQuery` validate the payload with `JobPayloads[type]` (DM-2) and throw on a bad payload. They insert with `ON CONFLICT(dedupe_key) DO NOTHING`, so a job with the same `dedupeKey` is never queued twice.
 - `notify` and `notifyQuery` validate the payload with `NoticePayloads[kind]`.
-- `notifyClosedExamQuery` inserts one `exam_closed` notice only if the exam is closed at `now` and no such notice exists. Use it in the same batch as the conditional close update so the write and notice are atomic and safe if the cron overlaps.
 - `runDueJobs`:
   1. Jobs with an expired lock (`status = 'running' AND locked_until < now`): the run that held the job was stopped before it finished, usually by the CPU limit. Set `last_error` to "run stopped before it finished". If `attempts < LIMITS.jobMaxAttempts`, the job goes back to `queued` with its `run_after` unchanged. Otherwise it becomes `failed` and its `onFailed` runs (step 6 applies). Each job failed here counts toward `limit`.
   2. Select jobs with `status = 'queued' AND run_after <= now`, oldest `run_after` first, up to `limit` minus the number of jobs failed in step 1.
@@ -243,7 +241,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```
 
 - `getFinalVersion` returns the current version. Callers use it only in state `closed` or `released`, when it can no longer change.
-- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` conditionally updates `closed_at` and inserts `notifyClosedExamQuery` for the professor (`created_by`) with `exam_closed {}`. The notice insert selects only while `closed_at = now` and no `exam_closed` notice exists. Returns the number closed. A second or overlapping run adds no duplicate notice (ADR-002, G11).
+- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` closes the exam and inserts the closing notice. Returns the number closed. A second or overlapping run adds no duplicate notice (ADR-002, G11).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
 ### submissions [bjaksic84]: `apps/api/src/modules/submissions/index.ts`
