@@ -1,0 +1,436 @@
+import { env } from 'cloudflare:workers';
+import {
+  ApiErrorBody,
+  DEFAULT_SETTINGS,
+  LIMITS,
+  Receipt,
+  type ExamContent,
+} from '@codemark/contracts';
+import { buildStudentView, sha256Hex } from '@codemark/core';
+import { and, eq } from 'drizzle-orm';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { signIn } from '../../../test/client';
+import { app } from '../../app';
+import { createDb } from '../../db/client';
+import { examMembers, examVersions, exams, submissions } from '../../db/schema';
+import { clock } from '../../platform/clock';
+
+const db = createDb(env.DB);
+const T0 = Date.parse('2026-12-01T10:00:00.000Z');
+const HOUR = 3600000;
+
+type Client = Awaited<ReturnType<typeof signIn>>;
+let professor: Client;
+let student: Client;
+let outsider: Client;
+
+beforeAll(async () => {
+  professor = await signIn('professor');
+  student = await signIn('student1');
+  outsider = await signIn('student3');
+});
+
+afterEach(() => clock.set(null));
+
+function content(taskIds: string[]): ExamContent {
+  return {
+    schemaVersion: 1,
+    tasks: taskIds.map((id) => ({
+      id,
+      title: 'Task',
+      instructions: 'Print the input',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: LIMITS.timeLimitMs.default,
+      criteria: [
+        { id: crypto.randomUUID(), name: 'Works', description: '', maxPoints: 1, kind: 'ai' },
+      ],
+      tests: [
+        {
+          id: crypto.randomUUID(),
+          visibility: 'hidden',
+          input: 'SECRET',
+          expectedOutput: 'ANSWER',
+        },
+      ],
+    })),
+  };
+}
+
+/**
+ * An exam with the professor and student1 as members. `versions` holds each version's task IDs;
+ * the last one is the current version. Opens at T0 and closes at T0 + 1 hour unless practice.
+ */
+async function makeExam(
+  options: {
+    phase?: 'draft' | 'published' | 'released';
+    practice?: boolean;
+    closedAt?: number | null;
+    versions?: string[][];
+  } = {},
+) {
+  const { phase = 'published', practice = false, closedAt = null } = options;
+  const taskId = crypto.randomUUID();
+  const versions = options.versions ?? [[taskId]];
+  const id = crypto.randomUUID();
+  const current = versions.at(-1) ?? [];
+  await db.batch([
+    db.insert(exams).values({
+      id,
+      title: 'Submissions',
+      joinCode: id.slice(0, 9).toUpperCase(),
+      opensAt: T0,
+      closesAt: practice ? null : T0 + HOUR,
+      phase,
+      practice,
+      settings: DEFAULT_SETTINGS,
+      draft: content(current),
+      currentVersion: phase === 'draft' ? 0 : versions.length,
+      closedAt,
+      releasedAt: phase === 'released' ? T0 + 2 * HOUR : null,
+      createdBy: professor.me.id,
+      createdAt: T0 - HOUR,
+      updatedAt: T0 - HOUR,
+    }),
+    db.insert(examMembers).values([
+      { examId: id, userId: professor.me.id, role: 'professor', enrolmentNo: null, joinedAt: T0 },
+      { examId: id, userId: student.me.id, role: 'student', enrolmentNo: '63240001', joinedAt: T0 },
+    ]),
+  ]);
+  if (phase !== 'draft') {
+    for (const [i, taskIds] of versions.entries()) {
+      const snapshot = content(taskIds);
+      await db.insert(examVersions).values({
+        examId: id,
+        version: i + 1,
+        snapshot,
+        studentView: buildStudentView(snapshot),
+        note: '',
+        createdAt: T0 - HOUR,
+      });
+    }
+  }
+  return { examId: id, taskId: versions.at(-1)?.[0] ?? taskId };
+}
+
+const path = (examId: string, taskId: string) => `/exams/${examId}/tasks/${taskId}/submissions`;
+const body = (overrides: Partial<{ code: string; version: number; retryKey: string }> = {}) => ({
+  code: 'print(input())',
+  version: 1,
+  retryKey: crypto.randomUUID(),
+  ...overrides,
+});
+
+async function errorOf(res: Response) {
+  const parsed = ApiErrorBody.parse(await res.json());
+  return { status: res.status, code: parsed.error.code };
+}
+
+async function rowsFor(examId: string) {
+  return db.select().from(submissions).where(eq(submissions.examId, examId));
+}
+
+describe('submissions.create', () => {
+  it('stores the submission and returns only the receipt', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const sent = body({ code: 'print("čšž")\n' });
+    const res = await student.request('POST', path(examId, taskId), sent);
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(json).sort()).toEqual(
+      ['arrivedAt', 'late', 'sha256', 'submissionId', 'taskId', 'version'].sort(),
+    );
+    const receipt = Receipt.parse(json);
+    expect(receipt).toEqual({
+      submissionId: receipt.submissionId,
+      taskId,
+      version: 1,
+      sha256: await sha256Hex(sent.code),
+      arrivedAt: new Date(T0 + 600000).toISOString(),
+      late: false,
+    });
+    expect(JSON.stringify(json)).not.toMatch(/SECRET|ANSWER/);
+
+    const [row] = await rowsFor(examId);
+    expect(row).toEqual({
+      id: receipt.submissionId,
+      examId,
+      taskId,
+      studentId: student.me.id,
+      version: 1,
+      code: sent.code,
+      sha256: receipt.sha256,
+      arrivedAt: T0 + 600000,
+      late: false,
+      lateDecision: null,
+      lateDecidedBy: null,
+      lateDecidedAt: null,
+      retryKey: sent.retryKey,
+    });
+  });
+
+  it('returns the first receipt for the same retry key and stores nothing new', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const sent = body();
+    const first = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), sent)).json(),
+    );
+    clock.set(T0 + 700000);
+    const again = await student.request('POST', path(examId, taskId), { ...sent, code: 'other' });
+    expect(again.status).toBe(200);
+    expect(Receipt.parse(await again.json())).toEqual(first);
+    expect(await rowsFor(examId)).toHaveLength(1);
+  });
+
+  it('returns one receipt for the same retry key sent concurrently', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const sent = body();
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => student.request('POST', path(examId, taskId), sent)),
+    );
+    const receipts = await Promise.all(
+      responses.map(async (res) => {
+        expect(res.status).toBe(200);
+        return Receipt.parse(await res.json());
+      }),
+    );
+    for (const receipt of receipts) expect(receipt).toEqual(receipts[0]);
+    expect(await rowsFor(examId)).toHaveLength(1);
+  });
+
+  it('checks the retry key before any other rule', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const sent = body();
+    const first = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), sent)).json(),
+    );
+    await db
+      .update(exams)
+      .set({ phase: 'released', closedAt: T0 + 2 * HOUR })
+      .where(eq(exams.id, examId));
+    clock.set(T0 + 3 * HOUR);
+    const again = await student.request('POST', path(examId, taskId), sent);
+    expect(again.status).toBe(200);
+    expect(Receipt.parse(await again.json())).toEqual(first);
+  });
+
+  it('answers EXAM_NOT_OPEN in states draft and scheduled', async () => {
+    const draft = await makeExam({ phase: 'draft' });
+    clock.set(T0 + 600000);
+    expect(
+      await errorOf(await student.request('POST', path(draft.examId, draft.taskId), body())),
+    ).toEqual({ status: 409, code: 'EXAM_NOT_OPEN' });
+
+    const scheduled = await makeExam();
+    clock.set(T0 - 1000);
+    expect(
+      await errorOf(
+        await student.request('POST', path(scheduled.examId, scheduled.taskId), body()),
+      ),
+    ).toEqual({ status: 409, code: 'EXAM_NOT_OPEN' });
+    expect(await rowsFor(draft.examId)).toHaveLength(0);
+    expect(await rowsFor(scheduled.examId)).toHaveLength(0);
+  });
+
+  it('answers EXAM_CLOSED in state released', async () => {
+    const { examId, taskId } = await makeExam({ phase: 'released', closedAt: T0 + HOUR + 60000 });
+    clock.set(T0 + 3 * HOUR);
+    expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+      status: 409,
+      code: 'EXAM_CLOSED',
+    });
+    expect(await rowsFor(examId)).toHaveLength(0);
+  });
+
+  it('accepts versions 1 to the current version and rejects others with BAD_REQUEST', async () => {
+    const taskId = crypto.randomUUID();
+    const { examId } = await makeExam({ versions: [[taskId], [taskId]] });
+    clock.set(T0 + 600000);
+    for (const version of [1, 2]) {
+      const res = await student.request('POST', path(examId, taskId), body({ version }));
+      expect(res.status).toBe(200);
+      expect(Receipt.parse(await res.json()).version).toBe(version);
+    }
+    for (const version of [0, 3]) {
+      expect(
+        await errorOf(await student.request('POST', path(examId, taskId), body({ version }))),
+      ).toEqual({ status: 400, code: 'BAD_REQUEST' });
+    }
+    expect(await rowsFor(examId)).toHaveLength(2);
+  });
+
+  it('answers NOT_FOUND for a task that is not in the current version', async () => {
+    const oldTask = crypto.randomUUID();
+    const newTask = crypto.randomUUID();
+    const { examId } = await makeExam({ versions: [[oldTask], [newTask]] });
+    clock.set(T0 + 600000);
+    for (const taskId of [oldTask, crypto.randomUUID(), 'not-a-uuid']) {
+      expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    }
+    expect(await rowsFor(examId)).toHaveLength(0);
+  });
+
+  it('answers LIMIT_EXCEEDED after LIMITS.submissionsPerTask submissions for one task', async () => {
+    const otherTask = crypto.randomUUID();
+    const taskId = crypto.randomUUID();
+    const { examId } = await makeExam({ versions: [[taskId, otherTask]] });
+    clock.set(T0 + 600000);
+    // One statement per row: D1 allows at most 100 bound parameters per statement.
+    const [first, ...rest] = Array.from({ length: LIMITS.submissionsPerTask - 1 }, (_, i) =>
+      db.insert(submissions).values({
+        id: crypto.randomUUID(),
+        examId,
+        taskId,
+        studentId: student.me.id,
+        version: 1,
+        code: '',
+        sha256: '0'.repeat(64),
+        arrivedAt: T0 + i,
+        late: false,
+        retryKey: crypto.randomUUID(),
+      }),
+    );
+    await db.batch([first!, ...rest]);
+    expect((await student.request('POST', path(examId, taskId), body())).status).toBe(200);
+    expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+      status: 422,
+      code: 'LIMIT_EXCEEDED',
+    });
+    expect((await student.request('POST', path(examId, otherTask), body())).status).toBe(200);
+    const rows = await db
+      .select()
+      .from(submissions)
+      .where(and(eq(submissions.examId, examId), eq(submissions.taskId, taskId)));
+    expect(rows).toHaveLength(LIMITS.submissionsPerTask);
+  });
+
+  it('keeps the limit when more submissions than it allows are sent at once', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const extra = 20;
+    const responses = await Promise.all(
+      Array.from({ length: LIMITS.submissionsPerTask + extra }, () =>
+        student.request('POST', path(examId, taskId), body()),
+      ),
+    );
+    const statuses = responses.map((res) => res.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(LIMITS.submissionsPerTask);
+    const refused = responses.filter((res) => res.status !== 200);
+    expect(refused).toHaveLength(extra);
+    for (const res of refused) {
+      expect(await errorOf(res)).toEqual({ status: 422, code: 'LIMIT_EXCEEDED' });
+    }
+    expect(await rowsFor(examId)).toHaveLength(LIMITS.submissionsPerTask);
+  });
+
+  it('marks a submission late from the end of the grace period', async () => {
+    const { examId, taskId } = await makeExam();
+    const cases = [
+      { at: T0 + HOUR - 1000, late: false },
+      { at: T0 + HOUR + LIMITS.graceMs - 1, late: false },
+      { at: T0 + HOUR + LIMITS.graceMs, late: true },
+      { at: T0 + HOUR + LIMITS.graceMs + 1000, late: true },
+    ];
+    for (const { at, late } of cases) {
+      clock.set(at);
+      const res = await student.request('POST', path(examId, taskId), body());
+      expect(res.status).toBe(200);
+      const receipt = Receipt.parse(await res.json());
+      expect(receipt.late).toBe(late);
+      const row = await db
+        .select()
+        .from(submissions)
+        .where(eq(submissions.id, receipt.submissionId))
+        .get();
+      expect(row?.lateDecision).toBe(late ? 'pending' : null);
+    }
+  });
+
+  it('stores a submission as late in state closed', async () => {
+    const { examId, taskId } = await makeExam({ closedAt: T0 + HOUR + LIMITS.graceMs });
+    clock.set(T0 + 2 * HOUR);
+    const receipt = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), body())).json(),
+    );
+    expect(receipt.late).toBe(true);
+    const [row] = await rowsFor(examId);
+    expect(row).toMatchObject({ late: true, lateDecision: 'pending' });
+  });
+
+  it('never marks a practice submission late', async () => {
+    const { examId, taskId } = await makeExam({ practice: true });
+    clock.set(T0 + 100 * HOUR); // long after closing would be; within the session's lifetime
+    const receipt = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), body())).json(),
+    );
+    expect(receipt.late).toBe(false);
+    const [row] = await rowsFor(examId);
+    expect(row).toMatchObject({ late: false, lateDecision: null });
+  });
+
+  it('rejects a body that breaks the schema', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    for (const sent of [
+      body({ code: 'x'.repeat(LIMITS.codeBytes + 1) }),
+      body({ code: 'č'.repeat(LIMITS.codeBytes / 2 + 1) }),
+      body({ retryKey: 'not-a-uuid' }),
+      body({ version: 1.5 }),
+      { code: 'print(1)', version: 1 },
+    ]) {
+      expect(await errorOf(await student.request('POST', path(examId, taskId), sent))).toEqual({
+        status: 400,
+        code: 'BAD_REQUEST',
+      });
+    }
+    expect(
+      (
+        await student.request(
+          'POST',
+          path(examId, taskId),
+          body({ code: 'x'.repeat(LIMITS.codeBytes) }),
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it('checks the caller: signed out, non-member, wrong role and wrong Origin', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const anonymous = await app.request(
+      `/api${path(examId, taskId)}`,
+      { method: 'POST', headers: { Origin: env.APP_ORIGIN }, body: JSON.stringify(body()) },
+      env,
+    );
+    expect(await errorOf(anonymous)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(await errorOf(await outsider.request('POST', path(examId, taskId), body()))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    expect(
+      await errorOf(await student.request('POST', path(crypto.randomUUID(), taskId), body())),
+    ).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(await errorOf(await professor.request('POST', path(examId, taskId), body()))).toEqual({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    const wrongOrigin = await app.request(
+      `/api${path(examId, taskId)}`,
+      {
+        method: 'POST',
+        headers: { Cookie: student.cookie, Origin: 'https://evil.example' },
+        body: JSON.stringify(body()),
+      },
+      env,
+    );
+    expect(await errorOf(wrongOrigin)).toEqual({ status: 403, code: 'FORBIDDEN_ORIGIN' });
+    expect(await rowsFor(examId)).toHaveLength(0);
+  });
+});

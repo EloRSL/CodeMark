@@ -118,5 +118,47 @@
     "expected": "42",
     "actual": "43",
     "match": false
+  },
+  {
+    "name": "Windows line endings in the expected output",
+    "expected": "a\r\nb\r\n",
+    "actual": "a\nb",
+    "match": true
+  },
+  {
+    "name": "mixed line endings",
+    "expected": "a\nb\nc",
+    "actual": "a\r\nb\rc\n",
+    "match": true
+  },
+  {
+    "name": "trailing whitespace before Windows line endings",
+    "expected": "a\nb",
+    "actual": "a \r\nb\t\r\n\r\n",
+    "match": true
+  },
+  {
+    "name": "a carriage return at the end",
+    "expected": "Hello",
+    "actual": "Hello\r",
+    "match": true
+  },
+  {
+    "name": "Slovene text with trailing whitespace",
+    "expected": "Živjo, svet",
+    "actual": "Živjo, svet\t \r\n",
+    "match": true
+  },
+  {
+    "name": "a trailing non-breaking space counts",
+    "expected": "Hello",
+    "actual": "Hello\u00a0",
+    "match": false
+  },
+  {
+    "name": "decomposed characters count",
+    "expected": "\u010d",
+    "actual": "c\u030c",
+    "match": false
   }
 ]

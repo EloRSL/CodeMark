@@ -1,0 +1,100 @@
+import { LIMITS, type Receipt, type SubmitBody } from '@codemark/contracts';
+import { isOnTime, sha256Hex, stateOf } from '@codemark/core';
+import { and, eq, sql } from 'drizzle-orm';
+import type { Db } from '../../db/client';
+import { ApiError } from '../../http/errors';
+import { getExam, getVersion } from '../exams';
+import { submissions } from './schema';
+
+type SubmissionRow = typeof submissions.$inferSelect;
+
+function receiptOf(row: SubmissionRow): Receipt {
+  return {
+    submissionId: row.id,
+    taskId: row.taskId,
+    version: row.version,
+    sha256: row.sha256,
+    arrivedAt: new Date(row.arrivedAt).toISOString(),
+    late: row.late,
+  };
+}
+
+async function findByRetryKey(db: Db, studentId: string, retryKey: string) {
+  return db
+    .select()
+    .from(submissions)
+    .where(and(eq(submissions.studentId, studentId), eq(submissions.retryKey, retryKey)))
+    .get();
+}
+
+/** submissions.create, with the rules of api.md #20 in their order. */
+export async function createSubmission(
+  db: Db,
+  input: { examId: string; taskId: string; studentId: string; body: SubmitBody; now: number },
+): Promise<Receipt> {
+  const { examId, taskId, studentId, body, now } = input;
+
+  // 1. A resend with the same retry key returns the first receipt; no other check runs.
+  const existing = await findByRetryKey(db, studentId, body.retryKey);
+  if (existing) return receiptOf(existing);
+
+  // 2. State, version and task. The count is checked in the insert (step 4), so that
+  // submissions sent at the same time can't get past the limit.
+  const exam = await getExam(db, examId);
+  if (!exam) {
+    // The access check already found the caller's membership, and no endpoint deletes an exam.
+    throw new Error(`Exam ${examId} has a member but no row`);
+  }
+  const state = stateOf(exam, now);
+  if (state === 'draft' || state === 'scheduled') {
+    throw new ApiError('EXAM_NOT_OPEN', 'The exam has not opened yet');
+  }
+  if (state === 'released') throw new ApiError('EXAM_CLOSED', 'The exam is released');
+  if (body.version > exam.currentVersion) {
+    throw new ApiError('BAD_REQUEST', 'version is not between 1 and the current version');
+  }
+  const current = await getVersion(db, examId, exam.currentVersion);
+  if (!current) {
+    throw new Error(`Exam ${examId} has no row for its current version ${exam.currentVersion}`);
+  }
+  if (!current.snapshot.tasks.some((task) => task.id === taskId)) {
+    throw new ApiError('NOT_FOUND', 'The task is not in the current version');
+  }
+
+  // 3. Hash, arrival time and the late flag. A practice exam is never late (isOnTime);
+  // in state closed the arrival is past the grace period, so the submission is late (rule 5).
+  const late = !isOnTime(exam, now);
+  const row: SubmissionRow = {
+    id: crypto.randomUUID(),
+    examId,
+    taskId,
+    studentId,
+    version: body.version,
+    code: body.code,
+    sha256: await sha256Hex(body.code),
+    arrivedAt: now,
+    late,
+    lateDecision: late ? 'pending' : null,
+    lateDecidedBy: null,
+    lateDecidedAt: null,
+    retryKey: body.retryKey,
+  };
+
+  // 4. Insert only while the student has fewer than LIMITS.submissionsPerTask submissions for
+  // this task, in one statement, so D1 counts and writes together. When no row comes back,
+  // either a resend with the same retry key won the unique key, or the limit was reached.
+  const inserted = await db.all<{ id: string }>(sql`
+    INSERT INTO submissions (id, exam_id, task_id, student_id, version, code, sha256, arrived_at, late, late_decision, retry_key)
+    SELECT ${row.id}, ${examId}, ${taskId}, ${studentId}, ${row.version}, ${row.code}, ${row.sha256}, ${now}, ${late ? 1 : 0}, ${row.lateDecision}, ${row.retryKey}
+    WHERE (SELECT count(*) FROM submissions
+           WHERE exam_id = ${examId} AND task_id = ${taskId} AND student_id = ${studentId}) < ${LIMITS.submissionsPerTask}
+    ON CONFLICT (student_id, retry_key) DO NOTHING
+    RETURNING id`);
+  if (inserted.length === 1) return receiptOf(row);
+  const winner = await findByRetryKey(db, studentId, body.retryKey);
+  if (winner) return receiptOf(winner);
+  throw new ApiError(
+    'LIMIT_EXCEEDED',
+    `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
+  );
+}
