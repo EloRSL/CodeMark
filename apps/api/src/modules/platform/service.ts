@@ -73,6 +73,28 @@ export function notifyQuery(db: Db, notice: NewNotice, now: number): BatchItem {
   return insertNotice(db, notice, now);
 }
 
+export function notifyOnceQuery(db: Db, notice: NewNotice, now: number): BatchItem {
+  const payload = NoticePayloads[notice.kind].parse(notice.payload);
+  return db.insert(notices).select(
+    db
+      .select({
+        id: sql<number>`NULL`.as('id'),
+        examId: sql<string>`${notice.examId}`.as('exam_id'),
+        userId: sql<string | null>`${notice.userId}`.as('user_id'),
+        kind: sql<NoticeKind>`${notice.kind}`.as('kind'),
+        payload: sql<string>`${JSON.stringify(payload)}`.as('payload'),
+        createdAt: sql<number>`${now}`.as('created_at'),
+      })
+      .from(
+        sql`(SELECT 1
+            WHERE NOT EXISTS (
+              SELECT 1 FROM notices
+              WHERE exam_id = ${notice.examId} AND kind = ${notice.kind}
+            ))`,
+      ),
+  );
+}
+
 export async function notify(db: Db, notice: NewNotice, now: number): Promise<void> {
   await insertNotice(db, notice, now).run();
 }

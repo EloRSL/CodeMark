@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { ApiErrorBody, DEFAULT_SETTINGS } from '@codemark/contracts';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { app } from '../../app';
@@ -190,6 +190,102 @@ describe('exams endpoints', () => {
     expect(studentText).not.toContain(hiddenTestId);
     expect(studentText).not.toContain('"draft"');
     expect(studentText).not.toContain('"snapshot"');
+  });
+
+  it('fails loudly when the current published version row is missing', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const student = await signIn('student3');
+    const create = await professor.request('POST', '/exams', {
+      title: 'Missing version row',
+      opensAt: new Date(T0).toISOString(),
+      closesAt: new Date(T0 + 3600000).toISOString(),
+      practice: false,
+    });
+    const exam = (await create.json()) as { id: string };
+    const task = {
+      id: crypto.randomUUID(),
+      title: 'Task',
+      instructions: '',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria: [
+        {
+          id: crypto.randomUUID(),
+          name: 'Correctness',
+          description: '',
+          maxPoints: 1,
+          kind: 'ai' as const,
+        },
+      ],
+      tests: [],
+    };
+    await professor.request('PUT', `/exams/${exam.id}/draft`, {
+      schemaVersion: 1,
+      tasks: [task],
+    });
+    expect((await professor.request('POST', `/exams/${exam.id}/publish`)).status).toBe(200);
+    await db.insert(examMembers).values({
+      examId: exam.id,
+      userId: student.me.id,
+      role: 'student',
+      enrolmentNo: '63240003',
+      joinedAt: T0,
+    });
+    await db.delete(examVersions).where(eq(examVersions.examId, exam.id));
+
+    const professorResponse = await professor.request('GET', `/exams/${exam.id}`);
+    expect(await errorCode(professorResponse)).toEqual({ status: 500, code: 'INTERNAL' });
+    const studentResponse = await student.request('GET', `/exams/${exam.id}`);
+    expect(await errorCode(studentResponse)).toEqual({ status: 500, code: 'INTERNAL' });
+  });
+
+  it('fails loudly when a published version task row is broken', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const create = await professor.request('POST', '/exams', {
+      title: 'Broken version row',
+      opensAt: new Date(T0).toISOString(),
+      closesAt: new Date(T0 + 3600000).toISOString(),
+      practice: false,
+    });
+    const exam = (await create.json()) as { id: string };
+    await db
+      .update(exams)
+      .set({ phase: 'published', currentVersion: 1 })
+      .where(eq(exams.id, exam.id));
+    await db.insert(examVersions).values({
+      examId: exam.id,
+      version: 1,
+      snapshot: {
+        schemaVersion: 1,
+        tasks: [
+          {
+            id: crypto.randomUUID(),
+            title: 'Broken task',
+            instructions: '',
+            tips: '',
+            starterCode: '',
+            timeLimitMs: 2000,
+            criteria: [],
+            tests: [],
+          },
+        ],
+      },
+      studentView: { schemaVersion: 1, tasks: [] },
+      note: 'broken',
+      createdAt: T0,
+    });
+    await db.run(
+      sql`UPDATE exam_versions
+          SET snapshot = json_remove(snapshot, '$.tasks[0].title')
+          WHERE exam_id = ${exam.id} AND version = 1`,
+    );
+    expect(await errorCode(await professor.request('GET', `/exams/${exam.id}`))).toEqual({
+      status: 500,
+      code: 'INTERNAL',
+    });
   });
 
   it('checks authentication, membership, and role on every exam endpoint', async () => {
@@ -817,6 +913,26 @@ describe('exams endpoints', () => {
           env,
         ),
       );
+    await db.run(
+      sql.raw(
+        `CREATE TRIGGER fail_exam_closed_notice BEFORE INSERT ON notices
+         WHEN NEW.exam_id = '${exam.id}' AND NEW.kind = 'exam_closed'
+         BEGIN SELECT RAISE(FAIL, 'test notice failure'); END`,
+      ),
+    );
+    try {
+      const failedClose = await runJobs();
+      expect(failedClose.status).toBe(500);
+      expect(
+        await db
+          .select({ closedAt: exams.closedAt })
+          .from(exams)
+          .where(eq(exams.id, exam.id))
+          .get(),
+      ).toMatchObject({ closedAt: null });
+    } finally {
+      await db.run(sql.raw('DROP TRIGGER fail_exam_closed_notice'));
+    }
     const closed = await runJobs();
     expect(closed.status).toBe(200);
     const firstRun = (await closed.json()) as { examsClosed: number };

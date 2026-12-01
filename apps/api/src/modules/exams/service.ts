@@ -18,7 +18,7 @@ import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { addMemberQuery } from '../accounts';
 import { examMembers } from '../../db/schema';
-import { notify, notifyQuery } from '../platform';
+import { notifyOnceQuery, notifyQuery } from '../platform';
 import { exams, examVersions, taskAdjustments } from './schema';
 
 export type ExamRecord = ExamTiming & {
@@ -239,13 +239,21 @@ export async function getExamDetail(
       db.select().from(taskAdjustments).where(eq(taskAdjustments.examId, examId)),
       db
         .select({
-          id: sql<string>`json_extract(task.value, '$.id')`,
-          title: sql<string>`json_extract(task.value, '$.title')`,
+          id: sql<string | null>`json_extract(task.value, '$.id')`,
+          title: sql<string | null>`json_extract(task.value, '$.title')`,
         })
         .from(examVersions)
-        .innerJoin(sql`json_each(${examVersions.snapshot}, '$.tasks') AS task`, sql`true`)
+        .leftJoin(sql`json_each(${examVersions.snapshot}, '$.tasks') AS task`, sql`true`)
         .where(and(eq(examVersions.examId, examId), eq(examVersions.version, row.currentVersion))),
     ]);
+    if (row.currentVersion > 0 && finalVersionRows.length === 0) {
+      throw new Error(`Exam ${examId} has no row for version ${row.currentVersion}`);
+    }
+    if (row.currentVersion > 0) {
+      if (finalVersionRows.some(({ id, title }) => id === null || title === null)) {
+        throw new Error(`Exam ${examId} has a broken row for version ${row.currentVersion}`);
+      }
+    }
     const versionInfo: ExamVersionInfo[] = versions.map((version) => ({
       version: version.version,
       createdAt: new Date(version.createdAt).toISOString(),
@@ -257,7 +265,9 @@ export async function getExamDetail(
       joinCode: row.joinCode,
       settings: row.settings,
       draft: row.draft,
-      finalVersionTasks: finalVersionRows,
+      finalVersionTasks: finalVersionRows.flatMap(({ id, title }) =>
+        id === null || title === null ? [] : [{ id, title }],
+      ),
       versions: versionInfo,
       adjustments: adjustments.map((rowAdjustment) => ({
         taskId: rowAdjustment.taskId,
@@ -292,6 +302,9 @@ export async function getExamDetail(
       .from(examVersions)
       .where(and(eq(examVersions.examId, examId), eq(examVersions.version, row.currentVersion)))
       .get();
+    if (!version && row.currentVersion > 0) {
+      throw new Error(`Exam ${examId} has no row for version ${row.currentVersion}`);
+    }
     view = version?.studentView ?? null;
   }
   return { role: 'student', exam: examSummary, autocomplete: row.settings.autocomplete, view };
@@ -443,23 +456,20 @@ export async function closeDueExams(db: Db, now: number): Promise<number> {
     .limit(LIMITS.examsClosedPerCronRun);
   let closed = 0;
   for (const exam of due) {
-    const result = await db
-      .update(exams)
-      .set({ closedAt: now, updatedAt: now })
-      .where(and(eq(exams.id, exam.id), isNull(exams.closedAt)))
-      .returning({ id: exams.id });
-    if (result.length === 1) {
-      closed++;
-      await notify(
+    const [closedRows] = await db.batch([
+      db
+        .update(exams)
+        .set({ closedAt: now, updatedAt: now })
+        .where(and(eq(exams.id, exam.id), isNull(exams.closedAt)))
+        .returning({ id: exams.id }),
+      notifyOnceQuery(
         db,
-        {
-          examId: exam.id,
-          userId: exam.createdBy,
-          kind: 'exam_closed',
-          payload: {},
-        },
+        { examId: exam.id, userId: exam.createdBy, kind: 'exam_closed', payload: {} },
         now,
-      );
+      ),
+    ]);
+    if (closedRows.length === 1) {
+      closed++;
     }
   }
   return closed;

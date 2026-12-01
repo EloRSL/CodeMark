@@ -15,7 +15,7 @@ import { createDb } from '../../db/client';
 import { exams, jobs, notices } from '../../db/schema';
 import { clock } from '../../platform/clock';
 import { addMemberQuery } from '../accounts';
-import { enqueue, notify } from './service';
+import { enqueue, notify, notifyOnceQuery } from './service';
 
 const setClock = (app: ReturnType<typeof createApp>, now: string | null) =>
   app.request('/api/test/clock', { method: 'POST', body: JSON.stringify({ now }) }, env);
@@ -109,6 +109,21 @@ describe('test.runJobs and the cron', () => {
     await setClock(app, '2026-12-01T10:00:00.000Z');
     await runCron();
     expect(await ranCount()).toBe(LIMITS.jobsPerCronRun);
+  });
+
+  it('writes a notice only once', async () => {
+    await db.delete(notices);
+    const notice = {
+      examId: '00000000-0000-4000-8000-000000000001',
+      userId: '00000000-0000-4000-8000-000000000002',
+      kind: 'exam_closed' as const,
+      payload: {},
+    };
+    await db.batch([notifyOnceQuery(db, notice, T)]);
+    await db.batch([notifyOnceQuery(db, notice, T + 1)]);
+    expect(await db.select().from(notices).where(eq(notices.examId, notice.examId))).toHaveLength(
+      1,
+    );
   });
 });
 

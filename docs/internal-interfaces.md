@@ -241,7 +241,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```
 
 - `getFinalVersion` returns the current version. Callers use it only in state `closed` or `released`, when it can no longer change.
-- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each: `UPDATE exams SET closed_at = now WHERE id = ? AND closed_at IS NULL`; only if one row changed, `notify` the professor (`created_by`) with `exam_closed {}`. Returns the number closed. A second run finds nothing (ADR-002).
+- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` closes the exam and inserts the closing notice. Returns the number closed. A second or overlapping run adds no duplicate notice (ADR-002, G11).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
 ### submissions [bjaksic84]: `apps/api/src/modules/submissions/index.ts`
