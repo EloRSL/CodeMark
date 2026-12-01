@@ -221,7 +221,7 @@ type ScopeResolvers = {
 function resolveScopeExamId(db: Db, scope: Scope, params: Record<string, string>, resolvers: Partial<ScopeResolvers>): Promise<string | null>;
 ```
 
-`resolveScopeExamId` maps `exam` to `params.examId` without reading `exams`: a missing exam has no membership, so the membership check (API-5 step 3) already gives `404`. `submission` and `scoreRecord` call the resolver that `apps/api/src/app.ts` passes in, because `accounts` comes before `submissions` and `review` (A-4). Until tzuntar and bjaksic84 export `submissions.submissionExamId` and `review.scoreRecordExamId` and `app.ts` wires them in, a route with scope `submission` or `scoreRecord` that isn't a `stub` fails with `500 INTERNAL` and the message "scope resolver not wired".
+`resolveScopeExamId` maps `exam` to `params.examId` without reading `exams`: a missing exam has no membership, so the membership check (API-5 step 3) already gives `404`. `submission` and `scoreRecord` call the resolver that `apps/api/src/app.ts` passes in, because `accounts` comes before `submissions` and `review` (A-4). Until bjaksic84 exports `submissions.submissionExamId` and `review.scoreRecordExamId` and `app.ts` wires them in, a route with scope `submission` or `scoreRecord` that isn't a `stub` fails with `500 INTERNAL` and the message "scope resolver not wired".
 
 ### exams [butarca]: `apps/api/src/modules/exams/index.ts`
 
@@ -244,7 +244,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 - `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each: `UPDATE exams SET closed_at = now WHERE id = ? AND closed_at IS NULL`; only if one row changed, `notify` the professor (`created_by`) with `exam_closed {}`. Returns the number closed. A second run finds nothing (ADR-002).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
-### submissions [tzuntar]: `apps/api/src/modules/submissions/index.ts`
+### submissions [bjaksic84]: `apps/api/src/modules/submissions/index.ts`
 
 ```ts
 type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean };
@@ -367,23 +367,26 @@ function useExamStatus(examId: string, options?: { onNotice?: (notice: Notice) =
 function createIframeRunner(): Runner;   // the real runner (SEC-6)
 function createFakeRunner(): Runner;     // stand-in: echoes input to stdout, exitCode 0, durationMs 1
 function useRunner(): Runner;            // one shared hidden iframe per page
+class RunnerNoReplyError extends Error {} // run() rejects with it when the runner page stops answering
 ```
 
 `createIframeRunner` waits at most `LIMITS.runnerReadyMs` for the iframe's `ready` message. If it doesn't arrive (the runner site is down, or refuses to be framed), it removes the iframe and rejects `run()` with an error, and the next `run()` creates a new iframe.
+
+After it sends a request, `createIframeRunner` waits at most `LIMITS.runnerReadyMs + LIMITS.pyodideLoadMs + inputs.length × (timeLimitMs + LIMITS.pyodideLoadMs)` for its `result` or `error`: the `clear.txt` download, the first Pyodide load, and for each input its time limit plus a new Web Worker after a timeout or crash (section 6). If no reply comes in time (for example, the runner iframe's process died), it removes the iframe and rejects `run()` with a `RunnerNoReplyError`, and the next `run()` creates a new iframe, so a runner page that is still busy can't block later runs. `run()` rejects with a `RunnerNoReplyError` only in this case; every other failure rejects with another error.
 
 ### Shared components
 
 | Component | File | Owner | Props |
 | --- | --- | --- | --- |
 | `CodeEditor` | `apps/web/src/lib/editor/CodeEditor.tsx` | timursic2 | `value: string; onChange?: (v: string) => void; readOnly?: boolean; autocomplete: boolean; highlightLines?: number[]` |
-| `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | tzuntar | `examId: string; onDone?: () => void` |
+| `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | timursic2 | `examId: string; onDone?: () => void` |
 | `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | EloRSL | none |
 
-`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". It starts on mount and stops on unmount. If `run()` rejects (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
+`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". When one runner request takes longer than `LIMITS.runnerReadyMs`, it also shows that it is still checking that submission and that the page must stay open, because a new visit starts that submission again. It starts on mount and stops on unmount. If `run()` rejects with a `RunnerNoReplyError` (the runner stopped answering, for example because the student's code killed its process), it runs that submission again with one input per request. An input whose own request rejects with a `RunnerNoReplyError` again gets the crash result of section 6 step 9 with `durationMs: 0`, because the app can't measure it. Once two of the submission's inputs have that result, its remaining inputs get it too without running, so code that kills the runner on every input can't hold up the check for long. The other inputs get their real results, and the check goes on. If `run()` rejects in any other way, also during such a rerun (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
 ### Translations [EloRSL owns the files]
 
-Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (EloRSL), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (tzuntar), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
+Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (EloRSL), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (bjaksic84, timursic2), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
 
 Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_few`, `_other`), English two (`_one`, `_other`). Pass `count` and let i18next pick the form. `check:i18n` compares keys with those suffixes removed and fails when a plural key in `sl.json` lacks one of its four forms.
 
@@ -396,10 +399,10 @@ The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
 1. When its script has loaded, the runner page posts `{ type: 'ready', pyodideVersion }` to `window.parent` with `targetOrigin = VITE_APP_ORIGIN`.
 2. The app page sends one `RunnerRequest` at a time and waits for its `result` or `error` before sending the next.
 3. The runner page ignores any message whose `event.origin` isn't `VITE_APP_ORIGIN`. It answers a message that fails the `RunnerRequest` schema with `error` `BAD_REQUEST`.
-4. For each request, the runner page starts a **new** Web Worker, which loads Pyodide from the runner site. Every Web Worker the runner page starts, here and in steps 6 and 9, gets at most `LIMITS.pyodideLoadMs` to load Pyodide. If it takes longer, the runner page terminates it, and Pyodide has failed to load (step 9).
+4. For each request, the runner page first fetches `/clear.txt` from the runner site, which answers `200` with exactly the text `ok` and clears the site's stored data with `Clear-Site-Data: "storage"` (SEC-8). It waits at most `LIMITS.runnerReadyMs` for that answer. Then it starts a **new** Web Worker, which loads Pyodide from the runner site. Every Web Worker the runner page starts, here and in steps 6 and 9, gets at most `LIMITS.pyodideLoadMs` to load Pyodide. If it takes longer, the runner page terminates it, and Pyodide has failed to load (step 9).
 5. For each input, in order: the runner page starts a timer of `timeLimitMs`, and the Web Worker runs the code with a fresh globals dictionary and the input on standard input (EOF after the input). Interpreter start-up isn't timed.
 6. On timeout: terminate the Web Worker, return `{ stdout: '', stderr: '', exitCode: -1, timedOut: true, durationMs: timeLimitMs }` for that input, and start a new Web Worker for the remaining inputs.
 7. An uncaught exception gives `exitCode: 1` and the traceback in `stderr`. `SystemExit(n)` gives `exitCode: n`.
 8. After the last input, terminate the Web Worker and post `{ type: 'result', requestId, results }`.
-9. If the Web Worker dies unexpectedly after Pyodide has loaded (student code can cause this), the input it is running, or the next input if none is running, gets `{ stdout: '', stderr: 'The program crashed the runner.', exitCode: 1, timedOut: false, durationMs }`, with `durationMs` measured from the start of that input. Then a new Web Worker starts for the remaining inputs, as in step 6. Only when Pyodide fails to load, post `{ type: 'error', requestId, code: 'RUNNER_CRASHED', message }`.
+9. If the Web Worker dies unexpectedly after Pyodide has loaded (student code can cause this), the input it is running, or the next input if none is running, gets `{ stdout: '', stderr: 'The program crashed the runner.', exitCode: 1, timedOut: false, durationMs }`, with `durationMs` measured from the start of that input. Then a new Web Worker starts for the remaining inputs, as in step 6. `HiddenTestCheck` gives this result, with `durationMs: 0`, to an input whose own request still gets no answer, and to some inputs after it (section 5). Only when `clear.txt` doesn't answer as step 4 says, or Pyodide fails to load, post `{ type: 'error', requestId, code: 'RUNNER_CRASHED', message }`.
 10. Student code MUST NOT be able to reach the network (SEC-7) or the next request's interpreter (SEC-8). Playwright tests prove both.

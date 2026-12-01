@@ -104,7 +104,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `noticesPerPoll` | 50 | notices in one status response; the rest come with the next polls |
 | `recheckBatchSize` | 10 | submissions per hidden-test check batch |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
-| `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message |
+| `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message, and the runner page for `clear.txt` before each request |
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
@@ -173,7 +173,7 @@ The deploy workflow runs these steps. When one fails, the ones after it don't ru
 3. Apply new migrations to `codemark-db` (`wrangler d1 migrations apply codemark-db --remote`).
 4. Deploy the Worker, passing every Worker variable as `--var`. `APP_ENV` is always `production`, so the test endpoints never exist there.
 5. Deploy the runner site (`wrangler pages deploy`).
-6. Check the deployment: the app's page loads, `GET /api/me` answers `401 UNAUTHENTICATED`, `POST /api/test/clock` answers `404`, the runner site sends its CSP (SEC-7) and `clear.txt` its `Clear-Site-Data` header. When a check fails, the run turns red and names it; the new version stays live, because the migrations can't be undone, so Rok fixes it with a new pull request.
+6. Check the deployment: the app's page loads, `GET /api/me` answers `401 UNAUTHENTICATED`, `POST /api/test/clock` answers `404`, the runner site sends its CSP (SEC-7) and `clear.txt` its `Clear-Site-Data` header and exactly the text `ok`. When a check fails, the run turns red and names it; the new version stays live, because the migrations can't be undone, so Rok fixes it with a new pull request.
 
 The job stops after 15 minutes; a deploy takes about a minute. Migrations go live before the new Worker does, so for a few seconds the old Worker runs against the new schema. If step 4 fails, the old Worker keeps running against the new schema until the next deploy. So a migration that the old Worker's code can't work with breaks the demo.
 
@@ -192,7 +192,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - The `[vars]` in `apps/api/wrangler.toml` are only the local values; the deploy replaces every one of them. To change a deployed value, Rok changes the repository variable, and the new value takes effect at the next deploy.
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` will hold real emails, so Rok decides how to set it before OAuth lands (M2).
-- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 5, M3; `AI_PROVIDER` stays `fake` until then), and the OAuth secrets, which a Cloudflare administrator sets as Cloudflare secrets (`wrangler secret put`) when OAuth lands in M2.
+- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 6, M3; `AI_PROVIDER` stays `fake` until then), and the OAuth secrets, which a Cloudflare administrator sets as Cloudflare secrets (`wrangler secret put`) when OAuth lands in M2.
 - The deployment's database was seeded once, on 2026-11-21. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed is plain `INSERT` statements, so running it again on a seeded database fails on the first existing row.
 
 ## 6. Security rules

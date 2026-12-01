@@ -1,6 +1,6 @@
 # ADR-004: Runner contract and the output comparison rule
 
-**Status:** Accepted · **Owner:** timursic2 · **Affects:** tzuntar
+**Status:** Accepted · **Owner:** timursic2 · **Affects:** tzuntar, lukaazman, bjaksic84
 
 ## Decision
 
@@ -46,6 +46,6 @@
 | Security review of the runner | Rok | M1 |
 | Shared cases in `compare.cases.json`: line endings, trailing spaces, trailing empty lines, empty output, non-English characters; a crash and a timeout in the `testPassed` tests | timursic2, tzuntar | M1 |
 | CI runs both sides against the cases | EloRSL | M1 |
-| Test that one program can't change the next one's result | tzuntar | M2 |
-| Store each result with its version; `checked` flag for review | tzuntar | M2 |
+| Test that one program can't change the next one's result | tzuntar | M3 |
+| Store each result with its version; `checked` flag for review | lukaazman | M2 |
 | Part 2: the VM sandbox passes the same cases before it takes over | chosen when Part 2 is planned (M3) | M6 |

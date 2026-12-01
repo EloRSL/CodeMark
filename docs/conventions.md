@@ -31,10 +31,10 @@ A role log (`docs/log/`) is merged only after Rok's review, so it describes its 
 | --- | --- | --- | --- |
 | `EloRSL` (Rok, lead) | Foundation, accounts, jobs, notices, translations, deployment | `roles/foundation.md` | ADR-001, ADR-005 |
 | `butarca` | Exam builder, exam lifecycle, grades, CSV | `roles/exams.md` | ADR-002, ADR-003 |
-| `timursic2` | Student exam page, editor, code runner | `roles/student-page.md` | ADR-004, ADR-002 |
-| `tzuntar` | Submissions, late work, hidden-test check | `roles/submissions.md` | ADR-004, ADR-002, ADR-006 |
-| `lukaazman` | AI grading | `roles/grading.md` | ADR-006, ADR-003, ADR-005 |
-| `bjaksic84` | Review screen, release, results page | `roles/review.md` | ADR-003, ADR-002 |
+| `timursic2` | Student exam page, editor, code runner, hidden-test check | `roles/student-page.md` | ADR-004, ADR-002 |
+| `tzuntar` | Submitting, the SEC-1 check, Workers AI quality runs | `roles/submissions.md` | ADR-004, ADR-002, ADR-006 |
+| `lukaazman` | AI grading, storing hidden-test results | `roles/grading.md` | ADR-006, ADR-003, ADR-005, ADR-004 |
+| `bjaksic84` | Review screen, release, results page, submissions and late work | `roles/review.md` | ADR-003, ADR-002, ADR-004 |
 
 Every role also reads `glossary.md`, `types.md`, and the sections of `api.md` and `internal-interfaces.md` that its role file points to. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names.
 
@@ -94,7 +94,7 @@ Every workspace package is named `@codemark/<folder>` (for example `@codemark/co
 | Users, sessions, membership, access | `accounts` | `accounts` | EloRSL |
 | Exams, versions, lifecycle, grades | `exams` | `exams` | butarca |
 | Student exam page, editor, runner | (none) | `student`, `src/lib/runner`, `src/lib/editor`, plus `apps/runner` | timursic2 |
-| Submissions, hidden-test check | `submissions` | `submissions` | tzuntar |
+| Submissions, hidden-test check | `submissions` | `submissions` | bjaksic84; timursic2 and lukaazman write the hidden-test check, tzuntar the submit endpoints |
 | AI grading | `grading` | `grading` | lukaazman |
 | Score records, review, results | `review` | `review` | bjaksic84 |
 | Shared UI components (shadcn/ui) | (none) | `src/components/ui/` | EloRSL; anyone adds a component with the shadcn CLI, EloRSL reviews |
@@ -160,13 +160,17 @@ Personal AI agent files stay on each person's computer and are listed in `.gitig
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+GEMINI.md
+.gemini/
+.codex/
+.cursor/
 ```
 
 Everything in `docs/` is planning and system design, and it is committed. So is `AGENTS.md` in the repository root, the instructions for AI agents: if you work with an AI agent, it MUST read `AGENTS.md` before it starts any task. Only Rok changes `AGENTS.md`, as with the docs. `AGENTS.md` holds no rules of its own: every rule is in `docs/`, so a change to the rules is a normal commit.
 
 ## 11. Role logs (G20)
 
-Each role has one role log in `docs/log/`, named like its role file: `foundation.md`, `exams.md`, `student-page.md`, `submissions.md`, `grading.md`, `review.md`. It tells the other roles and their agents what the role's code adds to the docs and where the code differs from them. You edit only your own role log; it is the one file in `docs/` you MAY change. Rok reviews every change to `docs/` (CODEOWNERS), so a merged entry is approved. From time to time, Rok moves entries into the main docs and deletes them from the log.
+Each role has one role log in `docs/log/`, named like its role file: `foundation.md`, `exams.md`, `student-page.md`, `submissions.md`, `grading.md`, `review.md`. It tells the other roles and their agents what the role's code adds to the docs and where the code differs from them. You edit only your own role log; it is the one file in `docs/` you MAY change. The one exception is `submissions.md`: bjaksic84, lukaazman, timursic2 and tzuntar all write the `submissions` module, so each of them adds the entries for their part there. Rok reviews every change to `docs/` (CODEOWNERS), so a merged entry is approved. From time to time, Rok moves entries into the main docs and deletes them from the log.
 
 **What needs an entry**
 
@@ -209,7 +213,7 @@ Newest entry first in its section, one entry per item, at most five lines per en
 
 1. Install Node 22 or newer (CI uses 26) and pnpm 10.34.9 with `npm install -g pnpm@10.34.9`. The root `package.json` pins this pnpm version.
 2. Accept the GitHub invitation (from the email, or at `https://github.com/EloRSL/CodeMark/invitations`), then clone with `git clone https://github.com/EloRSL/CodeMark.git`.
-3. `AGENTS.md` comes with the clone; any AI agent you use MUST read it before it starts a task.
+3. `AGENTS.md` comes with the clone; any AI agent you use MUST read it before it starts a task. If your agent doesn't read it on its own, like Claude Code (it reads `CLAUDE.md`) or Gemini CLI (`GEMINI.md`), add the line `@AGENTS.md` to that file in the root of your clone, or create the file with only that line. The line loads `AGENTS.md` into every session, and your own instructions in the file stay as they are. Both files are in `.gitignore` (section 10).
 4. Run `pnpm install`, `pnpm db:reset` and `pnpm dev`, then open `http://localhost:5173`. The sign-in page has a button for each demo account.
 5. You need no `wrangler login`, no Cloudflare account and no `.dev.vars`: local work uses a local database and the AI fake. Nothing goes in `.dev.vars` before OAuth (M2).
 6. Run `pnpm db:reset` again after you pull a new migration (`apps/api/drizzle/`) or a change to the seed (`apps/api/seed/`).
@@ -217,8 +221,8 @@ Newest entry first in its section, one entry per item, at most five lines per en
 ### Branches and pull requests
 
 1. Start every feature from an up-to-date `main` (`git switch main`, then `git pull`) on a new branch named after its activity and the feature: the activity, a hyphen and a few lowercase words joined by hyphens (D19), for example `A22-runner-timeouts`. Git doesn't allow spaces in branch names. One branch and one pull request per feature (one task, or a few small tasks of your role file), never one branch for a whole activity: an activity spans several people and weeks, and its branch could only be reviewed at the end. The activity of a task is in `docs/scope.md`. A fix uses the activity of the feature it fixes; work that belongs to no feature, such as docs, CI or tooling, uses A0.
-2. Push the branch and open a pull request into `main`. Its title is the activity, ` - ` and a G19 title, for example `A22 - Add runner timeouts`, at most 60 characters in all. Its description starts with the milestone and the scope and rule IDs, like `M3: S12, S13, SEC-1`, then one to three plain sentences on what the feature adds or changes, and ends with the role log line (section 8). A new pull request starts with this layout from `.github/pull_request_template.md`; replace the example IDs and the sentence with your own, because the description becomes the commit description on `main` as it is.
-3. CI (`.github/workflows/ci.yml`, job `check`) runs on every pull request and on every push to it: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:i18n`, a check that `pnpm db:generate` creates no new migration (so every `schema.ts` change comes with its migration), `pnpm test --coverage`, `pnpm build`, then Chromium for Playwright and `pnpm e2e`. After a failed check the others still run, so one run shows every failure; a failed `pnpm e2e` keeps its traces and a failed `pnpm test --coverage` its coverage report, both downloadable from the run's summary page for seven days. A newer push cancels the run still going for the older one, and a run stops after 15 minutes. It takes about two minutes. A pull request can't be merged until `check` passes. Once a month Dependabot opens a pull request when an action the workflows use has a new version; Rok merges it.
+2. Push the branch and open a pull request into `main`. Its title is the activity, ` - ` and a G19 title, for example `A22 - Add runner timeouts`, at most 60 characters in all. Its description starts with the milestone and the scope and rule IDs, like `M3: S12, S13, SEC-1`, then one to three plain sentences on what the feature adds or changes, with `Closes #N.` when it fixes an issue (GitHub then closes the issue at the merge), and ends with the role log line (section 8). A new pull request starts with this layout from `.github/pull_request_template.md`; replace the `?` and every part in square brackets with your own, because the description becomes the commit description on `main` as it is.
+3. CI (`.github/workflows/ci.yml`, job `check`) runs on every pull request and on every push to it: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:i18n`, a check that `pnpm db:generate` creates no new migration (so every `schema.ts` change comes with its migration), `pnpm test --coverage`, `pnpm build`, then Chromium for Playwright and `pnpm e2e`. After a failed check the others still run, so one run shows every failure; a failed `pnpm e2e` keeps its traces and a failed `pnpm test --coverage` its coverage report, both downloadable from the run's summary page for seven days. A newer push cancels the run still going for the older one, and a run stops after 15 minutes. It takes about two minutes. A second workflow, `.github/workflows/pr-format.yml` (job `pr-format`), checks the branch name (step 1) and the title and description (step 2 and G19) when a pull request is opened, edited or pushed to, and names every problem it finds; edit the title or description and it runs again. Dependabot's pull requests skip it. A pull request can't be merged until `check` and `pr-format` pass. Once a month Dependabot opens a pull request when an action the workflows use has a new version; Rok merges it.
 4. CODEOWNERS automatically asks the owners of the files you changed for a review. GitHub requires no approval, but a change named in the last item of section 8 (access rules, sessions, secrets, the hidden-test check or the runner site) still needs Rok's review before it's merged, and a change to another role's files needs their owner's approval (G18). A review is done within one working day. If the author and the reviewer don't agree within a day, Rok decides.
 5. Rok merges every pull request. He is the final gate.
 
@@ -228,11 +232,11 @@ A ruleset protects `main`: nobody can push to it directly, force-push it or dele
 
 Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md` section 5). About a minute later the change is live at `https://codemark.elorsl.workers.dev`, which is also the demo (D24). One deploy runs at a time; the deploy of a second merge waits until the first one finishes. A failed deploy shows red in the Actions tab and names the step that failed. When a step before the Worker's deploy fails, the version before it stays live; when a later one fails (the runner site's deploy or the check of the deployment), the new version is already live and Rok fixes it with a new pull request.
 
-### State on 2026-11-29
+### State on 2026-11-30
 
 - Merged and deployed:
   - EloRSL: every M1 task of `roles/foundation.md` (pull requests #1 and #2, then `exams.status`, `listStudentMembers`, `getUserNames` and the limits test), `LIMITS.runnerReadyMs` (pull request #22), the shared comparison cases in the web and API tests (pull request #24, ADR4-4), G21 (pull request #27), Workers Logs, logged job failures and the app's error and not-found pages (pull request #28), the exam page split into `ExamSettingsSection`, `ExamVersionsSection` and `TaskEditor` (pull request #34), and the CI and deploy checks in section 12.
-  - timursic2: every M1 task of `roles/student-page.md`. Pull request #17: `compare.ts` and the shared cases. Pull request #19: `createIframeRunner`, `createFakeRunner`, `useRunner` and `CodeEditor`. Pull request #20: the runner site with Pyodide 314.0.8 and its Playwright tests; a fresh interpreter starts in about 1.8 s.
+  - timursic2: every M1 task of `roles/student-page.md`. Pull request #17: `compare.ts` and the shared cases. Pull request #19: `createIframeRunner`, `createFakeRunner`, `useRunner` and `CodeEditor`. Pull request #20: the runner site with Pyodide 314.0.8 and its Playwright tests; a fresh interpreter starts in about 1.8 s. Pull request #38: runner failures are loud and traceable, and a Web Worker that crashes fails only its input (issue #29).
   - butarca: the exam builder (pull request #5: endpoints #11 to #19, `stateOf`, `isOnTime`, `grade()`, `buildStudentView`, `closeDueExams`, `releaseQuery`, the professor's exam list and the editor). Pull request #25: the grades CSV computes each student's points and puts `'` in front of a value that starts like a formula, and two publishes or new versions at once answer `409 CONFLICT`.
   - lukaazman: the M1 grading work. Pull request #8: `runsPoints`, `buildCheckSummary`, `numberLines`, `checkGradingAnswer`, and the AI fake behind `createAiProvider`, which nothing calls until the real `gradeSubmissionJob` exists. Pull request #10: the `errorType` ending rule, a stand-in `gradeSubmissionJob`, and the 30 quality-test samples with rater A's scores. Pull request #12: rater B's scores and the agreed reference scores. Pull request #33: the stand-in returns `wait`.
   - bjaksic84: the score records (pull request #7: the `score_records` and `score_history` tables and `review.suggest`).
@@ -240,14 +244,17 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - The deployment's database has migrations `0000` to `0002` (`0001` adds the exam tables, `0002` the score tables). It holds the four demo accounts and no exams. The full demo seed is foundation task 15 (M3).
 - Every teammate has accepted the GitHub invitation and has write access. Rok and tzuntar are the Cloudflare administrators.
 - Nothing from tzuntar (submissions) is in `main` yet.
+- Since 2026-11-29, bjaksic84 owns the `submissions` module, timursic2 writes `recheck.next` and `HiddenTestCheck`, and lukaazman writes `recheck.submit`. tzuntar keeps #20, #21, `expectNoHiddenData`, the ADR-004 isolation test and the runs that need a Cloudflare login: the `recheck.submit` measurement and the quality test.
 - The cron closes due exams with butarca's `closeDueExams`, then runs one `grade.submission` job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test) with lukaazman's `gradeSubmissionJob`.
 - Stand-ins in `main` (G21), with what each can't do and what replaces it:
   - `gradeSubmissionJob` (`apps/api/src/modules/grading/job.ts`) grades nothing. It returns `wait` with `runAfter` an hour later, so each `grade.submission` job stays queued (a wait spends no attempt) until grading task 4 (M2) replaces it.
-  - `createAiProvider` (`apps/api/src/modules/grading/provider.ts`) has only the AI fake. Any other `AI_PROVIDER`, `workers-ai` included, throws until the Workers AI provider (grading task 5, M3).
-  - `review.getConfirmedScores` (`apps/api/src/modules/review/service.ts`) returns an empty list, so the grades CSV has no confirmed points and every total is 0. Review task 3 (M2) replaces it.
+  - `createAiProvider` (`apps/api/src/modules/grading/provider.ts`) has only the AI fake. Any other `AI_PROVIDER`, `workers-ai` included, throws until the Workers AI provider (grading task 6, M3).
+  - `review.getConfirmedScores` (`apps/api/src/modules/review/service.ts`) returns an empty list, so the grades CSV has no confirmed points and every total is 0. Review task 4 (M2) replaces it.
   - `review.scoreRecordExamId` (the same file) throws. Nothing uses it yet: `app.ts` wires it when bjaksic84's M2 replaces it.
 - Not in the exam editor yet (planned for butarca's next pull request): adding and removing criteria (a task made in the editor has exactly one), removing tests, showing the join code, the bonus choice when removing a task (S26), visible field labels with the schema's errors, and saving the draft when the page is closed within 2 seconds of an edit.
-- Open from the code scan on 2026-11-28: issue #29 (timursic2, runner failures), #31 (bjaksic84, `shortcut:` comments on the review stand-ins) and #32 (butarca, exam fixes).
-- Next for timursic2, before the M2 exam page: the crash rule in `internal-interfaces.md` section 6 step 9. A Web Worker that dies after Pyodide has loaded fails only that input, and the runner goes on with a new Web Worker; `RUNNER_CRASHED` is left only for Pyodide failing to load. Update the Playwright crash test to match.
-- Next for lukaazman, M2 (by 2026-12-06): task 4, the `ai_requests` table and the real `gradeSubmissionJob`, which writes through `review.suggest` (already in `main`). In the limits test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4). For the quality test in M3, both raters' scores and the agreed reference scores are in; tzuntar runs the script against Workers AI (ADR-006).
+- Open from the code scan on 2026-11-28: issues #31 (bjaksic84, `shortcut:` comments on the review stand-ins) and #32 (butarca, exam fixes).
+- Next for timursic2, before the M2 exam page: the two runner time limits added to `internal-interfaces.md` on 2026-11-29. The runner page waits at most `LIMITS.runnerReadyMs` for `clear.txt` (section 6 step 4), and `createIframeRunner` waits for a result only as long as the runner client section says, then removes the iframe and rejects `run()` with a `RunnerNoReplyError` (added on 2026-11-30), which `HiddenTestCheck` uses to rerun a submission one input at a time. Add a test for each.
+- Next for lukaazman, M2 (by 2026-12-06): task 4, the `ai_requests` table and the real `gradeSubmissionJob`, which writes through `review.suggest` (already in `main`). In the limits test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4). For the quality test in M3, both raters' scores and the agreed reference scores are in; tzuntar runs the script against Workers AI (ADR-006). Then task 5, `recheck.submit`.
+- Next for bjaksic84, M2 (by 2026-12-06): task 2, the `submissions` index functions, first, because lukaazman, timursic2 and EloRSL (`app.ts`) wait for them. Task 2 now also has the `409 CONFLICT` for a reused retry key (`api.md` #20, changed on 2026-11-30), once #36 is in `main`.
+- Next for tzuntar: `expectNoHiddenData` first in M2, because every SEC-1 test and the Gate 1 script use it. Pull request #36 has its fixes and waits for bjaksic84's review.
 - Next for EloRSL, M2 (by 2026-12-06): task 11, `e2e/gate1.spec.ts`, and task 12, OAuth with Google and GitHub.

@@ -27,9 +27,9 @@
 | `packages/contracts` with every type and all 33 endpoints registered as `stub` | everyone | M1 |
 | `implement`, `ApiError`, the access and Origin checks, the clock | everyone | M1 |
 | Demo sign-in and the demo users | everyone | M1 |
-| `enqueue`, `enqueueQuery`, `notify`, `notifyQuery`, `runDueJobs`, the cron, `test.clock`, `test.runJobs` | butarca, tzuntar, lukaazman, bjaksic84 | M1 |
-| `api()`, `useMe`, `useExamStatus` | butarca, timursic2, tzuntar, lukaazman, bjaksic84 | M1 |
-| `getMembership`, `addMemberQuery`, `listStudentMembers`, `getUserNames`, `resolveScopeExamId` | butarca, tzuntar, bjaksic84 | M1 |
+| `enqueue`, `enqueueQuery`, `notify`, `notifyQuery`, `runDueJobs`, the cron, `test.clock`, `test.runJobs` | butarca, lukaazman, bjaksic84 | M1 |
+| `api()`, `useMe`, `useExamStatus` | butarca, timursic2, lukaazman, bjaksic84 | M1 |
+| `getMembership`, `addMemberQuery`, `listStudentMembers`, `getUserNames`, `resolveScopeExamId` | butarca, bjaksic84 | M1 |
 | An API test helper: a signed-in client per demo user, and `runCron(env)` | everyone | M1 |
 | The Gate 1 script with stand-ins | everyone | M2 |
 
@@ -41,7 +41,7 @@
 | `closeDueExams` for the cron | butarca | call nothing for closing until M2 |
 | `gradeSubmissionJob` for the job handlers | lukaazman | a stand-in handler that returns `wait` with `runAfter` an hour later, so each job stays queued until the real handler grades it (a wait spends no attempt) |
 | The fake provider through `createAiProvider`, for CI and the Gate 1 script | lukaazman | M1 |
-| `submissionExamId` and `scoreRecordExamId`, the scope resolvers you wire in `app.ts` | tzuntar, bjaksic84 | routes with those scopes fail with `500 INTERNAL` (`internal-interfaces.md` section 3) |
+| `submissionExamId` and `scoreRecordExamId`, the scope resolvers you wire in `app.ts` | bjaksic84 | routes with those scopes fail with `500 INTERNAL` (`internal-interfaces.md` section 3) |
 | Every role's screens for the Gate 1 script | everyone | API calls in the test instead of UI steps |
 
 ## Tasks in order
@@ -69,7 +69,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 ### M3, by 2026-12-15 (Core)
 
 13. `exams.join` and `members.update` (S2), with the student home page at `/` (my exams and the join form) and the members page at `/exams/:examId/students`.
-14. Access tests for every endpoint: signed out, non-member, wrong role (S4, G15).
+14. Access tests for every endpoint: signed out, non-member, wrong role (S4, G15). Then review the access rules and SEC-1 tests of all 33 endpoints.
 15. Full demo seed per `demo-data.md`, generated from `packages/core/src/demo/` (S40).
 16. Plan Part 2: review the six ADRs (ADR-R3), agree the faculty VM's size and access with the course professor (the sandbox can't start without it), decide who builds which Part 2 item, and write Part 2's scope items, role files and Gate 2 check (`scope.md`, M6).
 

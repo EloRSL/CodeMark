@@ -213,3 +213,82 @@ it('recovers when the iframe startup times out', async () => {
 
   expect(await second).toEqual([result]);
 });
+
+it('rejects an invalid runner reply during startup', async () => {
+  const origin = 'http://localhost:5174';
+  vi.stubEnv('VITE_RUNNER_ORIGIN', origin);
+
+  const runner = createIframeRunner();
+  const pending = runner.run('print("hello")', [''], 2000);
+
+  const rejection = expect(pending).rejects.toThrow('Runner reply breaks RunnerResponse:');
+
+  await vi.waitFor(() => {
+    expect(document.querySelector('iframe')).not.toBeNull();
+  });
+
+  const target = document.querySelector('iframe')?.contentWindow;
+
+  if (!target) {
+    throw new Error('Runner iframe is missing');
+  }
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: target,
+      data: { type: 'invalid' },
+    }),
+  );
+
+  await rejection;
+
+  expect(document.querySelector('iframe')).toBeNull();
+});
+
+it('rejects an invalid runner reply during execution', async () => {
+  const origin = 'http://localhost:5174';
+  vi.stubEnv('VITE_RUNNER_ORIGIN', origin);
+
+  const runner = createIframeRunner();
+  const pending = runner.run('print("hello")', [''], 2000);
+
+  const rejection = expect(pending).rejects.toThrow('Runner reply breaks RunnerResponse:');
+
+  await vi.waitFor(() => {
+    expect(document.querySelector('iframe')).not.toBeNull();
+  });
+
+  const target = document.querySelector('iframe')?.contentWindow;
+
+  if (!target) {
+    throw new Error('Runner iframe is missing');
+  }
+
+  const post = vi.spyOn(target, 'postMessage').mockImplementation(() => {});
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: target,
+      data: {
+        type: 'ready',
+        pyodideVersion: '314.0.8',
+      },
+    }),
+  );
+
+  await vi.waitFor(() => {
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: target,
+      data: { type: 'invalid' },
+    }),
+  );
+
+  await rejection;
+});

@@ -80,7 +80,10 @@ jobs:
           headers=$(get -D - -o /dev/null "$RUNNER_ORIGIN/")
           grep -qi "^content-security-policy:.*default-src 'self'" <<<"$headers" ||
             fail "$RUNNER_ORIGIN/ has no Content-Security-Policy with default-src 'self' (SEC-7)"
-          headers=$(get -D - -o /dev/null "$RUNNER_ORIGIN/clear.txt")
+          headers=$(get -D - -o "$RUNNER_TEMP/clear.txt" "$RUNNER_ORIGIN/clear.txt")
           grep -qi '^clear-site-data:' <<<"$headers" ||
             fail "$RUNNER_ORIGIN/clear.txt has no Clear-Site-Data header (SEC-8)"
+          # The runner page refuses to run unless the body is exactly "ok", without a newline.
+          printf ok | cmp -s - "$RUNNER_TEMP/clear.txt" ||
+            fail "$RUNNER_ORIGIN/clear.txt answered $(wc -c <"$RUNNER_TEMP/clear.txt") bytes ('$(head -c 100 "$RUNNER_TEMP/clear.txt")'), not exactly 'ok', so every run fails"
           echo "The app, the API and the runner site answer as they should."
