@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { ApiErrorBody, DEFAULT_SETTINGS } from '@codemark/contracts';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { app } from '../../app';
