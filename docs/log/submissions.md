@@ -8,6 +8,12 @@ Nothing yet.
 
 ## Changed
 
+### `api.md` #25 `recheck.submit`, rule 1 (lukaazman)
+- Docs: skip a result whose submission isn't counted any more (`getCountedSubmissions`).
+- Code: `apps/api/src/modules/submissions/recheck.ts` applies the counted-submission rule (`data-model.md`) in its own query, marked `shortcut:`.
+- Why: `getCountedSubmissions` isn't in `main` yet (review task 2, M2); it replaces the query once it is.
+- Added: 2026-12-01, pull request #46.
+
 ### `api.md` #20, rules 2 and 4
 - Docs: check the count in rule 2, then insert the row in rule 4.
 - Code: the count is a condition of the insert itself (`INSERT ... SELECT ... WHERE count < LIMITS.submissionsPerTask`), so no row returned and no row for the retry key means `LIMIT_EXCEEDED`.
