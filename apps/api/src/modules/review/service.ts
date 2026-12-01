@@ -140,10 +140,8 @@ export async function suggest(db: Db, input: SuggestInput, now: number): Promise
   if (first) await db.batch([first, ...rest]);
 }
 
-/**
- * The scope resolver for scoreRecord routes. A stub that throws until M2: it needs tzuntar's
- * submissions table, and it is wired in app.ts only then.
- */
+// shortcut: throws instead of finding the record's exam, so app.ts doesn't wire it, until review task 4 (M2)
+/** The scope resolver for scoreRecord routes, wired in app.ts. */
 export const scoreRecordExamId: (
   db: Db,
   scoreRecordId: string,
@@ -151,10 +149,8 @@ export const scoreRecordExamId: (
   throw new Error('review.scoreRecordExamId is not built yet (M2)');
 };
 
-/**
- * Confirmed points of counted submissions, for the grades CSV. Stand-in until M2: an empty list,
- * the same stand-in the exams module uses until then.
- */
+// shortcut: returns no scores, so every grades CSV total is 0, until review task 4 (M2)
+/** Confirmed points of counted submissions, for the grades CSV. */
 export const getConfirmedScores: (
   db: Db,
   examId: string,
