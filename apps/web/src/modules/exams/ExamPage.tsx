@@ -10,7 +10,7 @@ import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
 import { TaskEditor, type TimeUnit } from './TaskEditor';
-import { TaskTextContent } from './TaskTextContent';
+import { StudentExamPage } from '@/modules/student/StudentExamPage';
 
 function defaultTask(title: string): Task {
   return {
@@ -150,18 +150,7 @@ export function ExamPage() {
     );
   if (!detail.data) return null;
   if (detail.data.role === 'student') {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">{detail.data.exam.title}</h1>
-        {detail.data.view?.tasks.map((task) => (
-          <article key={task.id} className="rounded border p-4">
-            <h2 className="text-xl font-medium">{task.title}</h2>
-            <TaskTextContent task={task} />
-          </article>
-        ))}
-        {!detail.data.view && <p>{t('exams.notVisibleYet')}</p>}
-      </div>
-    );
+    return <StudentExamPage />;
   }
 
   const professor = detail.data;
