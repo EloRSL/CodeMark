@@ -2,20 +2,21 @@ import {
   LIMITS,
   type GradingAnswer,
   type GradingRequest,
-  type StoredTestResult,
+  StoredTestResult,
   type Task,
 } from '@codemark/contracts';
 import { buildCheckSummary, checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
 import { and, desc, eq, gte, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { examVersions, exams, hiddenResults, scoreRecords, submissions } from '../../db/schema';
+import { exams, hiddenResults, scoreRecords, submissions } from '../../db/schema';
+import { getFinalVersion } from '../exams';
 import type { JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { PROMPT_VERSION } from './index';
 import { createAiProvider } from './provider';
 import { aiRequests } from './schema';
 
-// gradeSubmissionJob (internal-interfaces.md section 3, grading). At most 8 D1 queries (CAP-2).
+// gradeSubmissionJob (internal-interfaces.md section 3, grading). At most 9 D1 queries (CAP-2).
 
 const DAY_MS = 86_400_000;
 
@@ -28,7 +29,6 @@ async function loadUngraded(db: Db, submissionId: string) {
       studentId: submissions.studentId,
       code: submissions.code,
       practice: exams.practice,
-      version: exams.currentVersion,
       results: hiddenResults.results,
       graded: sql<number>`exists (select 1 from ${scoreRecords} where ${scoreRecords.submissionId} = ${submissions.id})`,
     })
@@ -57,16 +57,16 @@ async function loadUngraded(db: Db, submissionId: string) {
     .get();
   if (counted?.id !== submissionId) return null;
 
-  const final = await db
-    .select({ snapshot: examVersions.snapshot })
-    .from(examVersions)
-    .where(and(eq(examVersions.examId, row.examId), eq(examVersions.version, row.version)))
-    .get();
-  if (!final) throw new Error(`Exam ${row.examId} has no final version ${row.version}`);
-  const task = final.snapshot.tasks.find((t) => t.id === row.taskId);
+  const { snapshot } = await getFinalVersion(db, row.examId);
+  const task = snapshot.tasks.find((t) => t.id === row.taskId);
   if (!task) return null;
   if (!row.results) throw new Error(`Submission ${submissionId} has no check result yet`);
-  return { examId: row.examId, code: row.code, results: row.results, task };
+  return {
+    examId: row.examId,
+    code: row.code,
+    results: StoredTestResult.array().parse(row.results),
+    task,
+  };
 }
 
 function buildSuggestions(
