@@ -238,6 +238,23 @@ describe('recheck.submit', () => {
     expect(await jobsOf([submissionId])).toEqual([]);
   });
 
+  it('counts a result once when the same request arrives several times at once', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const answers = await Promise.all(
+      [1, 2, 3, 4].map(async () =>
+        RecheckSubmitResponse.parse(await (await send(examId, [result(submissionId)])).json()),
+      ),
+    );
+
+    expect(answers.reduce((sum, a) => sum + a.stored, 0)).toBe(1);
+    expect(answers.reduce((sum, a) => sum + a.gradingJobsQueued, 0)).toBe(1);
+    expect(await checksOf([submissionId])).toHaveLength(1);
+    expect(await jobsOf([submissionId])).toHaveLength(1);
+  });
+
   it.each([
     ['a newer on-time submission exists', { arrivedAt: T0 + 900_000 }],
     ['an accepted late submission exists', { late: true, lateDecision: 'accepted' as const }],

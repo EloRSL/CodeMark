@@ -1,7 +1,7 @@
-import type {
-  RecheckSubmitBody,
-  RecheckSubmitResponse,
+import {
   StoredTestResult,
+  type RecheckSubmitBody,
+  type RecheckSubmitResponse,
 } from '@codemark/contracts';
 import { testPassed } from '@codemark/core';
 import { and, eq, inArray, or } from 'drizzle-orm';
@@ -70,7 +70,13 @@ export async function submitRecheck(
     }
     const row = rows.find((r) => r.id === result.submissionId);
     const task = final.snapshot.tasks.find((t) => t.id === row?.taskId);
-    if (!row || !task || counted.get(`${row.studentId}/${row.taskId}`)?.id !== row.id) continue;
+    if (
+      !row ||
+      !task ||
+      row.checked ||
+      counted.get(`${row.studentId}/${row.taskId}`)?.id !== row.id
+    )
+      continue;
 
     const hidden = task.tests.filter((t) => t.visibility === 'hidden');
     const testIds = result.outputs.map((o) => o.testId);
@@ -80,13 +86,12 @@ export async function submitRecheck(
         `outputs of ${row.id} are not the hidden tests of its task in order`,
       );
     }
-    if (row.checked || stored.some((s) => s.submissionId === row.id)) continue;
+    if (stored.some((s) => s.submissionId === row.id)) continue;
     stored.push({
       submissionId: row.id,
-      results: result.outputs.map((o, i) => ({
-        ...o,
-        passed: testPassed(o, hidden[i]!.expectedOutput),
-      })),
+      results: StoredTestResult.array().parse(
+        result.outputs.map((o, i) => ({ ...o, passed: testPassed(o, hidden[i]!.expectedOutput) })),
+      ),
     });
   }
 
@@ -102,7 +107,8 @@ export async function submitRecheck(
         checkedBy: professorId,
         createdAt: now,
       })
-      .onConflictDoNothing(),
+      .onConflictDoNothing()
+      .returning({ submissionId: hiddenResults.submissionId }),
     enqueueQuery(
       db,
       {
@@ -114,6 +120,9 @@ export async function submitRecheck(
       now,
     ),
   ]);
-  if (statements.length > 0) await db.batch(statements as [BatchItem, ...BatchItem[]]);
-  return { stored: stored.length, gradingJobsQueued: stored.length };
+  if (statements.length === 0) return { stored: 0, gradingJobsQueued: 0 };
+  const batch = await db.batch(statements as [BatchItem, ...BatchItem[]]);
+  // count only the rows this request inserted: a request at the same time may have stored the rest
+  const inserted = batch.filter((rows, i) => i % 2 === 0 && (rows as unknown[]).length > 0).length;
+  return { stored: inserted, gradingJobsQueued: inserted };
 }
