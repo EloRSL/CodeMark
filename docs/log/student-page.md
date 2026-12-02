@@ -4,6 +4,11 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
+### `RunnerNoReplyError`
+- Where: `apps/web/src/lib/runner/createIframeRunner.ts`, exported from `runner/index.ts`.
+- What: thrown when the runner stops replying within the documented time limit. The iframe is removed and the next run creates a new one.
+- Added: 2026-12-02.
+
 ### `@types/node` in `e2e`
 - Where: `e2e/package.json` (dev dependency, G16), with `"types": ["node"]` in `e2e/tsconfig.json`.
 - What: Node's types for the e2e tests. `runner.spec.ts` reads `RUN_RUNNER_BENCHMARK` from `process.env` to switch on the startup benchmark.

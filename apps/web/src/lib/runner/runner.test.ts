@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, RunnerRequest } from '@codemark/contracts';
 import { createFakeRunner } from './createFakeRunner';
-import { createIframeRunner } from './createIframeRunner';
+import { createIframeRunner, RunnerNoReplyError } from './createIframeRunner';
 
 afterEach(() => {
   document.querySelectorAll('iframe').forEach((frame) => frame.remove());
@@ -291,4 +291,110 @@ it('rejects an invalid runner reply during execution', async () => {
   );
 
   await rejection;
+});
+
+it('recovers when the runner stops replying', async () => {
+  vi.useFakeTimers();
+
+  const origin = 'http://localhost:5174';
+  vi.stubEnv('VITE_RUNNER_ORIGIN', origin);
+
+  const runner = createIframeRunner();
+  const timeLimitMs = 2000;
+  const inputs = ['', ''];
+
+  const first = runner.run('print("first")', inputs, timeLimitMs);
+  const rejection = expect(first).rejects.toBeInstanceOf(RunnerNoReplyError);
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  const oldFrame = document.querySelector('iframe');
+  const target = oldFrame?.contentWindow;
+
+  if (!target) {
+    throw new Error('Runner iframe is missing');
+  }
+
+  const post = vi.spyOn(target, 'postMessage').mockImplementation(() => {});
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: target,
+      data: {
+        type: 'ready',
+        pyodideVersion: '314.0.8',
+      },
+    }),
+  );
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(post).toHaveBeenCalledTimes(1);
+
+  const timeoutMs =
+    LIMITS.runnerReadyMs +
+    LIMITS.pyodideLoadMs +
+    inputs.length * (timeLimitMs + LIMITS.pyodideLoadMs);
+
+  await vi.advanceTimersByTimeAsync(timeoutMs - 1);
+
+  expect(document.querySelector('iframe')).toBe(oldFrame);
+
+  await vi.advanceTimersByTimeAsync(1);
+  await rejection;
+
+  expect(document.querySelector('iframe')).toBeNull();
+
+  const second = runner.run('print("second")', [''], timeLimitMs);
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  const newFrame = document.querySelector('iframe');
+  const newTarget = newFrame?.contentWindow;
+
+  expect(newFrame).not.toBe(oldFrame);
+
+  if (!newTarget) {
+    throw new Error('New runner iframe is missing');
+  }
+
+  const newPost = vi.spyOn(newTarget, 'postMessage').mockImplementation(() => {});
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: newTarget,
+      data: {
+        type: 'ready',
+        pyodideVersion: '314.0.8',
+      },
+    }),
+  );
+
+  await vi.advanceTimersByTimeAsync(0);
+
+  const request = RunnerRequest.parse(newPost.mock.calls[0]?.[0]);
+
+  const result = {
+    stdout: 'second\n',
+    stderr: '',
+    exitCode: 0,
+    timedOut: false,
+    durationMs: 1,
+  };
+
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin,
+      source: newTarget,
+      data: {
+        type: 'result',
+        requestId: request.requestId,
+        results: [result],
+      },
+    }),
+  );
+
+  expect(await second).toEqual([result]);
 });

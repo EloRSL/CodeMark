@@ -6,6 +6,7 @@ import {
   type RunResult,
 } from '@codemark/contracts';
 
+export class RunnerNoReplyError extends Error {}
 export function createIframeRunner(): Runner {
   const configuredOrigin: string | undefined = import.meta.env.VITE_RUNNER_ORIGIN;
 
@@ -109,7 +110,20 @@ export function createIframeRunner(): Runner {
     }
 
     return new Promise<RunResult[]>((resolve, reject) => {
+      const timeoutMs =
+        LIMITS.runnerReadyMs +
+        LIMITS.pyodideLoadMs +
+        inputs.length * (timeLimitMs + LIMITS.pyodideLoadMs);
+
+      const timer = setTimeout(() => {
+        cleanup();
+        iframe.remove();
+        session = undefined;
+        reject(new RunnerNoReplyError('Runner reply timed out'));
+      }, timeoutMs);
+
       function cleanup(): void {
+        clearTimeout(timer);
         window.removeEventListener('message', onMessage);
       }
 
