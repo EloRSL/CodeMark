@@ -1,6 +1,11 @@
-import { LIMITS, type Receipt, type SubmitBody } from '@codemark/contracts';
+import {
+  LIMITS,
+  type MySubmissionsResponse,
+  type Receipt,
+  type SubmitBody,
+} from '@codemark/contracts';
 import { isOnTime, sha256Hex, stateOf } from '@codemark/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { getExam, getVersion } from '../exams';
@@ -8,7 +13,12 @@ import { submissions } from './schema';
 
 type SubmissionRow = typeof submissions.$inferSelect;
 
-function receiptOf(row: SubmissionRow): Receipt {
+type ReceiptRow = Pick<
+  SubmissionRow,
+  'id' | 'taskId' | 'version' | 'sha256' | 'arrivedAt' | 'late'
+>;
+
+function receiptOf(row: ReceiptRow): Receipt {
   return {
     submissionId: row.id,
     taskId: row.taskId,
@@ -97,4 +107,27 @@ export async function createSubmission(
     'LIMIT_EXCEEDED',
     `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
   );
+}
+
+/** submissions.mine: the student's receipts in this exam, newest first (api.md #21). */
+export async function listMyReceipts(
+  db: Db,
+  examId: string,
+  studentId: string,
+): Promise<MySubmissionsResponse> {
+  // Only the receipt's columns: a student can have 50 submissions of 100 KB per task.
+  const rows = await db
+    .select({
+      id: submissions.id,
+      taskId: submissions.taskId,
+      version: submissions.version,
+      sha256: submissions.sha256,
+      arrivedAt: submissions.arrivedAt,
+      late: submissions.late,
+    })
+    .from(submissions)
+    .where(and(eq(submissions.examId, examId), eq(submissions.studentId, studentId)))
+    // Two submissions can arrive in the same millisecond; the later insert comes first.
+    .orderBy(desc(submissions.arrivedAt), desc(sql`rowid`));
+  return { receipts: rows.map(receiptOf) };
 }

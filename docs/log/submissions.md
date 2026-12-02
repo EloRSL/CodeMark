@@ -4,7 +4,11 @@ What the submissions code adds to the docs, and where it differs from them. Read
 
 ## Added
 
-Nothing yet.
+### `expectNoHiddenData(json: unknown, exam: ExamContent): void`
+- Where: `packages/core/src/hiddenData.ts`, exported from `@codemark/core`, so API tests and the Gate 1 script (GT-2) both use it; it throws an `Error`, so it works in Vitest and Playwright. Call it once per version a student could have seen.
+- What: fails when a hidden test's input or expected output appears as a whole word or number in any string or key, after the comparison rule's normalisation. Not checked: numbers, booleans, strings that are a UUID, SHA-256 or ISO time, strings equal to a public test's text, hidden text equal to a public one or empty.
+- Why the exceptions: short outputs like `9` or `36` would otherwise match IDs and times by chance.
+- Added: 2026-12-02, this pull request.
 
 ## Changed
 
