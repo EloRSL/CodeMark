@@ -271,6 +271,21 @@ describe('recheck.submit', () => {
     expect(await checksOf([older])).toEqual([]);
   });
 
+  it("skips a result for another exam's submission", async () => {
+    const { examId, taskId } = await makeExam();
+    const other = await makeExam();
+    // the same task ID in both exams, so the task lookup can't be what skips it
+    const foreign = await addSubmission(other.examId, taskId);
+    clock.set(CLOSED);
+
+    expect(await (await send(examId, [result(foreign)])).json()).toEqual({
+      stored: 0,
+      gradingJobsQueued: 0,
+    });
+    expect(await checksOf([foreign])).toEqual([]);
+    expect(await jobsOf([foreign])).toEqual([]);
+  });
+
   it.each([
     ['an earlier version', (id: string) => result(id, goodOutputs(), 1)],
     ['a missing test', (id: string) => result(id, goodOutputs().slice(0, 1))],
