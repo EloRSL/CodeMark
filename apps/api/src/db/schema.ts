@@ -5,3 +5,4 @@ export * from '../modules/platform/schema';
 export * from '../modules/exams/schema';
 export * from '../modules/review/schema';
 export * from '../modules/submissions/schema';
+export * from '../modules/grading/schema';
