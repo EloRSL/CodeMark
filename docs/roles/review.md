@@ -50,7 +50,7 @@
 
 ### M3, by 2026-12-15 (Core)
 
-5. Review screen (S32, S33, S34): timursic2's `HiddenTestCheck` at the top, then the queue with filters. For each submission: the code with the quoted lines highlighted; each criterion with its suggested points, reason and flag, and controls to confirm or change the points with a comment; "Accept all"; "Next".
+5. Review screen (S32, S33, S34): timursic2's `HiddenTestCheck` at the top, then the queue with filters. For each submission: the code with the quoted lines highlighted; each criterion with its suggested points, reason and flag, and controls to confirm or change the points with a comment; "Accept all"; "Next", which opens the next item of the queue page the professor came from (`review.submission` has no next ID).
 6. The Release button with the not-ready counts from `RELEASE_NOT_READY` (S36).
 7. Results page (S38): for each task, the check result (passed of total); for each criterion, the points, reason and comment; the total, percent and grade; and the label "Suggested by AI, confirmed by your professor".
 8. Score the quality-test samples as rater B (`apps/api/src/modules/grading/quality/`, ADR-006) without looking at lukaazman's scores, then agree the reference scores with lukaazman.

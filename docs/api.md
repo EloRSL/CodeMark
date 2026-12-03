@@ -305,7 +305,8 @@ Index:
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`
 
 - **Response:** `SubmissionReview`.
-- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. `nextSubmissionId` is the item after this one in the `needs-review` order, or null.
+- **Errors:** `404 NOT_FOUND` when the submission's task isn't in the final version. The queue never lists such a submission, so only a typed URL reaches it.
+- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`).
 
 ### 30. `review.confirm`: POST `/api/score-records/{scoreRecordId}/confirm`
 
@@ -329,8 +330,8 @@ Index:
 - **Errors:** `409 RELEASE_NOT_READY` when the exam is a practice exam, the state is neither `closed` nor `released`, or the exam isn't ready. `details`: `{ notChecked: number, notConfirmed: number }`.
 - **Rules:**
   1. State `released`: return the stored `releasedAt` and change nothing.
-  2. Ready means: every counted submission of every task, except tasks removed without bonus, has a check result and a confirmed record for every criterion of its task.
-  3. In one batch: `exams.releaseQuery(db, examId, now)` (sets `phase` `released` and `released_at`), set `released_at` = `now` on every confirmed record of the exam's submissions, and add a `results_released` notice for all students.
+  2. Ready means: every counted submission of every task, except tasks removed without bonus, has a check result and a confirmed record for every criterion of its task. Of those counted submissions, `notChecked` counts the ones without a check result, and `notConfirmed` the ones missing a confirmed record for at least one criterion. An unchecked submission has no confirmed records yet, so it counts in both.
+  3. In one batch: `exams.releaseQuery(db, examId, now)` (sets `phase` `released` and `released_at`); a `score_history` row for every confirmed record of the exam's submissions, with points and state unchanged, the caller as the actor and `note` null (ADR3-1), inserted with one `INSERT ... SELECT` before the next statement so it picks the same records; set `released_at` = `now` on those records; and add a `results_released` notice for all students.
 
 ### 33. `review.myResults`: GET `/api/exams/{examId}/my-results`
 
