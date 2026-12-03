@@ -550,7 +550,6 @@ type SubmissionReview = {
   check: CheckResult | null;
   scoreRecords: ScoreRecord[];    // in the task's criterion order
   history: HistoryEntry[];        // newest first
-  nextSubmissionId: Uuid | null;  // the next item in the 'needs-review' queue, for "next"
 };
 
 type ConfirmBody = {
