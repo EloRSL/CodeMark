@@ -1,30 +1,29 @@
 import type { MyResults, ReleaseResponse } from '@codemark/contracts';
 import { grade } from '@codemark/core';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { exams, submissions } from '../../db/schema';
+import { submissions } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import { getFinalVersion, getTaskAdjustments, releaseQuery } from '../exams';
 import { notifyOnceQuery } from '../platform';
 import { getCheckResult, getCountedSubmissions } from '../submissions';
-import { checkedIds, examAndState, recordStates } from './records';
-import { scoreRecords } from './schema';
+import { checkedIds, examAndState, recordStates, type ExamRecord } from './records';
+import { scoreHistory, scoreRecords } from './schema';
 
 // review.release (api.md #32) and review.myResults (#33).
 
-/**
- * The exam's stored release time. No function of the exams module returns it, so this reads the
- * column itself (role log, Changed).
- */
-async function storedReleasedAt(db: Db, examId: string): Promise<string> {
-  const row = await db
-    .select({ releasedAt: exams.releasedAt })
-    .from(exams)
-    .where(eq(exams.id, examId))
-    .get();
-  if (row?.releasedAt == null) throw new Error(`Exam ${examId} is released but has no releasedAt`);
-  return new Date(row.releasedAt).toISOString();
+/** Rule 1: the exam's stored release time. */
+function storedReleasedAt(exam: ExamRecord): ReleaseResponse {
+  if (exam.releasedAt === null)
+    throw new Error(`Exam ${exam.id} is released but has no releasedAt`);
+  return { releasedAt: new Date(exam.releasedAt).toISOString() };
 }
+
+/**
+ * SQL: a new random UUID (version 4, DM-3), evaluated again for each row of an INSERT ... SELECT.
+ * Each randomblob() is a new call, so no two rows share one.
+ */
+const randomUuid = sql<string>`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89AB', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
 
 /**
  * Rule 2: counted submissions, except those of tasks removed without bonus, without a check
@@ -62,12 +61,12 @@ async function notReady(db: Db, examId: string) {
 
 export async function releaseResults(
   db: Db,
-  input: { examId: string; now: number },
+  input: { examId: string; professorId: string; now: number },
 ): Promise<ReleaseResponse> {
-  const { examId, now } = input;
+  const { examId, professorId, now } = input;
   const { exam, state } = await examAndState(db, examId, now);
   // Rule 1. A practice exam is never released, so it never gets here.
-  if (state === 'released') return { releasedAt: await storedReleasedAt(db, examId) };
+  if (state === 'released') return storedReleasedAt(exam);
 
   const details = await notReady(db, examId);
   if (exam.practice) {
@@ -80,29 +79,41 @@ export async function releaseResults(
     throw new ApiError('RELEASE_NOT_READY', 'Some counted submissions are not ready', details);
   }
 
-  // Rule 3, in one batch. A second release at the same time changes nothing: releaseQuery needs
-  // phase published, released records are skipped, and the notice goes out once per exam.
+  // Rule 3, in one batch. The history rows and the update pick the same records: confirmed and not
+  // released yet. A second release at the same time changes nothing: releaseQuery needs phase
+  // published, the records are released by then, and the notice goes out once per exam.
+  const releasing = and(
+    eq(scoreRecords.state, 'confirmed'),
+    isNull(scoreRecords.releasedAt),
+    inArray(
+      scoreRecords.submissionId,
+      db.select({ id: submissions.id }).from(submissions).where(eq(submissions.examId, examId)),
+    ),
+  );
   await db.batch([
     releaseQuery(db, examId, now),
-    db
-      .update(scoreRecords)
-      .set({ releasedAt: now, updatedAt: now })
-      .where(
-        and(
-          eq(scoreRecords.state, 'confirmed'),
-          isNull(scoreRecords.releasedAt),
-          inArray(
-            scoreRecords.submissionId,
-            db
-              .select({ id: submissions.id })
-              .from(submissions)
-              .where(eq(submissions.examId, examId)),
-          ),
-        ),
-      ),
+    // ADR3-1: the release changes the records, so each gets a history row with its points and
+    // state unchanged, the caller as the actor and no note.
+    db.insert(scoreHistory).select(
+      db
+        .select({
+          id: randomUuid.as('id'),
+          scoreRecordId: scoreRecords.id,
+          oldPoints: scoreRecords.points,
+          newPoints: scoreRecords.points,
+          oldState: scoreRecords.state,
+          newState: scoreRecords.state,
+          actorId: sql<string>`${professorId}`.as('actor_id'),
+          at: sql<number>`${now}`.as('at'),
+          note: sql<null>`NULL`.as('note'),
+        })
+        .from(scoreRecords)
+        .where(releasing),
+    ),
+    db.update(scoreRecords).set({ releasedAt: now, updatedAt: now }).where(releasing),
     notifyOnceQuery(db, { examId, userId: null, kind: 'results_released', payload: {} }, now),
   ]);
-  return { releasedAt: await storedReleasedAt(db, examId) };
+  return storedReleasedAt((await examAndState(db, examId, now)).exam);
 }
 
 const NOT_RELEASED: MyResults = {
@@ -122,13 +133,12 @@ export async function myResults(
   const { exam, state } = await examAndState(db, examId, now);
   if (state !== 'released') return NOT_RELEASED; // rule 1
 
-  const [{ snapshot }, counted, adjustments] = await Promise.all([
+  const [{ snapshot }, own, adjustments] = await Promise.all([
     getFinalVersion(db, examId),
-    getCountedSubmissions(db, examId),
+    getCountedSubmissions(db, examId, studentId), // only the caller's rows
     getTaskAdjustments(db, examId),
   ]);
   // Rule 2: the caller's counted submission of each task.
-  const own = counted.filter((c) => c.studentId === studentId);
   const mine = new Map(own.map((c) => [c.taskId, c.submissionId]));
   const taskOf = new Map(own.map((c) => [c.submissionId, c.taskId]));
   const ids = [...mine.values()];

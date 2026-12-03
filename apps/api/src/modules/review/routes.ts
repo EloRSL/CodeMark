@@ -24,8 +24,8 @@ export function reviewRoutes(app: Hono<AppEnv>): void {
   implement(app, 'review.confirmAll', async ({ db, examId, user, params, now }) =>
     confirmAll(db, { examId, submissionId: params.submissionId, professorId: user.id, now }),
   );
-  implement(app, 'review.release', async ({ db, examId, now }) =>
-    releaseResults(db, { examId, now }),
+  implement(app, 'review.release', async ({ db, examId, user, now }) =>
+    releaseResults(db, { examId, professorId: user.id, now }),
   );
   implement(app, 'review.myResults', async ({ db, examId, user, now }) =>
     myResults(db, { examId, studentId: user.id, now }),

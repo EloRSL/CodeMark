@@ -13,7 +13,15 @@ import { scoreHistory, scoreRecords } from './schema';
 
 type Confirmation = { points: number; comment: string | null };
 
-/** The record update and its history row (rule 2); released_at is set in state released. */
+/**
+ * The record update and its history row (rule 2). released_at is written only in state released:
+ * writing back the value read before could undo a release that ran in between.
+ *
+ * shortcut: the update trusts what was read before it, so two rare races remain. A new suggestion
+ * (ADR3-2) that lands between the read and the write loses its `new_suggestion` mark. A suggested
+ * record confirmed while the release runs stays without released_at; the release needs every
+ * counted record confirmed, so only a submission that doesn't count gets there.
+ */
 function confirmQueries(
   db: Db,
   record: RecordRow,
@@ -30,7 +38,7 @@ function confirmQueries(
         confirmedBy: ctx.professorId,
         confirmedAt: ctx.now,
         newSuggestion: false,
-        releasedAt: ctx.released ? ctx.now : record.releasedAt,
+        ...(ctx.released ? { releasedAt: ctx.now } : {}),
         updatedAt: ctx.now,
       })
       .where(eq(scoreRecords.id, record.id)),

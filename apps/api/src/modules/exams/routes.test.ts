@@ -66,6 +66,7 @@ describe('exams endpoints', () => {
       'currentVersion',
       'createdBy',
       'settings',
+      'releasedAt',
     ]);
 
     const list = await professor.request('GET', '/exams');
