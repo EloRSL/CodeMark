@@ -23,9 +23,11 @@ export default defineConfig({
   webServer: [
     {
       // The API Worker on a fresh local D1 with the demo seed, apart from pnpm dev's database.
-      // APP_ENV test turns on test.clock and test.runJobs (api.md T1, T2).
+      // APP_ENV test turns on test.clock and test.runJobs (api.md T1, T2). wrangler stops without
+      // the assets folder (../web/dist in wrangler.toml), so it's made as in pnpm dev.
       command: [
         `node -e "require('node:fs').rmSync('${db}', { recursive: true, force: true })"`,
+        `node -e "require('node:fs').mkdirSync('../web/dist', { recursive: true })"`,
         `pnpm exec wrangler d1 migrations apply codemark-db --local --persist-to ${db}`,
         'pnpm exec tsx seed/generate.ts',
         `pnpm exec wrangler d1 execute codemark-db --local --persist-to ${db} --file=seed/demo.sql`,

@@ -229,7 +229,7 @@ test.describe.serial('Gate 1', () => {
     for (const user of students) {
       // stand-in: no student page polls the status yet (student-page task 6)
       expect((await api(user, 'GET', `/exams/${examId}/status`, ExamStatus)).state).toBe('open');
-      // The editor comes with the exam page (student-page task 6); until then only the task shows.
+      // stand-in: only the task shows; the editor comes with the exam page (student-page task 6)
       await pages[user].reload();
       await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible();
     }
