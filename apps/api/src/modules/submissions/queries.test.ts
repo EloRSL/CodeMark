@@ -211,8 +211,48 @@ describe('getCountedSubmissions and isCounted (S19)', () => {
     await expectCounted(otherExam, [elsewhere]);
   });
 
+  it("return only one student's counted submissions for a studentId", async () => {
+    const [sum, vowels] = [crypto.randomUUID(), crypto.randomUUID()];
+    const examId = await makeExam([[sum, vowels]]);
+    await submit(examId, sum, ana, T0 + 1000);
+    const anaSum = await submit(examId, sum, ana, T0 + 2000);
+    const anaVowels = await submit(examId, vowels, ana, T0 + 3000);
+    const borSum = await submit(examId, sum, bor, T0 + 4000);
+
+    const ids = async (studentId: string) =>
+      (await getCountedSubmissions(db, examId, studentId)).map((c) => c.submissionId);
+    expect(await ids(ana)).toEqual([anaSum, anaVowels]);
+    expect(await ids(bor)).toEqual([borSum]);
+    expect(await ids(crypto.randomUUID())).toEqual([]);
+  });
+
   it('isCounted is false for an unknown submission', async () => {
     expect(await isCounted(db, crypto.randomUUID())).toBe(false);
+  });
+
+  it('getCountedSubmissions returns nothing for an unknown exam', async () => {
+    expect(await getCountedSubmissions(db, crypto.randomUUID())).toEqual([]);
+  });
+});
+
+describe('an exam whose current version has no row (G21)', () => {
+  async function examWithoutVersionRow() {
+    const taskId = crypto.randomUUID();
+    const examId = await makeExam([[taskId]]);
+    const submissionId = await submit(examId, taskId, ana, T0 + 1000);
+    await db.delete(examVersions).where(eq(examVersions.examId, examId));
+    return { examId, submissionId, message: `Exam ${examId} has no row for its current version 1` };
+  }
+
+  it('getCountedSubmissions throws instead of counting nothing', async () => {
+    const { examId, message } = await examWithoutVersionRow();
+    await expect(getCountedSubmissions(db, examId)).rejects.toThrow(message);
+    await expect(getCountedSubmissions(db, examId, ana)).rejects.toThrow(message);
+  });
+
+  it('isCounted throws instead of answering false', async () => {
+    const { submissionId, message } = await examWithoutVersionRow();
+    await expect(isCounted(db, submissionId)).rejects.toThrow(message);
   });
 });
 
