@@ -10,7 +10,7 @@ import {
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
-import { getUserNames, listStudentMembers } from '../accounts';
+import { getMembership, getUserNames, listStudentMembers } from '../accounts';
 import { getFinalVersion } from '../exams';
 import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { checkedIds, closedExam, recordStates, toScoreRecord } from './records';
@@ -113,7 +113,7 @@ async function loadQueue(db: Db, examId: string) {
     };
   });
   entries.sort((a, b) => compareKeys(a.key, b.key));
-  return { tasks: snapshot.tasks, entries, memberById };
+  return entries;
 }
 
 export async function reviewQueue(
@@ -122,7 +122,7 @@ export async function reviewQueue(
 ): Promise<ReviewQueue> {
   await closedExam(db, input.examId, input.now);
   const after = input.cursor === undefined ? null : decodeCursor(input.cursor);
-  const { entries } = await loadQueue(db, input.examId);
+  const entries = await loadQueue(db, input.examId);
   const listed = entries.filter(
     (entry) => matches[input.filter](entry) && (!after || compareKeys(entry.key, after) > 0),
   );
@@ -157,8 +157,10 @@ export async function submissionReview(
   const { examId, submissionId } = input;
   const submission = await getSubmission(db, submissionId);
   if (!submission) throw new Error(`Submission ${submissionId} passed the scope check but is gone`);
-  const [{ tasks, entries, memberById }, check, records, history] = await Promise.all([
-    loadQueue(db, examId),
+  // Only this submission's rows, never the whole exam's (rule).
+  const [{ snapshot }, member, check, records, history] = await Promise.all([
+    getFinalVersion(db, examId),
+    getMembership(db, examId, submission.studentId),
     getCheckResult(db, submissionId),
     db.select().from(scoreRecords).where(eq(scoreRecords.submissionId, submissionId)),
     db
@@ -179,19 +181,16 @@ export async function submissionReview(
       // Newest first; rows of one batch share `at` and go by insert order.
       .orderBy(desc(scoreHistory.at), desc(sql`${scoreHistory}.rowid`)),
   ]);
-  const position = tasks.findIndex((task) => task.id === submission.taskId);
-  const task = tasks[position];
+  const task = snapshot.tasks.find((t) => t.id === submission.taskId);
   if (!task) throw new ApiError('NOT_FOUND', "The submission's task is not in the final version");
-  const member = memberById.get(submission.studentId);
   if (!member) throw new Error(`Submission ${submissionId} is from a student who isn't a member`);
-  const names = await getUserNames(
-    db,
-    history.flatMap((row) => (row.actorId === null ? [] : [row.actorId])),
-  );
+  const names = await getUserNames(db, [
+    submission.studentId,
+    ...history.flatMap((row) => (row.actorId === null ? [] : [row.actorId])),
+  ]);
+  const studentName = names.get(submission.studentId);
+  if (studentName === undefined) throw new Error(`Student ${submission.studentId} has no name`);
 
-  // "Next": the first needs-review item after this submission in the queue order.
-  const key: QueueKey = { t: position, e: member.enrolmentNo, s: submissionId };
-  const next = entries.find((entry) => entry.needsReview && compareKeys(entry.key, key) > 0);
   const order = new Map(task.criteria.map((criterion, i) => [criterion.id, i]));
   return {
     submission: {
@@ -202,7 +201,7 @@ export async function submissionReview(
       arrivedAt: new Date(submission.arrivedAt).toISOString(),
       late: submission.late,
       code: submission.code,
-      studentName: member.name,
+      studentName,
       enrolmentNo: member.enrolmentNo,
     },
     task,
@@ -220,6 +219,5 @@ export async function submissionReview(
       at: new Date(row.at).toISOString(),
       note: row.note,
     })),
-    nextSubmissionId: next?.item.submissionId ?? null,
   };
 }

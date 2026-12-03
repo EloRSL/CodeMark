@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   LIMITS,
   MyResults,
+  Uuid,
   ReviewQueue,
   ScoreRecord,
   SubmissionReview,
@@ -28,7 +29,9 @@ import {
   users,
 } from '../../db/schema';
 import { clock } from '../../platform/clock';
+import { confirmScore } from './confirm';
 import { getConfirmedScores, scoreRecordExamId, suggest } from './index';
+import { releaseResults } from './release';
 import { scoreHistory, scoreRecords } from './schema';
 
 const db = createDb(env.DB);
@@ -222,6 +225,18 @@ const historyOf = (scoreRecordId: string) =>
 const noticesOf = (examId: string) =>
   db.select().from(notices).where(eq(notices.examId, examId)).orderBy(asc(notices.id));
 
+/** The db, but the release runs just before each batch: a release that lands mid-request. */
+const releasingFirst = (examId: string) =>
+  new Proxy(db, {
+    get: (target, key, receiver) =>
+      key === 'batch'
+        ? async (queries: Parameters<typeof db.batch>[0]) => {
+            await releaseResults(db, { examId, professorId: professor.me.id, now: NOW });
+            return target.batch(queries);
+          }
+        : Reflect.get(target, key, receiver),
+  });
+
 async function errorOf(res: Response) {
   const body = ApiErrorBody.parse(await res.json());
   return { status: res.status, code: body.error.code, details: body.error.details };
@@ -375,7 +390,7 @@ describe('review.submission', () => {
     return SubmissionReview.parse(await res.json());
   };
 
-  it('returns the code, task, check, records, history and the next submission', async () => {
+  it('returns the code, task, check, records and history', async () => {
     const task = makeTask();
     const { examId } = await makeExam({ versions: [[task]] });
     const older = await submit(examId, task, ana.me.id, { arrivedAt: T0 + 1000 });
@@ -429,14 +444,16 @@ describe('review.submission', () => {
       oldState: 'suggested',
       at: iso(NOW),
     });
-    expect(review.nextSubmissionId).toBe(borId);
-    expect((await open(borId)).nextSubmissionId).toBeNull();
+    expect((await open(borId)).submission).toMatchObject({
+      studentName: 'Bor Kranjc',
+      enrolmentNo: '63240002',
+    });
 
-    // Any submission of the exam may be opened, counted or not; "next" follows the queue order.
+    // Any submission of the exam may be opened, counted or not.
     const fromOlder = await open(older);
     expect(fromOlder.check).toBeNull();
     expect(fromOlder.scoreRecords).toEqual([]);
-    expect(fromOlder.nextSubmissionId).toBe(older < counted ? counted : borId);
+    expect(fromOlder.history).toEqual([]);
   });
 
   it("answers NOT_FOUND when the submission's task isn't in the final version", async () => {
@@ -596,6 +613,28 @@ describe('review.confirm', () => {
       [...changed, NOW],
       [...changed, NOW + 2000],
     ]);
+  });
+
+  it('keeps a score released when the release lands between its read and its write', async () => {
+    const { examId, submissionId, reads, loop } = await graded();
+    await confirmed(loop.id, { points: 2 });
+    await professor.request('POST', `/submissions/${submissionId}/confirm-all`);
+
+    const input = { examId, professorId: professor.me.id, now: NOW };
+    await confirmScore(releasingFirst(examId), {
+      ...input,
+      scoreRecordId: reads.id,
+      body: { points: 0 },
+    });
+    expect(await recordOf(submissionId, reads.criterionId)).toMatchObject({
+      state: 'confirmed',
+      points: 0,
+      releasedAt: NOW,
+    });
+    const res = await ana.request('GET', `/exams/${examId}/my-results`);
+    const results = MyResults.parse(await res.json());
+    expect(results.tasks[0]!.criteria.map((c) => c.points)).toEqual([0, 2, 3]);
+    expect(results.total).toBe(5);
   });
 
   it('answers CONFLICT unless the exam is closed or released', async () => {
@@ -793,18 +832,43 @@ describe('review.release and review.myResults', () => {
       releasedAt: NOW,
     });
     const records = await db
-      .select({ releasedAt: scoreRecords.releasedAt })
+      .select()
       .from(scoreRecords)
       .innerJoin(submissions, eq(submissions.id, scoreRecords.submissionId))
       .where(eq(submissions.examId, examId));
     expect(records).toHaveLength(12);
-    expect(records.every((r) => r.releasedAt === NOW)).toBe(true);
+    expect(records.every((r) => r.score_records.releasedAt === NOW)).toBe(true);
+    // ADR3-1: a history row for each released record, its points and state unchanged. The
+    // confirmations before it went from suggested to confirmed.
+    const releaseRows = async () =>
+      (await db.select().from(scoreHistory).where(eq(scoreHistory.oldState, 'confirmed'))).filter(
+        (row) => records.some((r) => r.score_records.id === row.scoreRecordId),
+      );
+    const rows = await releaseRows();
+    expect(rows.map((row) => row.scoreRecordId).toSorted()).toEqual(
+      records.map((r) => r.score_records.id).toSorted(),
+    );
+    for (const row of rows) {
+      const record = records.find((r) => r.score_records.id === row.scoreRecordId)!;
+      expect(row).toMatchObject({
+        oldPoints: record.score_records.points,
+        newPoints: record.score_records.points,
+        oldState: 'confirmed',
+        newState: 'confirmed',
+        actorId: professor.me.id,
+        at: NOW,
+        note: null,
+      });
+      expect(Uuid.safeParse(row.id).success, row.id).toBe(true);
+    }
+    expect(new Set(rows.map((row) => row.id)).size).toBe(12);
 
     clock.set(NOW + 1000);
     expect(await (await release(examId)).json()).toEqual({ releasedAt: iso(NOW) });
     expect((await noticesOf(examId)).map((n) => [n.kind, n.userId, n.payload])).toEqual([
       ['results_released', null, {}],
     ]);
+    expect(await releaseRows()).toHaveLength(12);
   });
 
   it('shows students nothing before the release, then their released results', async () => {
@@ -856,6 +920,7 @@ describe('review.release and review.myResults', () => {
       grade: 6,
     });
     // SEC-1: no suggestion, quote, hidden input, expected output or test output.
+    // shortcut: a plain string check until tzuntar's expectNoHiddenData exists (SEC-1)
     for (const hidden of ['suggest', 'quotes', 'QUOTED-LINE', 'SECRET', 'STDOUT-MARK']) {
       expect(text).not.toContain(hidden);
     }
