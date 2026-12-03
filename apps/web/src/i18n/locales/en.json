@@ -17,7 +17,11 @@
     "signIn": {
       "title": "Sign in",
       "demoHeading": "Demo accounts",
-      "demoAs": "Sign in as {{name}}"
+      "demoAs": "Sign in as {{name}}",
+      "google": "Sign in with Google",
+      "github": "Sign in with GitHub",
+      "expired": "Sign-in didn't finish or took too long. Try again.",
+      "noVerifiedEmail": "This account has no verified email address. Verify it with Google or GitHub and try again."
     },
     "home": {
       "signedInAs": "You're signed in as {{name}} ({{role}})."

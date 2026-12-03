@@ -4,6 +4,11 @@ What the foundation and accounts code adds to the docs, and where it differs fro
 
 ## Added
 
+### The OAuth secrets in `[secrets] required`
+- Where: `apps/api/wrangler.toml`; the API tests set made-up values in `apps/api/vitest.config.ts`.
+- What: `wrangler types` types the four OAuth secrets (architecture.md section 5), and a deploy fails while one isn't set on the Worker. Locally they go in `apps/api/.dev.vars` (SEC-12). Without it, `pnpm dev` warns, the Google and GitHub buttons answer 500, and demo sign-in still works.
+- Added: 2026-12-03, pull request #59.
+
 ### `runCron(cronEnv: Env = env): Promise<void>`
 - Where: `apps/api/test/client.ts`, for API tests only.
 - What: one cron run through the Worker's `scheduled` handler, as the Cron Trigger runs it: `LIMITS.jobsPerCronRun` due jobs on the clock `test.clock` set. Use `test.runJobs` to run every due job at once.
