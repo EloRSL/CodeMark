@@ -141,6 +141,39 @@ export function ExamPage() {
     return () => window.clearTimeout(timer);
   }, [draft, examId, isPreviewRoute, persistDraft]);
 
+  useEffect(() => {
+    if (!draft || initializedExamId.current !== examId) return;
+    const draftJson = JSON.stringify(draft);
+    const professorDetail = detail.data?.role === 'professor' ? detail.data : null;
+    const settingsChanged =
+      settingsForm !== null &&
+      professorDetail !== null &&
+      JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professorDetail));
+    const draftChanged = draftJson !== savedDraftJson.current;
+    const saveOnExit = () => {
+      if (!draftChanged) return;
+      void fetch(`/api/exams/${encodeURIComponent(examId)}/draft`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: draftJson,
+        keepalive: true,
+      }).catch(() => undefined);
+    };
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      saveOnExit();
+      if (draftChanged || settingsChanged) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', saveOnExit);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', saveOnExit);
+    };
+  }, [draft, examId, settingsForm, detail.data]);
+
   if (detail.isLoading) return <p>{t('common.loading')}</p>;
   if (detail.isError)
     return (
@@ -210,7 +243,12 @@ export function ExamPage() {
           <Button variant="outline" onClick={goBack}>
             {t('exams.back')}
           </Button>
-          <h1 className="text-2xl font-semibold">{professor.exam.title}</h1>
+          <div>
+            <h1 className="text-2xl font-semibold">{professor.exam.title}</h1>
+            <p className="text-sm text-muted-foreground">
+              {t('exams.joinCode')}: <code className="font-semibold">{professor.joinCode}</code>
+            </p>
+          </div>
         </div>
         <div className="flex gap-2">
           <Button

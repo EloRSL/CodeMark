@@ -44,6 +44,11 @@
     "defaultTaskTitle": "Naloga {{number}}",
     "criteria": "Merila",
     "tests": "Preizkusi",
+    "addCriterion": "Dodaj merilo",
+    "removeCriterion": "Odstrani merilo",
+    "removeTest": "Odstrani preizkus",
+    "keepAsBonus": "Obdrži kot bonus",
+    "joinCode": "Koda za pridružitev",
     "public": "Javni",
     "hidden": "Skriti",
     "addTest": "Dodaj preizkus",
@@ -99,7 +104,20 @@
       "tips": "Namigi",
       "starterCode": "Začetna koda",
       "solvingTime": "Čas reševanja",
-      "timeUnit": "Enota"
+      "timeUnit": "Enota",
+      "scale": "Ocenjevalna lestvica",
+      "criterionName": "Ime merila",
+      "criterionKind": "Vrsta merila",
+      "criterionPoints": "Največ točk",
+      "criterionDescription": "Opis",
+      "testVisibility": "Vidnost",
+      "testInput": "Vhod preizkusa",
+      "testOutput": "Pričakovani izhod"
+    },
+    "validation": {
+      "titleRequired": "Naslov je obvezen.",
+      "openingRequired": "Čas odpiranja je obvezen.",
+      "closingRequired": "Čas zapiranja je obvezen."
     },
     "timeUnits": {
       "milliseconds": "Milisekunde",

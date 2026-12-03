@@ -1,4 +1,4 @@
-import type { ExamForProfessor } from '@codemark/contracts';
+import { ExamSettings, type ExamForProfessor } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
@@ -48,41 +48,74 @@ export function ExamSettingsSection({
 }) {
   const { t } = useTranslation();
   const set = (patch: Partial<SettingsForm>) => onFormChange({ ...form, ...patch });
+  const settingsResult = ExamSettings.safeParse({
+    scale: form.scale,
+    thresholds: form.thresholds,
+    autocomplete: form.autocomplete,
+  });
+  const settingsIssues = settingsResult.success ? [] : settingsResult.error.issues;
 
   return (
     <details open className="rounded border p-4">
       <summary className="cursor-pointer font-medium">{t('exams.settings')}</summary>
       <div className="mt-3 space-y-3">
         <div className="grid gap-3 md:grid-cols-2">
-          <input
-            className="rounded border px-3 py-2"
-            value={form.title}
-            onChange={(e) => set({ title: e.target.value })}
-          />
-          <select
-            className="rounded border px-3 py-2"
-            value={form.scale}
-            onChange={(e) => set({ scale: e.target.value as SettingsForm['scale'] })}
-          >
-            <option value="percent">{t('exams.percent')}</option>
-            <option value="points">{t('exams.points')}</option>
-          </select>
-          {(exam.state === 'draft' || exam.state === 'scheduled') && (
+          <label className="space-y-1">
+            <span>{t('exams.fields.title')}</span>
             <input
-              className="rounded border px-3 py-2"
-              type="datetime-local"
-              value={form.opensAt}
-              onChange={(e) => set({ opensAt: e.target.value })}
+              className="w-full rounded border px-3 py-2"
+              value={form.title}
+              onChange={(e) => set({ title: e.target.value })}
             />
+            {!form.title.trim() && (
+              <span className="block text-sm text-red-700">
+                {t('exams.validation.titleRequired')}
+              </span>
+            )}
+          </label>
+          <label className="space-y-1">
+            <span>{t('exams.fields.scale')}</span>
+            <select
+              className="w-full rounded border px-3 py-2"
+              value={form.scale}
+              onChange={(e) => set({ scale: e.target.value as SettingsForm['scale'] })}
+            >
+              <option value="percent">{t('exams.percent')}</option>
+              <option value="points">{t('exams.points')}</option>
+            </select>
+          </label>
+          {(exam.state === 'draft' || exam.state === 'scheduled') && (
+            <label className="space-y-1">
+              <span>{t('exams.fields.opensAt')}</span>
+              <input
+                className="w-full rounded border px-3 py-2"
+                type="datetime-local"
+                value={form.opensAt}
+                onChange={(e) => set({ opensAt: e.target.value })}
+              />
+              {!form.opensAt && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.openingRequired')}
+                </span>
+              )}
+            </label>
           )}
           {(exam.state === 'draft' || exam.state === 'scheduled' || exam.state === 'open') && (
-            <input
-              className="rounded border px-3 py-2"
-              type="datetime-local"
-              value={form.closesAt}
-              disabled={exam.practice}
-              onChange={(e) => set({ closesAt: e.target.value })}
-            />
+            <label className="space-y-1">
+              <span>{t('exams.fields.closesAt')}</span>
+              <input
+                className="w-full rounded border px-3 py-2"
+                type="datetime-local"
+                value={form.closesAt}
+                disabled={exam.practice}
+                onChange={(e) => set({ closesAt: e.target.value })}
+              />
+              {!exam.practice && !form.closesAt && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.closingRequired')}
+                </span>
+              )}
+            </label>
           )}
           <label className="flex items-center gap-2">
             <input
@@ -110,6 +143,11 @@ export function ExamSettingsSection({
             </label>
           ))}
         </div>
+        {settingsIssues.length > 0 && (
+          <p className="text-sm text-red-700">
+            {settingsIssues.map((issue) => issue.message).join('. ')}
+          </p>
+        )}
         <div className="flex gap-2">
           <Button
             variant="outline"

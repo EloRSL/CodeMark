@@ -21,7 +21,7 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Changed
 
-### Save feedback and unsaved editor changes
-- Where: `apps/web/src/modules/exams/ExamsPage.tsx` and `ExamPage.tsx`.
-- What: Exam creation, draft saves, and settings saves show green success or red failure feedback. The editor Back action prompts when settings or exercise changes are unsaved; confirming saves the exercise draft and discards unsaved settings.
-- Added: 2026-11-25, pending review.
+### Complete exam editor controls
+- Where: `apps/web/src/modules/exams/TaskEditor.tsx`, `ExamSettingsSection.tsx`, `ExamVersionsSection.tsx`, and `ExamPage.tsx`.
+- What: Professors can add and remove criteria and tests, see visible field labels and schema errors, see the join code, choose excluded or bonus-only task adjustments, and save a recent draft on leaving the page.
+- Added: 2026-12-03.
