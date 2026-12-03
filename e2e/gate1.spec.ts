@@ -1,0 +1,318 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  ExamDetail,
+  ExamForProfessor,
+  ExamStatus,
+  ExamSummary,
+  JoinExamResponse,
+  Me,
+  Receipt,
+  SaveDraftResponse,
+  TestClockResponse,
+  TestRunJobsResponse,
+  VersionResponse,
+  type DemoUser,
+  type ExamContent,
+} from '@codemark/contracts';
+import { DEMO_USERS, sha256Hex } from '@codemark/core';
+import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
+
+// The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
+// locale is sl, so the screens are found by their Slovenian texts.
+
+const app = 'http://localhost:5173';
+const MIN = 60_000;
+const T0 = Date.parse('2026-12-01T09:00:00.000Z');
+const iso = (ms: number) => new Date(ms).toISOString();
+const id = () => crypto.randomUUID();
+
+// "Sum of digits" exactly as in docs/demo-data.md, with new IDs.
+const content: ExamContent = {
+  schemaVersion: 1,
+  tasks: [
+    {
+      id: id(),
+      title: 'Sum of digits',
+      instructions:
+        'Read an integer n from standard input and print the sum of its digits. For a negative number, use its absolute value.',
+      tips: '`abs()` and `str()` can help.',
+      starterCode: 'n = int(input())\n',
+      timeLimitMs: 2000,
+      criteria: [
+        { id: id(), name: 'Reads the input correctly', description: '', maxPoints: 1, kind: 'ai' },
+        {
+          id: id(),
+          name: 'Uses a loop over the digits',
+          description: '',
+          maxPoints: 2,
+          kind: 'ai',
+        },
+        { id: id(), name: 'Handles negative numbers', description: '', maxPoints: 1, kind: 'ai' },
+        { id: id(), name: 'Runs', description: '', maxPoints: 3, kind: 'runs' },
+      ],
+      tests: [
+        { id: id(), visibility: 'public', input: '123\n', expectedOutput: '6\n' },
+        { id: id(), visibility: 'public', input: '0\n', expectedOutput: '0\n' },
+        { id: id(), visibility: 'hidden', input: '9999\n', expectedOutput: '36\n' },
+        { id: id(), visibility: 'hidden', input: '-45\n', expectedOutput: '9\n' },
+        { id: id(), visibility: 'hidden', input: '100000\n', expectedOutput: '1\n' },
+      ],
+    },
+  ],
+};
+const hidden = content.tasks
+  .flatMap((t) => t.tests)
+  .filter((t) => t.visibility === 'hidden')
+  .flatMap((t) => [t.input, t.expectedOutput]);
+
+const students = ['student1', 'student2', 'student3'] as const satisfies DemoUser[];
+// Ana's, Bor's and Cvetka's code from docs/demo-data.md.
+const code: Record<(typeof students)[number], string> = {
+  student1: 'n = int(input())\nprint(sum(int(d) for d in str(abs(n))))\n',
+  student2: 'n = int(input())\ntotal = 0\nfor d in str(n):\n    total += int(d)\nprint(total)\n',
+  student3:
+    'n = int(input())\ntotal = 0\nfor d in str(abs(n))\n    total += int(d)\nprint(total)\n',
+};
+const contexts = {} as Record<DemoUser, BrowserContext>;
+const pages = {} as Record<DemoUser, Page>;
+// Every response a student receives, kept until checkStudentResponses reads it (GT-2).
+const studentBodies: Promise<string>[] = [];
+let examId = '';
+let joinCode = '';
+
+/** One API call with the context's session, for steps whose screen doesn't exist yet. */
+async function api<T>(
+  user: DemoUser,
+  method: string,
+  path: string,
+  schema: { parse: (json: unknown) => T },
+  body?: unknown,
+): Promise<T> {
+  const res = await contexts[user].request.fetch(`${app}/api${path}`, {
+    method,
+    data: body,
+    headers: { Origin: app },
+  });
+  const text = await res.text();
+  expect(res.status(), text).toBe(200);
+  if (user !== 'professor') studentBodies.push(Promise.resolve(text));
+  return schema.parse(JSON.parse(text));
+}
+
+/** Moves the fake clock, and every browser's clock with it, as a correct computer clock would. */
+async function setClock(ms: number) {
+  expect(
+    await api('professor', 'POST', '/test/clock', TestClockResponse, { now: iso(ms) }),
+  ).toEqual({ now: iso(ms) });
+  for (const context of Object.values(contexts)) await context.clock.setFixedTime(ms);
+}
+
+async function signIn(user: DemoUser): Promise<Me> {
+  const page = pages[user];
+  await page.goto(`${app}/sign-in`);
+  const response = page.waitForResponse(`${app}/api/auth/demo`);
+  await page
+    .getByRole('button', {
+      name: sl.accounts.signIn.demoAs.replace('{{name}}', DEMO_USERS[user].name),
+    })
+    .click();
+  const me = Me.parse(await (await response).json());
+  await expect(page).toHaveURL(`${app}/`);
+  return me;
+}
+
+/** GT-2 for everything the students' pages received so far. */
+async function checkStudentResponses() {
+  for (const body of await Promise.all(studentBodies.splice(0))) {
+    // shortcut: a plain string check until tzuntar's expectNoHiddenData (#47) is in main (SEC-1)
+    for (const text of hidden) expect(body).not.toContain(JSON.stringify(text));
+  }
+}
+
+test.describe.serial('Gate 1', () => {
+  test.beforeAll(async ({ browser }) => {
+    for (const user of ['professor', ...students] as const) {
+      contexts[user] = await browser.newContext();
+      pages[user] = await contexts[user].newPage();
+    }
+    for (const user of students) {
+      pages[user].on('response', (response) => {
+        if (!response.url().startsWith(`${app}/api/`)) return;
+        const body = response.text();
+        body.catch(() => {}); // read in checkStudentResponses, which fails on the rejection
+        studentBodies.push(body);
+      });
+    }
+  });
+
+  test.afterAll(async () => {
+    for (const context of Object.values(contexts)) await context.close();
+  });
+
+  test('0. Set up', async () => {
+    // The fresh database with the demo seed comes from the webServer in playwright.config.ts.
+    await setClock(T0);
+  });
+
+  test('1. Professor signs in', async () => {
+    expect((await signIn('professor')).role).toBe('professor');
+    await expect(pages.professor.getByText(sl.common.demoBanner)).toBeVisible();
+  });
+
+  test('2. Create the exam', async () => {
+    const page = pages.professor;
+    await page.getByLabel(sl.exams.fields.title, { exact: true }).fill('Gate exam');
+    // T0 + 10 min and T0 + 70 min in Ljubljana time (UTC+1 in December).
+    await page.getByLabel(sl.exams.fields.opensAt).fill('2026-12-01T10:10');
+    await page.getByLabel(sl.exams.fields.closesAt).fill('2026-12-01T11:10');
+    await expect(page.getByLabel(sl.exams.fields.practice)).not.toBeChecked();
+    const response = page.waitForResponse(
+      (r) => r.url() === `${app}/api/exams` && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: sl.exams.create }).click();
+    const exam = ExamSummary.parse(await (await response).json());
+    expect(exam).toMatchObject({
+      title: 'Gate exam',
+      state: 'draft',
+      opensAt: iso(T0 + 10 * MIN),
+      closesAt: iso(T0 + 70 * MIN),
+      practice: false,
+    });
+    examId = exam.id;
+    await expect(page.getByRole('link', { name: 'Gate exam' })).toContainText(
+      sl.exams.states.draft,
+    );
+  });
+
+  test('3. Write the task', async () => {
+    // stand-in: the editor can't add criteria yet (a task made in it has exactly one)
+    await api('professor', 'PUT', `/exams/${examId}/draft`, SaveDraftResponse, content);
+  });
+
+  test('4. Publish', async () => {
+    const page = pages.professor;
+    await page.getByRole('link', { name: 'Gate exam' }).click();
+    await expect(page.getByRole('tab', { name: 'Sum of digits' })).toBeVisible();
+    const response = page.waitForResponse(`${app}/api/exams/${examId}/publish`);
+    await page.getByRole('button', { name: sl.exams.publish, exact: true }).click();
+    expect(VersionResponse.parse(await (await response).json())).toEqual({ version: 1 });
+    // stand-in: the exam page doesn't show the state or the join code yet
+    const detail = await api('professor', 'GET', `/exams/${examId}`, ExamForProfessor);
+    expect(detail.exam).toMatchObject({ state: 'scheduled', currentVersion: 1 });
+    joinCode = detail.joinCode;
+  });
+
+  test('5. Students join', async () => {
+    for (const user of students) {
+      const page = pages[user];
+      expect((await signIn(user)).role).toBe('student');
+      // stand-in: the join form on the student home page isn't built yet (foundation task 13)
+      expect(
+        await api(user, 'POST', '/exams/join', JoinExamResponse, {
+          joinCode,
+          enrolmentNo: DEMO_USERS[user].enrolmentNo,
+        }),
+      ).toEqual({ examId });
+      const response = page.waitForResponse(`${app}/api/exams/${examId}`);
+      await page.goto(`${app}/exams/${examId}`);
+      await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
+      await expect(page.getByText(sl.exams.notVisibleYet)).toBeVisible();
+      // stand-in: the page doesn't show the opening time yet (student-page task 6)
+      const detail = ExamDetail.parse(await (await response).json());
+      expect(detail.exam.opensAt).toBe(iso(T0 + 10 * MIN));
+    }
+    await checkStudentResponses();
+  });
+
+  test('6. The exam opens', async () => {
+    await setClock(T0 + 11 * MIN);
+    for (const user of students) {
+      // stand-in: no student page polls the status yet (student-page task 6)
+      expect((await api(user, 'GET', `/exams/${examId}/status`, ExamStatus)).state).toBe('open');
+      // The editor comes with the exam page (student-page task 6); until then only the task shows.
+      await pages[user].reload();
+      await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible();
+    }
+    await checkStudentResponses();
+  });
+
+  test('7. Run public tests', () => {
+    test.fixme(true, 'needs the exam page with Run public tests (student-page task 6)');
+  });
+
+  test('8. Submit', async () => {
+    const taskId = content.tasks[0]!.id;
+    for (const user of students) {
+      // stand-in: Submit for grading comes with the exam page (student-page task 6)
+      const receipt = await api(
+        user,
+        'POST',
+        `/exams/${examId}/tasks/${taskId}/submissions`,
+        Receipt,
+        { code: code[user], version: 1, retryKey: id() },
+      );
+      expect(receipt).toMatchObject({
+        taskId,
+        version: 1,
+        late: false,
+        sha256: await sha256Hex(code[user]),
+        arrivedAt: iso(T0 + 11 * MIN), // "Submitted at 10:11" in Ljubljana time
+      });
+    }
+    await checkStudentResponses();
+  });
+
+  test('9. Close now', async () => {
+    const page = pages.professor;
+    await setClock(T0 + 12 * MIN);
+    await page.reload(); // the page shows "Close now" once it reads the state open
+    const response = page.waitForResponse(`${app}/api/exams/${examId}/settings`);
+    await page.getByRole('button', { name: sl.exams.closeNow }).click();
+    expect(ExamSummary.parse(await (await response).json())).toMatchObject({
+      closesAt: iso(T0 + 12 * MIN),
+      state: 'open',
+    });
+    await expect(page.getByText(sl.exams.settingsSaveSuccess)).toBeVisible();
+  });
+
+  test('10. The exam closes', async () => {
+    await setClock(T0 + 13 * MIN + 1000);
+    expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
+      examsClosed: 1,
+    });
+    // stand-in: no professor page polls the status yet
+    const status = await api('professor', 'GET', `/exams/${examId}/status?since=0`, ExamStatus);
+    expect(status.state).toBe('closed');
+    expect(status.notices.map((n) => n.kind)).toEqual(['exam_closed']);
+  });
+
+  test('11. Hidden-test check', () => {
+    test.fixme(
+      true,
+      'recheck.next answers 501 until student-page task 7, recheck.submit until #46 is merged',
+    );
+  });
+
+  test('12. AI grading', () => {
+    test.fixme(true, 'needs the check results and grading jobs from step 11 (#46)');
+  });
+
+  test('13. Review', () => {
+    test.fixme(
+      true,
+      'review.confirm and review.confirmAll answer 501 until #49 (on #48) is merged',
+    );
+  });
+
+  test('14. Release', () => {
+    test.fixme(true, 'review.release answers 501 until #49 (on #48) is merged');
+  });
+
+  test('15. Students see results', () => {
+    test.fixme(true, 'review.myResults answers 501 until #49 (on #48) is merged');
+  });
+
+  test('16. CSV', () => {
+    test.fixme(true, 'from M4; until review task 4 (#49), the CSV has no confirmed points');
+  });
+});
