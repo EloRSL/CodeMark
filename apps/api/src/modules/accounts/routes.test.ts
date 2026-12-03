@@ -1,12 +1,19 @@
-import { ApiErrorBody, endpoints, LIMITS, Me, type DemoUser } from '@codemark/contracts';
+import {
+  ApiErrorBody,
+  endpoints,
+  ExamSummary,
+  LIMITS,
+  Me,
+  type DemoUser,
+} from '@codemark/contracts';
 import { DEMO_USERS, sha256Hex } from '@codemark/core';
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { signIn } from '../../../test/client';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
-import { examMembers, sessions, users } from '../../db/schema';
+import { classList, examMembers, exams, sessions, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
 import { addMemberQuery } from './index';
 
@@ -183,9 +190,163 @@ describe('me', () => {
   });
 });
 
+describe('exams.join', () => {
+  const HOUR = 3_600_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  /** An exam opening at T0 + 1 h and closing at T0 + 3 h; the clock stands at T0. */
+  async function makeExam(phase: 'draft' | 'published' | 'released' = 'published') {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const res = await professor.request('POST', '/exams', {
+      title: 'Join',
+      opensAt: iso(T0 + HOUR),
+      closesAt: iso(T0 + 3 * HOUR),
+      practice: false,
+    });
+    const { id } = ExamSummary.parse(await res.json());
+    await db.update(exams).set({ phase, currentVersion: 1 }).where(eq(exams.id, id));
+    const row = await db.select({ joinCode: exams.joinCode }).from(exams).where(eq(exams.id, id));
+    return { examId: id, joinCode: row[0]!.joinCode, professor };
+  }
+
+  type Client = Awaited<ReturnType<typeof signIn>>;
+  const join = (who: Client, joinCode: string, enrolmentNo: string) =>
+    who.request('POST', '/exams/join', { joinCode, enrolmentNo });
+  const memberOf = (examId: string, userId: string) =>
+    db
+      .select()
+      .from(examMembers)
+      .where(and(eq(examMembers.examId, examId), eq(examMembers.userId, userId)))
+      .get();
+
+  it('adds the caller as a student member, with the code trimmed and uppercased', async () => {
+    const { examId, joinCode } = await makeExam();
+    const ana = await signIn('student1');
+    const res = await join(ana, `  ${joinCode.toLowerCase()} `, '63240001');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ examId });
+    expect(await memberOf(examId, ana.me.id)).toEqual({
+      examId,
+      userId: ana.me.id,
+      role: 'student',
+      enrolmentNo: '63240001',
+      joinedAt: T0,
+    });
+    expect((await ana.request('GET', `/exams/${examId}`)).status).toBe(200);
+  });
+
+  it('returns the exam to a member and changes nothing, even after it closes', async () => {
+    const { examId, joinCode } = await makeExam();
+    const ana = await signIn('student1');
+    await join(ana, joinCode, '63240001');
+    clock.set(T0 + 4 * HOUR);
+    const res = await join(ana, joinCode, '63249999');
+    expect(await res.json()).toEqual({ examId });
+    expect(await memberOf(examId, ana.me.id)).toMatchObject({
+      enrolmentNo: '63240001',
+      joinedAt: T0,
+    });
+  });
+
+  it('answers both of two joins at once with the exam and stores one membership', async () => {
+    const { examId, joinCode } = await makeExam();
+    const ana = await signIn('student1');
+    const answers = await Promise.all([1, 2].map(() => join(ana, joinCode, '63240001')));
+    expect(await Promise.all(answers.map((res) => res.json()))).toEqual([{ examId }, { examId }]);
+    const rows = await db.select().from(examMembers).where(eq(examMembers.examId, examId));
+    expect(rows.filter((row) => row.userId === ana.me.id)).toHaveLength(1);
+  });
+
+  it('sets users.enrolment_no only when it is empty', async () => {
+    const { examId, joinCode } = await makeExam();
+    const [ana, bor] = [await signIn('student1'), await signIn('student2')];
+    const userRow = (id: string) => db.select().from(users).where(eq(users.id, id)).get();
+    await db.update(users).set({ enrolmentNo: null }).where(eq(users.id, bor.me.id));
+    try {
+      expect((await join(bor, joinCode, '63240002')).status).toBe(200);
+      expect((await join(ana, joinCode, '63241111')).status).toBe(200);
+      expect((await userRow(bor.me.id))?.enrolmentNo).toBe('63240002');
+      expect((await userRow(ana.me.id))?.enrolmentNo).toBe('63240001');
+      expect((await memberOf(examId, ana.me.id))?.enrolmentNo).toBe('63241111');
+    } finally {
+      await db.update(users).set({ enrolmentNo: '63240002' }).where(eq(users.id, bor.me.id));
+    }
+  });
+
+  it('answers 404 NOT_FOUND for an unknown code and for a draft exam', async () => {
+    const { joinCode } = await makeExam('draft');
+    const ana = await signIn('student1');
+    for (const code of ['NOPE-NOPE', joinCode]) {
+      expect(await errorCode(await join(ana, code, '63240001'))).toEqual({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    }
+  });
+
+  it('answers 409 EXAM_CLOSED once the exam is closed or released', async () => {
+    const closed = await makeExam();
+    const released = await makeExam('released');
+    clock.set(T0 + 3 * HOUR + LIMITS.graceMs);
+    const ana = await signIn('student1');
+    for (const { joinCode } of [closed, released]) {
+      expect(await errorCode(await join(ana, joinCode, '63240001'))).toEqual({
+        status: 409,
+        code: 'EXAM_CLOSED',
+      });
+    }
+  });
+
+  it('answers 403 ENROLMENT_NOT_LISTED for a number missing from the class list', async () => {
+    const { examId, joinCode } = await makeExam();
+    await db.insert(classList).values({ examId, enrolmentNo: '63240001' });
+    const [ana, bor] = [await signIn('student1'), await signIn('student2')];
+    expect(await errorCode(await join(bor, joinCode, '63240002'))).toEqual({
+      status: 403,
+      code: 'ENROLMENT_NOT_LISTED',
+    });
+    expect((await join(ana, joinCode, '63240001')).status).toBe(200);
+  });
+
+  it("answers 409 ENROLMENT_TAKEN for another member's number", async () => {
+    const { examId, joinCode } = await makeExam();
+    const [ana, bor] = [await signIn('student1'), await signIn('student2')];
+    await join(ana, joinCode, '63240001');
+    expect(await errorCode(await join(bor, joinCode, '63240001'))).toEqual({
+      status: 409,
+      code: 'ENROLMENT_TAKEN',
+    });
+    expect(await memberOf(examId, bor.me.id)).toBeUndefined();
+  });
+
+  it('answers 401 signed out, 403 for a professor and 400 for a bad body', async () => {
+    const { joinCode, professor } = await makeExam();
+    const signedOut = await app.request(
+      '/api/exams/join',
+      {
+        method: 'POST',
+        headers: { Origin: env.APP_ORIGIN },
+        body: JSON.stringify({ joinCode, enrolmentNo: '63240001' }),
+      },
+      env,
+    );
+    expect(await errorCode(signedOut)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(await errorCode(await join(professor, joinCode, '63240001'))).toEqual({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    const ana = await signIn('student1');
+    expect(await errorCode(await join(ana, joinCode, '1234'))).toEqual({
+      status: 400,
+      code: 'BAD_REQUEST',
+    });
+  });
+});
+
 describe('Origin check (SEC-4) on the accounts endpoints that change data', () => {
-  const changing = (['auth.demo', 'auth.logout', 'me.update'] as const).flatMap((key) =>
-    [undefined, 'https://evil.example'].map((origin) => ({ key, origin })),
+  const changing = (['auth.demo', 'auth.logout', 'me.update', 'exams.join'] as const).flatMap(
+    (key) => [undefined, 'https://evil.example'].map((origin) => ({ key, origin })),
   );
 
   it.each(changing)('$key with Origin $origin answers 403', async ({ key, origin }) => {
