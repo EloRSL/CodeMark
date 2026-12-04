@@ -91,7 +91,8 @@ async function seedExam(options: { practice?: boolean; snapshot?: ExamContent } 
     examId: EXAM,
     version: 1,
     snapshot,
-    studentView: { schemaVersion: 1, tasks: [] } as never,
+    // isCounted reads the task IDs from the student view
+    studentView: { schemaVersion: 1, tasks: snapshot.tasks.map((t) => ({ id: t.id })) } as never,
     note: '',
     createdAt: T - 4 * 3_600_000,
   });
@@ -239,6 +240,32 @@ describe('gradeSubmissionJob', () => {
 
     expect(await recordsOf(skipped)).toEqual([]);
     expect(await aiRows()).toEqual([]);
+  });
+
+  it('grades the later insert of two submissions from the same millisecond', async () => {
+    await seedExam();
+    const first = await addSubmission(1, ana, { arrivedAt: T - 1_000 });
+    const second = await addSubmission(2, bor, { arrivedAt: T - 1_000 });
+    await addCheck(first, [true, true, true]);
+    await addCheck(second, [true, false, true]);
+
+    await run(first);
+    await run(second);
+
+    expect(await recordsOf(first)).toEqual([]);
+    expect((await recordsOf(second)).map((r) => r.suggestedPoints)).toEqual([0.5, 1, 0.5, 2]);
+  });
+
+  it('leaves the records alone when onFailed runs after a success', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    await run(submissionId);
+    const records = await recordsOf(submissionId);
+
+    await gradeSubmissionJob.onFailed!({ submissionId }, { ...ctx(), attempt: 5 });
+
+    expect(await recordsOf(submissionId)).toEqual(records);
   });
 
   it('grades an accepted late submission instead of the on-time one', async () => {
