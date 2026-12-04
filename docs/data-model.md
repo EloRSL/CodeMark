@@ -277,4 +277,4 @@ Write rules (ADR-003):
 | at | integer | not null |
 | note | text | null; `ai` or `tests` for suggestions, the professor's comment for confirmations |
 
-One row is written for every insert or change of a score record, in the same batch as the change. For suggestions, `old_points` and `new_points` are the old and new suggested points. For confirmations, they are the old and new confirmed points.
+One row is written for every insert or change of a score record, in the same batch as the change. For suggestions, `old_points` and `new_points` are the old and new suggested points. For confirmations, they are the old and new confirmed points. The release sets `released_at` on confirmed records, so it writes a row for each of them too, with points and state unchanged and `note` null (`api.md` #32 rule 3).

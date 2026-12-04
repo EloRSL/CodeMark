@@ -1,6 +1,7 @@
 name: PR format
 
-# Checks the branch name, the title and the description (docs/conventions.md section 12, G19).
+# Checks the branch name, the title and the description (docs/conventions.md section 12, G19),
+# and that each new role log entry ends with the pull request's number (section 11).
 # It runs again when the title or description is edited, so it has its own workflow: in ci.yml,
 # an edit would rerun every check and cancel the one still going.
 on:
@@ -23,6 +24,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge commit and its base, for the diff of the role logs.
+          fetch-depth: 2
       # The runner's own Node is enough: the scripts use no packages.
       - run: node --test .github/scripts/check-pr.test.mjs
       # The script reads the title and description from the event file, so they can't run shell code.
