@@ -9,7 +9,7 @@ import {
 import { DEMO_USERS, sha256Hex } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
@@ -31,6 +31,11 @@ async function errorCode(res: Response) {
   return { status: res.status, code: ApiErrorBody.parse(await res.json()).error.code };
 }
 
+async function errorOf(res: Response) {
+  const { code, message } = ApiErrorBody.parse(await res.json()).error;
+  return { status: res.status, code, message };
+}
+
 /** The cookie's value and its attributes, in any order. */
 function parseCookie(header: string | null) {
   const [pair = '', ...attributes] = (header ?? '').split('; ');
@@ -38,7 +43,10 @@ function parseCookie(header: string | null) {
   return { name, value, attributes: [...attributes].sort() };
 }
 
-afterEach(() => clock.set(null));
+afterEach(() => {
+  vi.restoreAllMocks();
+  clock.set(null);
+});
 
 describe('auth.demo', () => {
   it.each(Object.entries(DEMO_USERS))('signs in %s as the seeded user', async (key, u) => {
@@ -278,9 +286,10 @@ describe('exams.join', () => {
     const { joinCode } = await makeExam('draft');
     const ana = await signIn('student1');
     for (const code of ['NOPE-NOPE', joinCode]) {
-      expect(await errorCode(await join(ana, code, '63240001'))).toEqual({
+      expect(await errorOf(await join(ana, code, '63240001'))).toEqual({
         status: 404,
         code: 'NOT_FOUND',
+        message: 'No exam with this join code',
       });
     }
   });
@@ -291,9 +300,10 @@ describe('exams.join', () => {
     clock.set(T0 + 3 * HOUR + LIMITS.graceMs);
     const ana = await signIn('student1');
     for (const { joinCode } of [closed, released]) {
-      expect(await errorCode(await join(ana, joinCode, '63240001'))).toEqual({
+      expect(await errorOf(await join(ana, joinCode, '63240001'))).toEqual({
         status: 409,
         code: 'EXAM_CLOSED',
+        message: 'The exam has closed',
       });
     }
   });
@@ -302,9 +312,10 @@ describe('exams.join', () => {
     const { examId, joinCode } = await makeExam();
     await db.insert(classList).values({ examId, enrolmentNo: '63240001' });
     const [ana, bor] = [await signIn('student1'), await signIn('student2')];
-    expect(await errorCode(await join(bor, joinCode, '63240002'))).toEqual({
+    expect(await errorOf(await join(bor, joinCode, '63240002'))).toEqual({
       status: 403,
       code: 'ENROLMENT_NOT_LISTED',
+      message: 'The enrolment number is not on the class list',
     });
     expect((await join(ana, joinCode, '63240001')).status).toBe(200);
   });
@@ -313,11 +324,39 @@ describe('exams.join', () => {
     const { examId, joinCode } = await makeExam();
     const [ana, bor] = [await signIn('student1'), await signIn('student2')];
     await join(ana, joinCode, '63240001');
-    expect(await errorCode(await join(bor, joinCode, '63240001'))).toEqual({
+    expect(await errorOf(await join(bor, joinCode, '63240001'))).toEqual({
       status: 409,
       code: 'ENROLMENT_TAKEN',
+      message: 'Another member of this exam has this number',
     });
     expect(await memberOf(examId, bor.me.id)).toBeUndefined();
+  });
+
+  it('answers 500 INTERNAL, logs the cause and stores nothing when the insert fails otherwise', async () => {
+    const { examId, joinCode } = await makeExam();
+    const ana = await signIn('student1');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Only the join's batch fails, and not on a unique key, so it isn't ENROLMENT_TAKEN.
+    const busy = new Error('D1_ERROR: the database is busy');
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'batch') return () => Promise.reject(busy);
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const res = await app.request(
+      '/api/exams/join',
+      {
+        method: 'POST',
+        headers: { Cookie: ana.cookie, Origin: env.APP_ORIGIN },
+        body: JSON.stringify({ joinCode, enrolmentNo: '63240001' }),
+      },
+      { ...env, DB },
+    );
+    expect(await errorCode(res)).toEqual({ status: 500, code: 'INTERNAL' });
+    expect(log).toHaveBeenCalledWith('POST /api/exams/join failed', busy);
+    expect(await memberOf(examId, ana.me.id)).toBeUndefined();
   });
 
   it('answers 401 signed out, 403 for a professor and 400 for a bad body', async () => {
