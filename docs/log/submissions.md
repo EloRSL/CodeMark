@@ -4,7 +4,10 @@ What the submissions code adds to the docs, and where it differs from them. Read
 
 ## Added
 
-Nothing yet.
+### `getCountedSubmissions`, `isCounted`, `getSubmission`, `getCheckResult`, `submissionExamId` (bjaksic84)
+- Where: `apps/api/src/modules/submissions/queries.ts`, exported with `CountedSubmission` and `SubmissionRecord` from the module's `index.ts`. `app.ts` wires `submissionExamId` as the `submission` scope resolver.
+- What: as `internal-interfaces.md` section 3 says. Of two submissions by one student for one task that arrive in the same millisecond, the later insert counts, the order `submissions.mine` uses. `getCountedSubmissions` returns the oldest `arrivedAt` first, `isCounted` is false for an unknown ID, and both throw when the exam isn't a practice exam and its current version has no row, instead of counting nothing (G21). `getCheckResult` throws when a stored result breaks `CheckResult` (DM-2).
+- Added: 2026-12-02, pull request #48.
 
 ## Changed
 
