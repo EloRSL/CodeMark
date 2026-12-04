@@ -86,7 +86,6 @@ export async function submitRecheck(
         `outputs of ${row.id} are not the hidden tests of its task in order`,
       );
     }
-    if (stored.some((s) => s.submissionId === row.id)) continue;
     stored.push({
       submissionId: row.id,
       results: StoredTestResult.array().parse(
@@ -122,7 +121,9 @@ export async function submitRecheck(
   ]);
   if (statements.length === 0) return { stored: 0, gradingJobsQueued: 0 };
   const batch = await db.batch(statements as [BatchItem, ...BatchItem[]]);
-  // count only the rows this request inserted: a request at the same time may have stored the rest
+  // count only the rows this request inserted: a request at the same time, or an earlier result
+  // for the same submission in this request, may have stored the rest
+  // Stryker disable next-line ConditionalExpression,ArithmeticOperator: an enqueue's result is not an array, so its length is never above 0
   const inserted = batch.filter((rows, i) => i % 2 === 0 && (rows as unknown[]).length > 0).length;
   return { stored: inserted, gradingJobsQueued: inserted };
 }

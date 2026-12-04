@@ -146,10 +146,10 @@ const result = (submissionId: string, outputs = goodOutputs(), version = 2) => (
 });
 const send = (examId: string, results: unknown[], client = professor) =>
   client.request('POST', `/exams/${examId}/recheck`, { results });
-const errorOf = async (res: Response) => ({
-  status: res.status,
-  code: ApiErrorBody.parse(await res.json()).error.code,
-});
+const errorOf = async (res: Response) => {
+  const { code, message } = ApiErrorBody.parse(await res.json()).error;
+  return { status: res.status, code, message };
+};
 const checksOf = (ids: string[]) =>
   db.select().from(hiddenResults).where(inArray(hiddenResults.submissionId, ids));
 const jobsOf = (ids: string[]) =>
@@ -255,6 +255,37 @@ describe('recheck.submit', () => {
     expect(await jobsOf([submissionId])).toHaveLength(1);
   });
 
+  it('stores a result for each counted submission in the request', async () => {
+    const { examId, taskId } = await makeExam();
+    const first = await addSubmission(examId, taskId);
+    const second = await addSubmission(examId, taskId);
+    await db
+      .update(submissions)
+      .set({ studentId: outsider.me.id })
+      .where(eq(submissions.id, second));
+    clock.set(CLOSED);
+
+    const res = await send(examId, [result(first), result(second)]);
+
+    expect(await res.json()).toEqual({ stored: 2, gradingJobsQueued: 2 });
+    expect(await checksOf([first, second])).toHaveLength(2);
+    expect(await jobsOf([first, second])).toHaveLength(2);
+  });
+
+  it('stores the first result when the request repeats a submission', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const wrong = [output(HIDDEN[0]!.id, 'wrong'), output(HIDDEN[1]!.id, 'wrong')];
+    const res = await send(examId, [result(submissionId), result(submissionId, wrong)]);
+
+    expect(await res.json()).toEqual({ stored: 1, gradingJobsQueued: 1 });
+    const [check] = await checksOf([submissionId]);
+    expect(check!.passed).toBe(2);
+    expect(await jobsOf([submissionId])).toHaveLength(1);
+  });
+
   it.each([
     ['a newer on-time submission exists', { arrivedAt: T0 + 900_000 }],
     ['an accepted late submission exists', { late: true, lateDecision: 'accepted' as const }],
@@ -274,7 +305,7 @@ describe('recheck.submit', () => {
   it("skips a result for another exam's submission", async () => {
     const { examId, taskId } = await makeExam();
     const other = await makeExam();
-    // the same task ID in both exams, so the task lookup can't be what skips it
+    // exam B's submission carries exam A's task ID, so the task lookup can't be what skips it
     const foreign = await addSubmission(other.examId, taskId);
     clock.set(CLOSED);
 
@@ -286,15 +317,21 @@ describe('recheck.submit', () => {
     expect(await jobsOf([foreign])).toEqual([]);
   });
 
+  const NOT_HIDDEN_TESTS = /^outputs of .+ are not the hidden tests of its task in order$/;
   it.each([
-    ['an earlier version', (id: string) => result(id, goodOutputs(), 1)],
-    ['a missing test', (id: string) => result(id, goodOutputs().slice(0, 1))],
-    ['tests in the wrong order', (id: string) => result(id, goodOutputs().reverse())],
+    ['an earlier version', (id: string) => result(id, goodOutputs(), 1), /^version 1 is not/],
+    ['a missing test', (id: string) => result(id, goodOutputs().slice(0, 1)), NOT_HIDDEN_TESTS],
+    [
+      'tests in the wrong order',
+      (id: string) => result(id, goodOutputs().reverse()),
+      NOT_HIDDEN_TESTS,
+    ],
     [
       'an extra test',
       (id: string) => result(id, [...goodOutputs(), output(crypto.randomUUID(), '')]),
+      NOT_HIDDEN_TESTS,
     ],
-  ])('answers BAD_REQUEST for %s and stores nothing', async (_case, make) => {
+  ])('answers BAD_REQUEST for %s and stores nothing', async (_case, make, message) => {
     const { examId, taskId } = await makeExam();
     const good = await addSubmission(examId, taskId);
     clock.set(CLOSED);
@@ -304,6 +341,7 @@ describe('recheck.submit', () => {
     expect(await errorOf(await send(examId, [result(good), make(bad)]))).toEqual({
       status: 400,
       code: 'BAD_REQUEST',
+      message: expect.stringMatching(message),
     });
     expect(await checksOf([good, bad])).toEqual([]);
     expect(await jobsOf([good, bad])).toEqual([]);
@@ -318,6 +356,7 @@ describe('recheck.submit', () => {
     expect(await errorOf(await send(examId, [result(submissionId)]))).toEqual({
       status: 409,
       code: 'CONFLICT',
+      message: 'The exam is not closed or released',
     });
     expect(await checksOf([submissionId])).toEqual([]);
   });
@@ -333,12 +372,12 @@ describe('recheck.submit', () => {
       { method: 'POST', headers: { Origin: env.APP_ORIGIN }, body: JSON.stringify({ results }) },
       env,
     );
-    expect(await errorOf(anonymous)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
-    expect(await errorOf(await send(examId, results, outsider))).toEqual({
+    expect(await errorOf(anonymous)).toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(await errorOf(await send(examId, results, outsider))).toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
     });
-    expect(await errorOf(await send(examId, results, student))).toEqual({
+    expect(await errorOf(await send(examId, results, student))).toMatchObject({
       status: 403,
       code: 'FORBIDDEN',
     });
