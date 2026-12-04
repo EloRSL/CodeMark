@@ -1,19 +1,22 @@
 import {
   LIMITS,
   type Access,
+  type JoinExamBody,
+  type JoinExamResponse,
   type Member,
   type Scope,
   type UpdateMeBody,
   type UserRole,
 } from '@codemark/contracts';
-import { sha256Hex } from '@codemark/core';
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { sha256Hex, stateOf } from '@codemark/core';
+import { and, asc, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { BatchItem, Db } from '../../db/client';
+import { exams } from '../../db/schema';
 import type { AppEnv, SessionUser } from '../../http/context';
 import { ApiError } from '../../http/errors';
-import { examMembers, sessions, users } from './schema';
+import { classList, examMembers, sessions, users } from './schema';
 
 export type Membership = {
   examId: string;
@@ -116,6 +119,70 @@ export async function getMembership(
 
 export function addMemberQuery(db: Db, member: Membership): BatchItem {
   return db.insert(examMembers).values(member);
+}
+
+/** api.md #7, rules 1 to 6. */
+export async function joinExam(
+  db: Db,
+  user: SessionUser,
+  { joinCode, enrolmentNo }: JoinExamBody,
+  now: number,
+): Promise<JoinExamResponse> {
+  // The exam and the caller's membership in one read-only join with exams (G3).
+  const found = await db
+    .select({
+      exam: {
+        id: exams.id,
+        phase: exams.phase,
+        opensAt: exams.opensAt,
+        closesAt: exams.closesAt,
+        closedAt: exams.closedAt,
+        practice: exams.practice,
+      },
+      memberId: examMembers.userId,
+    })
+    .from(exams)
+    .leftJoin(examMembers, and(eq(examMembers.examId, exams.id), eq(examMembers.userId, user.id)))
+    .where(eq(exams.joinCode, joinCode.trim().toUpperCase()))
+    .get();
+  const state = found && stateOf(found.exam, now);
+  if (!found || state === 'draft') throw new ApiError('NOT_FOUND', 'No exam with this join code');
+  const examId = found.exam.id;
+  if (found.memberId) return { examId };
+  if (state === 'closed' || state === 'released') {
+    throw new ApiError('EXAM_CLOSED', 'The exam has closed');
+  }
+
+  const list = await db
+    .select({
+      size: count(),
+      listed: count(sql`CASE WHEN ${classList.enrolmentNo} = ${enrolmentNo} THEN 1 END`),
+    })
+    .from(classList)
+    .where(eq(classList.examId, examId))
+    .get();
+  if (list && list.size > 0 && list.listed === 0) {
+    throw new ApiError('ENROLMENT_NOT_LISTED', 'The enrolment number is not on the class list');
+  }
+
+  try {
+    await db.batch([
+      addMemberQuery(db, { examId, userId: user.id, role: 'student', enrolmentNo, joinedAt: now }),
+      db
+        .update(users)
+        .set({ enrolmentNo })
+        .where(and(eq(users.id, user.id), isNull(users.enrolmentNo))),
+    ]);
+  } catch (error) {
+    // Rules 2 and 5 for two joins at once come from the table's unique keys. SQLite may name
+    // either key when both fail, so the membership decides which rule applies.
+    if (!(error instanceof Error) || !error.message.includes('UNIQUE constraint failed')) {
+      throw error;
+    }
+    if (await getMembership(db, examId, user.id)) return { examId };
+    throw new ApiError('ENROLMENT_TAKEN', 'Another member of this exam has this number');
+  }
+  return { examId };
 }
 
 /** The exam's student members with their names, by enrolment number. */
