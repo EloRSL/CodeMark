@@ -2,8 +2,9 @@ import { LIMITS, type Receipt, type SubmitBody } from '@codemark/contracts';
 import { isOnTime, sha256Hex, stateOf } from '@codemark/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
+import { examVersions, exams } from '../../db/schema';
 import { ApiError } from '../../http/errors';
-import { getExam, getVersion } from '../exams';
+import { viewHasTask } from './queries';
 import { submissions } from './schema';
 
 type SubmissionRow = typeof submissions.$inferSelect;
@@ -17,6 +18,14 @@ function receiptOf(row: SubmissionRow): Receipt {
     arrivedAt: new Date(row.arrivedAt).toISOString(),
     late: row.late,
   };
+}
+
+/** Rule 1: the first receipt when the retry key was used for this exam and task, else CONFLICT. */
+function resent(row: SubmissionRow, examId: string, taskId: string): Receipt {
+  if (row.examId !== examId || row.taskId !== taskId) {
+    throw new ApiError('CONFLICT', 'This retryKey was already used for another exam or task');
+  }
+  return receiptOf(row);
 }
 
 async function findByRetryKey(db: Db, studentId: string, retryKey: string) {
@@ -34,13 +43,32 @@ export async function createSubmission(
 ): Promise<Receipt> {
   const { examId, taskId, studentId, body, now } = input;
 
-  // 1. A resend with the same retry key returns the first receipt; no other check runs.
+  // 1. A resend with the same retry key returns the first receipt, or CONFLICT when the key was
+  // used for another exam or task; no other check runs.
   const existing = await findByRetryKey(db, studentId, body.retryKey);
-  if (existing) return receiptOf(existing);
+  if (existing) return resent(existing, examId, taskId);
 
   // 2. State, version and task. The count is checked in the insert (step 4), so that
-  // submissions sent at the same time can't get past the limit.
-  const exam = await getExam(db, examId);
+  // submissions sent at the same time can't get past the limit. One query reads the exam and
+  // looks for the task in the current version's student view, never the snapshot (CAP-5).
+  const exam = await db
+    .select({
+      phase: exams.phase,
+      opensAt: exams.opensAt,
+      closesAt: exams.closesAt,
+      closedAt: exams.closedAt,
+      practice: exams.practice,
+      currentVersion: exams.currentVersion,
+      storedVersion: examVersions.version, // null when the current version has no row
+      hasTask: viewHasTask(examVersions.studentView, taskId),
+    })
+    .from(exams)
+    .leftJoin(
+      examVersions,
+      and(eq(examVersions.examId, exams.id), eq(examVersions.version, exams.currentVersion)),
+    )
+    .where(eq(exams.id, examId))
+    .get();
   if (!exam) {
     // The access check already found the caller's membership, and no endpoint deletes an exam.
     throw new Error(`Exam ${examId} has a member but no row`);
@@ -53,11 +81,10 @@ export async function createSubmission(
   if (body.version > exam.currentVersion) {
     throw new ApiError('BAD_REQUEST', 'version is not between 1 and the current version');
   }
-  const current = await getVersion(db, examId, exam.currentVersion);
-  if (!current) {
+  if (exam.storedVersion === null) {
     throw new Error(`Exam ${examId} has no row for its current version ${exam.currentVersion}`);
   }
-  if (!current.snapshot.tasks.some((task) => task.id === taskId)) {
+  if (exam.hasTask !== 1) {
     throw new ApiError('NOT_FOUND', 'The task is not in the current version');
   }
 
@@ -92,7 +119,7 @@ export async function createSubmission(
     RETURNING id`);
   if (inserted.length === 1) return receiptOf(row);
   const winner = await findByRetryKey(db, studentId, body.retryKey);
-  if (winner) return receiptOf(winner);
+  if (winner) return resent(winner, examId, taskId);
   throw new ApiError(
     'LIMIT_EXCEEDED',
     `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
