@@ -23,6 +23,7 @@ type Answers = {
   user?: unknown; // GitHub GET /user
   emails?: unknown; // GitHub GET /user/emails
   tokenStatus?: number; // the token endpoint's status, 200 when unset
+  userStatus?: number; // GitHub GET /user's status, 200 when unset
 };
 
 /** Answers the token and API requests as Google and GitHub would. */
@@ -40,7 +41,9 @@ function fakeProviders(answers: Answers) {
     if (url === 'https://github.com/login/oauth/access_token') {
       return Response.json({ access_token: 'gh', token_type: 'bearer' }, { status });
     }
-    if (url === 'https://api.github.com/user') return Response.json(answers.user);
+    if (url === 'https://api.github.com/user') {
+      return Response.json(answers.user, { status: answers.userStatus ?? 200 });
+    }
     if (url === 'https://api.github.com/user/emails') return Response.json(answers.emails);
     throw new Error(`The test has no answer for ${url}`);
   });
@@ -60,18 +63,29 @@ function parseCookie(header: string) {
   return { name, value: decodeURIComponent(value), attributes: attributes.sort() };
 }
 
-/** auth.start, then the callback the provider sends back. `change` edits that callback. */
+/**
+ * auth.start, then the callback the provider sends back. `change` edits that callback; `{state}`
+ * in its query becomes the state auth.start sent.
+ */
 async function signIn(
   provider: OAuthProvider,
-  change: { workerEnv?: Env; returnTo?: string; query?: string; cookie?: string } = {},
+  change: {
+    workerEnv?: Env;
+    returnTo?: string;
+    query?: string;
+    cookie?: string;
+    ray?: string;
+  } = {},
 ) {
   const started = await start(provider, change.returnTo);
-  const state = new URL(started.headers.get('Location')!).searchParams.get('state');
+  const state = new URL(started.headers.get('Location')!).searchParams.get('state')!;
   const cookie = change.cookie ?? started.headers.get('Set-Cookie')!.split(';')[0]!;
-  const query = change.query ?? `code=the-code&state=${state}`;
+  const query = (change.query ?? 'code=the-code&state={state}').replace('{state}', state);
+  const headers: Record<string, string> = { Cookie: cookie };
+  if (change.ray) headers['cf-ray'] = change.ray;
   const res = await app.request(
     `/api/auth/${provider}/callback?${query}`,
-    { headers: { Cookie: cookie } },
+    { headers },
     change.workerEnv ?? env,
   );
   const cookies = res.headers.getSetCookie().map(parseCookie);
@@ -139,14 +153,23 @@ describe('auth.start', () => {
   it('answers 404 for an unknown provider', async () => {
     const res = await start('facebook');
     expect(res.status).toBe(404);
-    expect(ApiErrorBody.parse(await res.json()).error.code).toBe('NOT_FOUND');
+    expect(ApiErrorBody.parse(await res.json()).error).toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'No sign-in with facebook',
+    });
   });
 
-  it('fails loudly when a secret is not set', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('fails loudly when a secret is not set, and logs which one', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await start('github', '/', { ...env, GITHUB_CLIENT_SECRET: '' });
     expect(res.status).toBe(500);
     expect(ApiErrorBody.parse(await res.json()).error.code).toBe('INTERNAL');
+    expect(log).toHaveBeenCalledWith(
+      'GET /api/auth/github/start failed',
+      expect.objectContaining({
+        message: 'GITHUB_CLIENT_SECRET is not set (architecture.md section 5)',
+      }),
+    );
   });
 });
 
@@ -159,7 +182,9 @@ describe('auth.callback', () => {
     const { location, cookies, session } = await signIn('google', { returnTo: '/exams/1' });
 
     expect(location).toBe('/exams/1');
-    expect(cookies.find((c) => c.name === '__Host-oauth')?.attributes).toContain('Max-Age=0');
+    const oauthCookie = cookies.find((c) => c.name === '__Host-oauth');
+    expect(oauthCookie?.attributes).toContain('Max-Age=0');
+    expect(oauthCookie?.value).toBe('');
     const body = await (fetch.mock.calls[0]![0] as Request).formData();
     expect(body.get('code')).toBe('the-code');
     expect(body.get('code_verifier')).toEqual(expect.any(String));
@@ -193,11 +218,48 @@ describe('auth.callback', () => {
     await db
       .insert(users)
       .values({ id, email, name: 'Old', role: 'student', locale: 'en', createdAt: T0 });
-    fakeProviders(githubAnswers(email, { name: null }));
+    const fetch = fakeProviders(githubAnswers(email, { name: null }));
 
     const { location, session } = await signIn('github');
     expect(location).toBe('/');
     expect(await me(session)).toMatchObject({ id, email, name: 'ana-n', locale: 'en' });
+    const userCall = fetch.mock.calls.find(([url]) => url === 'https://api.github.com/user');
+    expect(userCall?.[1]?.headers).toEqual({
+      Authorization: 'Bearer gh',
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'CodeMark',
+    });
+  });
+
+  const blankGoogleName = newEmail();
+  it.each<[string, OAuthProvider, Answers, string]>([
+    [
+      'trims a Google name',
+      'google',
+      { google: googleClaims(newEmail(), { name: ' Ana Novak  ' }) },
+      'Ana Novak',
+    ],
+    [
+      'names a user by the email when the Google name is blank',
+      'google',
+      { google: googleClaims(blankGoogleName, { name: '   ' }) },
+      blankGoogleName,
+    ],
+    [
+      'trims a GitHub name',
+      'github',
+      githubAnswers(newEmail(), { name: ' Ana Novak  ' }),
+      'Ana Novak',
+    ],
+    [
+      'names a user by the login when the GitHub name is blank',
+      'github',
+      githubAnswers(newEmail(), { name: '   ' }),
+      'ana-n',
+    ],
+  ])('%s', async (_, provider, answers, name) => {
+    fakeProviders(answers);
+    expect((await me((await signIn(provider)).session)).name).toBe(name);
   });
 
   it('finds a linked user by provider id even after the email changes', async () => {
@@ -224,9 +286,21 @@ describe('auth.callback', () => {
 
   it.each([
     ['the state does not match', { query: 'code=the-code&state=wrong' }],
-    ['the provider sent no code (the user cancelled)', { query: 'error=access_denied' }],
+    ['the state is missing', { query: 'code=the-code' }],
+    [
+      'the provider sent no code (the user cancelled)',
+      { query: 'error=access_denied&state={state}' },
+    ],
     ['the cookie is missing or expired', { cookie: 'other=1' }],
+    ['the cookie is not JSON', { cookie: '__Host-oauth=not-json' }],
     ['the cookie is not ours', { cookie: '__Host-oauth=%7B%7D' }],
+    [
+      'the Google cookie has no code verifier (PKCE)',
+      {
+        query: 'code=the-code&state=s1',
+        cookie: `__Host-oauth=${encodeURIComponent(JSON.stringify({ state: 's1', codeVerifier: null, returnTo: '/' }))}`,
+      },
+    ],
   ])('answers BAD_REQUEST when %s', async (_, change) => {
     const fetch = fakeProviders({});
     const { location, cookies, session } = await signIn('google', change);
@@ -250,6 +324,11 @@ describe('auth.callback', () => {
         emails: [{ email: 'x@example.com', primary: true, verified: false }],
       },
     ],
+    [
+      'GitHub primary verified email has no address',
+      'github',
+      { ...githubAnswers('x@example.com'), emails: [{ primary: true, verified: true }] },
+    ],
   ])('answers FORBIDDEN when the %s', async (_, provider, answers) => {
     fakeProviders(answers);
     const { location, session } = await signIn(provider);
@@ -257,13 +336,53 @@ describe('auth.callback', () => {
     expect(session).toBeUndefined();
   });
 
-  it('answers INTERNAL and logs the cause when the provider fails', async () => {
+  it('answers INTERNAL and logs the cause with the Ray ID when the provider fails', async () => {
     fakeProviders({ tokenStatus: 503 });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { location, session } = await signIn('github');
+    const { location, session } = await signIn('github', { ray: '8f2a1c3d4e5b6a7c-LJU' });
     expect(location).toBe('/sign-in?error=INTERNAL');
     expect(session).toBeUndefined();
-    expect(log).toHaveBeenCalledWith('GET /api/auth/github/callback failed', expect.any(Error));
+    expect(log).toHaveBeenCalledWith(
+      'GET /api/auth/github/callback failed (Ray ID 8f2a1c3d4e5b6a7c-LJU)',
+      expect.any(Error),
+    );
+  });
+
+  it.each<[string, OAuthProvider, Answers, string]>([
+    [
+      "Google's ID token has no sub",
+      'google',
+      { google: googleClaims(newEmail(), { sub: undefined }) },
+      "Google's ID token has no sub",
+    ],
+    [
+      "GitHub's user ID is not a number",
+      'github',
+      githubAnswers(newEmail(), { id: '42' }),
+      'GitHub /user has no id or login',
+    ],
+    [
+      'GitHub /user/emails is not a list',
+      'github',
+      { ...githubAnswers(newEmail()), emails: { message: 'Not Found' } },
+      'GitHub /user/emails is not a list',
+    ],
+    [
+      'GitHub /user refuses the token',
+      'github',
+      { user: { message: 'Bad credentials' }, userStatus: 401 },
+      'GitHub /user answered 401: {"message":"Bad credentials"}',
+    ],
+  ])('answers INTERNAL and logs why when %s', async (_, provider, answers, message) => {
+    fakeProviders(answers);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { location, session } = await signIn(provider);
+    expect(location).toBe('/sign-in?error=INTERNAL');
+    expect(session).toBeUndefined();
+    expect(log).toHaveBeenCalledWith(
+      `GET /api/auth/${provider}/callback failed`,
+      expect.objectContaining({ message }),
+    );
   });
 
   it('answers NOT_FOUND for an unknown provider', async () => {

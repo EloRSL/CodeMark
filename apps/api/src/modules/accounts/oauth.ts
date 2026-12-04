@@ -52,13 +52,16 @@ export async function finishSignIn(
   setCookie(c, OAUTH_COOKIE, '', { ...cookieFlags, maxAge: 0 }); // rule 1, whatever happens next
   try {
     const parsed = OAuthProvider.safeParse(provider);
+    // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
     if (!parsed.success) throw new ApiError('NOT_FOUND', `No sign-in with ${provider}`);
     const saved = readCookie(cookie);
     const { state, code } = c.req.query();
     if (!state || state !== saved.state) {
+      // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
       throw new ApiError('BAD_REQUEST', 'The sign-in state is missing or does not match');
     }
     // The provider sends no code when the user cancels on its page.
+    // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
     if (!code) throw new ApiError('BAD_REQUEST', 'The provider sent no code');
     const profile =
       parsed.data === 'google'
@@ -76,19 +79,24 @@ export async function finishSignIn(
 }
 
 function readCookie(value: string | undefined): OAuthCookie {
+  // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
   if (!value) throw new ApiError('BAD_REQUEST', 'The sign-in cookie is missing or expired');
   let cookie: unknown;
   try {
+    // Stryker disable BlockStatement: an empty catch fails below as "not valid", the same BAD_REQUEST
     cookie = JSON.parse(value);
   } catch {
+    // Stryker disable next-line StringLiteral,CallExpression: without it, it fails below as "not valid"; only the code is shown
     throw new ApiError('BAD_REQUEST', 'The sign-in cookie is not JSON');
   }
+  // Stryker restore BlockStatement
   const { state, codeVerifier, returnTo } = (cookie ?? {}) as Record<string, unknown>;
   if (
     typeof state !== 'string' ||
     (codeVerifier !== null && typeof codeVerifier !== 'string') ||
     typeof returnTo !== 'string'
   ) {
+    // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
     throw new ApiError('BAD_REQUEST', 'The sign-in cookie is not valid');
   }
   return { state, codeVerifier, returnTo };
@@ -100,12 +108,14 @@ async function googleProfile(
   code: string,
   codeVerifier: string | null,
 ): Promise<Profile> {
+  // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
   if (!codeVerifier) throw new ApiError('BAD_REQUEST', 'The sign-in cookie has no code verifier');
   const tokens = await google(c).validateAuthorizationCode(code, codeVerifier);
   // The token came straight from Google over TLS, so its signature needs no check (OIDC 3.1.3.7).
   const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;
   if (typeof claims.sub !== 'string') throw new Error("Google's ID token has no sub");
   if (claims.email_verified !== true || typeof claims.email !== 'string') {
+    // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
     throw new ApiError('FORBIDDEN', 'Google sent no verified email');
   }
   const email = claims.email.toLowerCase();
@@ -125,6 +135,7 @@ async function githubProfile(c: Context<AppEnv>, code: string): Promise<Profile>
   const primary = (emails as Record<string, unknown>[]).find(
     (e) => e.primary === true && e.verified === true && typeof e.email === 'string',
   );
+  // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
   if (!primary) throw new ApiError('FORBIDDEN', 'GitHub sent no primary verified email');
   const name = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : user.login;
   return { providerUserId: String(user.id), email: (primary.email as string).toLowerCase(), name };
@@ -189,6 +200,7 @@ async function signInUser(
 /** architecture.md section 5: comma-separated, compared lowercase and trimmed. */
 function professorEmails(list: string): Set<string> {
   return new Set(
+    // Stryker disable next-line MethodExpression: an empty entry matches only an empty email, which no provider sends as verified
     list
       .split(',')
       .map((e) => e.trim().toLowerCase())
