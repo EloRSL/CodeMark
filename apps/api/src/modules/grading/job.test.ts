@@ -65,7 +65,9 @@ const task = (criteria = ['ai', 'ai', 'ai', 'runs'] as const) => ({
   ],
 });
 
-async function seedExam(options: { practice?: boolean; snapshot?: ExamContent } = {}) {
+async function seedExam(
+  options: { practice?: boolean; snapshot?: ExamContent; studentTaskIds?: string[] } = {},
+) {
   const snapshot = options.snapshot ?? { schemaVersion: 1, tasks: [task()] };
   await db.insert(exams).values({
     id: EXAM,
@@ -92,7 +94,10 @@ async function seedExam(options: { practice?: boolean; snapshot?: ExamContent } 
     version: 1,
     snapshot,
     // isCounted reads the task IDs from the student view
-    studentView: { schemaVersion: 1, tasks: snapshot.tasks.map((t) => ({ id: t.id })) } as never,
+    studentView: {
+      schemaVersion: 1,
+      tasks: (options.studentTaskIds ?? snapshot.tasks.map((t) => t.id)).map((id) => ({ id })),
+    } as never,
     note: '',
     createdAt: T - 4 * 3_600_000,
   });
@@ -417,10 +422,54 @@ describe('gradeSubmissionJob', () => {
 
     await run(submissionId);
 
-    expect((await recordsOf(submissionId)).map((r) => [r.criterionId, r.suggestedPoints])).toEqual([
-      [RUNS, 2],
-    ]);
+    const records = await recordsOf(submissionId);
+    expect(records.map((r) => [r.criterionId, r.suggestedPoints])).toEqual([[RUNS, 2]]);
     expect(await aiRows()).toEqual([]);
+    // the rerun reads "already graded" from the aggregate over zero ai_requests rows
+    expect(await run(submissionId, T + 60_000)).toEqual({ kind: 'done' });
+    expect(await recordsOf(submissionId)).toEqual(records);
+  });
+
+  it('throws when a counted task is missing from the final snapshot', async () => {
+    await seedExam({
+      snapshot: { schemaVersion: 1, tasks: [{ ...task(), id: id(299) }] },
+      studentTaskIds: [TASK],
+    });
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+
+    await expect(run(submissionId)).rejects.toThrow(/isn't in the final snapshot/);
+    expect(await aiRows()).toEqual([]);
+  });
+
+  it('uses at most 10 D1 queries in a run with two AI calls (CAP-2)', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockResolvedValueOnce({ raw: '{}', usage });
+    // drizzle prepares every statement, batched ones too; a batch is one query
+    let queries = 0;
+    const d1 = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'prepare') {
+          return (query: string) => (queries++, target.prepare(query));
+        }
+        if (key === 'batch') {
+          return (statements: D1PreparedStatement[]) => {
+            queries += 1 - statements.length;
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+    await gradeSubmissionJob.run({ submissionId }, { ...ctx(), db: createDb(d1) });
+
+    expect(await aiRows()).toHaveLength(2);
+    expect(await recordsOf(submissionId)).toHaveLength(4);
+    expect(queries).toBeLessThanOrEqual(10);
   });
 
   it('sends no personal data, test input or expected output to the AI', async () => {

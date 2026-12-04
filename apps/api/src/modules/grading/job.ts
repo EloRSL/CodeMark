@@ -33,7 +33,12 @@ async function loadCounted(db: Db, submissionId: string) {
 
   const { snapshot } = await getFinalVersion(db, submission.examId);
   const task = snapshot.tasks.find((t) => t.id === submission.taskId);
-  if (!task) return null;
+  // isCounted read the task from student_view, so a miss here is broken data (G21)
+  if (!task) {
+    throw new Error(
+      `Exam ${submission.examId}: counted task ${submission.taskId} isn't in the final snapshot`,
+    );
+  }
   const check = await getCheckResult(db, submissionId);
   if (!check) throw new Error(`Submission ${submissionId} has no check result yet`);
   return { examId: submission.examId, code: submission.code, results: check.tests, task };
