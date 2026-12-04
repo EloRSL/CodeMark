@@ -1,5 +1,7 @@
-// Checks a pull request's branch, title and description (docs/conventions.md section 12, G19).
+// Checks a pull request's branch, title and description (docs/conventions.md section 12, G19),
+// and the ending of every role log entry it adds (section 11).
 // The pr-format workflow runs it. It reads the pull request from the event file, never from ${{ }}.
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { URL, fileURLToPath } from 'node:url';
@@ -42,13 +44,60 @@ export function prProblems({ branch, title, body }, template) {
   return problems;
 }
 
+/**
+ * Every role-log entry the pull request adds whose last line isn't "- Added: <date>, pull request
+ * #<number>." (section 11). `diff` is `git diff -U9999` of `docs/log/`, so it holds whole files;
+ * an entry is new when all its lines are added, so edits to older entries don't count.
+ */
+export function roleLogProblems(diff, number) {
+  const ending = new RegExp(`^- Added: \\d{4}-\\d{2}-\\d{2}, pull request #${number}\\.$`);
+  const problems = [];
+  let file = '';
+  let inHunk = false;
+  let entry;
+  const finish = () => {
+    if (entry?.isNew && !ending.test(entry.last)) {
+      problems.push(
+        `The new role log entry "${entry.heading}" in ${file} doesn't end with the line "- Added: <date>, pull request #${number}." (section 11).`,
+      );
+    }
+    entry = undefined;
+  };
+  for (const raw of diff.replaceAll('\r', '').split('\n')) {
+    if (raw.startsWith('diff ')) {
+      finish();
+      inHunk = false;
+    } else if (!inHunk) {
+      if (raw.startsWith('+++ ')) file = raw.replace(/^\+\+\+ b\//, '');
+      inHunk = raw.startsWith('@@');
+    } else if (!/^(@@|-|\\)/.test(raw)) {
+      // Removed lines and "\ No newline at end of file" aren't in the new file.
+      const added = raw.startsWith('+');
+      const line = raw.slice(1).trim();
+      if (line.startsWith('#')) {
+        finish();
+        if (line.startsWith('### ')) entry = { heading: line.slice(4), isNew: added, last: '' };
+      } else if (entry && line) {
+        entry.isNew &&= added;
+        entry.last = line;
+      }
+    }
+  }
+  finish();
+  return problems;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const template = readFileSync(new URL('../pull_request_template.md', import.meta.url), 'utf8');
-  const problems = prProblems(
-    { branch: pr.head.ref, title: pr.title, body: pr.body ?? '' },
-    template,
-  );
+  // The checkout is GitHub's merge of the pull request into its base, so HEAD^1 is the base.
+  const logDiff = execFileSync('git', ['diff', '-U9999', 'HEAD^1', 'HEAD', '--', 'docs/log/'], {
+    encoding: 'utf8',
+  });
+  const problems = [
+    ...prProblems({ branch: pr.head.ref, title: pr.title, body: pr.body ?? '' }, template),
+    ...roleLogProblems(logDiff, pr.number),
+  ];
   // % starts an escape in a workflow command, so a % in a title must not be read as one.
   for (const problem of problems)
     process.stdout.write(`::error::${problem.replaceAll('%', '%25')}\n`);
