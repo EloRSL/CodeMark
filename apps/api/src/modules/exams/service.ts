@@ -27,6 +27,7 @@ export type ExamRecord = ExamTiming & {
   currentVersion: number;
   createdBy: string;
   settings: ExamSettings;
+  releasedAt: number | null;
 };
 
 const JOIN_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -60,6 +61,7 @@ export async function getExam(db: Db, examId: string): Promise<ExamRecord | null
       currentVersion: exams.currentVersion,
       createdBy: exams.createdBy,
       settings: exams.settings,
+      releasedAt: exams.releasedAt,
     })
     .from(exams)
     .where(eq(exams.id, examId))

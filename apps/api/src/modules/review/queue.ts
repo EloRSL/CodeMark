@@ -1,0 +1,223 @@
+import {
+  LIMITS,
+  type HistoryEntry,
+  type ReviewFilter,
+  type ReviewQueue,
+  type ReviewQueueItem,
+  type SubmissionReview,
+  type Task,
+} from '@codemark/contracts';
+import { desc, eq, sql } from 'drizzle-orm';
+import type { Db } from '../../db/client';
+import { ApiError } from '../../http/errors';
+import { getMembership, getUserNames, listStudentMembers } from '../accounts';
+import { getFinalVersion } from '../exams';
+import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
+import { checkedIds, closedExam, recordStates, toScoreRecord } from './records';
+import { scoreHistory, scoreRecords } from './schema';
+
+// review.queue (api.md #28) and review.submission (#29).
+
+/** The queue order: task position in the final version, then enrolment number, then ID (rule 4). */
+type QueueKey = { t: number; e: string | null; s: string };
+
+type Entry = { item: ReviewQueueItem; key: QueueKey; needsReview: boolean; confirmed: boolean };
+
+function compareKeys(a: QueueKey, b: QueueKey): number {
+  if (a.t !== b.t) return a.t - b.t;
+  if (a.e !== b.e) {
+    if (a.e === null) return -1; // no enrolment number first, as SQLite sorts null
+    if (b.e === null) return 1;
+    return a.e < b.e ? -1 : 1;
+  }
+  return a.s < b.s ? -1 : a.s > b.s ? 1 : 0;
+}
+
+/** The cursor is base64url JSON of the last item's key (rule 4). */
+function encodeCursor(key: QueueKey): string {
+  return btoa(JSON.stringify(key)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function decodeCursor(cursor: string): QueueKey {
+  const bad = () => new ApiError('BAD_REQUEST', 'The cursor is not one this endpoint returned');
+  let key: unknown;
+  try {
+    key = JSON.parse(atob(cursor.replaceAll('-', '+').replaceAll('_', '/')));
+  } catch {
+    throw bad();
+  }
+  if (typeof key !== 'object' || key === null) throw bad();
+  const { t, e, s } = key as Record<string, unknown>;
+  if (typeof t !== 'number' || !Number.isInteger(t)) throw bad();
+  if ((e !== null && typeof e !== 'string') || typeof s !== 'string') throw bad();
+  return { t, e, s };
+}
+
+/** Rule 3. */
+const matches: Record<ReviewFilter, (entry: Entry) => boolean> = {
+  'not-checked': (entry) => !entry.item.checked,
+  'needs-review': (entry) => entry.needsReview,
+  confirmed: (entry) => entry.confirmed,
+  all: () => true,
+};
+
+/** Every counted submission of the exam with its queue fields, in queue order. */
+async function loadQueue(db: Db, examId: string) {
+  const [{ snapshot }, counted, members, checked, recordsOf] = await Promise.all([
+    getFinalVersion(db, examId),
+    getCountedSubmissions(db, examId),
+    listStudentMembers(db, examId),
+    checkedIds(db, examId),
+    recordStates(db, examId),
+  ]);
+  const memberById = new Map(members.map((member) => [member.userId, member]));
+
+  const entries = counted.map(({ submissionId, studentId, taskId, late }): Entry => {
+    const position = snapshot.tasks.findIndex((task) => task.id === taskId);
+    const task = snapshot.tasks[position];
+    const member = memberById.get(studentId);
+    if (!task || !member) {
+      throw new Error(
+        `Counted submission ${submissionId} has no task or student in exam ${examId}`,
+      );
+    }
+    const own = recordsOf.get(submissionId) ?? [];
+    const aiCriteria = new Set(task.criteria.filter((c) => c.kind === 'ai').map((c) => c.id));
+    const confirmedIds = new Set(
+      own.filter((r) => r.state === 'confirmed').map((r) => r.criterionId),
+    );
+    const anyNew = own.some((r) => r.newSuggestion);
+    const isChecked = checked.has(submissionId);
+    return {
+      item: {
+        submissionId,
+        taskId,
+        studentName: member.name,
+        enrolmentNo: member.enrolmentNo,
+        late,
+        checked: isChecked,
+        // Rule 2.
+        ai:
+          own.length === 0
+            ? 'waiting'
+            : own.some((r) => aiCriteria.has(r.criterionId) && r.suggestedPoints === null)
+              ? 'manual'
+              : 'done',
+        confirmed: confirmedIds.size,
+        criteria: task.criteria.length,
+      },
+      key: { t: position, e: member.enrolmentNo, s: submissionId },
+      needsReview:
+        isChecked && own.length > 0 && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
+      confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
+    };
+  });
+  entries.sort((a, b) => compareKeys(a.key, b.key));
+  return entries;
+}
+
+export async function reviewQueue(
+  db: Db,
+  input: { examId: string; filter: ReviewFilter; cursor: string | undefined; now: number },
+): Promise<ReviewQueue> {
+  await closedExam(db, input.examId, input.now);
+  const after = input.cursor === undefined ? null : decodeCursor(input.cursor);
+  const entries = await loadQueue(db, input.examId);
+  const listed = entries.filter(
+    (entry) => matches[input.filter](entry) && (!after || compareKeys(entry.key, after) > 0),
+  );
+  const page = listed.slice(0, LIMITS.reviewPageSize);
+  const last = page.at(-1);
+  return {
+    items: page.map((entry) => entry.item),
+    nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
+    notChecked: entries.filter((entry) => !entry.item.checked).length, // rule 5: the whole exam
+  };
+}
+
+/** 'AI' or 'Tests' for a suggestion, by its source, or by the criterion's kind for none. */
+function actorName(
+  row: { actorId: string | null; note: string | null; criterionId: string },
+  task: Task,
+  names: Map<string, string>,
+): string {
+  if (row.actorId !== null) {
+    const name = names.get(row.actorId);
+    if (name === undefined) throw new Error(`score_history names an unknown user ${row.actorId}`);
+    return name;
+  }
+  const kind = task.criteria.find((c) => c.id === row.criterionId)?.kind;
+  return (row.note ?? (kind === 'runs' ? 'tests' : 'ai')) === 'tests' ? 'Tests' : 'AI';
+}
+
+export async function submissionReview(
+  db: Db,
+  input: { examId: string; submissionId: string },
+): Promise<SubmissionReview> {
+  const { examId, submissionId } = input;
+  const submission = await getSubmission(db, submissionId);
+  if (!submission) throw new Error(`Submission ${submissionId} passed the scope check but is gone`);
+  // Only this submission's rows, never the whole exam's (rule).
+  const [{ snapshot }, member, check, records, history] = await Promise.all([
+    getFinalVersion(db, examId),
+    getMembership(db, examId, submission.studentId),
+    getCheckResult(db, submissionId),
+    db.select().from(scoreRecords).where(eq(scoreRecords.submissionId, submissionId)),
+    db
+      .select({
+        scoreRecordId: scoreHistory.scoreRecordId,
+        criterionId: scoreRecords.criterionId,
+        oldPoints: scoreHistory.oldPoints,
+        newPoints: scoreHistory.newPoints,
+        oldState: scoreHistory.oldState,
+        newState: scoreHistory.newState,
+        actorId: scoreHistory.actorId,
+        at: scoreHistory.at,
+        note: scoreHistory.note,
+      })
+      .from(scoreHistory)
+      .innerJoin(scoreRecords, eq(scoreRecords.id, scoreHistory.scoreRecordId))
+      .where(eq(scoreRecords.submissionId, submissionId))
+      // Newest first; rows of one batch share `at` and go by insert order.
+      .orderBy(desc(scoreHistory.at), desc(sql`${scoreHistory}.rowid`)),
+  ]);
+  const task = snapshot.tasks.find((t) => t.id === submission.taskId);
+  if (!task) throw new ApiError('NOT_FOUND', "The submission's task is not in the final version");
+  if (!member) throw new Error(`Submission ${submissionId} is from a student who isn't a member`);
+  const names = await getUserNames(db, [
+    submission.studentId,
+    ...history.flatMap((row) => (row.actorId === null ? [] : [row.actorId])),
+  ]);
+  const studentName = names.get(submission.studentId);
+  if (studentName === undefined) throw new Error(`Student ${submission.studentId} has no name`);
+
+  const order = new Map(task.criteria.map((criterion, i) => [criterion.id, i]));
+  return {
+    submission: {
+      submissionId,
+      taskId: submission.taskId,
+      version: submission.version,
+      sha256: submission.sha256,
+      arrivedAt: new Date(submission.arrivedAt).toISOString(),
+      late: submission.late,
+      code: submission.code,
+      studentName,
+      enrolmentNo: member.enrolmentNo,
+    },
+    task,
+    check,
+    scoreRecords: records
+      .toSorted((a, b) => (order.get(a.criterionId) ?? 0) - (order.get(b.criterionId) ?? 0))
+      .map(toScoreRecord),
+    history: history.map((row): HistoryEntry => ({
+      scoreRecordId: row.scoreRecordId,
+      oldPoints: row.oldPoints,
+      newPoints: row.newPoints,
+      oldState: row.oldState,
+      newState: row.newState,
+      actorName: actorName(row, task, names),
+      at: new Date(row.at).toISOString(),
+      note: row.note,
+    })),
+  };
+}
