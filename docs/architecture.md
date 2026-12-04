@@ -46,6 +46,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Browser tests | `@playwright/test` | Chromium |
 | Web unit tests | `@testing-library/react`, `jsdom` | dev only; for hooks and components in `apps/web` under Vitest. Screens and flows stay in Playwright |
 | Test coverage | `@vitest/coverage-istanbul` | dev only; istanbul because the Workers pool doesn't support v8 coverage. The thresholds are in `vitest.config.ts` |
+| Mutation testing | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, `@stryker-mutator/typescript-checker` | dev only; `pnpm mutate` and the Mutation workflow. The configs and their thresholds are `stryker.config.mjs` (the packages and the web app) and `stryker.api.config.mjs` (the API, whose tests it runs in the Workers runtime) |
 | Lint and format | `eslint`, `prettier` | |
 
 ## 3. Decisions
@@ -226,6 +227,7 @@ Rok reviews every change that touches these rules.
 | CAP-5 | Frequent requests (status, submit, student exam view) MUST NOT read `exams.draft` or `exam_versions.snapshot`. The student exam view reads `exam_versions.student_view`. |
 | CAP-6 | Run at most one large exam per day. Check request and D1 usage in the Cloudflare dashboard before a real exam. |
 | CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is tzuntar's quality-test runs (ADR-006). |
+| CAP-8 | D1 reads at most 5 million rows a day on the free plan. A request about one exam reads rows that grow at most linearly with the exam (its students and their submissions) and never reads another exam's rows; a request about one student or one submission reads no more rows as the class grows. The API tests check each such endpoint with `expectRowsGrowth` (`apps/api/test/rows.ts`) at 150 and 300 students. |
 
 ## 8. Failure handling
 
@@ -238,6 +240,6 @@ Rok reviews every change that touches these rules.
 | The professor closes the tab during the hidden-test check | the hidden-test check pauses | the next visit continues, because the server returns only unchecked submissions |
 | Workers AI is down or the daily grading budget is used up | "waiting for AI" | retries with delays; a budget wait moves the job to 00:05 UTC the next day without spending an attempt; manual grading after 5 failures |
 | The AI's answer fails the checks twice | "grade manually" | score records for the "ai" criteria get no suggestion |
-| A D1 or request daily limit is reached | API errors until 00:00 UTC | prevented by CAP-1 to CAP-6 |
+| A D1 or request daily limit is reached | API errors until 00:00 UTC | prevented by CAP-1 to CAP-6 and CAP-8 |
 | Data loss | missing records | D1 Time Travel (7 days) and an export after every release |
 | Google or GitHub is down | no new sign-ins | sessions last 14 days |
