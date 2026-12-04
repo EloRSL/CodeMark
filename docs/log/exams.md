@@ -24,4 +24,4 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 ### Complete exam editor controls
 - Where: `apps/web/src/modules/exams/TaskEditor.tsx`, `ExamSettingsSection.tsx`, `ExamVersionsSection.tsx`, and `ExamPage.tsx`.
 - What: Professors can add and remove criteria and tests, see visible field labels and schema errors, see the join code, choose excluded or bonus-only task adjustments, and save a recent draft on leaving the page.
-- Added: 2026-12-03.
+- Added: 2026-12-03, pull request #57.
