@@ -64,6 +64,7 @@ export function ExamSettingsSection({
             <span>{t('exams.fields.title')}</span>
             <input
               className="w-full rounded border px-3 py-2"
+              maxLength={200}
               value={form.title}
               onChange={(e) => set({ title: e.target.value })}
             />

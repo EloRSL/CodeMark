@@ -1,5 +1,5 @@
 import type { ExamContent, Task, UpdateSettingsBody } from '@codemark/contracts';
-import { LIMITS } from '@codemark/contracts';
+import { endpoints, LIMITS } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -150,9 +150,13 @@ export function ExamPage() {
       professorDetail !== null &&
       JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professorDetail));
     const draftChanged = draftJson !== savedDraftJson.current;
+    const saveDraftPath = endpoints['exams.saveDraft'].path.replace(
+      ':examId',
+      encodeURIComponent(examId),
+    );
     const saveOnExit = () => {
       if (!draftChanged) return;
-      void fetch(`/api/exams/${encodeURIComponent(examId)}/draft`, {
+      void fetch(`/api${saveDraftPath}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: draftJson,
@@ -160,7 +164,6 @@ export function ExamPage() {
       }).catch(() => undefined);
     };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      saveOnExit();
       if (draftChanged || settingsChanged) {
         event.preventDefault();
         event.returnValue = '';
