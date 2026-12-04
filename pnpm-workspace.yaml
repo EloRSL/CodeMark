@@ -39,6 +39,10 @@ catalog:
   '@cloudflare/vitest-plugin': 1.8.5
   '@eslint/js': 10.0.1
   '@playwright/test': 1.65.1
+  # mutation testing: changes the code and checks that a test fails (pnpm mutate)
+  '@stryker-mutator/core': 10.1.1
+  '@stryker-mutator/typescript-checker': 10.1.1
+  '@stryker-mutator/vitest-runner': 10.1.1
   # Node types for the seed scripts, at the lowest supported Node (22)
   '@types/node': 22.20.5
   '@types/react': 19.3.0
