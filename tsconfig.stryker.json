@@ -1,0 +1,13 @@
+{
+  // Only for Stryker's type check of mutants (stryker.config.mjs): one project over the packages
+  // and the web app, with the web app's options. The API needs its own (Workers types, no DOM).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "paths": { "@/*": ["./apps/web/src/*"] }
+  },
+  "files": ["apps/web/node_modules/vite/client.d.ts"],
+  "include": ["packages/*/src", "apps/web/src"]
+}
