@@ -64,6 +64,8 @@ coverage/
 test-results/
 playwright-report/
 blob-report/
+# Left by a short Stryker run (pnpm mutate works in place, see stryker.config.mjs)
+stryker-setup-*.js
 playwright/.cache/
 playwright/.auth/
 
