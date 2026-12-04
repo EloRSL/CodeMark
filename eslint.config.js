@@ -40,6 +40,9 @@ export default defineConfig([
     '**/worker-configuration.d.ts',
     '**/playwright-report/',
     '**/test-results/',
+    // Stryker's backups while pnpm mutate runs, and the setup files a short run can leave
+    '.cache/',
+    'stryker-setup-*.js',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,
