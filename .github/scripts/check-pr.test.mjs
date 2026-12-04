@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { URL } from 'node:url';
-import { prProblems } from './check-pr.mjs';
+import { prProblems, roleLogProblems } from './check-pr.mjs';
 
 const template = readFileSync(new URL('../pull_request_template.md', import.meta.url), 'utf8');
 
@@ -54,4 +54,90 @@ test('a branch or title not named after its activity fails', () => {
 
 test('a description without a role log line fails', () => {
   assert.equal(prProblems({ ...good, body: 'M1: S22\n\nText.' }, template).length, 1);
+});
+
+// git diff -U9999 of docs/log/: whole files, with + on the lines the pull request adds.
+const header = (file) =>
+  `diff --git a/${file} b/${file}\nindex 1111111..2222222 100644\n--- a/${file}\n+++ b/${file}\n@@ -1,9 +1,14 @@\n`;
+const logDiff = (lines) => header('docs/log/exams.md') + lines.join('\n') + '\n';
+const oldEntry = [
+  ' ## Changed',
+  ' ',
+  ' ### Save feedback',
+  ' - Docs: one thing.',
+  ' - Added: 2026-11-25, pending review.',
+];
+
+test('a new role log entry that ends with this pull request passes', () => {
+  const diff = logDiff([
+    ' ## Added',
+    ' ',
+    '+### `exampleFormat()`',
+    '+- What: formats.',
+    '+- Added: 2026-12-03, pull request #57.',
+    '+',
+    ...oldEntry,
+  ]);
+  assert.deepEqual(roleLogProblems(diff, 57), []);
+  assert.deepEqual(roleLogProblems(diff.replaceAll('\n', '\r\n'), 57), []);
+});
+
+test("pull request #57's entry without its number fails, and so does another number", () => {
+  const diff = logDiff([
+    ' ## Changed',
+    ' ',
+    '+### Complete exam editor controls',
+    '+- What: adds controls.',
+    '+- Added: 2026-12-03.',
+    '+',
+    ' ### Older',
+    ' - Added: 2026-11-22, pull request #5.',
+  ]);
+  const problems = roleLogProblems(diff, 57);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /"Complete exam editor controls" in docs\/log\/exams\.md/);
+  assert.match(problems[0], /pull request #57\./);
+  assert.equal(
+    roleLogProblems(diff.replace('2026-12-03.', '2026-12-03, pull request #5.'), 57).length,
+    1,
+  );
+});
+
+test('edited, moved-out and deleted older entries need no number', () => {
+  assert.deepEqual(
+    roleLogProblems(
+      logDiff([
+        ' ## Changed',
+        ' ',
+        ' ### Save feedback',
+        '-- Docs: one thing.',
+        '+- Docs: another thing.',
+        ' - Added: 2026-11-25, pending review.',
+      ]),
+      57,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    roleLogProblems(
+      logDiff([
+        ' ## Changed',
+        ' ',
+        '-### Save feedback',
+        '-- Docs: one thing.',
+        '-- Added: 2026-11-25, pending review.',
+        ' ',
+        ' Nothing yet.',
+      ]),
+      57,
+    ),
+    [],
+  );
+});
+
+test('a new role log file is checked from its first entry, and the next file starts fresh', () => {
+  const newFile =
+    'diff --git a/docs/log/new.md b/docs/log/new.md\nnew file mode 100644\nindex 0000000..3333333\n--- /dev/null\n+++ b/docs/log/new.md\n@@ -0,0 +1,4 @@\n+## Added\n+\n+### `newThing()`\n+- Added: 2026-12-03, pull request #60.\n';
+  assert.deepEqual(roleLogProblems(newFile + logDiff(oldEntry), 60), []);
+  assert.equal(roleLogProblems(logDiff(['+### `a()`', '+- What: a.']) + newFile, 60).length, 1);
 });
