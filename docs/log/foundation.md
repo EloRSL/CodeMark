@@ -4,6 +4,12 @@ What the foundation and accounts code adds to the docs, and where it differs fro
 
 ## Added
 
+### `pnpm e2e` runs against the real app
+- Where: `e2e/playwright.config.ts`; the Gate 1 script is `e2e/gate1.spec.ts`.
+- What: starts the Worker on :8787 with `APP_ENV=test` and a fresh local D1 with the demo seed in `apps/api/.wrangler/e2e` (`pnpm dev`'s database stays as it is), Vite on :5173 and the runner site on :5174. Stop `pnpm dev` first.
+- The script keeps every browser's `Date` fixed at the fake clock (`clock.setFixedTime`), so "Close now" sends the fake time.
+- Added: 2026-12-03, pull request #58.
+
 ### `expectRowsGrowth(options): Promise<{ small: number; large: number }>`
 - Where: `apps/api/test/rows.ts`, for API tests only; `apps/api/test/capacity.test.ts` shows it on the endpoints in `main`.
 - What: CAP-8's test. Sends `method path(exam)` as a demo user to an exam with 150 students and 2 submissions per task, then to one with 300 and 4 (`seedLoadExam`), and throws with the request's biggest statements when D1's rows read grow faster than `growth` allows (`'linear'` or `'none'`) or when the first exam's request reads more once the second exists. `setup(db, exam)` adds your module's rows to each exam; set `clock` first.
@@ -26,4 +32,14 @@ What the foundation and accounts code adds to the docs, and where it differs fro
 
 ## Changed
 
-Nothing yet.
+### `gate1.md` steps 7 and 11 to 16
+- Docs: from M2 the script runs end to end, with stand-ins where a part isn't built (`scope.md`).
+- Code: these steps are `test.fixme`, each with its reason. Step 7 has no API to stand in for the exam page (student-page task 6). `recheck.next` (student-page task 7), `recheck.submit` (#46) and the review endpoints (#49, on #48) answer 501 in `main`; step 16 is M4.
+- Why: a step that calls a 501 endpoint can only fail or fake its result. Each step comes back once its part is in `main`.
+- Added: 2026-12-03, pull request #58.
+
+### `gate1.md` GT-2
+- Docs: check every response a student receives with `expectNoHiddenData`.
+- Code: checks that no student response contains a hidden test's input or expected output as a JSON string, marked `shortcut:`.
+- Why: `expectNoHiddenData` isn't in `main` yet (#47); it replaces the check once it is.
+- Added: 2026-12-03, pull request #58.
