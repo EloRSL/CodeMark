@@ -30,13 +30,14 @@ describe('AI fake', () => {
   const provider = createAiProvider(env);
 
   it.each([
-    ['Ana', ana, { passed: 3, total: 3, firstFailure: null }, [1, 2, 1], 3],
+    ['Ana', ana, { passed: 3, total: 3, firstFailure: null }, [1, 2, 1], 3, false],
     [
       'Bor',
       bor,
       { passed: 2, total: 3, firstFailure: { kind: 'error', errorType: 'ValueError' } },
       [0.5, 1, 0.5],
       2,
+      false,
     ],
     [
       'Cvetka',
@@ -44,8 +45,9 @@ describe('AI fake', () => {
       { passed: 0, total: 3, firstFailure: { kind: 'error', errorType: 'SyntaxError' } },
       [0.5, 1, 0.5],
       1,
+      true,
     ],
-  ] as const)('gives the Gate 1 values for %s', async (_, code, check, points, runs) => {
+  ] as const)('gives the Gate 1 values for %s', async (_, code, check, points, runs, smallTypo) => {
     const { raw, usage } = await provider.suggestScores(request(code, check));
     const result = checkGradingAnswer(raw, request(code, check), code);
     if (!result.ok) throw new Error(result.error);
@@ -54,9 +56,8 @@ describe('AI fake', () => {
     expect(result.answer.criteria.map((c) => c.points)).toEqual(points);
     for (const c of result.answer.criteria)
       expect(c.quotes).toEqual([{ line: 1, text: 'n = int(input())' }]);
-    expect(runsPoints({ maxPoints: 3, ...check, smallTypo: result.answer.runs.smallTypo })).toBe(
-      runs,
-    );
+    expect(result.answer.runs.smallTypo).toBe(smallTypo);
+    expect(runsPoints({ maxPoints: 3, ...check, smallTypo })).toBe(runs);
     expect(usage).toEqual({ model: 'fake', inputTokens: 0, outputTokens: 0, neurons: 0 });
     expect(raw).toBe(JSON.stringify(JSON.parse(raw)));
   });
@@ -86,6 +87,19 @@ describe('AI fake', () => {
     });
   });
 
+  it('gives half points and no smallTypo for a task without hidden tests', async () => {
+    const { raw } = await provider.suggestScores(
+      request(ana, { passed: 0, total: 0, firstFailure: null }),
+    );
+    const answer = JSON.parse(raw);
+    expect(answer.criteria.map((c: { points: number }) => c.points)).toEqual([0.5, 1, 0.5]);
+    expect(answer.runs.smallTypo).toBe(false);
+  });
+
+  it('is named fake', () => {
+    expect(provider.name).toBe('fake');
+  });
+
   it('quotes the first non-empty line with its number', async () => {
     const { raw } = await provider.suggestScores(request('\n\n  x = 1\n', null));
     expect(JSON.parse(raw).criteria[0].quotes).toEqual([{ line: 3, text: '  x = 1' }]);
@@ -94,6 +108,8 @@ describe('AI fake', () => {
 
 describe('createAiProvider', () => {
   it.each(['workers-ai', 'other'])('throws for %s', (name) => {
-    expect(() => createAiProvider({ ...env, AI_PROVIDER: name })).toThrow();
+    expect(() => createAiProvider({ ...env, AI_PROVIDER: name })).toThrow(
+      `AI_PROVIDER '${name}' is not available`,
+    );
   });
 });
