@@ -44,6 +44,11 @@
     "defaultTaskTitle": "Task {{number}}",
     "criteria": "Criteria",
     "tests": "Tests",
+    "addCriterion": "Add criterion",
+    "removeCriterion": "Remove criterion",
+    "removeTest": "Remove test",
+    "keepAsBonus": "Keep as bonus",
+    "joinCode": "Join code",
     "public": "Public",
     "hidden": "Hidden",
     "addTest": "Add test",
@@ -99,7 +104,20 @@
       "tips": "Tips",
       "starterCode": "Starter code",
       "solvingTime": "Solving time",
-      "timeUnit": "Unit"
+      "timeUnit": "Unit",
+      "scale": "Grading scale",
+      "criterionName": "Criterion name",
+      "criterionKind": "Criterion kind",
+      "criterionPoints": "Maximum points",
+      "criterionDescription": "Description",
+      "testVisibility": "Visibility",
+      "testInput": "Test input",
+      "testOutput": "Expected output"
+    },
+    "validation": {
+      "titleRequired": "The title is required.",
+      "openingRequired": "The opening time is required.",
+      "closingRequired": "The closing time is required."
     },
     "timeUnits": {
       "milliseconds": "Milliseconds",
