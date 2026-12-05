@@ -347,18 +347,28 @@ describe('gradeSubmissionJob', () => {
     const submissionId = await addSubmission(1, ana);
     await addCheck(submissionId, [true, true, true]);
     const provider = createAiProvider(env);
+    const fake = provider.suggestScores.bind(provider);
+    let t = 1_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
     const call = vi
       .spyOn(provider, 'suggestScores')
-      .mockResolvedValueOnce({ raw: 'I think it is fine.', usage });
+      .mockImplementation(async (...args) => {
+        t += 300;
+        return fake(...args);
+      })
+      .mockImplementationOnce(async () => {
+        t += 250;
+        return { raw: 'I think it is fine.', usage };
+      });
 
     await run(submissionId);
 
     expect(call).toHaveBeenCalledTimes(2);
     expect(call.mock.calls[1]![1]).toBe('The answer is not valid JSON.');
     const rows = await aiRows();
-    expect(rows.map((r) => [r.attempt, r.status, r.error])).toEqual([
-      [1, 'invalid', 'The answer is not valid JSON.'],
-      [2, 'ok', null],
+    expect(rows.map((r) => [r.attempt, r.status, r.error, r.latencyMs])).toEqual([
+      [1, 'invalid', 'The answer is not valid JSON.', 250],
+      [2, 'ok', null, 300],
     ]);
     const records = await recordsOf(submissionId);
     expect(records.map((r) => r.suggestedPoints)).toEqual([1, 2, 1, 3]);
@@ -396,8 +406,12 @@ describe('gradeSubmissionJob', () => {
     const provider = createAiProvider(env);
     Object.assign(provider, { name });
     onTestFinished(() => void Object.assign(provider, { name: 'fake' }));
-    vi.spyOn(provider, 'suggestScores').mockRejectedValue(new Error('AI is down'));
-    vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(1_250);
+    let t = 1_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
+    vi.spyOn(provider, 'suggestScores').mockImplementation(async () => {
+      t += 250;
+      throw new Error('AI is down');
+    });
 
     await expect(run(submissionId)).rejects.toThrow('AI is down');
 

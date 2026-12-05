@@ -69,15 +69,20 @@ const content = (taskId: string, hidden = HIDDEN): ExamContent => ({
 
 /**
  * An exam that opens at T0 and closes at T0 + 1 hour, with versions 1 and 2 of one task; with
- * `taskBefore`, a task with other hidden tests comes before it.
+ * `otherTasks`, a task with other hidden tests comes before it and another after it.
  */
-async function makeExam(options: { phase?: 'published' | 'released'; taskBefore?: boolean } = {}) {
+async function makeExam(options: { phase?: 'published' | 'released'; otherTasks?: boolean } = {}) {
   const examId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
   const snapshot = content(taskId);
-  if (options.taskBefore) {
-    const other = HIDDEN.map((t) => ({ ...t, id: crypto.randomUUID() }));
-    snapshot.tasks.unshift(content(crypto.randomUUID(), other).tasks[0]!);
+  if (options.otherTasks) {
+    const other = () =>
+      content(
+        crypto.randomUUID(),
+        HIDDEN.map((t) => ({ ...t, id: crypto.randomUUID() })),
+      ).tasks[0]!;
+    snapshot.tasks.unshift(other());
+    snapshot.tasks.push(other());
   }
   await db.batch([
     db.insert(exams).values({
@@ -323,7 +328,7 @@ describe('recheck.submit', () => {
   });
 
   it("checks the outputs against the hidden tests of the submission's own task", async () => {
-    const { examId, taskId } = await makeExam({ taskBefore: true });
+    const { examId, taskId } = await makeExam({ otherTasks: true });
     const submissionId = await addSubmission(examId, taskId);
     clock.set(CLOSED);
 
