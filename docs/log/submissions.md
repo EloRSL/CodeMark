@@ -4,11 +4,10 @@ What the submissions code adds to the docs, and where it differs from them. Read
 
 ## Added
 
-### `expectNoHiddenData(json: unknown, exam: ExamContent): void`
+### `expectNoHiddenData(json: unknown, exam: ExamContent): void` (tzuntar)
 - Where: `packages/core/src/hiddenData.ts`, exported from `@codemark/core`, so API tests and the Gate 1 script (GT-2) both use it; it throws an `Error`, so it works in Vitest and Playwright. Call it once per version a student could have seen.
-- What: fails when a hidden test's input or expected output appears as a whole word or number in any string or key, after the comparison rule's normalisation. Not checked: numbers, booleans, strings that are a UUID, SHA-256 or ISO time, strings equal to a public test's text, hidden text equal to a public one or empty.
-- Why the exceptions: short outputs like `9` or `36` would otherwise match IDs and times by chance.
-- Added: 2026-12-02, this pull request.
+- What: checks every string and key of `json` for a hidden test's input or expected output, after the comparison rule's normalisation. Raw response text that is JSON is parsed first, so escaped newlines and characters are found; other text is checked as it is.
+- Added: 2026-12-05, pull request #47.
 
 ### `getCountedSubmissions`, `isCounted`, `getSubmission`, `getCheckResult`, `submissionExamId` (bjaksic84)
 - Where: `apps/api/src/modules/submissions/queries.ts`, exported with `CountedSubmission` and `SubmissionRecord` from the module's `index.ts`. `app.ts` wires `submissionExamId` as the `submission` scope resolver.
@@ -16,6 +15,12 @@ What the submissions code adds to the docs, and where it differs from them. Read
 - Added: 2026-12-02, pull request #48.
 
 ## Changed
+
+### `roles/submissions.md`, `expectNoHiddenData` (tzuntar)
+- Docs: fails when a hidden test's input or expected output appears anywhere in the JSON.
+- Code: only as a whole word or number; numbers, booleans, whole UUIDs, SHA-256 hashes and ISO times aren't checked; a string equal to a public test's text passes, and hidden text equal to a public one or empty isn't looked for.
+- Why: short hidden outputs like `9` or `36` appear by chance in IDs, times and other numbers (`09:36:00`), so "anywhere" fails clean responses.
+- Added: 2026-12-05, pull request #47.
 
 ### `api.md` #25 `recheck.submit`, rule 1 (lukaazman)
 - Docs: skip a result whose submission isn't counted any more (`getCountedSubmissions`).

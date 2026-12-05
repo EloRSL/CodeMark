@@ -114,6 +114,60 @@ describe('expectNoHiddenData', () => {
     expect(() => expectNoHiddenData('{"stdout":"36\\n"}', exam)).toThrow('appears at $');
   });
 
+  describe('raw response text', () => {
+    // A hidden test with two lines and a character JSON may escape, as response.text() gives them.
+    const exam2: ExamContent = {
+      schemaVersion: 1,
+      tasks: [
+        task(TASK, [
+          test('401', 'public', '123\n', '6\n'),
+          test('402', 'hidden', '3\nčas\n', 'Programiranje 42\nkonec\n'),
+        ]),
+      ],
+    };
+
+    it('finds hidden text with more than one line', () => {
+      const raw = JSON.stringify({ stdout: 'Programiranje 42\nkonec\n' });
+      expect(raw).toContain('\\n');
+      expect(() => expectNoHiddenData(raw, exam2)).toThrow(
+        'expectedOutput of hidden test 00000000-0000-4000-8000-000000000402 in task 00000000-0000-4000-8000-000000000201 appears at $.stdout',
+      );
+    });
+
+    it('finds hidden text with an escaped character', () => {
+      const raw = '{"stdin":"3\\n\\u010das\\n"}';
+      expect(() => expectNoHiddenData(raw, exam2)).toThrow('input of hidden test');
+    });
+
+    it('passes a clean receipt whose time contains a hidden output', () => {
+      const raw = JSON.stringify({
+        receipts: [
+          {
+            submissionId: '99999999-9999-4999-8999-100000000001',
+            taskId: TASK,
+            version: 1,
+            sha256: 'a'.repeat(64),
+            arrivedAt: '2026-12-01T09:36:00.000Z',
+            late: false,
+          },
+        ],
+      });
+      expect(() => expectNoHiddenData(raw, exam)).not.toThrow();
+    });
+
+    it('checks a JSON string as the string it encodes', () => {
+      expect(() => expectNoHiddenData('"got 36"', exam)).toThrow('appears at $');
+      expect(() => expectNoHiddenData('"2026-12-01T09:36:00.000Z"', exam)).not.toThrow();
+    });
+
+    it('checks text that is not JSON, or only a number or a literal, as it is', () => {
+      expect(() => expectNoHiddenData('It prints 36', exam)).toThrow('000000000403');
+      expect(() => expectNoHiddenData('36', exam)).toThrow('000000000403');
+      expect(() => expectNoHiddenData('null', exam)).not.toThrow();
+      expect(() => expectNoHiddenData('{"stdout":"36"', exam)).toThrow('000000000403');
+    });
+  });
+
   it('allows a public value, even when it contains a hidden one', () => {
     const exam2: ExamContent = {
       schemaVersion: 1,

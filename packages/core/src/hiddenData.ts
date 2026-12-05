@@ -52,8 +52,9 @@ type Secret = { needle: string; where: string };
 
 /**
  * SEC-1 test helper: throws when a hidden test's input or expected output of `exam` appears in
- * `json` (a parsed response body, or its raw text). Every string value and object key is checked,
- * after the comparison rule's normalisation, for the hidden text as a whole word or number.
+ * `json` (a parsed response body, or its raw text, which is parsed first when it is JSON). Every
+ * string value and object key is checked, after the comparison rule's normalisation, for the
+ * hidden text as a whole word or number.
  * Public tests' inputs and expected outputs are allowed: a string equal to one of them isn't
  * checked, and hidden text equal to one of them, or empty after trimming, isn't looked for.
  * Numbers, booleans and strings that are exactly a UUID, a SHA-256 hex or an ISO date-time aren't
@@ -98,5 +99,21 @@ export function expectNoHiddenData(json: unknown, exam: ExamContent): void {
       }
     }
   };
-  walk(json, '$');
+  walk(typeof json === 'string' ? parsedText(json) : json, '$');
+}
+
+/**
+ * Raw response text, as the value it encodes: in JSON a newline is the two characters `\n` and
+ * `č` may be `\u010d`, so the text itself would hide a test with more lines or such a character.
+ * Text that isn't JSON, or is only a number, `true`, `false` or `null`, stays text to check.
+ */
+function parsedText(text: string): unknown {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const isValue = typeof parsed === 'string' || (typeof parsed === 'object' && parsed !== null);
+  return isValue ? parsed : text;
 }

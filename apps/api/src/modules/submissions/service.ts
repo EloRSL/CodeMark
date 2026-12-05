@@ -5,7 +5,7 @@ import {
   type SubmitBody,
 } from '@codemark/contracts';
 import { isOnTime, sha256Hex, stateOf } from '@codemark/core';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { examVersions, exams } from '../../db/schema';
 import { ApiError } from '../../http/errors';
@@ -136,6 +136,13 @@ export async function createSubmission(
   );
 }
 
+/** SQL: the ID of every task in any version of the exam `examId`. */
+function examTaskIds(examId: string): SQL {
+  return sql`SELECT DISTINCT json_extract(task.value, '$.id') FROM ${examVersions}
+    JOIN json_each(${examVersions.studentView}, '$.tasks') AS task
+    WHERE ${examVersions.examId} = ${examId}`;
+}
+
 /** submissions.mine: the student's receipts in this exam, newest first (api.md #21). */
 export async function listMyReceipts(
   db: Db,
@@ -153,7 +160,17 @@ export async function listMyReceipts(
       late: submissions.late,
     })
     .from(submissions)
-    .where(and(eq(submissions.examId, examId), eq(submissions.studentId, studentId)))
+    // The task IDs let SQLite use the (exam_id, task_id, student_id) index, so it reads only this
+    // student's rows in this exam, not their rows in every exam (CAP-8). Every submission's task
+    // is in some version: submissions.create takes only the current version's tasks, and version
+    // rows are never deleted (data-model.md).
+    .where(
+      and(
+        eq(submissions.examId, examId),
+        sql`${submissions.taskId} IN (${examTaskIds(examId)})`,
+        eq(submissions.studentId, studentId),
+      ),
+    )
     // Two submissions can arrive in the same millisecond; the later insert comes first.
     .orderBy(desc(submissions.arrivedAt), desc(sql`rowid`));
   return { receipts: rows.map(receiptOf) };
