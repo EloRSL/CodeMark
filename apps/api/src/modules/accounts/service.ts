@@ -34,7 +34,7 @@ export type ScopeResolvers = {
 
 // SEC-5. Max-Age is in seconds.
 const SESSION_COOKIE = '__Host-session';
-const cookieFlags = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;
+export const cookieFlags = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;
 
 const meColumns = {
   id: users.id,

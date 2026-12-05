@@ -17,7 +17,12 @@
     "signIn": {
       "title": "Prijava",
       "demoHeading": "Demo računi",
-      "demoAs": "Prijava kot {{name}}"
+      "demoAs": "Prijava kot {{name}}",
+      "privacy": "Politika zasebnosti",
+      "google": "Prijava z Googlom",
+      "github": "Prijava z GitHubom",
+      "expired": "Prijava se ni končala ali je potekla. Poskusite znova.",
+      "noVerifiedEmail": "Račun nima potrjenega e-poštnega naslova. Potrdite ga pri Googlu ali GitHubu in poskusite znova."
     },
     "home": {
       "signedInAs": "Prijavljeni ste kot {{name}} ({{role}})."

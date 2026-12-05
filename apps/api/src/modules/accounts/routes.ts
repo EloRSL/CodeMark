@@ -3,10 +3,17 @@ import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { ApiError } from '../../http/errors';
 import { implement } from '../../http/registry';
+import { finishSignIn, startSignIn } from './oauth';
 import { createSession, endSession, getMe, joinExam, updateMe } from './service';
 
-/** api.md #3 to #7. OAuth (#1, #2), class list (#8) and members (#9) come later. */
+/** api.md #1 to #7. Class list (#8) and members (#9) come later. */
 export function accountRoutes(app: Hono<AppEnv>): void {
+  implement(app, 'auth.start', async ({ c, params, query }) =>
+    startSignIn(c, params.provider, query.returnTo),
+  );
+
+  implement(app, 'auth.callback', async ({ c, params }) => finishSignIn(c, params.provider));
+
   implement(app, 'auth.demo', async ({ c, db, env, body }) => {
     if (env.DEMO_MODE !== 'true') throw new ApiError('DEMO_DISABLED', 'Demo sign-in is off');
     const me = await getMe(db, DEMO_USERS[body.user].id);

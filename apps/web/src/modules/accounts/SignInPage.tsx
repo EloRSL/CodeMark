@@ -1,17 +1,27 @@
-import type { DemoUser } from '@codemark/contracts';
+import { ErrorCode, OAuthProvider, safeReturnTo, type DemoUser } from '@codemark/contracts';
 import { DEMO_USERS } from '@codemark/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from './LanguageSwitch';
 
-/** The sign-in page. Demo buttons while VITE_DEMO_MODE is "true"; OAuth arrives in M2. */
+/** auth.callback's ?error= (api.md #2), with clearer texts for the two a user can cause. */
+function callbackErrorKey(code: ErrorCode) {
+  if (code === 'BAD_REQUEST') return 'accounts.signIn.expired';
+  if (code === 'FORBIDDEN') return 'accounts.signIn.noVerifiedEmail';
+  return `errors.${code}` as const;
+}
+
+/** The sign-in page: Google and GitHub, and the demo buttons while VITE_DEMO_MODE is "true". */
 export function SignInPage() {
   const { t } = useTranslation();
   const { me, isLoading } = useMe();
+  const [params] = useSearchParams();
+  const callbackError = ErrorCode.safeParse(params.get('error'));
+  const returnTo = safeReturnTo(params.get('returnTo') ?? undefined);
   const queryClient = useQueryClient();
   const signIn = useMutation({
     mutationFn: (user: DemoUser) => api('auth.demo', { body: { user } }),
@@ -19,13 +29,28 @@ export function SignInPage() {
   });
 
   if (isLoading) return null;
-  if (me) return <Navigate to="/" replace />;
+  if (me) return <Navigate to={returnTo} replace />;
 
   return (
     <main className="mx-auto max-w-sm space-y-6 p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{t('accounts.signIn.title')}</h1>
         <LanguageSwitch />
+      </div>
+      {callbackError.success && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(callbackErrorKey(callbackError.data))}
+        </p>
+      )}
+      <div className="space-y-2">
+        {/* Full page loads: auth.start answers with a redirect to the provider. */}
+        {OAuthProvider.options.map((provider) => (
+          <Button key={provider} asChild className="w-full">
+            <a href={`/api/auth/${provider}/start?returnTo=${encodeURIComponent(returnTo)}`}>
+              {t(`accounts.signIn.${provider}`)}
+            </a>
+          </Button>
+        ))}
       </div>
       {import.meta.env.VITE_DEMO_MODE === 'true' && (
         <section aria-labelledby="demo-accounts" className="space-y-2">
@@ -50,6 +75,10 @@ export function SignInPage() {
           {t(errorKey(signIn.error))}
         </p>
       )}
+      {/* A static file in public/, not a route. Google needs it before anyone can sign in. */}
+      <a href="/privacy.html" className="block text-sm text-muted-foreground underline">
+        {t('accounts.signIn.privacy')}
+      </a>
     </main>
   );
 }
