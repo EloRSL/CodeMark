@@ -473,6 +473,7 @@ describe('recheck.submit', () => {
 
     const res = await send(examId, [result(submissionId)], student);
 
+    expect(res.status).toBe(403);
     const response = await res.json();
     const versions = await db.select().from(examVersions).where(eq(examVersions.examId, examId));
     expect(versions).toHaveLength(2);
