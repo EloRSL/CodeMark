@@ -66,11 +66,18 @@ const content = (taskId: string, hidden = HIDDEN): ExamContent => ({
   ],
 });
 
-/** An exam that opens at T0 and closes at T0 + 1 hour, with versions 1 and 2 of one task. */
-async function makeExam(options: { phase?: 'published' | 'released' } = {}) {
+/**
+ * An exam that opens at T0 and closes at T0 + 1 hour, with versions 1 and 2 of one task; with
+ * `taskBefore`, a task with other hidden tests comes before it.
+ */
+async function makeExam(options: { phase?: 'published' | 'released'; taskBefore?: boolean } = {}) {
   const examId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
   const snapshot = content(taskId);
+  if (options.taskBefore) {
+    const other = HIDDEN.map((t) => ({ ...t, id: crypto.randomUUID() }));
+    snapshot.tasks.unshift(content(crypto.randomUUID(), other).tasks[0]!);
+  }
   await db.batch([
     db.insert(exams).values({
       id: examId,
@@ -286,6 +293,18 @@ describe('recheck.submit', () => {
     expect(await jobsOf([submissionId])).toHaveLength(1);
   });
 
+  it('stores only the later insert of two submissions from the same millisecond', async () => {
+    const { examId, taskId } = await makeExam();
+    const first = await addSubmission(examId, taskId);
+    const second = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const res = await send(examId, [result(first), result(second)]);
+
+    expect(await res.json()).toEqual({ stored: 1, gradingJobsQueued: 1 });
+    expect((await checksOf([first, second])).map((c) => c.submissionId)).toEqual([second]);
+  });
+
   it.each([
     ['a newer on-time submission exists', { arrivedAt: T0 + 900_000 }],
     ['an accepted late submission exists', { late: true, lateDecision: 'accepted' as const }],
@@ -300,6 +319,17 @@ describe('recheck.submit', () => {
       gradingJobsQueued: 0,
     });
     expect(await checksOf([older])).toEqual([]);
+  });
+
+  it("checks the outputs against the hidden tests of the submission's own task", async () => {
+    const { examId, taskId } = await makeExam({ taskBefore: true });
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    expect(await (await send(examId, [result(submissionId)])).json()).toEqual({
+      stored: 1,
+      gradingJobsQueued: 1,
+    });
   });
 
   it("skips a result for another exam's submission", async () => {
