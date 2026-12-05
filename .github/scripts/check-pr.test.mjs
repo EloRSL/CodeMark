@@ -6,18 +6,23 @@ import { prProblems, roleLogProblems } from './check-pr.mjs';
 
 const template = readFileSync(new URL('../pull_request_template.md', import.meta.url), 'utf8');
 
-// Pull request #38, which follows the rules. A description typed on GitHub has \r\n line ends.
+// Pull request #38, which follows the rules, with the reviews line section 8 now asks for.
+// A description typed on GitHub has \r\n line ends.
+const reviews = 'Reviews: /code-review high and /ponytail-review, all fixed.';
 const good = {
   branch: 'A13-runner-failures',
   title: 'A13 - Make runner failures loud and traceable',
-  body: 'M1: S22, G21, G12, G2, SEC-8\r\n\r\nBound Pyodide loading time.\r\n\r\nCloses #29.\r\n\r\nRole log: nothing to add.',
+  body: `M1: S22, G21, G12, G2, SEC-8\r\n\r\nBound Pyodide loading time.\r\n\r\nCloses #29.\r\n\r\n${reviews}\r\n\r\nRole log: nothing to add.`,
 };
 
 test('a pull request that follows the rules passes', () => {
   assert.deepEqual(prProblems(good, template), []);
   assert.deepEqual(
     prProblems(
-      { ...good, body: 'M4: ADR4-4, DM-2, D19\n\nText.\n\nRole log: nothing to add.' },
+      {
+        ...good,
+        body: `M4: ADR4-4, DM-2, D19\n\nText.\n\n${reviews}\n\nRole log: nothing to add.`,
+      },
       template,
     ),
     [],
@@ -25,10 +30,10 @@ test('a pull request that follows the rules passes', () => {
 });
 
 test('the unchanged template fails on its first line and every placeholder', () => {
-  assert.equal(prProblems({ ...good, body: template }, template).length, 4);
+  assert.equal(prProblems({ ...good, body: template }, template).length, 5);
 });
 
-test('pull request #36 fails on its title length and its first line', () => {
+test('pull request #36 fails on its title length, its first line and the missing reviews line', () => {
   const problems = prProblems(
     {
       branch: 'A13-submission-create',
@@ -37,9 +42,10 @@ test('pull request #36 fails on its title length and its first line', () => {
     },
     template,
   );
-  assert.equal(problems.length, 2);
+  assert.equal(problems.length, 3);
   assert.match(problems[0], /66 characters/);
   assert.match(problems[1], /first line/);
+  assert.match(problems[2], /"Reviews:"/);
 });
 
 test('a branch or title not named after its activity fails', () => {
@@ -53,7 +59,21 @@ test('a branch or title not named after its activity fails', () => {
 });
 
 test('a description without a role log line fails', () => {
-  assert.equal(prProblems({ ...good, body: 'M1: S22\n\nText.' }, template).length, 1);
+  assert.deepEqual(prProblems({ ...good, body: `M1: S22\n\nText.\n\n${reviews}` }, template), [
+    'The description has no "Role log:" line (section 8).',
+  ]);
+});
+
+test('a description without a reviews line, or with an empty one, fails', () => {
+  const problem = 'The description has no "Reviews:" line (section 8).';
+  for (const line of ['', 'Reviews:', 'Reviews: ', 'reviews: /code-review high'])
+    assert.deepEqual(
+      prProblems(
+        { ...good, body: `M1: S22\n\nText.\n\n${line}\n\nRole log: nothing to add.` },
+        template,
+      ),
+      [problem],
+    );
 });
 
 // git diff -U9999 of docs/log/: whole files, with + on the lines the pull request adds.
