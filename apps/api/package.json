@@ -12,6 +12,7 @@
   "dependencies": {
     "@codemark/contracts": "workspace:*",
     "@codemark/core": "workspace:*",
+    "arctic": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:"
   },

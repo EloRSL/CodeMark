@@ -72,21 +72,39 @@ export function ExamVersionsSection({
                     aria-label={gradingStateLabel}
                     title={gradingStateLabel}
                   />
-                  <Button
-                    className="w-full justify-start"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      onAdjustTask({
-                        taskId: task.id,
-                        removed: !(adjustment?.removed ?? false),
-                        keepAsBonus: adjustment?.keepAsBonus ?? false,
-                      })
-                    }
-                  >
-                    {task.title}:{' '}
-                    {adjustment?.removed ? t('exams.restoreTask') : t('exams.removeForGrade')}
-                  </Button>
+                  {adjustment?.removed ? (
+                    <Button
+                      className="w-full justify-start"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        onAdjustTask({ taskId: task.id, removed: false, keepAsBonus: false })
+                      }
+                    >
+                      {task.title}: {t('exams.restoreTask')}
+                    </Button>
+                  ) : (
+                    <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onAdjustTask({ taskId: task.id, removed: true, keepAsBonus: false })
+                        }
+                      >
+                        {task.title}: {t('exams.removeForGrade')}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onAdjustTask({ taskId: task.id, removed: true, keepAsBonus: true })
+                        }
+                      >
+                        {task.title}: {t('exams.keepAsBonus')}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               );
             })}

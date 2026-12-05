@@ -8,7 +8,7 @@ import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, notices, taskAdjustments, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
 import { buildGradesCsvRows } from './routes';
-import { getExam } from './service';
+import { getExam, getExamDetail } from './service';
 
 const db = createDb(env.DB);
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
@@ -235,6 +235,9 @@ describe('exams endpoints', () => {
     });
     await db.delete(examVersions).where(eq(examVersions.examId, exam.id));
 
+    await expect(getExamDetail(db, exam.id, professor.me.id, 'professor', T0)).rejects.toThrow(
+      `Exam ${exam.id} has no row for version 1`,
+    );
     const professorResponse = await professor.request('GET', `/exams/${exam.id}`);
     expect(await errorCode(professorResponse)).toEqual({ status: 500, code: 'INTERNAL' });
     const studentResponse = await student.request('GET', `/exams/${exam.id}`);
