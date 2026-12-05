@@ -30,9 +30,16 @@ function logError(source: unknown, error: Error) {
   console.error(source, error, ...fields);
 }
 
-const queryClient = new QueryClient({
+export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (error, query) => logError(query.queryKey, error) }),
   mutationCache: new MutationCache({ onError: (error) => logError('mutation', error) }),
+  // By default react-query pauses requests without an error while the browser says it's offline.
+  // 'always' sends them, so they fail with a NetworkError the page shows (G21); it also turns off
+  // the refetch on reconnect, so that is turned back on.
+  defaultOptions: {
+    queries: { networkMode: 'always', refetchOnReconnect: true },
+    mutations: { networkMode: 'always' },
+  },
 });
 
 /** The app shell: providers, the Demo banner on every page, and the routes. */
