@@ -1,0 +1,397 @@
+import { env } from 'cloudflare:workers';
+import {
+  ApiErrorBody,
+  DEFAULT_SETTINGS,
+  LIMITS,
+  RecheckSubmitResponse,
+  type CheckedOutput,
+  type ExamContent,
+  type LateDecision,
+} from '@codemark/contracts';
+import { buildStudentView } from '@codemark/core';
+import { asc, eq, inArray } from 'drizzle-orm';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { signIn } from '../../../test/client';
+import { app } from '../../app';
+import { createDb } from '../../db/client';
+import {
+  examMembers,
+  examVersions,
+  exams,
+  hiddenResults,
+  jobs,
+  submissions,
+} from '../../db/schema';
+import { clock } from '../../platform/clock';
+
+const db = createDb(env.DB);
+const T0 = Date.parse('2026-12-01T10:00:00.000Z');
+const HOUR = 3_600_000;
+const CLOSED = T0 + 2 * HOUR;
+
+type Client = Awaited<ReturnType<typeof signIn>>;
+let professor: Client;
+let student: Client;
+let outsider: Client;
+
+beforeAll(async () => {
+  professor = await signIn('professor');
+  student = await signIn('student1');
+  outsider = await signIn('student3');
+});
+afterEach(() => clock.set(null));
+
+const HIDDEN = [
+  { id: crypto.randomUUID(), input: 'SECRET1\n', expectedOutput: 'ANSWER1\n' },
+  { id: crypto.randomUUID(), input: 'SECRET2\n', expectedOutput: 'ANSWER2\n' },
+];
+const content = (taskId: string, hidden = HIDDEN): ExamContent => ({
+  schemaVersion: 1,
+  tasks: [
+    {
+      id: taskId,
+      title: 'Echo',
+      instructions: 'Print the answer',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: LIMITS.timeLimitMs.default,
+      criteria: [
+        { id: crypto.randomUUID(), name: 'Runs', description: '', maxPoints: 3, kind: 'runs' },
+      ],
+      tests: [
+        { id: crypto.randomUUID(), visibility: 'public', input: '1\n', expectedOutput: '1\n' },
+        ...hidden.map((t) => ({ ...t, visibility: 'hidden' as const })),
+      ],
+    },
+  ],
+});
+
+/** An exam that opens at T0 and closes at T0 + 1 hour, with versions 1 and 2 of one task. */
+async function makeExam(options: { phase?: 'published' | 'released' } = {}) {
+  const examId = crypto.randomUUID();
+  const taskId = crypto.randomUUID();
+  const snapshot = content(taskId);
+  await db.batch([
+    db.insert(exams).values({
+      id: examId,
+      title: 'Recheck',
+      joinCode: examId.slice(0, 9).toUpperCase(),
+      opensAt: T0,
+      closesAt: T0 + HOUR,
+      phase: options.phase ?? 'published',
+      practice: false,
+      settings: DEFAULT_SETTINGS,
+      draft: snapshot,
+      currentVersion: 2,
+      closedAt: T0 + HOUR + LIMITS.graceMs,
+      releasedAt: options.phase === 'released' ? CLOSED : null,
+      createdBy: professor.me.id,
+      createdAt: T0 - HOUR,
+      updatedAt: T0 - HOUR,
+    }),
+    db.insert(examMembers).values([
+      { examId, userId: professor.me.id, role: 'professor', enrolmentNo: null, joinedAt: T0 },
+      { examId, userId: student.me.id, role: 'student', enrolmentNo: '63240001', joinedAt: T0 },
+    ]),
+    ...[1, 2].map((version) =>
+      db.insert(examVersions).values({
+        examId,
+        version,
+        snapshot,
+        studentView: buildStudentView(snapshot),
+        note: '',
+        createdAt: T0 - HOUR,
+      }),
+    ),
+  ]);
+  return { examId, taskId };
+}
+
+async function addSubmission(
+  examId: string,
+  taskId: string,
+  options: { arrivedAt?: number; late?: boolean; lateDecision?: LateDecision } = {},
+) {
+  const id = crypto.randomUUID();
+  await db.insert(submissions).values({
+    id,
+    examId,
+    taskId,
+    studentId: student.me.id,
+    version: 1,
+    code: 'print(input())',
+    sha256: '0'.repeat(64),
+    arrivedAt: options.arrivedAt ?? T0 + 600_000,
+    late: options.late ?? false,
+    lateDecision: options.lateDecision ?? null,
+    retryKey: crypto.randomUUID(),
+  });
+  return id;
+}
+
+const output = (testId: string, stdout: string, more: Partial<CheckedOutput> = {}) => ({
+  testId,
+  stdout,
+  stderr: '',
+  exitCode: 0,
+  timedOut: false,
+  durationMs: 12,
+  ...more,
+});
+const goodOutputs = () => [output(HIDDEN[0]!.id, 'ANSWER1'), output(HIDDEN[1]!.id, 'ANSWER2\n')];
+const result = (submissionId: string, outputs = goodOutputs(), version = 2) => ({
+  submissionId,
+  version,
+  outputs,
+});
+const send = (examId: string, results: unknown[], client = professor) =>
+  client.request('POST', `/exams/${examId}/recheck`, { results });
+const errorOf = async (res: Response) => {
+  const { code, message } = ApiErrorBody.parse(await res.json()).error;
+  return { status: res.status, code, message };
+};
+const checksOf = (ids: string[]) =>
+  db.select().from(hiddenResults).where(inArray(hiddenResults.submissionId, ids));
+const jobsOf = (ids: string[]) =>
+  db
+    .select()
+    .from(jobs)
+    .where(
+      inArray(
+        jobs.dedupeKey,
+        ids.map((id) => `grade:${id}`),
+      ),
+    )
+    .orderBy(asc(jobs.dedupeKey));
+
+describe('recheck.submit', () => {
+  it('stores each check result with its version and queues one grading job', async () => {
+    const { examId, taskId } = await makeExam();
+    const good = await addSubmission(examId, taskId);
+    const other = await addSubmission(examId, crypto.randomUUID());
+    clock.set(CLOSED);
+
+    const failing = [
+      output(HIDDEN[0]!.id, '', { exitCode: 1, stderr: 'ValueError: SECRET1' }),
+      output(HIDDEN[1]!.id, 'ANSWER2', { timedOut: true, exitCode: -1 }),
+    ];
+    const res = await send(examId, [result(good), result(other, failing)]);
+
+    expect(res.status).toBe(200);
+    expect(RecheckSubmitResponse.parse(await res.json())).toEqual({
+      stored: 1,
+      gradingJobsQueued: 1,
+    });
+    expect(await checksOf([good])).toEqual([
+      {
+        submissionId: good,
+        version: 2,
+        results: goodOutputs().map((o) => ({ ...o, passed: true })),
+        passed: 2,
+        total: 2,
+        checkedBy: professor.me.id,
+        createdAt: CLOSED,
+      },
+    ]);
+    expect(await jobsOf([good])).toEqual([
+      expect.objectContaining({
+        type: 'grade.submission',
+        payload: { submissionId: good },
+        status: 'queued',
+        runAfter: CLOSED,
+      }),
+    ]);
+  });
+
+  it('compares each output with the comparison rule', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    await send(examId, [
+      result(submissionId, [
+        output(HIDDEN[0]!.id, '', { exitCode: 1, stderr: 'ValueError: SECRET1' }),
+        output(HIDDEN[1]!.id, 'ANSWER2', { timedOut: true, exitCode: -1 }),
+      ]),
+    ]);
+
+    const [check] = await checksOf([submissionId]);
+    expect(check!.results.map((r) => r.passed)).toEqual([false, false]);
+    expect([check!.passed, check!.total]).toEqual([0, 2]);
+  });
+
+  it('stores and queues nothing for a result that is already stored', async () => {
+    const { examId, taskId } = await makeExam({ phase: 'released' });
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+    await send(examId, [result(submissionId)]);
+    const [first] = await checksOf([submissionId]);
+    await db.delete(jobs).where(eq(jobs.dedupeKey, `grade:${submissionId}`));
+
+    clock.set(CLOSED + HOUR);
+    const again = await send(examId, [
+      result(submissionId, [output(HIDDEN[0]!.id, 'wrong'), output(HIDDEN[1]!.id, 'wrong')]),
+    ]);
+
+    expect(await again.json()).toEqual({ stored: 0, gradingJobsQueued: 0 });
+    expect(await checksOf([submissionId])).toEqual([first]);
+    expect(await jobsOf([submissionId])).toEqual([]);
+  });
+
+  it('counts a result once when the same request arrives several times at once', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const answers = await Promise.all(
+      [1, 2, 3, 4].map(async () =>
+        RecheckSubmitResponse.parse(await (await send(examId, [result(submissionId)])).json()),
+      ),
+    );
+
+    expect(answers.reduce((sum, a) => sum + a.stored, 0)).toBe(1);
+    expect(answers.reduce((sum, a) => sum + a.gradingJobsQueued, 0)).toBe(1);
+    expect(await checksOf([submissionId])).toHaveLength(1);
+    expect(await jobsOf([submissionId])).toHaveLength(1);
+  });
+
+  it('stores a result for each counted submission in the request', async () => {
+    const { examId, taskId } = await makeExam();
+    const first = await addSubmission(examId, taskId);
+    const second = await addSubmission(examId, taskId);
+    await db
+      .update(submissions)
+      .set({ studentId: outsider.me.id })
+      .where(eq(submissions.id, second));
+    clock.set(CLOSED);
+
+    const res = await send(examId, [result(first), result(second)]);
+
+    expect(await res.json()).toEqual({ stored: 2, gradingJobsQueued: 2 });
+    expect(await checksOf([first, second])).toHaveLength(2);
+    expect(await jobsOf([first, second])).toHaveLength(2);
+  });
+
+  it('stores the first result when the request repeats a submission', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const wrong = [output(HIDDEN[0]!.id, 'wrong'), output(HIDDEN[1]!.id, 'wrong')];
+    const res = await send(examId, [result(submissionId), result(submissionId, wrong)]);
+
+    expect(await res.json()).toEqual({ stored: 1, gradingJobsQueued: 1 });
+    const [check] = await checksOf([submissionId]);
+    expect(check!.passed).toBe(2);
+    expect(await jobsOf([submissionId])).toHaveLength(1);
+  });
+
+  it.each([
+    ['a newer on-time submission exists', { arrivedAt: T0 + 900_000 }],
+    ['an accepted late submission exists', { late: true, lateDecision: 'accepted' as const }],
+  ])('skips a submission that is no longer counted: %s', async (_case, newer) => {
+    const { examId, taskId } = await makeExam();
+    const older = await addSubmission(examId, taskId);
+    await addSubmission(examId, taskId, { arrivedAt: T0 + 2 * HOUR, ...newer });
+    clock.set(CLOSED);
+
+    expect(await (await send(examId, [result(older)])).json()).toEqual({
+      stored: 0,
+      gradingJobsQueued: 0,
+    });
+    expect(await checksOf([older])).toEqual([]);
+  });
+
+  it("skips a result for another exam's submission", async () => {
+    const { examId, taskId } = await makeExam();
+    const other = await makeExam();
+    // exam B's submission carries exam A's task ID, so the task lookup can't be what skips it
+    const foreign = await addSubmission(other.examId, taskId);
+    clock.set(CLOSED);
+
+    expect(await (await send(examId, [result(foreign)])).json()).toEqual({
+      stored: 0,
+      gradingJobsQueued: 0,
+    });
+    expect(await checksOf([foreign])).toEqual([]);
+    expect(await jobsOf([foreign])).toEqual([]);
+  });
+
+  const NOT_HIDDEN_TESTS = /^outputs of .+ are not the hidden tests of its task in order$/;
+  it.each([
+    ['an earlier version', (id: string) => result(id, goodOutputs(), 1), /^version 1 is not/],
+    ['a missing test', (id: string) => result(id, goodOutputs().slice(0, 1)), NOT_HIDDEN_TESTS],
+    [
+      'tests in the wrong order',
+      (id: string) => result(id, goodOutputs().reverse()),
+      NOT_HIDDEN_TESTS,
+    ],
+    [
+      'an extra test',
+      (id: string) => result(id, [...goodOutputs(), output(crypto.randomUUID(), '')]),
+      NOT_HIDDEN_TESTS,
+    ],
+  ])('answers BAD_REQUEST for %s and stores nothing', async (_case, make, message) => {
+    const { examId, taskId } = await makeExam();
+    const good = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+    const bad = await addSubmission(examId, taskId);
+    await db.update(submissions).set({ studentId: outsider.me.id }).where(eq(submissions.id, bad));
+
+    expect(await errorOf(await send(examId, [result(good), make(bad)]))).toEqual({
+      status: 400,
+      code: 'BAD_REQUEST',
+      message: expect.stringMatching(message),
+    });
+    expect(await checksOf([good, bad])).toEqual([]);
+    expect(await jobsOf([good, bad])).toEqual([]);
+  });
+
+  it('answers CONFLICT unless the exam is closed or released', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    await db.update(exams).set({ closedAt: null }).where(eq(exams.id, examId));
+    clock.set(T0 + 1_800_000);
+
+    expect(await errorOf(await send(examId, [result(submissionId)]))).toEqual({
+      status: 409,
+      code: 'CONFLICT',
+      message: 'The exam is not closed or released',
+    });
+    expect(await checksOf([submissionId])).toEqual([]);
+  });
+
+  it('checks the caller: signed out, non-member and wrong role', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+    const results = [result(submissionId)];
+
+    const anonymous = await app.request(
+      `/api/exams/${examId}/recheck`,
+      { method: 'POST', headers: { Origin: env.APP_ORIGIN }, body: JSON.stringify({ results }) },
+      env,
+    );
+    expect(await errorOf(anonymous)).toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(await errorOf(await send(examId, results, outsider))).toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    expect(await errorOf(await send(examId, results, student))).toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    expect(await checksOf([submissionId])).toEqual([]);
+  });
+
+  // shortcut: a plain string check until tzuntar's expectNoHiddenData exists (SEC-1)
+  it('sends a student no hidden input or expected output', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const res = await send(examId, [result(submissionId)], student);
+
+    expect(await res.text()).not.toMatch(/SECRET|ANSWER/);
+  });
+});

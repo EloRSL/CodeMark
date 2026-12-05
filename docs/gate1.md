@@ -15,7 +15,7 @@ Rules:
 | --- | --- | --- | --- | --- |
 | 0 | Set up | fresh database with the demo seed; `test.clock` T0 | | EloRSL |
 | 1 | Professor signs in | sign-in page, "Demo professor" (`auth.demo`) | `Me.role` is `professor`; the Demo banner shows | EloRSL |
-| 2 | Create the exam | create form (`exams.create`): title "Gate 1 exam", opens T0 + 10 min, closes T0 + 70 min, not practice | state `draft` | butarca |
+| 2 | Create the exam | create form (`exams.create`): title "Gate exam" (no digit: hidden test `...0405` expects `1`, which GT-2 would find in the title), opens T0 + 10 min, closes T0 + 70 min, not practice | state `draft` | butarca |
 | 3 | Write the task | editor (`exams.saveDraft`): "Sum of digits" exactly as in `demo-data.md`, with new IDs from the editor | saved | butarca |
 | 4 | Publish | publish button (`exams.publish`) | version 1, state `scheduled`; note the join code | butarca |
 | 5 | Students join | Ana, Bor, Cvetka sign in and join (`exams.join`) with 63240001, 63240002, 63240003 | each gets the `examId`; the page shows the title and the opening time | EloRSL, timursic2 |

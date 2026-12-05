@@ -8,4 +8,8 @@ Nothing yet.
 
 ## Changed
 
-Nothing yet.
+### `internal-interfaces.md` section 3, `gradeSubmissionJob` step 1
+- Docs: return `done` when the submission is missing, isn't counted, or belongs to a practice exam.
+- Code: also returns `done` when the submission already has score records, and `onFailed` then writes nothing.
+- Why: the role file asks for no second AI call when the job runs again after a success; without this check every run calls the AI again.
+- Added: 2026-12-01, pull request #45.

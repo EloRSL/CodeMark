@@ -1,0 +1,511 @@
+import {
+  GradingRequest,
+  type ExamContent,
+  type LateDecision,
+  type StoredTestResult,
+} from '@codemark/contracts';
+import { env } from 'cloudflare:workers';
+import { asc, eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDb } from '../../db/client';
+import {
+  examVersions,
+  exams,
+  hiddenResults,
+  scoreHistory,
+  scoreRecords,
+  submissions,
+  users,
+} from '../../db/schema';
+import { createAiProvider, gradeSubmissionJob, PROMPT_VERSION } from './index';
+import { aiRequests } from './schema';
+
+const db = createDb(env.DB);
+const T = Date.parse('2026-12-01T10:00:00Z');
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+// docs/demo-data.md, "Sum of digits"
+const EXAM = id(103);
+const TASK = id(201);
+const READS = id(301);
+const LOOP = id(302);
+const NEGATIVE = id(303);
+const RUNS = id(304);
+const HIDDEN = [
+  { id: id(403), input: '9999\n', expectedOutput: '36\n' },
+  { id: id(404), input: '-45\n', expectedOutput: '9\n' },
+  { id: id(405), input: '100000\n', expectedOutput: '1\n' },
+];
+const CRITERIA = [READS, LOOP, NEGATIVE, RUNS];
+
+const ana = 'n = int(input())\nprint(sum(int(d) for d in str(abs(n))))\n';
+const bor = 'n = int(input())\ntotal = 0\nfor d in str(n):\n    total += int(d)\nprint(total)\n';
+const cvetka =
+  'n = int(input())\ntotal = 0\nfor d in str(abs(n))\n    total += int(d)\nprint(total)\n';
+
+const task = (criteria = ['ai', 'ai', 'ai', 'runs'] as const) => ({
+  id: TASK,
+  title: 'Sum of digits',
+  instructions:
+    'Read an integer n from standard input and print the sum of its digits. For a negative number, use its absolute value.',
+  tips: '`abs()` and `str()` can help.',
+  starterCode: 'n = int(input())\n',
+  timeLimitMs: 2000,
+  criteria: [
+    { id: READS, name: 'Reads the input correctly', description: '', maxPoints: 1 },
+    { id: LOOP, name: 'Uses a loop over the digits', description: '', maxPoints: 2 },
+    { id: NEGATIVE, name: 'Handles negative numbers', description: '', maxPoints: 1 },
+    { id: RUNS, name: 'Runs', description: '', maxPoints: 3 },
+  ]
+    .slice(0, criteria.length)
+    .map((c, i) => ({ ...c, kind: criteria[i]! })),
+  tests: [
+    { id: id(401), visibility: 'public' as const, input: '123\n', expectedOutput: '6\n' },
+    ...HIDDEN.map((t) => ({ ...t, visibility: 'hidden' as const })),
+  ],
+});
+
+async function seedExam(
+  options: { practice?: boolean; snapshot?: ExamContent; studentTaskIds?: string[] } = {},
+) {
+  const snapshot = options.snapshot ?? { schemaVersion: 1, tasks: [task()] };
+  await db.insert(exams).values({
+    id: EXAM,
+    title: 'Closed exam',
+    joinCode: 'CLOSED-2026',
+    opensAt: T - 3 * 3_600_000,
+    closesAt: options.practice ? null : T - 3_600_000,
+    phase: 'published',
+    practice: options.practice ?? false,
+    settings: {
+      scale: 'percent',
+      thresholds: { '6': 50, '7': 60, '8': 70, '9': 80, '10': 90 },
+      autocomplete: false,
+    },
+    draft: snapshot,
+    currentVersion: 1,
+    closedAt: options.practice ? null : T - 3_600_000 + 60_000,
+    createdBy: id(1),
+    createdAt: T - 4 * 3_600_000,
+    updatedAt: T - 4 * 3_600_000,
+  });
+  await db.insert(examVersions).values({
+    examId: EXAM,
+    version: 1,
+    snapshot,
+    // isCounted reads the task IDs from the student view
+    studentView: {
+      schemaVersion: 1,
+      tasks: (options.studentTaskIds ?? snapshot.tasks.map((t) => t.id)).map((id) => ({ id })),
+    } as never,
+    note: '',
+    createdAt: T - 4 * 3_600_000,
+  });
+}
+
+let student = '';
+async function addSubmission(
+  n: number,
+  code: string,
+  options: { arrivedAt?: number; late?: boolean; lateDecision?: LateDecision | null } = {},
+) {
+  await db.insert(submissions).values({
+    id: id(n),
+    examId: EXAM,
+    taskId: TASK,
+    studentId: student,
+    version: 1,
+    code,
+    sha256: '0'.repeat(64),
+    arrivedAt: options.arrivedAt ?? T - 2 * 3_600_000,
+    late: options.late ?? false,
+    lateDecision: options.lateDecision ?? null,
+    retryKey: id(n + 1000),
+  });
+  return id(n);
+}
+
+/** passed[i] for hidden test i; a failing test fails with a ValueError. */
+async function addCheck(submissionId: string, passed: boolean[]) {
+  const results: StoredTestResult[] = passed.map((p, i) => ({
+    testId: HIDDEN[i]!.id,
+    passed: p,
+    timedOut: false,
+    exitCode: p ? 0 : 1,
+    stdout: p ? HIDDEN[i]!.expectedOutput : '',
+    stderr: p ? '' : 'ValueError: invalid literal',
+    durationMs: 5,
+  }));
+  await db.insert(hiddenResults).values({
+    submissionId,
+    version: 1,
+    results,
+    passed: passed.filter(Boolean).length,
+    total: passed.length,
+    checkedBy: id(1),
+    createdAt: T - 600_000,
+  });
+}
+
+const ctx = (now = T) => ({ db, env, now, attempt: 1 });
+const run = (submissionId: string, now = T) => gradeSubmissionJob.run({ submissionId }, ctx(now));
+const recordsOf = (submissionId: string) =>
+  db
+    .select()
+    .from(scoreRecords)
+    .where(eq(scoreRecords.submissionId, submissionId))
+    .orderBy(asc(scoreRecords.criterionId));
+const aiRows = () => db.select().from(aiRequests).orderBy(asc(aiRequests.attempt));
+const usage = { model: 'fake', inputTokens: 0, outputTokens: 0, neurons: 0 };
+
+beforeEach(async () => {
+  for (const table of [exams, examVersions, submissions, hiddenResults, aiRequests]) {
+    await db.delete(table);
+  }
+  await db.delete(scoreRecords);
+  await db.delete(scoreHistory);
+  student = (await db.select().from(users).where(eq(users.role, 'student')).get())!.id;
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('gradeSubmissionJob', () => {
+  it.each([
+    ['Ana', ana, [true, true, true], [1, 2, 1, 3], ''],
+    ['Bor', bor, [true, false, true], [0.5, 1, 0.5, 2], ''],
+    [
+      'Cvetka',
+      cvetka,
+      [false, false, false],
+      [0.5, 1, 0.5, 1],
+      'Fake grader: no hidden test passed.',
+    ],
+  ])(
+    'suggests the Gate 1 scores for %s with the AI fake',
+    async (_name, code, passed, points, runsReason) => {
+      await seedExam();
+      const submissionId = await addSubmission(1, code);
+      await addCheck(submissionId, passed);
+
+      expect(await run(submissionId)).toEqual({ kind: 'done' });
+
+      const records = await recordsOf(submissionId);
+      expect(records.map((r) => r.criterionId)).toEqual(CRITERIA);
+      expect(records.map((r) => r.suggestedPoints)).toEqual(points);
+      expect(records.every((r) => r.state === 'suggested' && r.flagged === false)).toBe(true);
+      const [row] = await aiRows();
+      expect(records.slice(0, 3).map((r) => [r.source, r.quotes, r.aiRequestId])).toEqual(
+        Array(3).fill(['ai', [{ line: 1, text: 'n = int(input())' }], row!.id]),
+      );
+      expect(records[3]).toMatchObject({ source: 'tests', quotes: [], reason: runsReason });
+      expect(await aiRows()).toEqual([
+        expect.objectContaining({
+          examId: EXAM,
+          submissionId,
+          kind: 'grade',
+          model: 'fake',
+          promptVersion: PROMPT_VERSION,
+          attempt: 1,
+          neurons: 0,
+          status: 'ok',
+          error: null,
+          createdAt: T,
+        }),
+      ]);
+    },
+  );
+
+  it('adds no records and makes no AI call when it runs twice', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    await run(submissionId);
+    const records = await recordsOf(submissionId);
+    const history = await db.select().from(scoreHistory);
+
+    expect(await run(submissionId, T + 60_000)).toEqual({ kind: 'done' });
+
+    expect(await recordsOf(submissionId)).toEqual(records);
+    expect(await db.select().from(scoreHistory)).toEqual(history);
+    expect(await aiRows()).toHaveLength(1);
+  });
+
+  it.each([
+    ['a newer on-time submission exists', { arrivedAt: T - 1_000 }],
+    ['it is late and waits for a decision', { late: true }],
+    ['it is late and rejected', { late: true, lateDecision: 'rejected' as const }],
+  ])('skips a submission that is not counted: %s', async (_case, options) => {
+    await seedExam();
+    const older = await addSubmission(1, ana);
+    const newer = await addSubmission(2, bor, options);
+    await addCheck(older, [true, true, true]);
+    await addCheck(newer, [true, false, true]);
+    const skipped = 'arrivedAt' in options ? older : newer;
+
+    expect(await run(skipped)).toEqual({ kind: 'done' });
+
+    expect(await recordsOf(skipped)).toEqual([]);
+    expect(await aiRows()).toEqual([]);
+  });
+
+  it('grades the later insert of two submissions from the same millisecond', async () => {
+    await seedExam();
+    const first = await addSubmission(1, ana, { arrivedAt: T - 1_000 });
+    const second = await addSubmission(2, bor, { arrivedAt: T - 1_000 });
+    await addCheck(first, [true, true, true]);
+    await addCheck(second, [true, false, true]);
+
+    await run(first);
+    await run(second);
+
+    expect(await recordsOf(first)).toEqual([]);
+    expect((await recordsOf(second)).map((r) => r.suggestedPoints)).toEqual([0.5, 1, 0.5, 2]);
+  });
+
+  it('leaves the records alone when onFailed runs after a success', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    await run(submissionId);
+    const records = await recordsOf(submissionId);
+
+    await gradeSubmissionJob.onFailed!({ submissionId }, { ...ctx(), attempt: 5 });
+
+    expect(await recordsOf(submissionId)).toEqual(records);
+  });
+
+  it('grades an accepted late submission instead of the on-time one', async () => {
+    await seedExam();
+    await addSubmission(1, ana);
+    const late = await addSubmission(2, bor, {
+      arrivedAt: T - 1_000,
+      late: true,
+      lateDecision: 'accepted',
+    });
+    await addCheck(late, [true, false, true]);
+
+    await run(late);
+
+    expect((await recordsOf(late)).map((r) => r.suggestedPoints)).toEqual([0.5, 1, 0.5, 2]);
+  });
+
+  it('skips a missing submission and a practice exam submission', async () => {
+    expect(await run(id(9))).toEqual({ kind: 'done' });
+
+    await seedExam({ practice: true });
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    expect(await run(submissionId)).toEqual({ kind: 'done' });
+
+    expect(await db.select().from(scoreRecords)).toEqual([]);
+    expect(await aiRows()).toEqual([]);
+  });
+
+  it('throws when the submission has no check result, so the job retries', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+
+    await expect(run(submissionId)).rejects.toThrow(/check result/);
+    expect(await aiRows()).toEqual([]);
+  });
+
+  it('waits until 00:05 UTC tomorrow when the grading budget is used today', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    const spent = (neurons: number, createdAt: number, n: number) => ({
+      id: id(900 + n),
+      examId: EXAM,
+      submissionId: null,
+      kind: 'trial' as const,
+      model: 'fake',
+      promptVersion: PROMPT_VERSION,
+      attempt: 1,
+      inputTokens: 0,
+      outputTokens: 0,
+      neurons,
+      status: 'ok' as const,
+      error: null,
+      latencyMs: 1,
+      createdAt,
+    });
+    const midnight = Date.parse('2026-12-01T00:00:00Z');
+    await db.insert(aiRequests).values([spent(5_000, midnight - 1, 1), spent(8_999, midnight, 2)]);
+
+    expect(await run(submissionId)).toEqual({ kind: 'done' });
+
+    await db.delete(scoreRecords);
+    await db.insert(aiRequests).values(spent(1, T, 3));
+    expect(await run(submissionId)).toEqual({
+      kind: 'wait',
+      runAfter: Date.parse('2026-12-02T00:05:00Z'),
+    });
+    expect(await recordsOf(submissionId)).toEqual([]);
+  });
+
+  it('retries once with the error attached after a bad answer', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    const provider = createAiProvider(env);
+    const call = vi
+      .spyOn(provider, 'suggestScores')
+      .mockResolvedValueOnce({ raw: 'I think it is fine.', usage });
+
+    await run(submissionId);
+
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls[1]![1]).toBe('The answer is not valid JSON.');
+    const rows = await aiRows();
+    expect(rows.map((r) => [r.attempt, r.status, r.error])).toEqual([
+      [1, 'invalid', 'The answer is not valid JSON.'],
+      [2, 'ok', null],
+    ]);
+    const records = await recordsOf(submissionId);
+    expect(records.map((r) => r.suggestedPoints)).toEqual([1, 2, 1, 3]);
+    expect(records[0]!.aiRequestId).toBe(rows[1]!.id);
+  });
+
+  it('leaves the "ai" criteria for manual grading after two bad answers', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockResolvedValue({ raw: '{}', usage });
+
+    expect(await run(submissionId)).toEqual({ kind: 'done' });
+
+    const records = await recordsOf(submissionId);
+    expect(records.map((r) => [r.suggestedPoints, r.source])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+      [2, 'tests'],
+    ]);
+    expect((await aiRows()).map((r) => [r.attempt, r.status])).toEqual([
+      [1, 'invalid'],
+      [2, 'invalid'],
+    ]);
+  });
+
+  it('records the failed call and throws when the AI fails', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockRejectedValue(new Error('AI is down'));
+
+    await expect(run(submissionId)).rejects.toThrow('AI is down');
+
+    expect((await aiRows()).map((r) => [r.attempt, r.status, r.error])).toEqual([
+      [1, 'error', 'AI is down'],
+    ]);
+    expect(await recordsOf(submissionId)).toEqual([]);
+  });
+
+  it('gives an empty program 0 "runs" points even when the AI says smallTypo', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, '  \n');
+    await addCheck(submissionId, [false, false, false]);
+
+    await run(submissionId);
+
+    expect((await recordsOf(submissionId))[3]).toMatchObject({ suggestedPoints: 0, reason: '' });
+  });
+
+  it('grades a task without "ai" criteria without calling the AI', async () => {
+    await seedExam({
+      snapshot: {
+        schemaVersion: 1,
+        tasks: [{ ...task(), criteria: [{ ...task().criteria[3]! }] }],
+      },
+    });
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+
+    await run(submissionId);
+
+    const records = await recordsOf(submissionId);
+    expect(records.map((r) => [r.criterionId, r.suggestedPoints])).toEqual([[RUNS, 2]]);
+    expect(await aiRows()).toEqual([]);
+    // the rerun reads "already graded" from the aggregate over zero ai_requests rows
+    expect(await run(submissionId, T + 60_000)).toEqual({ kind: 'done' });
+    expect(await recordsOf(submissionId)).toEqual(records);
+  });
+
+  it('throws when a counted task is missing from the final snapshot', async () => {
+    await seedExam({
+      snapshot: { schemaVersion: 1, tasks: [{ ...task(), id: id(299) }] },
+      studentTaskIds: [TASK],
+    });
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+
+    await expect(run(submissionId)).rejects.toThrow(/isn't in the final snapshot/);
+    expect(await aiRows()).toEqual([]);
+  });
+
+  it('uses at most 10 D1 queries in a run with two AI calls (CAP-2)', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockResolvedValueOnce({ raw: '{}', usage });
+    // drizzle prepares every statement, batched ones too; a batch is one query
+    let queries = 0;
+    const d1 = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'prepare') {
+          return (query: string) => (queries++, target.prepare(query));
+        }
+        if (key === 'batch') {
+          return (statements: D1PreparedStatement[]) => {
+            queries += 1 - statements.length;
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+    await gradeSubmissionJob.run({ submissionId }, { ...ctx(), db: createDb(d1) });
+
+    expect(await aiRows()).toHaveLength(2);
+    expect(await recordsOf(submissionId)).toHaveLength(4);
+    expect(queries).toBeLessThanOrEqual(10);
+  });
+
+  it('sends no personal data, test input or expected output to the AI', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    const call = vi.spyOn(createAiProvider(env), 'suggestScores');
+
+    await run(submissionId);
+
+    const request = call.mock.calls[0]![0];
+    expect(GradingRequest.parse(request)).toEqual(request);
+    const sent = JSON.stringify(request);
+    const user = (await db.select().from(users).where(eq(users.id, student)).get())!;
+    const secrets = [user.id, user.name, user.email, user.enrolmentNo, submissionId, EXAM];
+    for (const t of HIDDEN) secrets.push(JSON.stringify(t.input), JSON.stringify(t.expectedOutput));
+    for (const secret of secrets.filter((s): s is string => !!s)) {
+      expect(sent).not.toContain(secret.replace(/^"|"$/g, ''));
+    }
+  });
+});
+
+describe('gradeSubmissionJob.onFailed', () => {
+  it('leaves the "ai" criteria for manual grading and ignores smallTypo', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, cvetka);
+    await addCheck(submissionId, [false, false, false]);
+
+    await gradeSubmissionJob.onFailed!({ submissionId }, { ...ctx(), attempt: 5 });
+
+    expect((await recordsOf(submissionId)).map((r) => [r.suggestedPoints, r.source])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+      [0, 'tests'],
+    ]);
+    expect(await aiRows()).toEqual([]);
+  });
+});

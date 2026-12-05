@@ -94,7 +94,6 @@ export const SubmissionReview = z.object({
   check: CheckResult.nullable(),
   scoreRecords: z.array(ScoreRecord), // in the task's criterion order
   history: z.array(HistoryEntry), // newest first
-  nextSubmissionId: Uuid.nullable(), // the next item in the 'needs-review' queue, for "next"
 });
 export type SubmissionReview = z.infer<typeof SubmissionReview>;
 
