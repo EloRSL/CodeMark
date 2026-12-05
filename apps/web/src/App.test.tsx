@@ -16,6 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/'); // BrowserRouter reads the jsdom URL
   vi.unstubAllGlobals();
   queryClient.setQueryDefaults(ME_QUERY_KEY, {});
   onlineManager.setOnline(true);
@@ -30,7 +31,8 @@ describe('queryClient', () => {
     const query = new QueryObserver(queryClient, {
       queryKey: ['offline'],
       queryFn: noNetwork,
-      retry: false,
+      retry: 1, // a retry too, since 'offlineFirst' would pause only the retries
+      retryDelay: 0,
     });
     const unsubscribe = query.subscribe(() => undefined);
     await vi.waitFor(() => expect(query.getCurrentResult().error?.message).toBe('no network'));
@@ -56,15 +58,43 @@ describe('queryClient', () => {
     await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
     unsubscribe();
   });
+});
 
-  it("shows the network error instead of the sign-in page when the user doesn't load", async () => {
+describe('App', () => {
+  const offline = () => {
     onlineManager.setOnline(false);
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
-    queryClient.setQueryDefaults(ME_QUERY_KEY, { retry: false });
+    queryClient.setQueryDefaults(ME_QUERY_KEY, { retryDelay: 0 });
+  };
+  const networkError = [sl.common.networkError, en.common.networkError];
+
+  it("shows the network error instead of the sign-in page when the user doesn't load", async () => {
+    offline();
     render(<App />);
 
-    const alert = await screen.findByRole('alert');
-    expect([sl.common.networkError, en.common.networkError]).toContain(alert.textContent);
+    expect(networkError).toContain((await screen.findByRole('alert')).textContent);
     expect(window.location.pathname).toBe('/');
+  });
+
+  it('shows the network error on the sign-in page', async () => {
+    window.history.replaceState(null, '', '/sign-in');
+    offline();
+    render(<App />);
+
+    expect(networkError).toContain((await screen.findByRole('alert')).textContent);
+  });
+
+  it('sends a signed-out user to the sign-in page', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        Response.json(
+          { error: { code: 'UNAUTHENTICATED', message: 'signed out' } },
+          { status: 401 },
+        ),
+      ),
+    );
+    render(<App />);
+
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
   });
 });
