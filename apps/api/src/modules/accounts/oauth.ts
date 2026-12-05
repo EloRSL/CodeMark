@@ -153,7 +153,7 @@ async function githubGet(token: string, path: string): Promise<unknown> {
   return res.json();
 }
 
-/** Rules 3 and 4: find or create the user, then set the role and the name. */
+/** Rules 3 and 4: find or create the user, then set the role. The name is set only on creation. */
 async function signInUser(
   c: Context<AppEnv>,
   provider: OAuthProvider,
@@ -191,7 +191,7 @@ async function signInUser(
     ]);
     return id;
   }
-  const update = db.update(users).set({ role, name: profile.name }).where(eq(users.id, userId));
+  const update = db.update(users).set({ role }).where(eq(users.id, userId));
   const writes: [BatchItem, ...BatchItem[]] = linked ? [update] : [link(userId), update];
   await db.batch(writes);
   return userId;

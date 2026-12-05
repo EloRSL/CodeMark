@@ -81,7 +81,7 @@ Index:
   1. Check `state` against the cookie, exchange the code, and delete `__Host-oauth`.
   2. Take the email: Google's `email` with `email_verified: true`, or GitHub's primary verified email from `GET https://api.github.com/user/emails`. Lowercase it.
   3. Find the user by `oauth_accounts (provider, provider_user_id)`. If there is none, find a user by email and add an `oauth_accounts` row. If there is still none, create a user (locale `sl`, `demo` 0) and its `oauth_accounts` row.
-  4. Set `role` on every sign-in: `professor` if the email is in `PROFESSOR_EMAILS`, otherwise `student` (SEC-11). Update `name` from the profile (GitHub: `name`, or `login` when `name` is empty).
+  4. Set `role` on every sign-in: `professor` if the email is in `PROFESSOR_EMAILS`, otherwise `student` (SEC-11). Set `name` from the profile only when the user is created (GitHub: `name`, or `login` when `name` is empty); a later sign-in, with either provider, keeps it.
   5. Create a session (SEC-5) and set the cookie.
 
 ### 3. `auth.demo`: POST `/api/auth/demo`
