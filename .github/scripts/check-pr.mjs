@@ -35,6 +35,9 @@ export function prProblems({ branch, title, body }, template) {
       `The description's first line, "${lines[0].slice(0, 80)}", isn't the milestone and the scope and rule IDs, like "M3: S12, G21, SEC-1".`,
     );
   }
+  if (!lines.some((line) => /^Reviews: \S/.test(line))) {
+    problems.push('The description has no "Reviews:" line (section 8).');
+  }
   if (!lines.some((line) => /^Role log: \S/.test(line))) {
     problems.push('The description has no "Role log:" line (section 8).');
   }
