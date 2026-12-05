@@ -212,17 +212,17 @@ describe('auth.callback', () => {
     });
   });
 
-  it("links GitHub to the user with the primary email, named by login when there's no name", async () => {
+  it('links GitHub to the user with the primary email and keeps their name', async () => {
     const email = newEmail();
     const id = crypto.randomUUID();
     await db
       .insert(users)
       .values({ id, email, name: 'Old', role: 'student', locale: 'en', createdAt: T0 });
-    const fetch = fakeProviders(githubAnswers(email, { name: null }));
+    const fetch = fakeProviders(githubAnswers(email));
 
     const { location, session } = await signIn('github');
     expect(location).toBe('/');
-    expect(await me(session)).toMatchObject({ id, email, name: 'ana-n', locale: 'en' });
+    expect(await me(session)).toMatchObject({ id, email, name: 'Old', locale: 'en' });
     const userCall = fetch.mock.calls.find(([url]) => url === 'https://api.github.com/user');
     expect(userCall?.[1]?.headers).toEqual({
       Authorization: 'Bearer gh',
@@ -270,6 +270,19 @@ describe('auth.callback', () => {
     vi.restoreAllMocks();
     fakeProviders({ ...answers, emails: [{ email: newEmail(), primary: true, verified: true }] });
     expect((await me((await signIn('github')).session)).id).toBe(first.id);
+  });
+
+  it('a later sign-in with the same account keeps the first name', async () => {
+    const claims = googleClaims(newEmail());
+    fakeProviders({ google: claims });
+    const first = await me((await signIn('google')).session);
+
+    vi.restoreAllMocks();
+    fakeProviders({ google: { ...claims, name: 'Ana N.' } });
+    expect(await me((await signIn('google')).session)).toMatchObject({
+      id: first.id,
+      name: 'Ana Novak',
+    });
   });
 
   it('PROFESSOR_EMAILS promotes a listed email and demotes it at the next sign-in', async () => {
