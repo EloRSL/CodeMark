@@ -144,7 +144,7 @@ function UserLocale() {
 
 function SignedInLayout() {
   const { t } = useTranslation();
-  const { me, isLoading } = useMe();
+  const { me, isLoading, error } = useMe();
   const { pathname, search } = useLocation();
   const client = useQueryClient();
   const signOut = useMutation({
@@ -156,6 +156,13 @@ function SignedInLayout() {
   });
 
   if (isLoading) return <p className="p-6">{t('common.loading')}</p>;
+  // Without an answer we don't know the user is signed out, so the error shows instead of sign-in.
+  if (!me && error)
+    return (
+      <p role="alert" className="p-6 text-destructive">
+        {t(errorKey(error))}
+      </p>
+    );
   if (!me) {
     // The sign-in page sends the user back here afterwards (auth.start's returnTo).
     const here = pathname + search;
