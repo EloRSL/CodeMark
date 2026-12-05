@@ -36,7 +36,10 @@ export async function submitRecheck(
     .where(and(eq(submissions.examId, examId), inArray(submissions.id, ids)))
     .all();
 
-  const counted = new Set((await getCountedSubmissions(db, examId)).map((c) => c.submissionId));
+  // only the batch's students, so a batch reads no more as the class grows (CAP-8)
+  const students = [...new Set(rows.map((r) => r.studentId))];
+  const countedRows = await Promise.all(students.map((s) => getCountedSubmissions(db, examId, s)));
+  const counted = new Set(countedRows.flat().map((c) => c.submissionId));
 
   const stored: { submissionId: string; results: StoredTestResult[] }[] = [];
   for (const result of body.results) {
@@ -44,8 +47,14 @@ export async function submitRecheck(
       throw new ApiError('BAD_REQUEST', `version ${result.version} is not the final version`);
     }
     const row = rows.find((r) => r.id === result.submissionId);
-    const task = final.snapshot.tasks.find((t) => t.id === row?.taskId);
-    if (!row || !task || row.checked || !counted.has(row.id)) continue;
+    if (!row || row.checked || !counted.has(row.id)) continue;
+    // getCountedSubmissions counts only the final version's tasks, so this is broken data
+    const task = final.snapshot.tasks.find((t) => t.id === row.taskId);
+    if (!task) {
+      throw new Error(
+        `Exam ${examId}: counted submission ${row.id} has a task outside the final version`,
+      );
+    }
 
     const hidden = task.tests.filter((t) => t.visibility === 'hidden');
     const testIds = result.outputs.map((o) => o.testId);

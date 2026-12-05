@@ -9,9 +9,10 @@ import {
   type LateDecision,
 } from '@codemark/contracts';
 import { buildStudentView } from '@codemark/core';
-import { asc, eq, inArray } from 'drizzle-orm';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { signIn } from '../../../test/client';
+import { expectRowsGrowth } from '../../../test/rows';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
 import {
@@ -329,6 +330,52 @@ describe('recheck.submit', () => {
     expect(await (await send(examId, [result(submissionId)])).json()).toEqual({
       stored: 1,
       gradingJobsQueued: 1,
+    });
+  });
+
+  it('throws when a counted submission has a task outside the final version', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    // broken data: the final snapshot lost the task its student view still lists
+    await db
+      .update(examVersions)
+      .set({ snapshot: content(crypto.randomUUID()) })
+      .where(and(eq(examVersions.examId, examId), eq(examVersions.version, 2)));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    clock.set(CLOSED);
+
+    expect(await errorOf(await send(examId, [result(submissionId)]))).toMatchObject({
+      status: 500,
+      code: 'INTERNAL',
+    });
+    expect(String(log.mock.calls[0]?.[1])).toContain(
+      `counted submission ${submissionId} has a task outside the final version`,
+    );
+    expect(await checksOf([submissionId])).toEqual([]);
+  });
+
+  it('reads no more rows for a batch as the class grows (CAP-8)', async () => {
+    clock.set(CLOSED);
+    const older = new Map<string, string>();
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'none',
+      method: 'POST',
+      closed: true,
+      path: (exam) => `/exams/${exam.examId}/recheck`,
+      // student1's older submission of a task: the request reads their rows, then skips it
+      setup: async (load, exam) => {
+        const row = await load
+          .select({ id: submissions.id })
+          .from(submissions)
+          .where(and(eq(submissions.examId, exam.examId), eq(submissions.studentId, student.me.id)))
+          .orderBy(asc(submissions.arrivedAt))
+          .get();
+        if (!row) throw new Error('seedLoadExam gave student1 no submission');
+        older.set(exam.examId, row.id);
+      },
+      body: (exam) => ({ results: [result(older.get(exam.examId)!, [], 1)] }),
     });
   });
 
