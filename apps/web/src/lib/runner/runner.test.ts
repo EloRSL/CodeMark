@@ -295,6 +295,7 @@ it('rejects an invalid runner reply during execution', async () => {
 
 it('recovers when the runner stops replying', async () => {
   vi.useFakeTimers();
+  const removeListener = vi.spyOn(window, 'removeEventListener');
 
   const origin = 'http://localhost:5174';
   vi.stubEnv('VITE_RUNNER_ORIGIN', origin);
@@ -303,8 +304,19 @@ it('recovers when the runner stops replying', async () => {
   const timeLimitMs = 2000;
   const inputs = ['', ''];
 
+  const timeoutMs =
+    LIMITS.runnerReadyMs +
+    LIMITS.pyodideLoadMs +
+    inputs.length * (timeLimitMs + LIMITS.pyodideLoadMs);
+
   const first = runner.run('print("first")', inputs, timeLimitMs);
-  const rejection = expect(first).rejects.toBeInstanceOf(RunnerNoReplyError);
+
+  const rejection = expect(first).rejects.toMatchObject({
+    name: 'RunnerNoReplyError',
+    message: `Runner sent no reply within ${timeoutMs} ms`,
+  });
+
+  const errorType = expect(first).rejects.toBeInstanceOf(RunnerNoReplyError);
 
   await vi.advanceTimersByTimeAsync(0);
 
@@ -332,17 +344,15 @@ it('recovers when the runner stops replying', async () => {
 
   expect(post).toHaveBeenCalledTimes(1);
 
-  const timeoutMs =
-    LIMITS.runnerReadyMs +
-    LIMITS.pyodideLoadMs +
-    inputs.length * (timeLimitMs + LIMITS.pyodideLoadMs);
-
+  removeListener.mockClear();
   await vi.advanceTimersByTimeAsync(timeoutMs - 1);
 
   expect(document.querySelector('iframe')).toBe(oldFrame);
 
   await vi.advanceTimersByTimeAsync(1);
   await rejection;
+  await errorType;
+  expect(removeListener).toHaveBeenCalledWith('message', expect.any(Function));
 
   expect(document.querySelector('iframe')).toBeNull();
 
@@ -397,4 +407,5 @@ it('recovers when the runner stops replying', async () => {
   );
 
   expect(await second).toEqual([result]);
+  expect(vi.getTimerCount()).toBe(0);
 });
