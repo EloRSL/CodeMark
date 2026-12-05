@@ -138,6 +138,8 @@ export function createIframeRunner(): Runner {
 
         if (!parsed.success) {
           cleanup();
+          iframe.remove();
+          session = undefined;
           reject(new Error(`Runner reply breaks RunnerResponse: ${parsed.error.message}`));
           return;
         }

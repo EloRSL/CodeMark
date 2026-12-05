@@ -177,9 +177,11 @@ async function runRequest(request: RunnerRequest): Promise<void> {
 
   try {
     const controller = new AbortController();
+    let step = 'clear.txt';
 
+    // One runnerReadyMs for all the clearing, as the app's wait counts it (internal-interfaces.md section 5).
     const clearTimer = setTimeout(() => {
-      controller.abort(new Error('clear.txt timed out'));
+      controller.abort(new Error(`${step} timed out`));
     }, LIMITS.runnerReadyMs);
 
     try {
@@ -191,14 +193,20 @@ async function runRequest(request: RunnerRequest): Promise<void> {
       if (!cleared.ok || (await cleared.text()) !== 'ok') {
         throw new Error(`clear.txt answered ${cleared.status} without "ok"`);
       }
+
+      step = 'Clearing the runner storage';
+      await Promise.race([
+        clearRunnerStorage(),
+        new Promise<never>((_, reject) => {
+          controller.signal.addEventListener('abort', () => reject(controller.signal.reason));
+        }),
+      ]);
     } catch (error: unknown) {
       controller.signal.throwIfAborted();
       throw error;
     } finally {
       clearTimeout(clearTimer);
     }
-
-    await clearRunnerStorage();
 
     session = await createWorkerSession();
 

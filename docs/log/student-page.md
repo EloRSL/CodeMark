@@ -4,7 +4,6 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
-
 ### `@types/node` in `e2e`
 - Where: `e2e/package.json` (dev dependency, G16), with `"types": ["node"]` in `e2e/tsconfig.json`.
 - What: Node's types for the e2e tests. `runner.spec.ts` reads `RUN_RUNNER_BENCHMARK` from `process.env` to switch on the startup benchmark.

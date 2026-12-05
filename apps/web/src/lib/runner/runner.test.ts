@@ -291,10 +291,20 @@ it('rejects an invalid runner reply during execution', async () => {
   );
 
   await rejection;
+  expect(document.querySelector('iframe')).toBeNull();
+
+  // The next run starts a new iframe instead of reusing the one that may still be busy.
+  const next = runner.run('print("hello")', [''], 2000);
+  await vi.waitFor(() => {
+    expect(document.querySelector('iframe')).not.toBeNull();
+  });
+  document.querySelector('iframe')?.dispatchEvent(new Event('error'));
+  await expect(next).rejects.toThrow('Runner iframe failed to load');
 });
 
 it('recovers when the runner stops replying', async () => {
   vi.useFakeTimers();
+  const addListener = vi.spyOn(window, 'addEventListener');
   const removeListener = vi.spyOn(window, 'removeEventListener');
 
   const origin = 'http://localhost:5174';
@@ -344,6 +354,10 @@ it('recovers when the runner stops replying', async () => {
 
   expect(post).toHaveBeenCalledTimes(1);
 
+  // The run's own reply listener is the last 'message' listener added before the request.
+  const onMessage = addListener.mock.calls.filter(([type]) => type === 'message').at(-1)?.[1];
+  expect(onMessage).toBeInstanceOf(Function);
+
   removeListener.mockClear();
   await vi.advanceTimersByTimeAsync(timeoutMs - 1);
 
@@ -352,7 +366,7 @@ it('recovers when the runner stops replying', async () => {
   await vi.advanceTimersByTimeAsync(1);
   await rejection;
   await errorType;
-  expect(removeListener).toHaveBeenCalledWith('message', expect.any(Function));
+  expect(removeListener).toHaveBeenCalledWith('message', onMessage);
 
   expect(document.querySelector('iframe')).toBeNull();
 
