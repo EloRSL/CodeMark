@@ -3,6 +3,7 @@ import {
   ApiErrorBody,
   DEFAULT_SETTINGS,
   LIMITS,
+  MySubmissionsResponse,
   Receipt,
   type ExamContent,
 } from '@codemark/contracts';
@@ -522,5 +523,96 @@ describe('submissions.create', () => {
     );
     expect(await errorOf(wrongOrigin)).toEqual({ status: 403, code: 'FORBIDDEN_ORIGIN' });
     expect(await rowsFor(examId)).toHaveLength(0);
+  });
+});
+
+describe('submissions.mine', () => {
+  const minePath = (examId: string) => `/exams/${examId}/my-submissions`;
+
+  async function insertRow(examId: string, taskId: string, studentId: string, arrivedAt: number) {
+    const row = {
+      id: crypto.randomUUID(),
+      examId,
+      taskId,
+      studentId,
+      version: 1,
+      code: 'print(1)',
+      sha256: '0'.repeat(64),
+      arrivedAt,
+      late: false,
+      retryKey: crypto.randomUUID(),
+    };
+    await db.insert(submissions).values(row);
+    return row.id;
+  }
+
+  it("returns the caller's receipts in this exam, newest first", async () => {
+    const otherTask = crypto.randomUUID();
+    const taskId = crypto.randomUUID();
+    const { examId } = await makeExam({ versions: [[taskId, otherTask]] });
+    const other = await makeExam();
+    clock.set(T0 + 600000);
+    const first = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), body())).json(),
+    );
+    clock.set(T0 + 700000);
+    const second = Receipt.parse(
+      await (await student.request('POST', path(examId, otherTask), body())).json(),
+    );
+    clock.set(T0 + HOUR + LIMITS.graceMs);
+    const late = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), body())).json(),
+    );
+    expect(late.late).toBe(true);
+    // Not the caller's, and not this exam: never listed.
+    await insertRow(examId, taskId, outsider.me.id, T0 + 800000);
+    await insertRow(other.examId, other.taskId, student.me.id, T0 + 800000);
+
+    const res = await student.request('GET', minePath(examId));
+    expect(res.status).toBe(200);
+    expect(MySubmissionsResponse.parse(await res.json())).toEqual({
+      receipts: [late, second, first],
+    });
+  });
+
+  it('lists submissions that arrived in the same millisecond with the later one first', async () => {
+    const { examId, taskId } = await makeExam();
+    const earlier = await insertRow(examId, taskId, student.me.id, T0 + 600000);
+    const later = await insertRow(examId, taskId, student.me.id, T0 + 600000);
+    clock.set(T0 + 700000);
+    const { receipts } = MySubmissionsResponse.parse(
+      await (await student.request('GET', minePath(examId))).json(),
+    );
+    expect(receipts.map((receipt) => receipt.submissionId)).toEqual([later, earlier]);
+  });
+
+  it('returns an empty list in every state before the first submission', async () => {
+    const draft = await makeExam({ phase: 'draft' });
+    const released = await makeExam({ phase: 'released', closedAt: T0 + HOUR + LIMITS.graceMs });
+    clock.set(T0 + 3 * HOUR);
+    for (const { examId } of [draft, released]) {
+      const res = await student.request('GET', minePath(examId));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ receipts: [] });
+    }
+  });
+
+  it('checks the caller: signed out, non-member and wrong role', async () => {
+    const { examId } = await makeExam();
+    clock.set(T0 + 600000);
+    const anonymous = await app.request(`/api${minePath(examId)}`, {}, env);
+    expect(await errorOf(anonymous)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(await errorOf(await outsider.request('GET', minePath(examId)))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    expect(await errorOf(await student.request('GET', minePath(crypto.randomUUID())))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    expect(await errorOf(await professor.request('GET', minePath(examId)))).toEqual({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
   });
 });
