@@ -176,10 +176,26 @@ async function runRequest(request: RunnerRequest): Promise<void> {
   let session: Awaited<ReturnType<typeof createWorkerSession>> | undefined;
 
   try {
-    const cleared = await fetch('/clear.txt', { cache: 'no-store' });
+    const controller = new AbortController();
 
-    if (!cleared.ok || (await cleared.text()) !== 'ok') {
-      throw new Error(`clear.txt answered ${cleared.status} without "ok"`);
+    const clearTimer = setTimeout(() => {
+      controller.abort(new Error('clear.txt timed out'));
+    }, LIMITS.runnerReadyMs);
+
+    try {
+      const cleared = await fetch('/clear.txt', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+
+      if (!cleared.ok || (await cleared.text()) !== 'ok') {
+        throw new Error(`clear.txt answered ${cleared.status} without "ok"`);
+      }
+    } catch (error: unknown) {
+      controller.signal.throwIfAborted();
+      throw error;
+    } finally {
+      clearTimeout(clearTimer);
     }
 
     await clearRunnerStorage();
