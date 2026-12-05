@@ -186,7 +186,7 @@ export function ExamPage() {
     );
   if (!detail.data) return null;
   if (detail.data.role === 'student') {
-    return <StudentExamPage />;
+    return <StudentExamPage detail={detail.data} />;
   }
 
   const professor = detail.data;

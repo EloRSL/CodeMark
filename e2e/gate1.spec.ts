@@ -209,8 +209,7 @@ test.describe.serial('Gate 1', () => {
       const response = page.waitForResponse(`${app}/api/exams/${examId}`);
       await page.goto(`${app}/exams/${examId}`);
       await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
-      await expect(page.getByText(sl.exams.notVisibleYet)).toBeVisible();
-      // stand-in: the page doesn't show the opening time yet (student-page task 6)
+      await expect(page.getByText('Izpit se začne ob', { exact: false })).toBeVisible();
       const detail = ExamDetail.parse(await (await response).json());
       expect(detail.exam.opensAt).toBe(iso(T0 + 10 * MIN));
     }
@@ -223,8 +222,17 @@ test.describe.serial('Gate 1', () => {
       // stand-in: no student page polls the status yet (student-page task 6)
       expect((await api(user, 'GET', `/exams/${examId}/status`, ExamStatus)).state).toBe('open');
       // stand-in: only the task shows; the editor comes with the exam page (student-page task 6)
+      await contexts[user].clock.setFixedTime(T0 + 16 * MIN);
       await pages[user].reload();
       await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible();
+
+      await expect(pages[user].getByText(sl.student.instructions, { exact: true })).toBeVisible();
+      await expect(pages[user].getByText(sl.student.tips, { exact: true })).toBeVisible();
+      await expect(pages[user].getByText(sl.student.rubric)).toBeVisible();
+      await expect(pages[user].getByText(sl.student.nameWarning)).toBeVisible();
+      await expect(pages[user].locator('.cm-content')).toContainText('n = int(input())');
+      await expect(pages[user].getByRole('button', { name: sl.student.submit })).toBeDisabled();
+      await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
     }
     await checkStudentResponses();
   });

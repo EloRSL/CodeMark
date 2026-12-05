@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import type { ExamForStudent } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
-import { api, errorKey } from '@/lib/api';
+import { errorKey } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { useCountdown } from './useCountdown';
@@ -15,44 +14,17 @@ function formatCountdown(remainingMs: number): string {
   return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
 }
 
-export function StudentExamPage() {
-  const { examId = '' } = useParams();
+export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
   const { t, i18n } = useTranslation();
+  const { exam, view, autocomplete } = detail;
 
-  const detail = useQuery({
-    queryKey: ['exam', examId],
-    queryFn: () => api('exams.get', { params: { examId } }),
-  });
-
-  const { status, serverOffsetMs, error, refresh } = useExamStatus(examId);
+  const { status, serverOffsetMs, error, refresh } = useExamStatus(exam.id);
 
   const remainingMs = useCountdown(
     status?.state === 'open' || status?.state === 'closed' ? status.closesAt : null,
     serverOffsetMs,
     refresh,
   );
-
-  if (detail.isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(detail.error))}
-      </p>
-    );
-  }
-
-  if (detail.isLoading || !detail.data) {
-    return <p>{t('common.loading')}</p>;
-  }
-
-  if (detail.data.role !== 'student') {
-    return (
-      <p role="alert" className="text-destructive">
-        {t('errors.FORBIDDEN')}
-      </p>
-    );
-  }
-
-  const { exam, view, autocomplete } = detail.data;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">

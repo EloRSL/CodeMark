@@ -75,4 +75,32 @@ describe('useCountdown', () => {
     expect(result.current).toBeNull();
     expect(onZero).not.toHaveBeenCalled();
   });
+
+  it('clears the interval when unmounted', () => {
+    const { unmount } = renderHook(() => useCountdown('2026-12-01T10:00:10.000Z', 0, vi.fn()));
+
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('notifies again when a removed deadline returns', () => {
+    const onZero = vi.fn();
+    const deadline = '2026-12-01T10:00:00.000Z';
+
+    const { rerender } = renderHook(
+      ({ closesAt }: { closesAt: string | null }) => useCountdown(closesAt, 0, onZero),
+      { initialProps: { closesAt: deadline as string | null } },
+    );
+
+    expect(onZero).toHaveBeenCalledTimes(1);
+
+    rerender({ closesAt: null });
+    expect(onZero).toHaveBeenCalledTimes(1);
+
+    rerender({ closesAt: deadline });
+    expect(onZero).toHaveBeenCalledTimes(2);
+  });
 });
