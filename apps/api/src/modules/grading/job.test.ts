@@ -6,7 +6,7 @@ import {
 } from '@codemark/contracts';
 import { env } from 'cloudflare:workers';
 import { asc, eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createDb } from '../../db/client';
 import {
   examVersions,
@@ -347,18 +347,28 @@ describe('gradeSubmissionJob', () => {
     const submissionId = await addSubmission(1, ana);
     await addCheck(submissionId, [true, true, true]);
     const provider = createAiProvider(env);
+    const fake = provider.suggestScores.bind(provider);
+    let t = 1_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
     const call = vi
       .spyOn(provider, 'suggestScores')
-      .mockResolvedValueOnce({ raw: 'I think it is fine.', usage });
+      .mockImplementation(async (...args) => {
+        t += 300;
+        return fake(...args);
+      })
+      .mockImplementationOnce(async () => {
+        t += 250;
+        return { raw: 'I think it is fine.', usage };
+      });
 
     await run(submissionId);
 
     expect(call).toHaveBeenCalledTimes(2);
     expect(call.mock.calls[1]![1]).toBe('The answer is not valid JSON.');
     const rows = await aiRows();
-    expect(rows.map((r) => [r.attempt, r.status, r.error])).toEqual([
-      [1, 'invalid', 'The answer is not valid JSON.'],
-      [2, 'ok', null],
+    expect(rows.map((r) => [r.attempt, r.status, r.error, r.latencyMs])).toEqual([
+      [1, 'invalid', 'The answer is not valid JSON.', 250],
+      [2, 'ok', null, 300],
     ]);
     const records = await recordsOf(submissionId);
     expect(records.map((r) => r.suggestedPoints)).toEqual([1, 2, 1, 3]);
@@ -386,28 +396,55 @@ describe('gradeSubmissionJob', () => {
     ]);
   });
 
-  it('records the failed call and throws when the AI fails', async () => {
+  it.each([
+    ['fake', 'fake'],
+    ['workers-ai', env.AI_MODEL],
+  ])('records the failed call of %s and throws when the AI fails', async (name, model) => {
     await seedExam();
     const submissionId = await addSubmission(1, ana);
     await addCheck(submissionId, [true, true, true]);
-    vi.spyOn(createAiProvider(env), 'suggestScores').mockRejectedValue(new Error('AI is down'));
+    const provider = createAiProvider(env);
+    Object.assign(provider, { name });
+    onTestFinished(() => void Object.assign(provider, { name: 'fake' }));
+    let t = 1_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
+    vi.spyOn(provider, 'suggestScores').mockImplementation(async () => {
+      t += 250;
+      throw new Error('AI is down');
+    });
 
     await expect(run(submissionId)).rejects.toThrow('AI is down');
 
-    expect((await aiRows()).map((r) => [r.attempt, r.status, r.error])).toEqual([
-      [1, 'error', 'AI is down'],
-    ]);
+    expect(
+      (await aiRows()).map((r) => [r.attempt, r.status, r.error, r.model, r.latencyMs]),
+    ).toEqual([[1, 'error', 'AI is down', model, 250]]);
     expect(await recordsOf(submissionId)).toEqual([]);
   });
 
-  it('gives an empty program 0 "runs" points even when the AI says smallTypo', async () => {
+  it.each([
+    ['an empty program', '  \n', [false, false, false], 0],
+    ['code that passes a test', bor, [true, false, true], 2],
+  ])('ignores smallTypo from the AI for %s', async (_case, code, passed, points) => {
     await seedExam();
-    const submissionId = await addSubmission(1, '  \n');
-    await addCheck(submissionId, [false, false, false]);
+    const submissionId = await addSubmission(1, code);
+    await addCheck(submissionId, passed);
+    const provider = createAiProvider(env);
+    const fake = provider.suggestScores.bind(provider);
+    vi.spyOn(provider, 'suggestScores').mockImplementation(async (request) => {
+      const reply = await fake(request);
+      const answer = JSON.parse(reply.raw);
+      return {
+        ...reply,
+        raw: JSON.stringify({ ...answer, runs: { ...answer.runs, smallTypo: true } }),
+      };
+    });
 
     await run(submissionId);
 
-    expect((await recordsOf(submissionId))[3]).toMatchObject({ suggestedPoints: 0, reason: '' });
+    expect((await recordsOf(submissionId))[3]).toMatchObject({
+      suggestedPoints: points,
+      reason: '',
+    });
   });
 
   it('grades a task without "ai" criteria without calling the AI', async () => {
