@@ -35,6 +35,11 @@ describe('SignInPage', () => {
     expect(href(sl.accounts.signIn.github)).toBe(`/api/auth/github/start?returnTo=${returnTo}`);
   });
 
+  it('links to the privacy page', () => {
+    renderAt('/sign-in');
+    expect(href(sl.accounts.signIn.privacy)).toBe('/privacy.html');
+  });
+
   it("shows the callback's error", () => {
     renderAt('/sign-in?error=FORBIDDEN');
     expect(screen.getByRole('alert').textContent).toBe(sl.accounts.signIn.noVerifiedEmail);

@@ -75,6 +75,10 @@ export function SignInPage() {
           {t(errorKey(signIn.error))}
         </p>
       )}
+      {/* A static file in public/, not a route. Google needs it before anyone can sign in. */}
+      <a href="/privacy.html" className="block text-sm text-muted-foreground underline">
+        {t('accounts.signIn.privacy')}
+      </a>
     </main>
   );
 }

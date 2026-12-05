@@ -18,6 +18,7 @@
       "title": "Sign in",
       "demoHeading": "Demo accounts",
       "demoAs": "Sign in as {{name}}",
+      "privacy": "Privacy policy",
       "google": "Sign in with Google",
       "github": "Sign in with GitHub",
       "expired": "Sign-in didn't finish or took too long. Try again.",
