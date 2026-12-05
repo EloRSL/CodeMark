@@ -8,7 +8,7 @@ import {
   type ExamContent,
   type LateDecision,
 } from '@codemark/contracts';
-import { buildStudentView } from '@codemark/core';
+import { buildStudentView, expectNoHiddenData } from '@codemark/core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -466,7 +466,6 @@ describe('recheck.submit', () => {
     expect(await checksOf([submissionId])).toEqual([]);
   });
 
-  // shortcut: a plain string check until tzuntar's expectNoHiddenData exists (SEC-1)
   it('sends a student no hidden input or expected output', async () => {
     const { examId, taskId } = await makeExam();
     const submissionId = await addSubmission(examId, taskId);
@@ -474,6 +473,9 @@ describe('recheck.submit', () => {
 
     const res = await send(examId, [result(submissionId)], student);
 
-    expect(await res.text()).not.toMatch(/SECRET|ANSWER/);
+    const response = await res.json();
+    const versions = await db.select().from(examVersions).where(eq(examVersions.examId, examId));
+    expect(versions).toHaveLength(2);
+    for (const version of versions) expectNoHiddenData(response, version.snapshot);
   });
 });
