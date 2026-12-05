@@ -138,6 +138,7 @@ function UserLocale() {
 function SignedInLayout() {
   const { t } = useTranslation();
   const { me, isLoading } = useMe();
+  const { pathname, search } = useLocation();
   const client = useQueryClient();
   const signOut = useMutation({
     mutationFn: () => api('auth.logout', {}),
@@ -148,7 +149,12 @@ function SignedInLayout() {
   });
 
   if (isLoading) return <p className="p-6">{t('common.loading')}</p>;
-  if (!me) return <Navigate to="/sign-in" replace />;
+  if (!me) {
+    // The sign-in page sends the user back here afterwards (auth.start's returnTo).
+    const here = pathname + search;
+    const to = here === '/' ? '/sign-in' : `/sign-in?returnTo=${encodeURIComponent(here)}`;
+    return <Navigate to={to} replace />;
+  }
 
   return (
     <>

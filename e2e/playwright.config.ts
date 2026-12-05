@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const db = '.wrangler/e2e';
+
 export default defineConfig({
   testDir: '.',
   // A test.only left in a commit fails CI instead of quietly skipping every other test.
@@ -20,7 +22,25 @@ export default defineConfig({
 
   webServer: [
     {
-      command: `node -e "require('node:http').createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<html><body></body></html>');}).listen(5173,'localhost')"`,
+      // The API Worker on a fresh local D1 with the demo seed, apart from pnpm dev's database.
+      // APP_ENV test turns on test.clock and test.runJobs (api.md T1, T2). wrangler stops without
+      // the assets folder (../web/dist in wrangler.toml), so it's made as in pnpm dev.
+      command: [
+        `node -e "require('node:fs').rmSync('${db}', { recursive: true, force: true })"`,
+        `node -e "require('node:fs').mkdirSync('../web/dist', { recursive: true })"`,
+        `pnpm exec wrangler d1 migrations apply codemark-db --local --persist-to ${db}`,
+        'pnpm exec tsx seed/generate.ts',
+        `pnpm exec wrangler d1 execute codemark-db --local --persist-to ${db} --file=seed/demo.sql`,
+        `pnpm exec wrangler dev --port 8787 --persist-to ${db} --var APP_ENV:test`,
+      ].join(' && '),
+      cwd: '../apps/api',
+      url: 'http://localhost:8787/api/me',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      // The web app, in demo mode, sending /api to the Worker (apps/web/vite.config.ts).
+      command: 'pnpm --filter @codemark/web dev',
       url: 'http://localhost:5173/',
       reuseExistingServer: false,
       timeout: 30_000,

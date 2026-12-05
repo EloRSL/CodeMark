@@ -9,7 +9,7 @@ import {
 } from '@codemark/contracts';
 import { buildStudentView, sha256Hex } from '@codemark/core';
 import { and, eq } from 'drizzle-orm';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
@@ -217,6 +217,96 @@ describe('submissions.create', () => {
     const again = await student.request('POST', path(examId, taskId), sent);
     expect(again.status).toBe(200);
     expect(Receipt.parse(await again.json())).toEqual(first);
+  });
+
+  it('answers CONFLICT for a retry key used on another task or exam, before any other rule', async () => {
+    const taskId = crypto.randomUUID();
+    const otherTask = crypto.randomUUID();
+    const { examId } = await makeExam({ versions: [[taskId, otherTask]] });
+    // A released exam would answer EXAM_CLOSED if rule 1 didn't stop first.
+    const released = await makeExam({ phase: 'released', closedAt: T0 + HOUR + LIMITS.graceMs });
+    clock.set(T0 + 600000);
+    const sent = body();
+    expect((await student.request('POST', path(examId, taskId), sent)).status).toBe(200);
+
+    for (const [exam, task] of [
+      [examId, otherTask],
+      [released.examId, released.taskId],
+    ] as const) {
+      expect(await errorOf(await student.request('POST', path(exam, task), sent))).toEqual({
+        status: 409,
+        code: 'CONFLICT',
+      });
+    }
+    expect(await rowsFor(examId)).toHaveLength(1);
+    expect(await rowsFor(released.examId)).toHaveLength(0);
+  });
+
+  it('answers CONFLICT when one retry key is sent for two tasks at once (rule 4)', async () => {
+    const taskId = crypto.randomUUID();
+    const otherTask = crypto.randomUUID();
+    const { examId } = await makeExam({ versions: [[taskId, otherTask]] });
+    clock.set(T0 + 600000);
+    const sent = body();
+    const tasks = [taskId, otherTask, taskId, otherTask, taskId, otherTask];
+    const responses = await Promise.all(
+      tasks.map((task) => student.request('POST', path(examId, task), sent)),
+    );
+
+    const rows = await rowsFor(examId);
+    expect(rows).toHaveLength(1);
+    for (const [i, res] of responses.entries()) {
+      if (tasks[i] === rows[0]!.taskId) {
+        expect(Receipt.parse(await res.json()).submissionId).toBe(rows[0]!.id);
+      } else {
+        expect(await errorOf(res)).toEqual({ status: 409, code: 'CONFLICT' });
+      }
+    }
+  });
+
+  it("doesn't take another student's retry key for a resend", async () => {
+    const { examId, taskId } = await makeExam();
+    await db.insert(examMembers).values({
+      examId,
+      userId: outsider.me.id,
+      role: 'student',
+      enrolmentNo: '63240003',
+      joinedAt: T0,
+    });
+    clock.set(T0 + 600000);
+    const sent = body();
+    const mine = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), sent)).json(),
+    );
+    const theirs = Receipt.parse(
+      await (await outsider.request('POST', path(examId, taskId), sent)).json(),
+    );
+    expect(theirs.submissionId).not.toBe(mine.submissionId);
+    expect(await rowsFor(examId)).toHaveLength(2);
+  });
+
+  it('never reads the snapshot of the current version (CAP-5)', async () => {
+    const { examId, taskId } = await makeExam();
+    // Reading this snapshot would fail to parse and end in 500.
+    await env.DB.prepare("UPDATE exam_versions SET snapshot = 'not JSON' WHERE exam_id = ?")
+      .bind(examId)
+      .run();
+    clock.set(T0 + 600000);
+    expect((await student.request('POST', path(examId, taskId), body())).status).toBe(200);
+  });
+
+  it('fails loudly when the current version has no row', async () => {
+    const { examId, taskId } = await makeExam();
+    await db.delete(examVersions).where(eq(examVersions.examId, examId));
+    clock.set(T0 + 600000);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+      status: 500,
+      code: 'INTERNAL',
+    });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+    expect(await rowsFor(examId)).toHaveLength(0);
   });
 
   it('answers EXAM_NOT_OPEN in states draft and scheduled', async () => {

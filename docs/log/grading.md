@@ -13,9 +13,3 @@ Nothing yet.
 - Code: also returns `done` when the submission already has score records, and `onFailed` then writes nothing.
 - Why: the role file asks for no second AI call when the job runs again after a success; without this check every run calls the AI again.
 - Added: 2026-12-01, pull request #45.
-
-### `roles/grading.md`, "You use" `isCounted`, `getSubmission`, `getCheckResult`
-- Docs: use bjaksic84's functions; until they exist, demo data rows.
-- Code: `apps/api/src/modules/grading/job.ts` reads the submission, its check result and the counted-submission rule (`data-model.md`) in its own read-only joins, marked `shortcut:`.
-- Why: the functions aren't in `main` yet (review task 2, M2). They replace the joins once they are.
-- Added: 2026-12-01, pull request #45.

@@ -17,7 +17,12 @@
     "signIn": {
       "title": "Sign in",
       "demoHeading": "Demo accounts",
-      "demoAs": "Sign in as {{name}}"
+      "demoAs": "Sign in as {{name}}",
+      "privacy": "Privacy policy",
+      "google": "Sign in with Google",
+      "github": "Sign in with GitHub",
+      "expired": "Sign-in didn't finish or took too long. Try again.",
+      "noVerifiedEmail": "This account has no verified email address. Verify it with Google or GitHub and try again."
     },
     "home": {
       "signedInAs": "You're signed in as {{name}} ({{role}})."
@@ -44,6 +49,11 @@
     "defaultTaskTitle": "Task {{number}}",
     "criteria": "Criteria",
     "tests": "Tests",
+    "addCriterion": "Add criterion",
+    "removeCriterion": "Remove criterion",
+    "removeTest": "Remove test",
+    "keepAsBonus": "Keep as bonus",
+    "joinCode": "Join code",
     "public": "Public",
     "hidden": "Hidden",
     "addTest": "Add test",
@@ -99,7 +109,20 @@
       "tips": "Tips",
       "starterCode": "Starter code",
       "solvingTime": "Solving time",
-      "timeUnit": "Unit"
+      "timeUnit": "Unit",
+      "scale": "Grading scale",
+      "criterionName": "Criterion name",
+      "criterionKind": "Criterion kind",
+      "criterionPoints": "Maximum points",
+      "criterionDescription": "Description",
+      "testVisibility": "Visibility",
+      "testInput": "Test input",
+      "testOutput": "Expected output"
+    },
+    "validation": {
+      "titleRequired": "The title is required.",
+      "openingRequired": "The opening time is required.",
+      "closingRequired": "The closing time is required."
     },
     "timeUnits": {
       "milliseconds": "Milliseconds",

@@ -8,6 +8,7 @@ import type { ScopeResolvers } from './modules/accounts';
 import { accountRoutes } from './modules/accounts/routes';
 import { platformRoutes, testRoutes } from './modules/platform/routes';
 import { examRoutes } from './modules/exams/routes';
+import { submissionExamId } from './modules/submissions';
 import { submissionRoutes } from './modules/submissions/routes';
 import { jobHandlers, scheduled } from './scheduled';
 
@@ -26,6 +27,6 @@ export function createApp(appEnv: string, resolvers: Partial<ScopeResolvers> = {
   return app;
 }
 
-// The submission and scoreRecord resolvers are passed here once their modules exist.
-export const app = createApp(env.APP_ENV);
+// The scoreRecord resolver is passed here once review.scoreRecordExamId exists.
+export const app = createApp(env.APP_ENV, { submission: submissionExamId });
 export default { fetch: app.fetch, scheduled } satisfies ExportedHandler<Env>;

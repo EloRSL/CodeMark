@@ -10,7 +10,18 @@ What the submissions code adds to the docs, and where it differs from them. Read
 - Why the exceptions: short outputs like `9` or `36` would otherwise match IDs and times by chance.
 - Added: 2026-12-02, this pull request.
 
+### `getCountedSubmissions`, `isCounted`, `getSubmission`, `getCheckResult`, `submissionExamId` (bjaksic84)
+- Where: `apps/api/src/modules/submissions/queries.ts`, exported with `CountedSubmission` and `SubmissionRecord` from the module's `index.ts`. `app.ts` wires `submissionExamId` as the `submission` scope resolver.
+- What: as `internal-interfaces.md` section 3 says. Of two submissions by one student for one task that arrive in the same millisecond, the later insert counts, the order `submissions.mine` uses. `getCountedSubmissions` returns the oldest `arrivedAt` first, `isCounted` is false for an unknown ID, and both throw when the exam isn't a practice exam and its current version has no row, instead of counting nothing (G21). `getCheckResult` throws when a stored result breaks `CheckResult` (DM-2).
+- Added: 2026-12-02, pull request #48.
+
 ## Changed
+
+### `api.md` #25 `recheck.submit`, rule 1 (lukaazman)
+- Docs: skip a result whose submission isn't counted any more (`getCountedSubmissions`).
+- Code: `apps/api/src/modules/submissions/recheck.ts` applies the counted-submission rule (`data-model.md`) in its own query, marked `shortcut:`.
+- Why: `getCountedSubmissions` isn't in `main` yet (review task 2, M2); it replaces the query once it is.
+- Added: 2026-12-01, pull request #46.
 
 ### `api.md` #20, rules 2 and 4
 - Docs: check the count in rule 2, then insert the row in rule 4.

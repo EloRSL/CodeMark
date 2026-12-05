@@ -30,6 +30,11 @@ AI_PROVIDER = "fake"
 AI_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
 PROFESSOR_EMAILS = ""
 
+# The OAuth secrets (architecture.md section 5, SEC-12): Cloudflare secrets in the deployment,
+# .dev.vars locally. A deploy fails while one of them isn't set on the Worker.
+[secrets]
+required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
+
 # The cron (internal-interfaces.md section 4). Locally it runs only through pnpm cron.
 [triggers]
 crons = ["* * * * *"]
