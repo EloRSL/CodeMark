@@ -1,5 +1,5 @@
 import type { Criterion, Task, TestCase } from '@codemark/contracts';
-import { LIMITS } from '@codemark/contracts';
+import { LIMITS, Task as TaskSchema } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 
@@ -30,6 +30,10 @@ export function TaskEditor({
     });
   const updateTest = (index: number, patch: Partial<TestCase>) =>
     update({ tests: task.tests.map((test, j) => (j === index ? { ...test, ...patch } : test)) });
+  const parsed = TaskSchema.safeParse(task);
+  const issues = parsed.success ? [] : parsed.error.issues;
+  const fieldError = (...path: (string | number)[]) =>
+    issues.find((issue) => issue.path.join('.') === path.join('.'))?.message;
 
   return (
     <section className="space-y-3 rounded border p-4">
@@ -41,33 +45,53 @@ export function TaskEditor({
           {t('exams.removeTask')}
         </Button>
       </div>
-      <input
-        className="w-full rounded border px-3 py-2"
-        aria-label={t('exams.fields.taskTitle')}
-        value={task.title}
-        onChange={(e) => update({ title: e.target.value })}
-      />
-      <textarea
-        className="w-full min-h-32 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-        aria-label={t('exams.fields.instructions')}
-        maxLength={10000}
-        value={task.instructions}
-        onChange={(e) => update({ instructions: e.target.value })}
-      />
-      <textarea
-        className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-        aria-label={t('exams.fields.tips')}
-        maxLength={10000}
-        value={task.tips}
-        onChange={(e) => update({ tips: e.target.value })}
-      />
-      <textarea
-        className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-        aria-label={t('exams.fields.starterCode')}
-        maxLength={LIMITS.codeBytes}
-        value={task.starterCode}
-        onChange={(e) => update({ starterCode: e.target.value })}
-      />
+      <label className="block space-y-1">
+        <span>{t('exams.fields.taskTitle')}</span>
+        <input
+          className="w-full rounded border px-3 py-2"
+          value={task.title}
+          onChange={(e) => update({ title: e.target.value })}
+        />
+        {fieldError('title') && (
+          <span className="block text-sm text-red-700">{fieldError('title')}</span>
+        )}
+      </label>
+      <label className="block space-y-1">
+        <span>{t('exams.fields.instructions')}</span>
+        <textarea
+          className="w-full min-h-32 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
+          maxLength={10000}
+          value={task.instructions}
+          onChange={(e) => update({ instructions: e.target.value })}
+        />
+        {fieldError('instructions') && (
+          <span className="block text-sm text-red-700">{fieldError('instructions')}</span>
+        )}
+      </label>
+      <label className="block space-y-1">
+        <span>{t('exams.fields.tips')}</span>
+        <textarea
+          className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
+          maxLength={10000}
+          value={task.tips}
+          onChange={(e) => update({ tips: e.target.value })}
+        />
+        {fieldError('tips') && (
+          <span className="block text-sm text-red-700">{fieldError('tips')}</span>
+        )}
+      </label>
+      <label className="block space-y-1">
+        <span>{t('exams.fields.starterCode')}</span>
+        <textarea
+          className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
+          maxLength={LIMITS.codeBytes}
+          value={task.starterCode}
+          onChange={(e) => update({ starterCode: e.target.value })}
+        />
+        {fieldError('starterCode') && (
+          <span className="block text-sm text-red-700">{fieldError('starterCode')}</span>
+        )}
+      </label>
       <p className="text-sm text-muted-foreground">{t('exams.markdownSupported')}</p>
       <div className="space-y-1">
         <span className="block">{t('exams.fields.solvingTime')}</span>
@@ -99,80 +123,175 @@ export function TaskEditor({
       <div className="space-y-2">
         <h3 className="font-medium">{t('exams.criteria')}</h3>
         {task.criteria.map((criterion, criterionIndex) => (
-          <div key={criterion.id} className="grid gap-2 rounded border p-3 md:grid-cols-4">
-            <input
-              className="rounded border px-2 py-1"
-              value={criterion.name}
-              onChange={(e) => updateCriterion(criterionIndex, { name: e.target.value })}
-            />
-            <select
-              className="rounded border px-2 py-1"
-              value={criterion.kind}
-              onChange={(e) =>
-                updateCriterion(criterionIndex, { kind: e.target.value as 'ai' | 'runs' })
-              }
-            >
-              <option value="ai">AI</option>
-              <option value="runs">{t('exams.criterionKinds.runs')}</option>
-            </select>
-            <input
-              className="rounded border px-2 py-1"
-              type="number"
-              step="0.5"
-              min="0.5"
-              value={criterion.maxPoints}
-              onChange={(e) =>
-                updateCriterion(criterionIndex, { maxPoints: Number(e.target.value) })
-              }
-            />
-            <input
-              className="rounded border px-2 py-1"
-              value={criterion.description}
-              onChange={(e) => updateCriterion(criterionIndex, { description: e.target.value })}
-            />
+          <div key={criterion.id} className="space-y-2 rounded border p-3">
+            <div className="grid gap-2 md:grid-cols-4">
+              <label className="space-y-1">
+                <span>{t('exams.fields.criterionName')}</span>
+                <input
+                  className="w-full rounded border px-2 py-1"
+                  value={criterion.name}
+                  onChange={(e) => updateCriterion(criterionIndex, { name: e.target.value })}
+                />
+                {fieldError('criteria', criterionIndex, 'name') && (
+                  <span className="block text-sm text-red-700">
+                    {fieldError('criteria', criterionIndex, 'name')}
+                  </span>
+                )}
+              </label>
+              <label className="space-y-1">
+                <span>{t('exams.fields.criterionKind')}</span>
+                <select
+                  className="w-full rounded border px-2 py-1"
+                  value={criterion.kind}
+                  onChange={(e) =>
+                    updateCriterion(criterionIndex, { kind: e.target.value as 'ai' | 'runs' })
+                  }
+                >
+                  <option value="ai">AI</option>
+                  <option value="runs">{t('exams.criterionKinds.runs')}</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span>{t('exams.fields.criterionPoints')}</span>
+                <input
+                  className="w-full rounded border px-2 py-1"
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  value={criterion.maxPoints}
+                  onChange={(e) =>
+                    updateCriterion(criterionIndex, { maxPoints: Number(e.target.value) })
+                  }
+                />
+                {fieldError('criteria', criterionIndex, 'maxPoints') && (
+                  <span className="block text-sm text-red-700">
+                    {fieldError('criteria', criterionIndex, 'maxPoints')}
+                  </span>
+                )}
+              </label>
+              <label className="space-y-1">
+                <span>{t('exams.fields.criterionDescription')}</span>
+                <input
+                  className="w-full rounded border px-2 py-1"
+                  value={criterion.description}
+                  onChange={(e) => updateCriterion(criterionIndex, { description: e.target.value })}
+                />
+              </label>
+            </div>
+            {task.criteria.length > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  update({
+                    criteria: task.criteria.filter((_, index) => index !== criterionIndex),
+                  })
+                }
+              >
+                {t('exams.removeCriterion')}
+              </Button>
+            )}
           </div>
         ))}
+        {task.criteria.length < LIMITS.criteriaPerTask && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              update({
+                criteria: [
+                  ...task.criteria,
+                  {
+                    id: crypto.randomUUID(),
+                    name: 'Correctness',
+                    description: '',
+                    maxPoints: 1,
+                    kind: 'ai',
+                  },
+                ],
+              })
+            }
+          >
+            {t('exams.addCriterion')}
+          </Button>
+        )}
+        {fieldError('criteria') && <p className="text-sm text-red-700">{fieldError('criteria')}</p>}
       </div>
       <div className="space-y-2">
         <h3 className="font-medium">{t('exams.tests')}</h3>
         {task.tests.map((test, testIndex) => (
-          <div key={test.id} className="grid gap-2 rounded border p-3 md:grid-cols-3">
-            <select
-              className="rounded border px-2 py-1"
-              value={test.visibility}
-              onChange={(e) =>
-                updateTest(testIndex, { visibility: e.target.value as 'public' | 'hidden' })
+          <div key={test.id} className="space-y-2 rounded border p-3">
+            <div className="grid gap-2 md:grid-cols-3">
+              <label className="space-y-1">
+                <span>{t('exams.fields.testVisibility')}</span>
+                <select
+                  className="w-full rounded border px-2 py-1"
+                  value={test.visibility}
+                  onChange={(e) =>
+                    updateTest(testIndex, {
+                      visibility: e.target.value as 'public' | 'hidden',
+                    })
+                  }
+                >
+                  <option value="public">{t('exams.public')}</option>
+                  <option value="hidden">{t('exams.hidden')}</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span>{t('exams.fields.testInput')}</span>
+                <textarea
+                  className="w-full min-h-20 max-h-64 resize-y overflow-y-auto rounded border px-2 py-1"
+                  value={test.input}
+                  onChange={(e) => updateTest(testIndex, { input: e.target.value })}
+                />
+                {fieldError('tests', testIndex, 'input') && (
+                  <span className="block text-sm text-red-700">
+                    {fieldError('tests', testIndex, 'input')}
+                  </span>
+                )}
+              </label>
+              <label className="space-y-1">
+                <span>{t('exams.fields.testOutput')}</span>
+                <textarea
+                  className="w-full min-h-20 max-h-64 resize-y overflow-y-auto rounded border px-2 py-1"
+                  value={test.expectedOutput}
+                  onChange={(e) => updateTest(testIndex, { expectedOutput: e.target.value })}
+                />
+                {fieldError('tests', testIndex, 'expectedOutput') && (
+                  <span className="block text-sm text-red-700">
+                    {fieldError('tests', testIndex, 'expectedOutput')}
+                  </span>
+                )}
+              </label>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                update({ tests: task.tests.filter((_, index) => index !== testIndex) })
               }
             >
-              <option value="public">{t('exams.public')}</option>
-              <option value="hidden">{t('exams.hidden')}</option>
-            </select>
-            <textarea
-              className="min-h-20 max-h-64 resize-y overflow-y-auto rounded border px-2 py-1"
-              value={test.input}
-              onChange={(e) => updateTest(testIndex, { input: e.target.value })}
-            />
-            <textarea
-              className="min-h-20 max-h-64 resize-y overflow-y-auto rounded border px-2 py-1"
-              value={test.expectedOutput}
-              onChange={(e) => updateTest(testIndex, { expectedOutput: e.target.value })}
-            />
+              {t('exams.removeTest')}
+            </Button>
           </div>
         ))}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            update({
-              tests: [
-                ...task.tests,
-                { id: crypto.randomUUID(), visibility: 'public', input: '', expectedOutput: '' },
-              ],
-            })
-          }
-        >
-          {t('exams.addTest')}
-        </Button>
+        {task.tests.length < LIMITS.publicTestsPerTask + LIMITS.hiddenTestsPerTask && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              update({
+                tests: [
+                  ...task.tests,
+                  { id: crypto.randomUUID(), visibility: 'public', input: '', expectedOutput: '' },
+                ],
+              })
+            }
+          >
+            {t('exams.addTest')}
+          </Button>
+        )}
+        {fieldError('tests') && <p className="text-sm text-red-700">{fieldError('tests')}</p>}
       </div>
     </section>
   );

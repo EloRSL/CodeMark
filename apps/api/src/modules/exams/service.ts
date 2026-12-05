@@ -246,10 +246,10 @@ export async function getExamDetail(
         .leftJoin(sql`json_each(${examVersions.snapshot}, '$.tasks') AS task`, sql`true`)
         .where(and(eq(examVersions.examId, examId), eq(examVersions.version, row.currentVersion))),
     ]);
-    if (row.currentVersion > 0 && finalVersionRows.length === 0) {
-      throw new Error(`Exam ${examId} has no row for version ${row.currentVersion}`);
-    }
     if (row.currentVersion > 0) {
+      if (finalVersionRows.length === 0) {
+        throw new Error(`Exam ${examId} has no row for version ${row.currentVersion}`);
+      }
       if (finalVersionRows.some(({ id, title }) => id === null || title === null)) {
         throw new Error(`Exam ${examId} has a broken row for version ${row.currentVersion}`);
       }
@@ -265,9 +265,10 @@ export async function getExamDetail(
       joinCode: row.joinCode,
       settings: row.settings,
       draft: row.draft,
-      finalVersionTasks: finalVersionRows.flatMap(({ id, title }) =>
-        id === null || title === null ? [] : [{ id, title }],
-      ),
+      finalVersionTasks: finalVersionRows.map(({ id, title }) => ({
+        id: id as string,
+        title: title as string,
+      })),
       versions: versionInfo,
       adjustments: adjustments.map((rowAdjustment) => ({
         taskId: rowAdjustment.taskId,
