@@ -14,7 +14,7 @@ import {
   type DemoUser,
   type ExamContent,
 } from '@codemark/contracts';
-import { DEMO_USERS, sha256Hex } from '@codemark/core';
+import { DEMO_USERS, expectNoHiddenData, sha256Hex } from '@codemark/core';
 import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
 
 // The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
@@ -60,10 +60,6 @@ const content: ExamContent = {
     },
   ],
 };
-const hidden = content.tasks
-  .flatMap((t) => t.tests)
-  .filter((t) => t.visibility === 'hidden')
-  .flatMap((t) => [t.input, t.expectedOutput]);
 
 const students = ['student1', 'student2', 'student3'] as const satisfies DemoUser[];
 // Ana's, Bor's and Cvetka's code from docs/demo-data.md.
@@ -121,12 +117,9 @@ async function signIn(user: DemoUser): Promise<Me> {
   return me;
 }
 
-/** GT-2 for everything the students' pages received so far. */
+/** GT-2 for everything the students' pages received so far; `content` is the only version. */
 async function checkStudentResponses() {
-  for (const body of await Promise.all(studentBodies.splice(0))) {
-    // shortcut: a plain string check until tzuntar's expectNoHiddenData (#47) is in main (SEC-1)
-    for (const text of hidden) expect(body).not.toContain(JSON.stringify(text));
-  }
+  for (const body of await Promise.all(studentBodies.splice(0))) expectNoHiddenData(body, content);
 }
 
 test.describe.serial('Gate 1', () => {
