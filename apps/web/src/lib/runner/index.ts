@@ -1,3 +1,3 @@
 export { createFakeRunner } from './createFakeRunner';
-export { createIframeRunner } from './createIframeRunner';
+export { createIframeRunner, RunnerNoReplyError } from './createIframeRunner';
 export { useRunner } from './useRunner';
