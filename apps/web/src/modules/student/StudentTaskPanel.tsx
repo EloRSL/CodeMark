@@ -60,6 +60,7 @@ export function StudentTaskPanel({
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
 
+          {/* shortcut: disabled until the submit flow (task 10, M3) */}
           <Button disabled>{t('student.submit')}</Button>
 
           <p className="text-sm text-muted-foreground">{t('student.submitUnavailable')}</p>
