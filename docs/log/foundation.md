@@ -4,22 +4,6 @@ What the foundation and accounts code adds to the docs, and where it differs fro
 
 ## Added
 
-### `useMe().error`
-- Where: `apps/web/src/lib/me.ts`; `internal-interfaces.md` section 5 shows `useMe()` without it.
-- What: the `me.get` failure other than `UNAUTHENTICATED` (a `NetworkError` while offline, a server error), or `null`. While `me` is null, a page shows `t(errorKey(error))` instead of taking the user as signed out, as `SignedInLayout` and `SignInPage` do.
-- Added: 2026-12-05, pull request #72.
-
-### The OAuth secrets in `[secrets] required`
-- Where: `apps/api/wrangler.toml`; the API tests set made-up values in `apps/api/vitest.config.ts`.
-- What: `wrangler types` types the four OAuth secrets (architecture.md section 5), and a deploy fails while one isn't set on the Worker. Locally they go in `apps/api/.dev.vars` (SEC-12). Without it, `pnpm dev` warns, the Google and GitHub buttons answer 500, and demo sign-in still works.
-- Added: 2026-12-03, pull request #59.
-
-### `pnpm e2e` runs against the real app
-- Where: `e2e/playwright.config.ts`; the Gate 1 script is `e2e/gate1.spec.ts`.
-- What: starts the Worker on :8787 with `APP_ENV=test` and a fresh local D1 with the demo seed in `apps/api/.wrangler/e2e` (`pnpm dev`'s database stays as it is), Vite on :5173 and the runner site on :5174. Stop `pnpm dev` first.
-- The script keeps every browser's `Date` fixed at the fake clock (`clock.setFixedTime`), so "Close now" sends the fake time.
-- Added: 2026-12-03, pull request #58.
-
 ### `expectRowsGrowth(options): Promise<{ small: number; large: number }>`
 - Where: `apps/api/test/rows.ts`, for API tests only; `apps/api/test/capacity.test.ts` shows it on the endpoints in `main`.
 - What: CAP-8's test. Sends `method path(exam)` as a demo user to an exam with 150 students and 2 submissions per task, then to one with 300 and 4 (`seedLoadExam`), and throws with the request's biggest statements when D1's rows read grow faster than `growth` allows (`'linear'` or `'none'`) or when the first exam's request reads more once the second exists. `setup(db, exam)` adds your module's rows to each exam; set `clock` first.

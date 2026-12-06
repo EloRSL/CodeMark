@@ -207,7 +207,7 @@ pnpm db:reset
 pnpm dev
 ```
 
-- Create no `.dev.vars` for local work. The local values (`APP_ENV`, `APP_ORIGIN`, `DEMO_MODE`, `AI_PROVIDER=fake` and the rest) are in `[vars]` in `apps/api/wrangler.toml`, and no code reads a secret until OAuth arrives in M2.
+- The local values (`APP_ENV`, `APP_ORIGIN`, `DEMO_MODE`, `AI_PROVIDER=fake` and the rest) are in `[vars]` in `apps/api/wrangler.toml`. `apps/api/.dev.vars` is needed only to try Google or GitHub sign-in locally: it holds `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from your own OAuth apps, whose callback is `http://localhost:5173/api/auth/{provider}/callback`. Without it, `pnpm dev` warns and the Google and GitHub buttons answer 500; demo sign-in needs none.
 - `pnpm db:reset` creates the local database with the demo data. Stop `pnpm dev` before you run it again.
 - `pnpm dev` starts the app at http://localhost:5173 (it forwards `/api` to the API), the API at http://localhost:8787 and the runner site at http://localhost:5174.
 - Open http://localhost:5173 and pick a demo account under "Demo accounts": Demo Professor, or the students Ana Novak, Bor Kranjc and Cvetka Zupan ([`docs/demo-data.md`](docs/demo-data.md)).

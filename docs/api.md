@@ -76,12 +76,12 @@ Index:
 ### 2. `auth.callback`: GET `/api/auth/{provider}/callback`
 
 - **Response:** `302` to `returnTo` with `__Host-session` set. On any failure, `302` to `/sign-in?error=<ErrorCode>`.
-- **Errors (as the `error` query parameter):** `BAD_REQUEST` (missing or mismatched state, expired cookie), `FORBIDDEN` (no verified email), `INTERNAL` (provider error).
+- **Errors (as the `error` query parameter):** `NOT_FOUND` (unknown provider), `BAD_REQUEST` (missing or mismatched state, expired cookie, or no code because the user cancelled at the provider), `FORBIDDEN` (no verified email), `INTERNAL` (provider error).
 - **Rules:**
   1. Check `state` against the cookie, exchange the code, and delete `__Host-oauth`.
   2. Take the email: Google's `email` with `email_verified: true`, or GitHub's primary verified email from `GET https://api.github.com/user/emails`. Lowercase it.
   3. Find the user by `oauth_accounts (provider, provider_user_id)`. If there is none, find a user by email and add an `oauth_accounts` row. If there is still none, create a user (locale `sl`, `demo` 0) and its `oauth_accounts` row.
-  4. Set `role` on every sign-in: `professor` if the email is in `PROFESSOR_EMAILS`, otherwise `student` (SEC-11). Set `name` from the profile only when the user is created (GitHub: `name`, or `login` when `name` is empty); a later sign-in, with either provider, keeps it.
+  4. Set `role` on every sign-in: `professor` if the email is in `PROFESSOR_EMAILS`, otherwise `student` (SEC-11). Set `name` from the profile only when the user is created (Google: `name`, or the email when there's none; GitHub: `name`, or `login` when `name` is empty); a later sign-in, with either provider, keeps it.
   5. Create a session (SEC-5) and set the cookie.
 
 ### 3. `auth.demo`: POST `/api/auth/demo`
@@ -277,6 +277,7 @@ Index:
   2. `GradingRequest` with `check: null`. Same checks and one retry as a grading job (`internal-interfaces.md` section 3, grading).
   3. Record each AI call in `ai_requests` with `kind` `trial` and `submission_id` null.
   4. Stores no score records.
+  5. The response MUST arrive within `LIMITS.requestMs`, after which the app's `api()` gives up. So stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`.
 
 ### 27. `grading.aiStatus`: GET `/api/exams/{examId}/ai-status`
 
