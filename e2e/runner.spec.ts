@@ -745,3 +745,27 @@ test('clear.txt sends the Clear-Site-Data header', async ({ page }) => {
     results: [{ stdout: 'hello\n', exitCode: 0 }],
   });
 });
+
+test('times out when clear.txt never responds', async ({ page }) => {
+  await page.clock.install();
+
+  let clearingStarted = false;
+
+  await page.context().route('**/clear.txt', () => {
+    clearingStarted = true;
+  });
+
+  const pending = run(page, 'print("hello")', ['']);
+
+  await expect.poll(() => clearingStarted).toBe(true);
+
+  await page.clock.runFor(LIMITS.runnerReadyMs);
+
+  const response = await pending;
+
+  expect(response).toMatchObject({
+    type: 'error',
+    code: 'RUNNER_CRASHED',
+    message: expect.stringContaining('clear.txt timed out'),
+  });
+});
