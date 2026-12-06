@@ -1,9 +1,13 @@
+import { LIMITS } from '@codemark/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiClientError, errorKey, NetworkError } from './api';
 
 const fetchMock = vi.fn<typeof fetch>();
 vi.stubGlobal('fetch', fetchMock);
-afterEach(() => fetchMock.mockReset());
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.restoreAllMocks();
+});
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -31,7 +35,10 @@ describe('api()', () => {
     await api('exams.status', { params: { examId: 'e1' }, query: { since: undefined } });
     expect(lastCall()[0]).toBe('/api/exams/e1/status');
     await api('me.get', {});
-    expect(lastCall()).toEqual(['/api/me', { method: 'GET', headers: undefined, body: undefined }]);
+    expect(lastCall()).toEqual([
+      '/api/me',
+      { method: 'GET', headers: undefined, body: undefined, signal: expect.any(AbortSignal) },
+    ]);
   });
 
   it('returns the raw Response for the CSV', async () => {
@@ -63,6 +70,23 @@ describe('api()', () => {
   it('throws NetworkError when fetch gets no answer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(api('me.get', {})).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('throws NetworkError when the server gives no answer in LIMITS.requestMs', async () => {
+    // Node's AbortSignal.timeout ignores fake timers, so the test fires the timeout itself.
+    const timeUp = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeUp.signal);
+    // Like a real fetch on a connection that hangs: it settles only when the signal aborts.
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) =>
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)),
+        ),
+    );
+    const call = api('me.get', {});
+    expect(timeout).toHaveBeenCalledWith(LIMITS.requestMs);
+    timeUp.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+    await expect(call).rejects.toBeInstanceOf(NetworkError);
   });
 
   it.each([502, 503, 504])(

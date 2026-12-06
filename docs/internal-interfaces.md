@@ -335,14 +335,14 @@ function api<K extends EndpointKey>(
   args: { params?: ParamsOf<K>; query?: QueryOf<K>; body?: BodyOf<K> },
 ): Promise<ResponseOf<K>>;
 class ApiClientError extends Error { code: ErrorCode; status: number; details?: unknown }   // the API answered with an error
-class NetworkError extends Error {}   // no usable answer: fetch failed (offline, connection dropped), or a 502, 503 or 504 without an ApiErrorBody (a proxy or Cloudflare error page); screens show common.networkError, and submit retries it
+class NetworkError extends Error {}   // no usable answer: fetch failed (offline, connection dropped) or got no answer within LIMITS.requestMs, or a 502, 503 or 504 without an ApiErrorBody (a proxy or Cloudflare error page); screens show common.networkError, and submit retries it
 // any other answer without an ApiErrorBody becomes ApiClientError with code INTERNAL and the real HTTP status
 
 /** The translation key to show for any error from api(): common.networkError or errors.<CODE>. */
 function errorKey(error: unknown): 'common.networkError' | `errors.${ErrorCode}`;   // typed, so t(errorKey(e)) needs no cast
 
 // me.ts
-function useMe(): { me: Me | null; isLoading: boolean };
+function useMe(): { me: Me | null; isLoading: boolean; error: Error | null };   // error: a me.get failure other than UNAUTHENTICATED (offline, a server error); while me is null, a page shows t(errorKey(error)) instead of taking the user as signed out
 
 // status.ts
 function useExamStatus(examId: string, options?: { onNotice?: (notice: Notice) => void }): {

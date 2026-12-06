@@ -1,6 +1,7 @@
 import {
   ApiErrorBody,
   endpoints,
+  LIMITS,
   type BodyOf,
   type EndpointKey,
   type ErrorCode,
@@ -22,7 +23,7 @@ export class ApiClientError extends Error {
   }
 }
 
-/** No usable answer. Screens show common.networkError, and submit retries it. */
+/** No usable answer in LIMITS.requestMs. Screens show common.networkError, and submit retries it. */
 export class NetworkError extends Error {
   name = 'NetworkError';
 }
@@ -50,6 +51,7 @@ export async function api<K extends EndpointKey>(
       method,
       headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
       body: hasBody ? JSON.stringify(args.body) : undefined,
+      signal: AbortSignal.timeout(LIMITS.requestMs),
     });
   } catch (error) {
     throw new NetworkError(`${key}: no answer from the server`, { cause: error });

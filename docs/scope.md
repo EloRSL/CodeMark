@@ -52,7 +52,7 @@ If time runs short, Part 1's non-Core items that missed M4 come before any Part 
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S1 | Core | Sign-in with Google or GitHub. The professor role goes only to emails in `PROFESSOR_EMAILS`; everyone else is a student. A student's enrolment number has exactly 8 digits. Demo sign-in works only while `DEMO_MODE` is `"true"`. The sign-in page links to a privacy page (`/privacy.html`), which Google needs before anyone outside its test list can sign in. | EloRSL | | M1 (demo sign-in), M3 (OAuth) |
+| S1 | Core | Sign-in with Google or GitHub. The professor role goes only to emails in `PROFESSOR_EMAILS`; everyone else is a student. A student's enrolment number has exactly 8 digits. Demo sign-in works only while `DEMO_MODE` is `"true"`. The sign-in page links to a privacy page (`/privacy.html`), which Google needs before anyone outside its test list can sign in. | EloRSL | | M1 (demo sign-in), M2 (OAuth) |
 | S2 | Core | A student joins an exam with the join code and an enrolment number, which is unique per exam. The professor can correct a student's enrolment number. | EloRSL | | M3 |
 | S3 | | The professor uploads a class list of enrolment numbers. When one exists, only listed numbers can join. | EloRSL | | M4 |
 | S4 | Core | Each student sees only their own work. Every endpoint enforces access (G8). | EloRSL | everyone | M3 |
