@@ -12,12 +12,13 @@ import {
   type LateDecision,
   type Task,
 } from '@codemark/contracts';
-import { buildStudentView } from '@codemark/core';
-import { and, asc, eq } from 'drizzle-orm';
+import { buildStudentView, expectNoHiddenData } from '@codemark/core';
+import { and, asc, eq, getTableColumns, type Table } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { signIn } from '../../../test/client';
+import { expectRowsGrowth, type LoadExam } from '../../../test/rows';
 import { app } from '../../app';
-import { createDb } from '../../db/client';
+import { createDb, type BatchItem, type Db } from '../../db/client';
 import {
   examMembers,
   examVersions,
@@ -29,7 +30,9 @@ import {
   users,
 } from '../../db/schema';
 import { clock } from '../../platform/clock';
-import { confirmScore } from './confirm';
+import { getFinalVersion } from '../exams';
+import { getCountedSubmissions } from '../submissions';
+import { confirmAll as confirmAllScores, confirmScore } from './confirm';
 import { getConfirmedScores, scoreRecordExamId, suggest } from './index';
 import { releaseResults } from './release';
 import { scoreHistory, scoreRecords } from './schema';
@@ -239,7 +242,12 @@ const releasingFirst = (examId: string) =>
 
 async function errorOf(res: Response) {
   const body = ApiErrorBody.parse(await res.json());
-  return { status: res.status, code: body.error.code, details: body.error.details };
+  return {
+    status: res.status,
+    code: body.error.code,
+    message: body.error.message,
+    details: body.error.details,
+  };
 }
 
 /** G15: signed out 401, not a member 404, the wrong role 403. */
@@ -285,11 +293,21 @@ describe('review.queue', () => {
     await check(anaSecond, 0, 1);
     await grade(anaSecond, second, [0.5, null, 0]);
     await check(borSecond, 1, 1);
-    await grade(borSecond, second, [1, 1, 3]);
+    await grade(borSecond, second, [1, 1, null]); // only "ai" criteria make it manual
     await db
       .update(scoreRecords)
       .set({ state: 'confirmed', points: 1, confirmedBy: professor.me.id, confirmedAt: NOW })
       .where(eq(scoreRecords.submissionId, borSecond));
+    // One of Ana's three criteria confirmed isn't enough for the confirmed filter.
+    await db
+      .update(scoreRecords)
+      .set({ state: 'confirmed', points: 1, confirmedBy: professor.me.id, confirmedAt: NOW })
+      .where(
+        and(
+          eq(scoreRecords.submissionId, anaFirst),
+          eq(scoreRecords.criterionId, first.criteria[0]!.id),
+        ),
+      );
 
     const all = await queue(examId, '?filter=all');
     expect(all.items).toEqual([
@@ -301,7 +319,7 @@ describe('review.queue', () => {
         late: false,
         checked: true,
         ai: 'done',
-        confirmed: 0,
+        confirmed: 1,
         criteria: 3,
       },
       expect.objectContaining({
@@ -365,8 +383,63 @@ describe('review.queue', () => {
 
     for (const cursor of ['%%%', btoa('{"t":"0","e":null,"s":"x"}'), btoa('null')]) {
       const res = await professor.request('GET', `/exams/${examId}/review?cursor=${cursor}`);
-      expect(await errorOf(res)).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
+      expect(await errorOf(res)).toMatchObject({
+        status: 400,
+        code: 'BAD_REQUEST',
+        message: 'The cursor is not one this endpoint returned',
+      });
     }
+  });
+
+  it('lists a submission under needs-review only once it is checked', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const id = await submit(examId, task, ana.me.id);
+    await grade(id, task, [1, 2, 3]); // records before the check result: not ready to review
+    expect((await queue(examId)).items).toEqual([]);
+    await check(id, 1, 1);
+    expect((await queue(examId)).items.map((i) => i.submissionId)).toEqual([id]);
+  });
+
+  it('puts students without an enrolment number first, by submission ID', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const unnumbered = [crypto.randomUUID(), crypto.randomUUID()];
+    const rows = unnumbered.flatMap((id) => [
+      db.insert(users).values({
+        id,
+        email: `${id}@example.com`,
+        name: 'No Number',
+        role: 'student',
+        createdAt: T0,
+      }),
+      db
+        .insert(examMembers)
+        .values({ examId, userId: id, role: 'student', enrolmentNo: null, joinedAt: T0 }),
+    ]);
+    await db.batch([rows[0]!, ...rows.slice(1)]);
+    const withNumber = await submit(examId, task, ana.me.id, { arrivedAt: T0 + 1000 });
+    const pair = [
+      await submit(examId, task, unnumbered[0]!),
+      await submit(examId, task, unnumbered[1]!),
+    ];
+    const [low, high] = pair.toSorted() as [string, string];
+    // The higher ID arrives first, so the queue's own sort has to put them in order.
+    await db
+      .update(submissions)
+      .set({ arrivedAt: T0 + 2000 })
+      .where(eq(submissions.id, high));
+    await db
+      .update(submissions)
+      .set({ arrivedAt: T0 + 3000 })
+      .where(eq(submissions.id, low));
+
+    const all = await queue(examId, '?filter=all');
+    expect(all.items.map((i) => i.submissionId)).toEqual([low, high, withNumber]);
+    // The page after the first of them: a cursor whose enrolment number is null.
+    const cursor = btoa(JSON.stringify({ t: 0, e: null, s: low }));
+    const after = await queue(examId, `?filter=all&cursor=${cursor}`);
+    expect(after.items.map((i) => i.submissionId)).toEqual([high, withNumber]);
   });
 
   it('answers CONFLICT unless the exam is closed or released', async () => {
@@ -374,6 +447,7 @@ describe('review.queue', () => {
     expect(await errorOf(await professor.request('GET', `/exams/${examId}/review`))).toMatchObject({
       status: 409,
       code: 'CONFLICT',
+      message: 'The exam is open, not closed or released',
     });
   });
 
@@ -392,6 +466,10 @@ describe('review.submission', () => {
 
   it('returns the code, task, check, records and history', async () => {
     const task = makeTask();
+    // Criterion IDs that sort backwards, so the records' index order isn't the task's order.
+    for (const [i, criterion] of task.criteria.entries()) {
+      criterion.id = `${3 - i}0000000-0000-4000-8000-000000000000`;
+    }
     const { examId } = await makeExam({ versions: [[task]] });
     const older = await submit(examId, task, ana.me.id, { arrivedAt: T0 + 1000 });
     const counted = await submit(examId, task, ana.me.id);
@@ -454,6 +532,10 @@ describe('review.submission', () => {
     expect(fromOlder.check).toBeNull();
     expect(fromOlder.scoreRecords).toEqual([]);
     expect(fromOlder.history).toEqual([]);
+
+    // Without a suggestion the row has no note, so the criterion's kind names it.
+    await grade(older, task, [null, null, null]);
+    expect((await open(older)).history.map((h) => h.actorName)).toEqual(['Tests', 'AI', 'AI']);
   });
 
   it("answers NOT_FOUND when the submission's task isn't in the final version", async () => {
@@ -462,7 +544,11 @@ describe('review.submission', () => {
     const id = await submit(examId, dropped, ana.me.id);
     expect(
       await errorOf(await professor.request('GET', `/submissions/${id}/review`)),
-    ).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    ).toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: "The submission's task is not in the final version",
+    });
   });
 
   it('checks the caller, and an unknown submission is NOT_FOUND', async () => {
@@ -545,14 +631,16 @@ describe('review.confirm', () => {
 
   it('answers BAD_REQUEST for points over the maximum, or none without a suggestion', async () => {
     const { reads, loop } = await graded();
-    for (const [id, body] of [
-      [reads.id, { points: 1.5 }],
-      [loop.id, {}],
-      [loop.id, { comment: 'Only a comment.' }],
+    const noSuggestion = 'Give points: this score has no suggestion to keep';
+    for (const [id, body, message] of [
+      [reads.id, { points: 1.5 }, "points is more than the criterion's 1"],
+      [loop.id, {}, noSuggestion],
+      [loop.id, { comment: 'Only a comment.' }, noSuggestion],
     ] as const) {
       expect(await errorOf(await confirm(id, body))).toMatchObject({
         status: 400,
         code: 'BAD_REQUEST',
+        message,
       });
     }
     expect(await historyOf(loop.id)).toHaveLength(1);
@@ -567,6 +655,9 @@ describe('review.confirm', () => {
     expect(await confirmed(reads.id)).toEqual(first);
     expect(await historyOf(reads.id)).toHaveLength(2);
     expect((await recordOf(reads.submissionId, reads.criterionId)).updatedAt).toBe(NOW);
+    // A new comment alone is a change.
+    expect(await confirmed(reads.id, { comment: 'Better.' })).toMatchObject({ comment: 'Better.' });
+    expect(await historyOf(reads.id)).toHaveLength(3);
   });
 
   it('keeps confirmed points when a new suggestion arrives, until confirmed again (ADR3-2)', async () => {
@@ -637,11 +728,22 @@ describe('review.confirm', () => {
     expect(results.total).toBe(5);
   });
 
+  it("confirms a record of the exam's second task against that task's criterion", async () => {
+    const [first, second] = [makeTask('First'), makeTask('Second')];
+    second.criteria[0]!.maxPoints = 4;
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    const submissionId = await submit(examId, second, ana.me.id);
+    await grade(submissionId, second, [4, 2, 3]);
+    const reads = await recordOf(submissionId, second.criteria[0]!.id);
+    expect(await confirmed(reads.id)).toMatchObject({ state: 'confirmed', points: 4 });
+  });
+
   it('answers CONFLICT unless the exam is closed or released', async () => {
     const { reads } = await graded('open');
     expect(await errorOf(await confirm(reads.id))).toMatchObject({
       status: 409,
       code: 'CONFLICT',
+      message: 'The exam is open, not closed or released',
     });
   });
 
@@ -699,7 +801,9 @@ describe('review.confirmAll', () => {
     await check(submissionId, 1, 1);
     await grade(submissionId, task, [1, 2, 3]);
 
+    const notified = async () => (await noticesOf(examId)).map((n) => [n.kind, n.userId]);
     expect(await (await confirmAll(submissionId)).json()).toEqual({ confirmed: 3 });
+    expect(await notified()).toEqual([['grade_changed', bor.me.id]]);
     expect(await (await confirmAll(submissionId)).json()).toEqual({ confirmed: 0 });
     const rows = await db
       .select()
@@ -708,6 +812,30 @@ describe('review.confirmAll', () => {
     expect(rows.map((r) => r.releasedAt)).toEqual([NOW, NOW, NOW]);
     expect((await noticesOf(examId)).map((n) => [n.kind, n.userId, n.payload])).toEqual([
       ['grade_changed', bor.me.id, { taskId: task.id }],
+    ]);
+  });
+
+  it('releases what it confirms when the release lands between its read and its write', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const counted = await submit(examId, task, ana.me.id);
+    const pending = await submit(examId, task, ana.me.id, { lateDecision: 'pending' });
+    await check(counted, 1, 1);
+    await grade(counted, task, [1, 2, 3]);
+    await grade(pending, task, [1, 1, 1]);
+    await confirmAll(counted);
+
+    const input = { examId, professorId: professor.me.id, now: NOW };
+    const result = await confirmAllScores(releasingFirst(examId), {
+      ...input,
+      submissionId: pending,
+    });
+    expect(result).toEqual({ confirmed: 3 });
+    const rows = await db.select().from(scoreRecords).where(eq(scoreRecords.submissionId, pending));
+    expect(rows.map((r) => [r.state, r.releasedAt])).toEqual([
+      ['confirmed', NOW],
+      ['confirmed', NOW],
+      ['confirmed', NOW],
     ]);
   });
 
@@ -752,7 +880,11 @@ describe('review.release and review.myResults', () => {
     const { examId, anaFirst, borFirst, anaSecond, first } = await closedExam();
     const notReady = async () => {
       const error = await errorOf(await release(examId));
-      expect(error).toMatchObject({ status: 409, code: 'RELEASE_NOT_READY' });
+      expect(error).toMatchObject({
+        status: 409,
+        code: 'RELEASE_NOT_READY',
+        message: 'Some counted submissions are not ready',
+      });
       return error.details;
     };
     // Bor's isn't checked (and so not confirmed either); Ana's aren't confirmed.
@@ -800,6 +932,7 @@ describe('review.release and review.myResults', () => {
     const { results } = await resultsOf(examId);
     expect(results.tasks[0]).toMatchObject({ removed: true, keepAsBonus: false });
     expect(results.tasks[0]!.criteria.map((c) => c.points)).toEqual([null, null, null]);
+    expect(results.tasks[1]).toMatchObject({ removed: false, keepAsBonus: false });
   });
 
   it('answers RELEASE_NOT_READY for a practice exam and before the exam closes', async () => {
@@ -810,11 +943,26 @@ describe('review.release and review.myResults', () => {
       expect(await errorOf(await release(examId))).toMatchObject({
         status: 409,
         code: 'RELEASE_NOT_READY',
+        message: options.practice
+          ? 'A practice exam is never released'
+          : 'The exam is open, not closed',
         details: options.practice
           ? { notChecked: 0, notConfirmed: 0 }
           : { notChecked: 1, notConfirmed: 1 },
       });
     }
+    // Nothing to wait for, but still open; and a draft, which has no version yet.
+    const { examId } = await makeExam({ state: 'open' });
+    expect(await errorOf(await release(examId))).toMatchObject({
+      code: 'RELEASE_NOT_READY',
+      details: { notChecked: 0, notConfirmed: 0 },
+    });
+    await db.update(exams).set({ phase: 'draft', currentVersion: 0 }).where(eq(exams.id, examId));
+    expect(await errorOf(await release(examId))).toMatchObject({
+      code: 'RELEASE_NOT_READY',
+      message: 'The exam is draft, not closed',
+      details: { notChecked: 0, notConfirmed: 0 },
+    });
   });
 
   it('releases once: phase, released scores and one notice, then the stored time', async () => {
@@ -919,11 +1067,34 @@ describe('review.release and review.myResults', () => {
       percent: 58.33,
       grade: 6,
     });
-    // SEC-1: no suggestion, quote, hidden input, expected output or test output.
-    // shortcut: a plain string check until tzuntar's expectNoHiddenData exists (SEC-1)
-    for (const hidden of ['suggest', 'quotes', 'QUOTED-LINE', 'SECRET', 'STDOUT-MARK']) {
+    // SEC-1: no hidden input or expected output, and no suggestion, quote or test output.
+    expectNoHiddenData(JSON.parse(text), { schemaVersion: 1, tasks: [first, second] });
+    for (const hidden of ['suggest', 'quotes', 'QUOTED-LINE', 'STDOUT-MARK']) {
       expect(text).not.toContain(hidden);
     }
+  });
+
+  it('keeps the tasks apart when two tasks share criterion IDs', async () => {
+    const [first, second] = [makeTask('First'), makeTask('Second')];
+    // Criterion IDs only have to be unique within a task (ExamContent).
+    for (const [i, criterion] of second.criteria.entries()) criterion.id = first.criteria[i]!.id;
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    const graded = [
+      [await submit(examId, first, ana.me.id), first, [1, 2, 3]],
+      [await submit(examId, second, ana.me.id), second, [0, 0.5, 0]],
+    ] as const;
+    for (const [id, task, points] of graded) {
+      await check(id, 1, 1);
+      await grade(id, task, [...points]);
+      await confirmAll(id);
+    }
+    expect((await release(examId)).status).toBe(200);
+
+    const { results } = await resultsOf(examId);
+    expect(results.tasks.map((t) => t.criteria.map((c) => c.points))).toEqual([
+      [1, 2, 3],
+      [0, 0.5, 0],
+    ]);
   });
 
   it("shows null points for a counted submission whose scores aren't released yet", async () => {
@@ -985,5 +1156,125 @@ describe('review.release and review.myResults', () => {
         })),
       ),
     );
+  });
+});
+
+describe('rows read as the class grows (CAP-8)', () => {
+  /** student1's counted submission of the first task, and its score record, per load exam. */
+  const own = new Map<string, { submissionId: string; recordId: string }>();
+
+  /**
+   * A check result and a score record for every counted submission of a load exam: suggested,
+   * confirmed, or confirmed and released with the exam.
+   */
+  const graded =
+    (state: 'suggested' | 'confirmed' | 'released') => async (load: Db, exam: LoadExam) => {
+      const { snapshot } = await getFinalVersion(load, exam.examId);
+      const criterionOf = new Map(snapshot.tasks.map((t) => [t.id, t.criteria[0]!.id]));
+      const counted = await getCountedSubmissions(load, exam.examId);
+      const confirmed = state !== 'suggested';
+      const records = counted.map((c) => ({
+        id: crypto.randomUUID(),
+        submissionId: c.submissionId,
+        criterionId: criterionOf.get(c.taskId)!,
+        state: confirmed ? ('confirmed' as const) : ('suggested' as const),
+        points: confirmed ? 1 : null,
+        suggestedPoints: 1,
+        reason: 'Fine.',
+        quotes: [],
+        source: 'ai' as const,
+        confirmedBy: confirmed ? professor.me.id : null,
+        confirmedAt: confirmed ? NOW : null,
+        releasedAt: state === 'released' ? NOW : null,
+        updatedAt: NOW,
+      }));
+      const checks = counted.map((c) => ({
+        submissionId: c.submissionId,
+        version: 1,
+        results: [],
+        passed: 0,
+        total: 0,
+        checkedBy: professor.me.id,
+        createdAt: NOW,
+      }));
+      // D1 allows 100 bound parameters per statement.
+      const chunks = <T>(table: Table, rows: T[], insert: (part: T[]) => BatchItem) => {
+        const size = Math.floor(100 / Object.keys(getTableColumns(table)).length);
+        return Array.from({ length: Math.ceil(rows.length / size) }, (_, i) =>
+          insert(rows.slice(i * size, (i + 1) * size)),
+        );
+      };
+      const writes = [
+        ...chunks(hiddenResults, checks, (part) => load.insert(hiddenResults).values(part)),
+        ...chunks(scoreRecords, records, (part) => load.insert(scoreRecords).values(part)),
+        ...(state === 'released'
+          ? [
+              load
+                .update(exams)
+                .set({ phase: 'released', releasedAt: NOW })
+                .where(eq(exams.id, exam.examId)),
+            ]
+          : []),
+      ];
+      await load.batch([writes[0]!, ...writes.slice(1)]);
+      const mine = counted.find((c) => c.studentId === ana.me.id && c.taskId === exam.taskIds[0]);
+      const record = records.find((r) => r.submissionId === mine?.submissionId);
+      if (!mine || !record) throw new Error('seedLoadExam gave student1 no counted submission');
+      own.set(exam.examId, { submissionId: mine.submissionId, recordId: record.id });
+    };
+  // expectRowsGrowth also names the path with the placeholder ':examId'.
+  const ownOf = (exam: LoadExam) =>
+    own.get(exam.examId) ?? { submissionId: ':submissionId', recordId: ':scoreRecordId' };
+
+  it.each([
+    [
+      'review.queue',
+      'GET',
+      (exam: LoadExam) => `/exams/${exam.examId}/review?filter=all`,
+      'suggested',
+    ],
+    ['review.release', 'POST', (exam: LoadExam) => `/exams/${exam.examId}/release`, 'confirmed'],
+  ] as const)('%s grows at most linearly', async (_, method, path, state) => {
+    clock.set(NOW);
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'linear',
+      method,
+      closed: true,
+      path,
+      setup: graded(state),
+    });
+  });
+
+  it.each([
+    ['review.submission', 'GET', (e: LoadExam) => `/submissions/${ownOf(e).submissionId}/review`],
+    ['review.confirm', 'POST', (e: LoadExam) => `/score-records/${ownOf(e).recordId}/confirm`, {}],
+    [
+      'review.confirmAll',
+      'POST',
+      (e: LoadExam) => `/submissions/${ownOf(e).submissionId}/confirm-all`,
+    ],
+  ] as const)("%s doesn't grow with the class", async (_, method, path, body?: object) => {
+    clock.set(NOW);
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'none',
+      method,
+      closed: true,
+      path,
+      body: () => body,
+      setup: graded('suggested'),
+    });
+  });
+
+  it("student1's review.myResults doesn't grow with the class", async () => {
+    clock.set(NOW);
+    await expectRowsGrowth({
+      user: 'student1',
+      growth: 'none',
+      closed: true,
+      path: (exam) => `/exams/${exam.examId}/my-results`,
+      setup: graded('released'),
+    });
   });
 });

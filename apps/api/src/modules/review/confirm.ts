@@ -1,7 +1,7 @@
 import type { ConfirmAllResponse, ConfirmBody, ScoreRecord } from '@codemark/contracts';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
-import { submissions } from '../../db/schema';
+import { exams, submissions } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import { getFinalVersion } from '../exams';
 import { notifyQuery } from '../platform';
@@ -14,19 +14,19 @@ import { scoreHistory, scoreRecords } from './schema';
 type Confirmation = { points: number; comment: string | null };
 
 /**
- * The record update and its history row (rule 2). released_at is written only in state released:
- * writing back the value read before could undo a release that ran in between.
+ * The record update and its history row (rule 2). released_at is decided by the exam's phase when
+ * the update runs, so a release that lands after the read still releases the record.
  *
- * shortcut: the update trusts what was read before it, so two rare races remain. A new suggestion
- * (ADR3-2) that lands between the read and the write loses its `new_suggestion` mark. A suggested
- * record confirmed while the release runs stays without released_at; the release needs every
- * counted record confirmed, so only a submission that doesn't count gets there.
+ * shortcut: the update writes from what was read just before it, so a write that lands in between
+ * is lost: a new suggestion (ADR3-2) loses its `new_suggestion` mark, and a confirm in another tab
+ * is overwritten by "Accept all"; make the update conditional on the read values (409 when it
+ * changes nothing) if regrades and confirms start to overlap.
  */
 function confirmQueries(
   db: Db,
   record: RecordRow,
   next: Confirmation,
-  ctx: { professorId: string; released: boolean; now: number },
+  ctx: { professorId: string; examId: string; now: number },
 ): [BatchItem, BatchItem] {
   return [
     db
@@ -38,10 +38,11 @@ function confirmQueries(
         confirmedBy: ctx.professorId,
         confirmedAt: ctx.now,
         newSuggestion: false,
-        ...(ctx.released ? { releasedAt: ctx.now } : {}),
+        releasedAt: sql`CASE WHEN ${exams.phase} = 'released' THEN ${ctx.now} ELSE ${scoreRecords.releasedAt} END`,
         updatedAt: ctx.now,
       })
-      .where(eq(scoreRecords.id, record.id)),
+      .from(exams) // a join, as G3 allows
+      .where(and(eq(scoreRecords.id, record.id), eq(exams.id, ctx.examId))),
     // For confirmations the history holds the old and new confirmed points (data-model.md).
     db.insert(scoreHistory).values({
       id: crypto.randomUUID(),
@@ -97,13 +98,9 @@ export async function confirmScore(
   }
   const comment = body.comment === undefined ? record.comment : body.comment;
 
-  // Rule 3: nothing changes, so nothing is written.
-  if (
-    record.state === 'confirmed' &&
-    record.points === points &&
-    record.comment === comment &&
-    !record.newSuggestion
-  ) {
+  // Rule 3: nothing changes, so nothing is written. A suggested record has no points, so equal
+  // points mean it is already confirmed.
+  if (record.points === points && record.comment === comment && !record.newSuggestion) {
     return toScoreRecord(record);
   }
 
@@ -112,10 +109,15 @@ export async function confirmScore(
     db,
     record,
     { points, comment },
-    { professorId, released, now },
+    {
+      professorId,
+      examId,
+      now,
+    },
   );
-  // Rule 4: the student sees the new score, so they hear about it.
-  if (released && (record.points !== points || record.releasedAt === null)) {
+  // Rule 4: the student sees the new score, so they hear about it. A record that wasn't released
+  // before was suggested, so its points were null and changed.
+  if (released && record.points !== points) {
     writes.push(
       notifyQuery(
         db,
@@ -161,7 +163,7 @@ export async function confirmAll(
         db,
         record,
         { points: record.suggestedPoints!, comment: record.comment },
-        { professorId, released, now },
+        { professorId, examId, now },
       ),
     );
   const confirmed = writes.length / 2;

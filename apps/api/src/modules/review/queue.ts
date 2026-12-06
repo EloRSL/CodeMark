@@ -28,26 +28,33 @@ function compareKeys(a: QueueKey, b: QueueKey): number {
   if (a.e !== b.e) {
     if (a.e === null) return -1; // no enrolment number first, as SQLite sorts null
     if (b.e === null) return 1;
+    // Stryker disable next-line EqualityOperator: a.e and b.e differ here
     return a.e < b.e ? -1 : 1;
   }
+  // Stryker disable next-line EqualityOperator: equal IDs mean the same key, where -1 and 0 both mean "not after"
   return a.s < b.s ? -1 : a.s > b.s ? 1 : 0;
 }
 
-/** The cursor is base64url JSON of the last item's key (rule 4). */
+/**
+ * The cursor is base64url JSON of the last item's key (rule 4). A key holds only digits, hex
+ * and JSON punctuation, and their base64 never has `+` or `/`, so plain base64 is base64url.
+ */
 function encodeCursor(key: QueueKey): string {
-  return btoa(JSON.stringify(key)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  return btoa(JSON.stringify(key));
 }
 
 function decodeCursor(cursor: string): QueueKey {
   const bad = () => new ApiError('BAD_REQUEST', 'The cursor is not one this endpoint returned');
   let key: unknown;
+  // Stryker disable BlockStatement: an empty catch leaves the key undefined, and the check below throws the same error
   try {
-    key = JSON.parse(atob(cursor.replaceAll('-', '+').replaceAll('_', '/')));
+    key = JSON.parse(atob(cursor));
   } catch {
     throw bad();
   }
-  if (typeof key !== 'object' || key === null) throw bad();
-  const { t, e, s } = key as Record<string, unknown>;
+  // Stryker restore BlockStatement
+  // A number, string or array has no t, so the check below rejects it too.
+  const { t, e, s } = (key ?? {}) as Record<string, unknown>;
   if (typeof t !== 'number' || !Number.isInteger(t)) throw bad();
   if ((e !== null && typeof e !== 'string') || typeof s !== 'string') throw bad();
   return { t, e, s };
@@ -107,8 +114,7 @@ async function loadQueue(db: Db, examId: string) {
         criteria: task.criteria.length,
       },
       key: { t: position, e: member.enrolmentNo, s: submissionId },
-      needsReview:
-        isChecked && own.length > 0 && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
+      needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
     };
   });
@@ -135,9 +141,9 @@ export async function reviewQueue(
   };
 }
 
-/** 'AI' or 'Tests' for a suggestion, by its source, or by the criterion's kind for none. */
+/** The professor's name, or 'Tests' for the "runs" criterion and 'AI' for the others. */
 function actorName(
-  row: { actorId: string | null; note: string | null; criterionId: string },
+  row: { actorId: string | null; criterionId: string },
   task: Task,
   names: Map<string, string>,
 ): string {
@@ -146,8 +152,8 @@ function actorName(
     if (name === undefined) throw new Error(`score_history names an unknown user ${row.actorId}`);
     return name;
   }
-  const kind = task.criteria.find((c) => c.id === row.criterionId)?.kind;
-  return (row.note ?? (kind === 'runs' ? 'tests' : 'ai')) === 'tests' ? 'Tests' : 'AI';
+  // The tests suggest only the "runs" criterion, and the AI the others (ADR3-5).
+  return task.criteria.find((c) => c.id === row.criterionId)?.kind === 'runs' ? 'Tests' : 'AI';
 }
 
 export async function submissionReview(
@@ -186,12 +192,20 @@ export async function submissionReview(
   if (!member) throw new Error(`Submission ${submissionId} is from a student who isn't a member`);
   const names = await getUserNames(db, [
     submission.studentId,
+    // Stryker disable next-line ArrayDeclaration: looking up an extra unknown ID changes nothing
     ...history.flatMap((row) => (row.actorId === null ? [] : [row.actorId])),
   ]);
   const studentName = names.get(submission.studentId);
   if (studentName === undefined) throw new Error(`Student ${submission.studentId} has no name`);
 
   const order = new Map(task.criteria.map((criterion, i) => [criterion.id, i]));
+  const position = (record: (typeof records)[number]) => {
+    const i = order.get(record.criterionId);
+    // data-model.md: a record exists only for criteria of the final version.
+    if (i === undefined)
+      throw new Error(`Score record ${record.id} is for a criterion outside the final version`);
+    return i;
+  };
   return {
     submission: {
       submissionId,
@@ -206,9 +220,7 @@ export async function submissionReview(
     },
     task,
     check,
-    scoreRecords: records
-      .toSorted((a, b) => (order.get(a.criterionId) ?? 0) - (order.get(b.criterionId) ?? 0))
-      .map(toScoreRecord),
+    scoreRecords: records.toSorted((a, b) => position(a) - position(b)).map(toScoreRecord),
     history: history.map((row): HistoryEntry => ({
       scoreRecordId: row.scoreRecordId,
       oldPoints: row.oldPoints,

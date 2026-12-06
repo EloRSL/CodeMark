@@ -54,7 +54,8 @@ async function notReady(db: Db, examId: string) {
         .filter((r) => r.state === 'confirmed')
         .map((r) => r.criterionId),
     );
-    if (!(criteriaOf.get(taskId) ?? []).every((id) => confirmed.has(id))) notConfirmed++;
+    // Counted submissions are of final-version tasks only, so the task is there.
+    if (!criteriaOf.get(taskId)!.every((id) => confirmed.has(id))) notConfirmed++;
   }
   return { notChecked, notConfirmed };
 }
@@ -75,6 +76,7 @@ export async function releaseResults(
   if (state !== 'closed') {
     throw new ApiError('RELEASE_NOT_READY', `The exam is ${state}, not closed`, details);
   }
+  // Stryker disable next-line ConditionalExpression: an unchecked submission is counted in both
   if (details.notChecked > 0 || details.notConfirmed > 0) {
     throw new ApiError('RELEASE_NOT_READY', 'Some counted submissions are not ready', details);
   }
@@ -90,26 +92,27 @@ export async function releaseResults(
       db.select({ id: submissions.id }).from(submissions).where(eq(submissions.examId, examId)),
     ),
   );
+  // ADR3-1: the release changes the records, so each gets a history row with its points and
+  // state unchanged, the caller as the actor and no note.
+  // Stryker disable StringLiteral: the INSERT ... SELECT goes by position; Drizzle needs the aliases only for its types
+  const historyRows = db
+    .select({
+      id: randomUuid.as('id'),
+      scoreRecordId: scoreRecords.id,
+      oldPoints: scoreRecords.points,
+      newPoints: scoreRecords.points,
+      oldState: scoreRecords.state,
+      newState: scoreRecords.state,
+      actorId: sql<string>`${professorId}`.as('actor_id'),
+      at: sql<number>`${now}`.as('at'),
+      note: sql<null>`NULL`.as('note'),
+    })
+    .from(scoreRecords)
+    .where(releasing);
+  // Stryker restore StringLiteral
   await db.batch([
     releaseQuery(db, examId, now),
-    // ADR3-1: the release changes the records, so each gets a history row with its points and
-    // state unchanged, the caller as the actor and no note.
-    db.insert(scoreHistory).select(
-      db
-        .select({
-          id: randomUuid.as('id'),
-          scoreRecordId: scoreRecords.id,
-          oldPoints: scoreRecords.points,
-          newPoints: scoreRecords.points,
-          oldState: scoreRecords.state,
-          newState: scoreRecords.state,
-          actorId: sql<string>`${professorId}`.as('actor_id'),
-          at: sql<number>`${now}`.as('at'),
-          note: sql<null>`NULL`.as('note'),
-        })
-        .from(scoreRecords)
-        .where(releasing),
-    ),
+    db.insert(scoreHistory).select(historyRows),
     db.update(scoreRecords).set({ releasedAt: now, updatedAt: now }).where(releasing),
     notifyOnceQuery(db, { examId, userId: null, kind: 'results_released', payload: {} }, now),
   ]);
@@ -143,14 +146,14 @@ export async function myResults(
   const taskOf = new Map(own.map((c) => [c.submissionId, c.taskId]));
   const ids = [...mine.values()];
   const [records, checks] = await Promise.all([
-    ids.length === 0
-      ? []
-      : db.select().from(scoreRecords).where(inArray(scoreRecords.submissionId, ids)),
+    db.select().from(scoreRecords).where(inArray(scoreRecords.submissionId, ids)),
     Promise.all(ids.map(async (id) => [id, await getCheckResult(db, id)] as const)),
   ]);
   const checkOf = new Map(checks);
   // Only released confirmed records reach the student (SEC-1, ADR2-8).
+  // Stryker disable next-line ConditionalExpression: released_at is set only on confirmed records; the state check guards SEC-1
   const released = records.filter((r) => r.state === 'confirmed' && r.releasedAt !== null);
+  // Criterion IDs are unique only within a task, so the submission picks the task.
   const releasedOf = (submissionId: string | undefined, criterionId: string) =>
     released.find((r) => r.submissionId === submissionId && r.criterionId === criterionId);
 
