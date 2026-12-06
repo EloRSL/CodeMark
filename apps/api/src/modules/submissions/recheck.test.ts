@@ -9,9 +9,9 @@ import {
   type ExamContent,
   type LateDecision,
 } from '@codemark/contracts';
-import { buildStudentView } from '@codemark/core';
-import { asc, eq, inArray } from 'drizzle-orm';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { buildStudentView, expectNoHiddenData } from '@codemark/core';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth } from '../../../test/rows';
 import { app } from '../../app';
@@ -68,11 +68,23 @@ const content = (taskId: string, hidden = HIDDEN): ExamContent => ({
   ],
 });
 
-/** An exam that opens at T0 and closes at T0 + 1 hour, with versions 1 and 2 of one task. */
-async function makeExam(options: { phase?: 'published' | 'released' } = {}) {
+/**
+ * An exam that opens at T0 and closes at T0 + 1 hour, with versions 1 and 2 of one task; with
+ * `otherTasks`, a task with other hidden tests comes before it and another after it.
+ */
+async function makeExam(options: { phase?: 'published' | 'released'; otherTasks?: boolean } = {}) {
   const examId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
   const snapshot = content(taskId);
+  if (options.otherTasks) {
+    const other = () =>
+      content(
+        crypto.randomUUID(),
+        HIDDEN.map((t) => ({ ...t, id: crypto.randomUUID() })),
+      ).tasks[0]!;
+    snapshot.tasks.unshift(other());
+    snapshot.tasks.push(other());
+  }
   await db.batch([
     db.insert(exams).values({
       id: examId,
@@ -288,6 +300,18 @@ describe('recheck.submit', () => {
     expect(await jobsOf([submissionId])).toHaveLength(1);
   });
 
+  it('stores only the later insert of two submissions from the same millisecond', async () => {
+    const { examId, taskId } = await makeExam();
+    const first = await addSubmission(examId, taskId);
+    const second = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const res = await send(examId, [result(first), result(second)]);
+
+    expect(await res.json()).toEqual({ stored: 1, gradingJobsQueued: 1 });
+    expect((await checksOf([first, second])).map((c) => c.submissionId)).toEqual([second]);
+  });
+
   it.each([
     ['a newer on-time submission exists', { arrivedAt: T0 + 900_000 }],
     ['an accepted late submission exists', { late: true, lateDecision: 'accepted' as const }],
@@ -302,6 +326,63 @@ describe('recheck.submit', () => {
       gradingJobsQueued: 0,
     });
     expect(await checksOf([older])).toEqual([]);
+  });
+
+  it("checks the outputs against the hidden tests of the submission's own task", async () => {
+    const { examId, taskId } = await makeExam({ otherTasks: true });
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    expect(await (await send(examId, [result(submissionId)])).json()).toEqual({
+      stored: 1,
+      gradingJobsQueued: 1,
+    });
+  });
+
+  it('throws when a counted submission has a task outside the final version', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    // broken data: the final snapshot lost the task its student view still lists
+    await db
+      .update(examVersions)
+      .set({ snapshot: content(crypto.randomUUID()) })
+      .where(and(eq(examVersions.examId, examId), eq(examVersions.version, 2)));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    clock.set(CLOSED);
+
+    expect(await errorOf(await send(examId, [result(submissionId)]))).toMatchObject({
+      status: 500,
+      code: 'INTERNAL',
+    });
+    expect(String(log.mock.calls[0]?.[1])).toContain(
+      `counted submission ${submissionId} has a task outside the final version`,
+    );
+    expect(await checksOf([submissionId])).toEqual([]);
+  });
+
+  it('reads no more rows for a batch as the class grows (CAP-8)', async () => {
+    clock.set(CLOSED);
+    const older = new Map<string, string>();
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'none',
+      method: 'POST',
+      closed: true,
+      path: (exam) => `/exams/${exam.examId}/recheck`,
+      // student1's older submission of a task: the request reads their rows, then skips it
+      setup: async (load, exam) => {
+        const row = await load
+          .select({ id: submissions.id })
+          .from(submissions)
+          .where(and(eq(submissions.examId, exam.examId), eq(submissions.studentId, student.me.id)))
+          .orderBy(asc(submissions.arrivedAt))
+          .get();
+        if (!row) throw new Error('seedLoadExam gave student1 no submission');
+        older.set(exam.examId, row.id);
+      },
+      body: (exam) => ({ results: [result(older.get(exam.examId)!, [], 1)] }),
+    });
   });
 
   it("skips a result for another exam's submission", async () => {
@@ -386,7 +467,6 @@ describe('recheck.submit', () => {
     expect(await checksOf([submissionId])).toEqual([]);
   });
 
-  // shortcut: a plain string check until tzuntar's expectNoHiddenData exists (SEC-1)
   it('sends a student no hidden input or expected output', async () => {
     const { examId, taskId } = await makeExam();
     const submissionId = await addSubmission(examId, taskId);
@@ -394,7 +474,11 @@ describe('recheck.submit', () => {
 
     const res = await send(examId, [result(submissionId)], student);
 
-    expect(await res.text()).not.toMatch(/SECRET|ANSWER/);
+    expect(res.status).toBe(403);
+    const response = await res.json();
+    const versions = await db.select().from(examVersions).where(eq(examVersions.examId, examId));
+    expect(versions).toHaveLength(2);
+    for (const version of versions) expectNoHiddenData(response, version.snapshot);
   });
 });
 

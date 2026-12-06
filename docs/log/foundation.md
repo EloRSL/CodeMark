@@ -4,6 +4,11 @@ What the foundation and accounts code adds to the docs, and where it differs fro
 
 ## Added
 
+### `useMe().error`
+- Where: `apps/web/src/lib/me.ts`; `internal-interfaces.md` section 5 shows `useMe()` without it.
+- What: the `me.get` failure other than `UNAUTHENTICATED` (a `NetworkError` while offline, a server error), or `null`. While `me` is null, a page shows `t(errorKey(error))` instead of taking the user as signed out, as `SignedInLayout` and `SignInPage` do.
+- Added: 2026-12-05, pull request #72.
+
 ### The OAuth secrets in `[secrets] required`
 - Where: `apps/api/wrangler.toml`; the API tests set made-up values in `apps/api/vitest.config.ts`.
 - What: `wrangler types` types the four OAuth secrets (architecture.md section 5), and a deploy fails while one isn't set on the Worker. Locally they go in `apps/api/.dev.vars` (SEC-12). Without it, `pnpm dev` warns, the Google and GitHub buttons answer 500, and demo sign-in still works.
