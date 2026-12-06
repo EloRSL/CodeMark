@@ -100,11 +100,20 @@ describe('api()', () => {
           timeUp.signal.addEventListener('abort', () => stream.error(timeUp.signal.reason)),
       });
       fetchMock.mockResolvedValue(new Response(body, { status }));
-      const call = api('me.get', {});
-      timeUp.abort(new DOMException('The operation timed out.', 'TimeoutError'));
-      await expect(call).rejects.toBeInstanceOf(NetworkError);
+      const call = api('me.get', {}).catch((error: unknown) => error);
+      const timedOut = new DOMException('The operation timed out.', 'TimeoutError');
+      timeUp.abort(timedOut);
+      const error = await call;
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(error).toMatchObject({ message: 'me.get: the answer broke off' });
+      expect((error as Error).cause).toBe(timedOut);
     },
   );
+
+  it('throws the parse error for a 200 answer that is not JSON', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>', { status: 200 }));
+    await expect(api('me.get', {})).rejects.toBeInstanceOf(SyntaxError);
+  });
 
   it.each([502, 503, 504])(
     'throws NetworkError for a %i page without an ApiErrorBody',
