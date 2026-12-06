@@ -16,8 +16,9 @@ What the review and results code adds to the docs, and where it differs from the
 
 ## Changed
 
-### ADR3-2 and `api.md` #31: writes that land during `review.confirm` or `review.confirmAll`
-- Docs: a new suggestion on a confirmed record sets `new_suggestion` (ADR3-2), and "Accept all" leaves records already confirmed unchanged (#31).
-- Code: the confirm writes from what it read just before, so a write that lands in between is lost: a new suggestion loses its `new_suggestion` mark, and a confirm in another tab is overwritten by "Accept all". Marked `shortcut:` in `confirm.ts`.
-- Why: each needs two writes to one record at the same moment. Rok agreed to the first in pull request #49; asked him about the second there.
-- Added: 2026-12-03, pull request #49.
+### `api.md` #30 and #31: `409 CONFLICT` when a score changed meanwhile
+- Docs: the errors of `review.confirm` and `review.confirmAll` list `409 CONFLICT` only for an exam that isn't closed or released, and #31 confirms every suggested record.
+- Code: when a record changed between the endpoint's read and its write (a new suggestion, a confirm in another tab: any column a suggestion or a confirm writes), nothing is written and the answer is `409 CONFLICT` "The score changed while it was being confirmed; reload it". A release meanwhile isn't such a change; the record is then released.
+- Why: otherwise the write undoes the other one, or confirms a suggestion the professor never saw. Rok asked for it in pull request #49.
+- Added: 2026-12-06, pull request #49.
+

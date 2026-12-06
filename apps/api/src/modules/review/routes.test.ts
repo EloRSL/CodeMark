@@ -228,17 +228,23 @@ const historyOf = (scoreRecordId: string) =>
 const noticesOf = (examId: string) =>
   db.select().from(notices).where(eq(notices.examId, examId)).orderBy(asc(notices.id));
 
-/** The db, but the release runs just before each batch: a release that lands mid-request. */
-const releasingFirst = (examId: string) =>
+/** The db, but `meanwhile` runs just before each batch: a write that lands mid-request. */
+const beforeBatch = (meanwhile: () => Promise<unknown>) =>
   new Proxy(db, {
     get: (target, key, receiver) =>
       key === 'batch'
         ? async (queries: Parameters<typeof db.batch>[0]) => {
-            await releaseResults(db, { examId, professorId: professor.me.id, now: NOW });
+            await meanwhile();
             return target.batch(queries);
           }
         : Reflect.get(target, key, receiver),
   });
+const releasingFirst = (examId: string) =>
+  beforeBatch(() => releaseResults(db, { examId, professorId: professor.me.id, now: NOW }));
+const changed = {
+  code: 'CONFLICT',
+  message: 'The score changed while it was being confirmed; reload it',
+};
 
 async function errorOf(res: Response) {
   const body = ApiErrorBody.parse(await res.json());
@@ -738,6 +744,45 @@ describe('review.confirm', () => {
     expect(await confirmed(reads.id)).toMatchObject({ state: 'confirmed', points: 4 });
   });
 
+  it.each([
+    ['state', { state: 'confirmed' as const }],
+    ['points', { points: 1 }],
+    ['comment', { comment: 'Changed meanwhile.' }],
+    ['suggested points', { suggestedPoints: 2 }],
+    ['new-suggestion mark', { newSuggestion: true }],
+    ['reason', { reason: 'A new reason.' }],
+    ['quotes', { quotes: [{ line: 2, text: 'print(n)' }] }],
+    ['source', { source: 'ai' as const }],
+    ['flag', { flagged: true }],
+    ['AI request', { aiRequestId: crypto.randomUUID() }],
+  ])('writes nothing when the %s changes after the read', async (_field, change) => {
+    const { examId, runs } = await graded();
+    const meanwhile = () => db.update(scoreRecords).set(change).where(eq(scoreRecords.id, runs.id));
+    const input = { examId, scoreRecordId: runs.id, professorId: professor.me.id, now: NOW };
+    await expect(
+      confirmScore(beforeBatch(meanwhile), { ...input, body: { points: 2 } }),
+    ).rejects.toMatchObject(changed);
+    expect(await recordOf(runs.submissionId, runs.criterionId)).toMatchObject({
+      ...change,
+      confirmedAt: null,
+    });
+    expect(await historyOf(runs.id)).toHaveLength(1); // only the suggestion's
+  });
+
+  it('passes on any other error of the batch', async () => {
+    const { examId, runs } = await graded();
+    const failing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'batch'
+          ? () => Promise.reject(new Error('D1 is unreachable'))
+          : Reflect.get(target, key, receiver),
+    });
+    const input = { examId, scoreRecordId: runs.id, professorId: professor.me.id, now: NOW };
+    await expect(confirmScore(failing, { ...input, body: {} })).rejects.toThrow(
+      'D1 is unreachable',
+    );
+  });
+
   it('answers CONFLICT unless the exam is closed or released', async () => {
     const { reads } = await graded('open');
     expect(await errorOf(await confirm(reads.id))).toMatchObject({
@@ -837,6 +882,39 @@ describe('review.confirmAll', () => {
       ['confirmed', NOW],
       ['confirmed', NOW],
     ]);
+  });
+
+  it("doesn't overwrite a confirm made in another tab after its read", async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const submissionId = await submit(examId, task, ana.me.id);
+    await check(submissionId, 1, 1);
+    await grade(submissionId, task, [1, 2, 3]);
+    const runs = await recordOf(submissionId, task.criteria[2]!.id);
+    const input = { examId, professorId: professor.me.id, now: NOW };
+    const otherTab = () =>
+      confirmScore(db, { ...input, scoreRecordId: runs.id, body: { points: 1 } });
+
+    await expect(
+      confirmAllScores(beforeBatch(otherTab), { ...input, submissionId }),
+    ).rejects.toMatchObject(changed);
+    // The whole batch rolled back: the other two records got no confirmation row either.
+    const [reads, loop] = await Promise.all(
+      task.criteria.slice(0, 2).map((c) => recordOf(submissionId, c.id)),
+    );
+    expect(await historyOf(reads!.id)).toHaveLength(1);
+    expect(await historyOf(loop!.id)).toHaveLength(1);
+    const rows = await db
+      .select()
+      .from(scoreRecords)
+      .where(eq(scoreRecords.submissionId, submissionId));
+    expect(rows.map((r) => [r.criterionId, r.state, r.points])).toEqual(
+      expect.arrayContaining([
+        [task.criteria[0]!.id, 'suggested', null],
+        [task.criteria[1]!.id, 'suggested', null],
+        [runs.criterionId, 'confirmed', 1],
+      ]),
+    );
   });
 
   it('answers CONFLICT unless closed or released, and checks the caller', async () => {

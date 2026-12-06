@@ -13,14 +13,14 @@ import { scoreHistory, scoreRecords } from './schema';
 
 type Confirmation = { points: number; comment: string | null };
 
+const CHANGED = 'NOT NULL constraint failed: score_history.new_state';
+
 /**
- * The record update and its history row (rule 2). released_at is decided by the exam's phase when
- * the update runs, so a release that lands after the read still releases the record.
- *
- * shortcut: the update writes from what was read just before it, so a write that lands in between
- * is lost: a new suggestion (ADR3-2) loses its `new_suggestion` mark, and a confirm in another tab
- * is overwritten by "Accept all"; make the update conditional on the read values (409 when it
- * changes nothing) if regrades and confirms start to overlap.
+ * The history row and the record update (rule 2), in that order. The history row is written only
+ * while the record still holds what was read: otherwise its new_state is NULL, which the column
+ * refuses, so D1 rolls the whole batch back and nothing is written (see `writeConfirmations`).
+ * released_at is decided by the exam's phase when the update runs, so a release that lands after
+ * the read still releases the record.
  */
 function confirmQueries(
   db: Db,
@@ -28,7 +28,39 @@ function confirmQueries(
   next: Confirmation,
   ctx: { professorId: string; examId: string; now: number },
 ): [BatchItem, BatchItem] {
+  // Every column a suggestion or a confirm writes, so the professor confirms what they saw; not
+  // released_at, which the release may set meanwhile. The quotes compare as their stored JSON.
+  const asRead = and(
+    eq(scoreRecords.state, record.state),
+    eq(scoreRecords.newSuggestion, record.newSuggestion),
+    eq(scoreRecords.flagged, record.flagged),
+    sql`${scoreRecords.points} IS ${record.points}`,
+    sql`${scoreRecords.comment} IS ${record.comment}`,
+    sql`${scoreRecords.suggestedPoints} IS ${record.suggestedPoints}`,
+    sql`${scoreRecords.reason} IS ${record.reason}`,
+    sql`${scoreRecords.source} IS ${record.source}`,
+    sql`${scoreRecords.aiRequestId} IS ${record.aiRequestId}`,
+    sql`${scoreRecords.quotes} IS ${record.quotes && JSON.stringify(record.quotes)}`,
+  );
+  // For confirmations the history holds the old and new confirmed points (data-model.md).
+  // Stryker disable StringLiteral: the INSERT ... SELECT goes by position; Drizzle needs the aliases only for its types
+  const history = db
+    .select({
+      id: sql<string>`${crypto.randomUUID()}`.as('id'),
+      scoreRecordId: scoreRecords.id,
+      oldPoints: scoreRecords.points,
+      newPoints: sql<number>`${next.points}`.as('new_points'),
+      oldState: scoreRecords.state,
+      newState: sql<'confirmed'>`CASE WHEN ${asRead} THEN 'confirmed' END`.as('new_state'),
+      actorId: sql<string>`${ctx.professorId}`.as('actor_id'),
+      at: sql<number>`${ctx.now}`.as('at'),
+      note: sql<string | null>`${next.comment}`.as('note'),
+    })
+    .from(scoreRecords)
+    .where(eq(scoreRecords.id, record.id));
+  // Stryker restore StringLiteral
   return [
+    db.insert(scoreHistory).select(history),
     db
       .update(scoreRecords)
       .set({
@@ -43,19 +75,19 @@ function confirmQueries(
       })
       .from(exams) // a join, as G3 allows
       .where(and(eq(scoreRecords.id, record.id), eq(exams.id, ctx.examId))),
-    // For confirmations the history holds the old and new confirmed points (data-model.md).
-    db.insert(scoreHistory).values({
-      id: crypto.randomUUID(),
-      scoreRecordId: record.id,
-      oldPoints: record.points,
-      newPoints: next.points,
-      oldState: record.state,
-      newState: 'confirmed',
-      actorId: ctx.professorId,
-      at: ctx.now,
-      note: next.comment,
-    }),
   ];
+}
+
+/** Runs the batch; a record that changed since it was read rolls it all back (409). */
+async function writeConfirmations(db: Db, writes: [BatchItem, ...BatchItem[]]): Promise<void> {
+  try {
+    await db.batch(writes);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes(CHANGED)) {
+      throw new ApiError('CONFLICT', 'The score changed while it was being confirmed; reload it');
+    }
+    throw error;
+  }
 }
 
 export async function confirmScore(
@@ -127,7 +159,7 @@ export async function confirmScore(
     );
   }
   const [first, ...rest] = writes;
-  await db.batch([first!, ...rest]);
+  await writeConfirmations(db, [first!, ...rest]);
   return toScoreRecord({
     ...record,
     state: 'confirmed',
@@ -182,6 +214,6 @@ export async function confirmAll(
     );
   }
   const [first, ...rest] = writes;
-  if (first) await db.batch([first, ...rest]);
+  if (first) await writeConfirmations(db, [first, ...rest]);
   return { confirmed };
 }
