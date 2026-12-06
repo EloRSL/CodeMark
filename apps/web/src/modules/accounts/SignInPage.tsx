@@ -18,7 +18,7 @@ function callbackErrorKey(code: ErrorCode) {
 /** The sign-in page: Google and GitHub, and the demo buttons while VITE_DEMO_MODE is "true". */
 export function SignInPage() {
   const { t } = useTranslation();
-  const { me, isLoading } = useMe();
+  const { me, isLoading, error } = useMe();
   const [params] = useSearchParams();
   const callbackError = ErrorCode.safeParse(params.get('error'));
   const returnTo = safeReturnTo(params.get('returnTo') ?? undefined);
@@ -30,6 +30,13 @@ export function SignInPage() {
 
   if (isLoading) return null;
   if (me) return <Navigate to={returnTo} replace />;
+  // Without LanguageSwitch: its own useMe() would refetch the failed query on mount, in a loop.
+  if (error)
+    return (
+      <p role="alert" className="p-6 text-destructive">
+        {t(errorKey(error))}
+      </p>
+    );
 
   return (
     <main className="mx-auto max-w-sm space-y-6 p-6">
