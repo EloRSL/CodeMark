@@ -4,11 +4,12 @@ import {
   type RecheckSubmitResponse,
 } from '@codemark/contracts';
 import { testPassed } from '@codemark/core';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { getExamState, getFinalVersion } from '../exams';
 import { enqueueQuery } from '../platform';
+import { getCountedSubmissions } from './queries';
 import { hiddenResults, submissions } from './schema';
 
 /** recheck.submit (api.md #25), written by lukaazman. */
@@ -35,33 +36,10 @@ export async function submitRecheck(
     .where(and(eq(submissions.examId, examId), inArray(submissions.id, ids)))
     .all();
 
-  // shortcut: reads the counted-submission rule (data-model.md) itself, until bjaksic84's
-  // getCountedSubmissions exists (review task 2, M2)
-  const candidates = await db
-    .select({
-      id: submissions.id,
-      taskId: submissions.taskId,
-      studentId: submissions.studentId,
-      late: submissions.late,
-      arrivedAt: submissions.arrivedAt,
-    })
-    .from(submissions)
-    .where(
-      and(
-        eq(submissions.examId, examId),
-        inArray(submissions.studentId, [...new Set(rows.map((r) => r.studentId))]),
-        or(eq(submissions.late, false), eq(submissions.lateDecision, 'accepted')),
-      ),
-    )
-    .all();
-  const counted = new Map<string, (typeof candidates)[number]>();
-  for (const c of candidates) {
-    const key = `${c.studentId}/${c.taskId}`;
-    const best = counted.get(key);
-    // an accepted late submission wins over on-time ones, then the latest
-    const newer = best && (Number(c.late) - Number(best.late) || c.arrivedAt - best.arrivedAt) > 0;
-    if (!best || newer) counted.set(key, c);
-  }
+  // only the batch's students, so a batch reads no more as the class grows (CAP-8)
+  const students = [...new Set(rows.map((r) => r.studentId))];
+  const countedRows = await Promise.all(students.map((s) => getCountedSubmissions(db, examId, s)));
+  const counted = new Set(countedRows.flat().map((c) => c.submissionId));
 
   const stored: { submissionId: string; results: StoredTestResult[] }[] = [];
   for (const result of body.results) {
@@ -69,14 +47,14 @@ export async function submitRecheck(
       throw new ApiError('BAD_REQUEST', `version ${result.version} is not the final version`);
     }
     const row = rows.find((r) => r.id === result.submissionId);
-    const task = final.snapshot.tasks.find((t) => t.id === row?.taskId);
-    if (
-      !row ||
-      !task ||
-      row.checked ||
-      counted.get(`${row.studentId}/${row.taskId}`)?.id !== row.id
-    )
-      continue;
+    if (!row || row.checked || !counted.has(row.id)) continue;
+    // getCountedSubmissions counts only the final version's tasks, so this is broken data
+    const task = final.snapshot.tasks.find((t) => t.id === row.taskId);
+    if (!task) {
+      throw new Error(
+        `Exam ${examId}: counted submission ${row.id} has a task outside the final version`,
+      );
+    }
 
     const hidden = task.tests.filter((t) => t.visibility === 'hidden');
     const testIds = result.outputs.map((o) => o.testId);

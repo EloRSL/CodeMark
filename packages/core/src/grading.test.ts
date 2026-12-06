@@ -107,6 +107,21 @@ describe('buildCheckSummary', () => {
       { passed: 0, total: 1, firstFailure: { kind: 'error', errorType: null } },
     ],
     [
+      'a blank last line after the traceback',
+      [result({ passed: false, exitCode: 1, stderr: traceback('ValueError: x') + '  \n' })],
+      { passed: 0, total: 1, firstFailure: { kind: 'error', errorType: 'ValueError' } },
+    ],
+    [
+      'text before the name',
+      [result({ passed: false, exitCode: 1, stderr: 'abc ValueError: x' })],
+      { passed: 0, total: 1, firstFailure: { kind: 'error', errorType: null } },
+    ],
+    [
+      'a name that only starts with Error',
+      [result({ passed: false, exitCode: 1, stderr: 'ErrorX: y' })],
+      { passed: 0, total: 1, firstFailure: { kind: 'error', errorType: null } },
+    ],
+    [
       'error with empty stderr',
       [result({ passed: false, exitCode: 1 })],
       { passed: 0, total: 1, firstFailure: { kind: 'error', errorType: null } },
@@ -194,6 +209,16 @@ describe('checkGradingAnswer', () => {
     const check = checkGradingAnswer(raw, request, code);
     expect(check.ok).toBe(false);
     if (!check.ok) expect(check.error).not.toBe('');
+  });
+
+  it('matches a quote of an indented line without its indent', () => {
+    const indented = 'def f(x):\n    return x\n';
+    const quoted = { ...c1, quotes: [{ line: 2, text: 'return x' }] };
+    expect(checkGradingAnswer(answer([quoted, c2]), request, indented)).toMatchObject({
+      ok: true,
+      answer: { criteria: [quoted, { ...c2, quotes: [] }] },
+      flagged: [C2],
+    });
   });
 
   it('drops wrong quotes and flags their criterion without failing', () => {
