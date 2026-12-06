@@ -1,8 +1,14 @@
+
 # Role log: student exam page, editor and runner (timursic2)
 
 What the student exam page, editor and runner code adds to the docs, and where it differs from them. Read it before you use anything from this module. Only timursic2 edits this file; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
+
+### Student exam page
+- Where: `apps/web/src/modules/student/StudentExamPage.tsx` and `StudentTaskPanel.tsx`.
+- What: `StudentExamPage` receives `ExamForStudent` from `ExamPage`.
+- Added: 2026-12-05, pull request #71.
 
 ### `@types/node` in `e2e`
 - Where: `e2e/package.json` (dev dependency, G16), with `"types": ["node"]` in `e2e/tsconfig.json`.
