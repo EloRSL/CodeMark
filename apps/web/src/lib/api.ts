@@ -44,6 +44,7 @@ export async function api<K extends EndpointKey>(
     path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? '')) +
     (search ? `?${search}` : '');
   const hasBody = args.body !== undefined;
+  const signal = AbortSignal.timeout(LIMITS.requestMs);
 
   let res: Response;
   try {
@@ -51,14 +52,23 @@ export async function api<K extends EndpointKey>(
       method,
       headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
       body: hasBody ? JSON.stringify(args.body) : undefined,
-      signal: AbortSignal.timeout(LIMITS.requestMs),
+      signal,
     });
   } catch (error) {
     throw new NetworkError(`${key}: no answer from the server`, { cause: error });
   }
 
-  if (res.ok) return (typeof response === 'string' ? res : await res.json()) as ResponseOf<K>;
-  const body = ApiErrorBody.safeParse(await res.json().catch(() => null));
+  if (res.ok && typeof response === 'string') return res as ResponseOf<K>;
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch (error) {
+    // The time limit covers the body too: running out mid-answer is no answer either.
+    if (signal.aborted) throw new NetworkError(`${key}: the answer broke off`, { cause: error });
+    if (res.ok) throw error;
+  }
+  if (res.ok) return data as ResponseOf<K>;
+  const body = ApiErrorBody.safeParse(data);
   if (body.success) {
     const { code, message, details } = body.data.error;
     throw new ApiClientError(code, res.status, `${key}: ${message}`, details);

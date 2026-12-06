@@ -89,6 +89,23 @@ describe('api()', () => {
     await expect(call).rejects.toBeInstanceOf(NetworkError);
   });
 
+  it.each([200, 500])(
+    'throws NetworkError when the time limit runs out while a %i body arrives',
+    async (status) => {
+      const timeUp = new AbortController();
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeUp.signal);
+      // Headers arrived; the body breaks off when the time limit aborts it, as in a browser.
+      const body = new ReadableStream({
+        start: (stream) =>
+          timeUp.signal.addEventListener('abort', () => stream.error(timeUp.signal.reason)),
+      });
+      fetchMock.mockResolvedValue(new Response(body, { status }));
+      const call = api('me.get', {});
+      timeUp.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+      await expect(call).rejects.toBeInstanceOf(NetworkError);
+    },
+  );
+
   it.each([502, 503, 504])(
     'throws NetworkError for a %i page without an ApiErrorBody',
     async (status) => {
