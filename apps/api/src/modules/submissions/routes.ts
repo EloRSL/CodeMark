@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { implement } from '../../http/registry';
 import { submitRecheck } from './recheck';
+import { nextRecheck } from './recheck-next';
 import { createSubmission, listMyReceipts } from './service';
 
 export function submissionRoutes(app: Hono<AppEnv>): void {
@@ -12,7 +13,9 @@ export function submissionRoutes(app: Hono<AppEnv>): void {
   implement(app, 'submissions.mine', async ({ db, user, examId }) =>
     listMyReceipts(db, examId, user.id),
   );
-
+  implement(app, 'recheck.next', async ({ db, examId, query, now }) =>
+    nextRecheck(db, examId, query.limit, now),
+  );
   implement(app, 'recheck.submit', async ({ db, user, examId, body, now }) =>
     submitRecheck(db, { examId, professorId: user.id, body, now }),
   );
