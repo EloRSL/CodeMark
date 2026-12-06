@@ -1,5 +1,5 @@
 import { AiQuote, ScoreSuggestion, type SuggestionSource } from '@codemark/contracts';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { scoreHistory, scoreRecords } from './schema';
 
@@ -102,7 +102,35 @@ export async function suggest(db: Db, input: SuggestInput, now: number): Promise
     const record = current.get(criterionId);
     if (record && sameSuggestion(record, columns)) continue;
     const id = record?.id ?? crypto.randomUUID();
+    // The record as stored when the batch runs, not as read above: a suggest that ran at the same
+    // time may have made it. A scalar subquery is NULL when there is no row yet.
+    const stored = (
+      column:
+        typeof scoreRecords.id | typeof scoreRecords.suggestedPoints | typeof scoreRecords.state,
+    ) =>
+      sql`(${db
+        .select({ value: column })
+        .from(scoreRecords)
+        .where(
+          and(
+            eq(scoreRecords.submissionId, input.submissionId),
+            eq(scoreRecords.criterionId, criterionId),
+          ),
+        )})`;
     writes.push(
+      // For suggestions the history holds the old and new suggested points (data-model.md). It
+      // comes first, so it reads the record before the upsert below changes it.
+      db.insert(scoreHistory).values({
+        id: crypto.randomUUID(),
+        scoreRecordId: sql`coalesce(${stored(scoreRecords.id)}, ${id})`,
+        oldPoints: stored(scoreRecords.suggestedPoints),
+        newPoints: columns.suggestedPoints,
+        oldState: stored(scoreRecords.state),
+        newState: sql`coalesce(${stored(scoreRecords.state)}, 'suggested')`,
+        actorId: null,
+        at: now,
+        note: columns.source,
+      }),
       db
         .insert(scoreRecords)
         .values({
@@ -122,18 +150,6 @@ export async function suggest(db: Db, input: SuggestInput, now: number): Promise
             updatedAt: now,
           },
         }),
-      // For suggestions the history holds the old and new suggested points (data-model.md).
-      db.insert(scoreHistory).values({
-        id: crypto.randomUUID(),
-        scoreRecordId: id,
-        oldPoints: record?.suggestedPoints ?? null,
-        newPoints: columns.suggestedPoints,
-        oldState: record?.state ?? null,
-        newState: record?.state ?? 'suggested',
-        actorId: null,
-        at: now,
-        note: columns.source,
-      }),
     );
   }
   const [first, ...rest] = writes;

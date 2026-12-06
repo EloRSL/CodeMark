@@ -256,6 +256,33 @@ describe('suggest', () => {
     expect(await record(NAMES)).toMatchObject({ suggestedPoints: null, flagged: false });
   });
 
+  it('links the history to the record when another suggest made it first', async () => {
+    // Both read no records; the other one's batch lands between this one's read and its write.
+    const other = () => suggest(db, firstGrading, T);
+    const racing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'batch'
+          ? async (queries: Parameters<typeof db.batch>[0]) => {
+              await other();
+              return target.batch(queries);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    const regrade = input([{ criterionId: LOOP, suggestion: ai(2) }]);
+    await suggest(racing, regrade, T + 1000);
+
+    const { id: loopId } = await record(LOOP);
+    expect(
+      (await historyOf(loopId)).map((h) => [h.oldPoints, h.newPoints, h.oldState, h.newState]),
+    ).toEqual([
+      [null, 1, null, 'suggested'],
+      [1, 2, 'suggested', 'suggested'],
+    ]);
+    const records = new Set((await db.select().from(scoreRecords)).map((r) => r.id));
+    const history = await db.select().from(scoreHistory);
+    expect(history.filter((h) => !records.has(h.scoreRecordId))).toEqual([]);
+  });
+
   it('keeps newSuggestion off when a confirmed record gets the same suggestion again', async () => {
     await suggest(db, firstGrading, T);
     await db
