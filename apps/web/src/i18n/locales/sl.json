@@ -84,7 +84,6 @@
       "runs": "Izvajanje testov"
     },
     "markdownSupported": "Oblikovanje Markdown je podprto.",
-    "notVisibleYet": "Vsebina izpita še ni na voljo.",
     "search": "Išči po naslovu",
     "sort": "Razvrsti",
     "sortOptions": {
@@ -152,6 +151,21 @@
       "closed": "Zaprt",
       "released": "Objavljen"
     }
+  },
+
+  "student": {
+    "instructions": "Navodila",
+    "tips": "Namigi",
+    "rubric": "Merila ocenjevanja",
+    "code": "Vaša Python koda",
+    "points": "Točke",
+    "submit": "Oddaj v ocenjevanje",
+    "submitUnavailable": "Oddaja še ni na voljo.",
+    "nameWarning": "V kodo ne pišite svojega imena.",
+    "timeLeft": "Preostali čas",
+    "timeIsUp": "Čas je potekel",
+    "opensAt": "Izpit se začne ob {{time}}.",
+    "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
   "errors": {
     "BAD_REQUEST": "Podatki niso veljavni.",

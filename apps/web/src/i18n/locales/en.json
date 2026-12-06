@@ -84,7 +84,6 @@
       "runs": "Runs"
     },
     "markdownSupported": "Markdown formatting is supported.",
-    "notVisibleYet": "The exam content isn't available yet.",
     "search": "Search by title",
     "sort": "Sort",
     "sortOptions": {
@@ -152,6 +151,21 @@
       "closed": "Closed",
       "released": "Released"
     }
+  },
+
+  "student": {
+    "instructions": "Instructions",
+    "tips": "Tips",
+    "rubric": "Grading rubric",
+    "code": "Your Python code",
+    "points": "Points",
+    "submit": "Submit for grading",
+    "submitUnavailable": "Submitting is not available yet.",
+    "nameWarning": "Don't write your name in your code.",
+    "timeLeft": "Time remaining",
+    "timeIsUp": "Time is up",
+    "opensAt": "The exam opens at {{time}}.",
+    "statusOutdated": "The exam status may be out of date."
   },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",
