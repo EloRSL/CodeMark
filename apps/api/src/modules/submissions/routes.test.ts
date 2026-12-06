@@ -11,6 +11,7 @@ import { buildStudentView, sha256Hex } from '@codemark/core';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
+import { countRowsRead } from '../../../test/rows';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, submissions } from '../../db/schema';
@@ -124,7 +125,7 @@ const body = (overrides: Partial<{ code: string; version: number; retryKey: stri
 
 async function errorOf(res: Response) {
   const parsed = ApiErrorBody.parse(await res.json());
-  return { status: res.status, code: parsed.error.code };
+  return { status: res.status, code: parsed.error.code, message: parsed.error.message };
 }
 
 async function rowsFor(examId: string) {
@@ -185,6 +186,26 @@ describe('submissions.create', () => {
     expect(await rowsFor(examId)).toHaveLength(1);
   });
 
+  it('looks a new submission up by its retry key only once, before the insert', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const counted = countRowsRead();
+    const res = await app.request(
+      `/api${path(examId, taskId)}`,
+      {
+        method: 'POST',
+        headers: { Cookie: student.cookie, Origin: env.APP_ORIGIN },
+        body: JSON.stringify(body()),
+      },
+      counted.env,
+    );
+    expect(res.status).toBe(200);
+    const lookups = counted.statements.filter(
+      (s) => /^select/i.test(s.sql) && s.sql.includes('"retry_key" = ?'),
+    );
+    expect(lookups).toHaveLength(1);
+  });
+
   it('returns one receipt for the same retry key sent concurrently', async () => {
     const { examId, taskId } = await makeExam();
     clock.set(T0 + 600000);
@@ -223,8 +244,13 @@ describe('submissions.create', () => {
     const taskId = crypto.randomUUID();
     const otherTask = crypto.randomUUID();
     const { examId } = await makeExam({ versions: [[taskId, otherTask]] });
-    // A released exam would answer EXAM_CLOSED if rule 1 didn't stop first.
-    const released = await makeExam({ phase: 'released', closedAt: T0 + HOUR + LIMITS.graceMs });
+    // A released exam with the same task ID: rule 1 must stop on the exam alone, before the
+    // EXAM_CLOSED that would come next.
+    const released = await makeExam({
+      phase: 'released',
+      closedAt: T0 + HOUR + LIMITS.graceMs,
+      versions: [[taskId]],
+    });
     clock.set(T0 + 600000);
     const sent = body();
     expect((await student.request('POST', path(examId, taskId), sent)).status).toBe(200);
@@ -233,9 +259,10 @@ describe('submissions.create', () => {
       [examId, otherTask],
       [released.examId, released.taskId],
     ] as const) {
-      expect(await errorOf(await student.request('POST', path(exam, task), sent))).toEqual({
+      expect(await errorOf(await student.request('POST', path(exam, task), sent))).toMatchObject({
         status: 409,
         code: 'CONFLICT',
+        message: 'This retryKey was already used for another exam or task',
       });
     }
     expect(await rowsFor(examId)).toHaveLength(1);
@@ -259,7 +286,7 @@ describe('submissions.create', () => {
       if (tasks[i] === rows[0]!.taskId) {
         expect(Receipt.parse(await res.json()).submissionId).toBe(rows[0]!.id);
       } else {
-        expect(await errorOf(res)).toEqual({ status: 409, code: 'CONFLICT' });
+        expect(await errorOf(res)).toMatchObject({ status: 409, code: 'CONFLICT' });
       }
     }
   });
@@ -300,11 +327,15 @@ describe('submissions.create', () => {
     await db.delete(examVersions).where(eq(examVersions.examId, examId));
     clock.set(T0 + 600000);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+    expect(
+      await errorOf(await student.request('POST', path(examId, taskId), body())),
+    ).toMatchObject({
       status: 500,
       code: 'INTERNAL',
     });
-    expect(log).toHaveBeenCalled();
+    expect(String(log.mock.calls[0]?.[1])).toContain(
+      `Exam ${examId} has no row for its current version 1`,
+    );
     log.mockRestore();
     expect(await rowsFor(examId)).toHaveLength(0);
   });
@@ -314,7 +345,7 @@ describe('submissions.create', () => {
     clock.set(T0 + 600000);
     expect(
       await errorOf(await student.request('POST', path(draft.examId, draft.taskId), body())),
-    ).toEqual({ status: 409, code: 'EXAM_NOT_OPEN' });
+    ).toMatchObject({ status: 409, code: 'EXAM_NOT_OPEN', message: 'The exam has not opened yet' });
 
     const scheduled = await makeExam();
     clock.set(T0 - 1000);
@@ -322,7 +353,7 @@ describe('submissions.create', () => {
       await errorOf(
         await student.request('POST', path(scheduled.examId, scheduled.taskId), body()),
       ),
-    ).toEqual({ status: 409, code: 'EXAM_NOT_OPEN' });
+    ).toMatchObject({ status: 409, code: 'EXAM_NOT_OPEN', message: 'The exam has not opened yet' });
     expect(await rowsFor(draft.examId)).toHaveLength(0);
     expect(await rowsFor(scheduled.examId)).toHaveLength(0);
   });
@@ -330,9 +361,12 @@ describe('submissions.create', () => {
   it('answers EXAM_CLOSED in state released', async () => {
     const { examId, taskId } = await makeExam({ phase: 'released', closedAt: T0 + HOUR + 60000 });
     clock.set(T0 + 3 * HOUR);
-    expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+    expect(
+      await errorOf(await student.request('POST', path(examId, taskId), body())),
+    ).toMatchObject({
       status: 409,
       code: 'EXAM_CLOSED',
+      message: 'The exam is released',
     });
     expect(await rowsFor(examId)).toHaveLength(0);
   });
@@ -346,10 +380,14 @@ describe('submissions.create', () => {
       expect(res.status).toBe(200);
       expect(Receipt.parse(await res.json()).version).toBe(version);
     }
-    for (const version of [0, 3]) {
+    // 0 fails the body's schema; 3 passes it and is past the current version.
+    for (const [version, message] of [
+      [0, 'The body does not match its schema'],
+      [3, 'version is not between 1 and the current version'],
+    ] as const) {
       expect(
         await errorOf(await student.request('POST', path(examId, taskId), body({ version }))),
-      ).toEqual({ status: 400, code: 'BAD_REQUEST' });
+      ).toMatchObject({ status: 400, code: 'BAD_REQUEST', message });
     }
     expect(await rowsFor(examId)).toHaveLength(2);
   });
@@ -359,12 +397,18 @@ describe('submissions.create', () => {
     const newTask = crypto.randomUUID();
     const { examId } = await makeExam({ versions: [[oldTask], [newTask]] });
     clock.set(T0 + 600000);
-    for (const taskId of [oldTask, crypto.randomUUID(), 'not-a-uuid']) {
-      expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+    for (const taskId of [oldTask, crypto.randomUUID()]) {
+      expect(
+        await errorOf(await student.request('POST', path(examId, taskId), body())),
+      ).toMatchObject({
         status: 404,
         code: 'NOT_FOUND',
+        message: 'The task is not in the current version',
       });
     }
+    expect(
+      await errorOf(await student.request('POST', path(examId, 'not-a-uuid'), body())),
+    ).toMatchObject({ status: 404, code: 'NOT_FOUND' });
     expect(await rowsFor(examId)).toHaveLength(0);
   });
 
@@ -390,9 +434,12 @@ describe('submissions.create', () => {
     );
     await db.batch([first!, ...rest]);
     expect((await student.request('POST', path(examId, taskId), body())).status).toBe(200);
-    expect(await errorOf(await student.request('POST', path(examId, taskId), body()))).toEqual({
+    expect(
+      await errorOf(await student.request('POST', path(examId, taskId), body())),
+    ).toMatchObject({
       status: 422,
       code: 'LIMIT_EXCEEDED',
+      message: `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
     });
     expect((await student.request('POST', path(examId, otherTask), body())).status).toBe(200);
     const rows = await db
@@ -416,7 +463,7 @@ describe('submissions.create', () => {
     const refused = responses.filter((res) => res.status !== 200);
     expect(refused).toHaveLength(extra);
     for (const res of refused) {
-      expect(await errorOf(res)).toEqual({ status: 422, code: 'LIMIT_EXCEEDED' });
+      expect(await errorOf(res)).toMatchObject({ status: 422, code: 'LIMIT_EXCEEDED' });
     }
     expect(await rowsFor(examId)).toHaveLength(LIMITS.submissionsPerTask);
   });
@@ -476,7 +523,9 @@ describe('submissions.create', () => {
       body({ version: 1.5 }),
       { code: 'print(1)', version: 1 },
     ]) {
-      expect(await errorOf(await student.request('POST', path(examId, taskId), sent))).toEqual({
+      expect(
+        await errorOf(await student.request('POST', path(examId, taskId), sent)),
+      ).toMatchObject({
         status: 400,
         code: 'BAD_REQUEST',
       });
@@ -500,15 +549,19 @@ describe('submissions.create', () => {
       { method: 'POST', headers: { Origin: env.APP_ORIGIN }, body: JSON.stringify(body()) },
       env,
     );
-    expect(await errorOf(anonymous)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
-    expect(await errorOf(await outsider.request('POST', path(examId, taskId), body()))).toEqual({
+    expect(await errorOf(anonymous)).toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(
+      await errorOf(await outsider.request('POST', path(examId, taskId), body())),
+    ).toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
     });
     expect(
       await errorOf(await student.request('POST', path(crypto.randomUUID(), taskId), body())),
-    ).toEqual({ status: 404, code: 'NOT_FOUND' });
-    expect(await errorOf(await professor.request('POST', path(examId, taskId), body()))).toEqual({
+    ).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    expect(
+      await errorOf(await professor.request('POST', path(examId, taskId), body())),
+    ).toMatchObject({
       status: 403,
       code: 'FORBIDDEN',
     });
@@ -521,7 +574,7 @@ describe('submissions.create', () => {
       },
       env,
     );
-    expect(await errorOf(wrongOrigin)).toEqual({ status: 403, code: 'FORBIDDEN_ORIGIN' });
+    expect(await errorOf(wrongOrigin)).toMatchObject({ status: 403, code: 'FORBIDDEN_ORIGIN' });
     expect(await rowsFor(examId)).toHaveLength(0);
   });
 });
@@ -601,16 +654,18 @@ describe('submissions.mine', () => {
     const { examId } = await makeExam();
     clock.set(T0 + 600000);
     const anonymous = await app.request(`/api${minePath(examId)}`, {}, env);
-    expect(await errorOf(anonymous)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
-    expect(await errorOf(await outsider.request('GET', minePath(examId)))).toEqual({
+    expect(await errorOf(anonymous)).toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(await errorOf(await outsider.request('GET', minePath(examId)))).toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
     });
-    expect(await errorOf(await student.request('GET', minePath(crypto.randomUUID())))).toEqual({
+    expect(
+      await errorOf(await student.request('GET', minePath(crypto.randomUUID()))),
+    ).toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
     });
-    expect(await errorOf(await professor.request('GET', minePath(examId)))).toEqual({
+    expect(await errorOf(await professor.request('GET', minePath(examId)))).toMatchObject({
       status: 403,
       code: 'FORBIDDEN',
     });
