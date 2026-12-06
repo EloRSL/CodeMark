@@ -121,7 +121,24 @@
     "validation": {
       "titleRequired": "The title is required.",
       "openingRequired": "The opening time is required.",
-      "closingRequired": "The closing time is required."
+      "closingRequired": "The closing time is required.",
+      "tooSmall": "The value is too small.",
+      "tooBig": "The value is too large.",
+      "invalidFormat": "The value has an invalid format.",
+      "invalidValue": "The value is invalid.",
+      "invalidType": "The value has an invalid type.",
+      "notMultipleOf": "The value must use the required increments.",
+      "textTooLong": "The text is too long.",
+      "examContentTooLarge": "The exam content is too large.",
+      "tooManyPublicTests": "Too many public tests.",
+      "tooManyHiddenTests": "Too many hidden tests.",
+      "runsNeedsHiddenTest": "A runs criterion needs at least one hidden test.",
+      "oneRunsCriterion": "Only one runs criterion is allowed.",
+      "uniqueCriterionIds": "Criterion IDs must be unique within the task.",
+      "uniqueTestIds": "Test IDs must be unique within the task.",
+      "uniqueTaskIds": "Task IDs must be unique.",
+      "thresholdsNotDecreasing": "Thresholds must not decrease from grade 6 to grade 10.",
+      "percentThresholdTen": "The grade 10 threshold cannot exceed 100 on the percent scale."
     },
     "timeUnits": {
       "milliseconds": "Milliseconds",

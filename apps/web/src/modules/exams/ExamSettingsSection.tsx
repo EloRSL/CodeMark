@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
 import { formatLjubljanaDateTime } from './dateTime';
+import { schemaValidationKey } from './schemaValidation';
 
 export type SettingsForm = {
   title: string;
@@ -146,7 +147,7 @@ export function ExamSettingsSection({
         </div>
         {settingsIssues.length > 0 && (
           <p className="text-sm text-red-700">
-            {settingsIssues.map((issue) => issue.message).join('. ')}
+            {settingsIssues.map((issue) => t(schemaValidationKey(issue))).join('. ')}
           </p>
         )}
         <div className="flex gap-2">

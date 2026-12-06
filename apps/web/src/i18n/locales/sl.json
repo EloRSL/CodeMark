@@ -121,7 +121,24 @@
     "validation": {
       "titleRequired": "Naslov je obvezen.",
       "openingRequired": "Čas odpiranja je obvezen.",
-      "closingRequired": "Čas zapiranja je obvezen."
+      "closingRequired": "Čas zapiranja je obvezen.",
+      "tooSmall": "Vrednost je premajhna.",
+      "tooBig": "Vrednost je prevelika.",
+      "invalidFormat": "Vrednost ima neveljavno obliko.",
+      "invalidValue": "Vrednost ni veljavna.",
+      "invalidType": "Vrednost ima neveljavno vrsto.",
+      "notMultipleOf": "Vrednost mora imeti zahtevane korake.",
+      "textTooLong": "Besedilo je predolgo.",
+      "examContentTooLarge": "Vsebina izpita je prevelika.",
+      "tooManyPublicTests": "Preveč javnih preizkusov.",
+      "tooManyHiddenTests": "Preveč skritih preizkusov.",
+      "runsNeedsHiddenTest": "Merilo Runs potrebuje vsaj en skriti preizkus.",
+      "oneRunsCriterion": "Dovoljeno je samo eno merilo Runs.",
+      "uniqueCriterionIds": "ID-ji meril morajo biti v nalogi enolični.",
+      "uniqueTestIds": "ID-ji preizkusov morajo biti v nalogi enolični.",
+      "uniqueTaskIds": "ID-ji nalog morajo biti enolični.",
+      "thresholdsNotDecreasing": "Pragi ne smejo padati od ocene 6 do ocene 10.",
+      "percentThresholdTen": "Prag za oceno 10 na odstotni lestvici ne sme biti nad 100."
     },
     "timeUnits": {
       "milliseconds": "Milisekunde",
