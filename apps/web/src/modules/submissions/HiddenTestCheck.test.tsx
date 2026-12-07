@@ -1,0 +1,243 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from 'i18next';
+import '../../i18n';
+import { api } from '../../lib/api';
+import { createFakeRunner } from '../../lib/runner/createFakeRunner';
+import { useRunner } from '../../lib/runner/useRunner';
+import { HiddenTestCheck } from './HiddenTestCheck';
+import { LIMITS } from '@codemark/contracts';
+
+vi.mock('../../lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api')>()),
+  api: vi.fn(),
+}));
+
+vi.mock('../../lib/runner/useRunner', () => ({
+  useRunner: vi.fn(),
+}));
+
+const mockApi = vi.mocked(api<'recheck.next' | 'recheck.submit'>);
+
+const examId = '00000000-0000-4000-8000-000000000001';
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  vi.mocked(useRunner).mockReturnValue(createFakeRunner());
+  await i18n.changeLanguage('en');
+});
+
+afterEach(cleanup);
+
+describe('HiddenTestCheck', () => {
+  it('starts on mount and reports completion only once in StrictMode', async () => {
+    mockApi.mockResolvedValueOnce({
+      items: [],
+      remaining: 0,
+    });
+
+    const onDone = vi.fn();
+
+    render(
+      <StrictMode>
+        <HiddenTestCheck examId={examId} onDone={onDone} />
+      </StrictMode>,
+    );
+
+    await screen.findByText('Hidden-test check complete.');
+
+    expect(screen.getByText('0 of 0')).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('shows a warning while a runner request takes too long', async () => {
+  vi.useFakeTimers();
+
+  try {
+    mockApi
+      .mockResolvedValueOnce({
+        items: [
+          {
+            submissionId: crypto.randomUUID(),
+            version: 2,
+            code: 'print(input())',
+            timeLimitMs: 2000,
+            tests: [
+              {
+                testId: crypto.randomUUID(),
+                input: '42\n',
+              },
+            ],
+          },
+        ],
+        remaining: 0,
+      })
+      .mockResolvedValueOnce({
+        stored: 1,
+        gradingJobsQueued: 1,
+      });
+
+    const runner = createFakeRunner();
+
+    vi.spyOn(runner, 'run').mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, LIMITS.runnerReadyMs + 1);
+      });
+
+      return [
+        {
+          stdout: '42\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+          durationMs: 1,
+        },
+      ];
+    });
+
+    vi.mocked(useRunner).mockReturnValue(runner);
+
+    render(<HiddenTestCheck examId={examId} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIMITS.runnerReadyMs - 1);
+    });
+
+    expect(screen.queryByText('Still checking this submission. Keep this page open.')).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    expect(screen.getByText('Still checking this submission. Keep this page open.')).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    expect(screen.getByText('Hidden-test check complete.')).toBeTruthy();
+
+    expect(screen.queryByText('Still checking this submission. Keep this page open.')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('shows an error and stops when the runner fails', async () => {
+  mockApi.mockResolvedValueOnce({
+    items: [
+      {
+        submissionId: crypto.randomUUID(),
+        version: 2,
+        code: 'print(input())',
+        timeLimitMs: 2000,
+        tests: [
+          {
+            testId: crypto.randomUUID(),
+            input: '42\n',
+          },
+        ],
+      },
+    ],
+    remaining: 0,
+  });
+
+  const runner = createFakeRunner();
+
+  vi.spyOn(runner, 'run').mockRejectedValueOnce(new Error('Pyodide failed to load'));
+
+  vi.mocked(useRunner).mockReturnValue(runner);
+
+  const onDone = vi.fn();
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  try {
+    render(<HiddenTestCheck examId={examId} onDone={onDone} />);
+
+    await screen.findByText('Hidden-test check stopped. Reopen this page to continue.');
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+
+    expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
+
+    expect(consoleError).toHaveBeenCalled();
+  } finally {
+    consoleError.mockRestore();
+  }
+});
+
+it('does not submit results after unmounting', async () => {
+  vi.useFakeTimers();
+
+  try {
+    mockApi.mockResolvedValueOnce({
+      items: [
+        {
+          submissionId: crypto.randomUUID(),
+          version: 2,
+          code: 'print(input())',
+          timeLimitMs: 2000,
+          tests: [
+            {
+              testId: crypto.randomUUID(),
+              input: '42\n',
+            },
+          ],
+        },
+      ],
+      remaining: 0,
+    });
+
+    const runner = createFakeRunner();
+
+    const run = vi.spyOn(runner, 'run').mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 1000);
+      });
+
+      return [
+        {
+          stdout: '42\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+          durationMs: 1,
+        },
+      ];
+    });
+
+    vi.mocked(useRunner).mockReturnValue(runner);
+
+    const onDone = vi.fn();
+
+    const { unmount } = render(<HiddenTestCheck examId={examId} onDone={onDone} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(run).toHaveBeenCalledTimes(1);
+
+    unmount();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
