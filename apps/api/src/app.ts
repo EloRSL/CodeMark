@@ -8,6 +8,8 @@ import type { ScopeResolvers } from './modules/accounts';
 import { accountRoutes } from './modules/accounts/routes';
 import { platformRoutes, testRoutes } from './modules/platform/routes';
 import { examRoutes } from './modules/exams/routes';
+import { scoreRecordExamId } from './modules/review';
+import { reviewRoutes } from './modules/review/routes';
 import { submissionExamId } from './modules/submissions';
 import { submissionRoutes } from './modules/submissions/routes';
 import { jobHandlers, scheduled } from './scheduled';
@@ -22,11 +24,14 @@ export function createApp(appEnv: string, resolvers: Partial<ScopeResolvers> = {
   platformRoutes(app);
   examRoutes(app);
   submissionRoutes(app);
+  reviewRoutes(app);
   if (appEnv === 'test') testRoutes(app, jobHandlers); // otherwise /api/test/* is 404 (api.md)
   for (const key of Object.keys(endpoints) as EndpointKey[]) stub(app, key);
   return app;
 }
 
-// The scoreRecord resolver is passed here once review.scoreRecordExamId exists.
-export const app = createApp(env.APP_ENV, { submission: submissionExamId });
+export const app = createApp(env.APP_ENV, {
+  submission: submissionExamId,
+  scoreRecord: scoreRecordExamId,
+});
 export default { fetch: app.fetch, scheduled } satisfies ExportedHandler<Env>;
