@@ -16,6 +16,7 @@ import { DemoBanner } from '@/lib/DemoBanner';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 import { SignInPage } from '@/modules/accounts/SignInPage';
+import { ResultsPage } from '@/modules/review/ResultsPage';
 import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamLayout } from '@/modules/exams/ExamLayout';
@@ -55,6 +56,7 @@ export function App() {
             <Route element={<SignedInLayout />}>
               <Route index element={<HomePage />} />
               <Route path="exams/:examId" element={<ExamLayout />}>
+                <Route path="results" element={<ResultsPage />} />
                 <Route element={<ExamPage />}>
                   <Route index element={<></>} />
                   <Route path="preview" element={<ExamPreviewPage />} />
