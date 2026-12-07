@@ -1,6 +1,8 @@
 import { AiQuote, ScoreSuggestion, type SuggestionSource } from '@codemark/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
+import { submissions } from '../../db/schema';
+import { getCountedSubmissions } from '../submissions';
 import { scoreHistory, scoreRecords } from './schema';
 
 // Score records and their history (ADR-003; internal-interfaces.md section 3, review).
@@ -156,20 +158,41 @@ export async function suggest(db: Db, input: SuggestInput, now: number): Promise
   if (first) await db.batch([first, ...rest]);
 }
 
-// shortcut: throws instead of finding the record's exam, so app.ts doesn't wire it, until review task 4 (M2)
-/** The scope resolver for scoreRecord routes, wired in app.ts. */
-export const scoreRecordExamId: (
-  db: Db,
-  scoreRecordId: string,
-) => Promise<string | null> = async () => {
-  throw new Error('review.scoreRecordExamId is not built yet (M2)');
-};
+/** The scope resolver for scoreRecord routes, wired in app.ts: the record's exam, or null. */
+export async function scoreRecordExamId(db: Db, scoreRecordId: string): Promise<string | null> {
+  const row = await db
+    .select({ examId: submissions.examId })
+    .from(scoreRecords)
+    .innerJoin(submissions, eq(submissions.id, scoreRecords.submissionId))
+    .where(eq(scoreRecords.id, scoreRecordId))
+    .get();
+  return row?.examId ?? null;
+}
 
-// shortcut: returns no scores, so every grades CSV total is 0, until review task 4 (M2)
-/** Confirmed points of counted submissions, for the grades CSV. */
-export const getConfirmedScores: (
+/** Confirmed points of counted submissions, released or not, for the grades CSV. */
+export async function getConfirmedScores(
   db: Db,
   examId: string,
-) => Promise<
-  { studentId: string; taskId: string; criterionId: string; points: number }[]
-> = async () => [];
+): Promise<{ studentId: string; taskId: string; criterionId: string; points: number }[]> {
+  const [counted, rows] = await Promise.all([
+    getCountedSubmissions(db, examId),
+    db
+      .select({
+        submissionId: scoreRecords.submissionId,
+        studentId: submissions.studentId,
+        taskId: submissions.taskId,
+        criterionId: scoreRecords.criterionId,
+        points: scoreRecords.points,
+      })
+      .from(scoreRecords)
+      .innerJoin(submissions, eq(submissions.id, scoreRecords.submissionId))
+      .where(and(eq(submissions.examId, examId), eq(scoreRecords.state, 'confirmed'))),
+  ]);
+  const countedIds = new Set(counted.map((c) => c.submissionId));
+  return rows
+    .filter((row) => countedIds.has(row.submissionId))
+    .map(({ studentId, taskId, criterionId, points }) => {
+      if (points === null) throw new Error(`A confirmed score of ${studentId} has no points`);
+      return { studentId, taskId, criterionId, points };
+    });
+}
