@@ -747,19 +747,54 @@ test('clear.txt sends the Clear-Site-Data header', async ({ page }) => {
 });
 
 test('times out when clear.txt never responds', async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({
+    time: new Date('2026-12-01T10:00:00Z'),
+  });
+  await page.clock.pauseAt(new Date('2026-12-01T10:01:00Z'));
+
+  const frame = page.frame({ url: `${runnerOrigin}/` });
+
+  if (!frame) {
+    throw new Error('Runner iframe is missing');
+  }
+
+  const signals = await frame.evaluateHandle(() => {
+    const signals: AbortSignal[] = [];
+    const originalFetch = window.fetch.bind(window);
+
+    window.fetch = (input, init) => {
+      if (input === '/clear.txt' && init?.signal) {
+        signals.push(init.signal);
+      }
+
+      return originalFetch(input, init);
+    };
+
+    return signals;
+  });
 
   let clearingStarted = false;
+  let replied = false;
 
   await page.context().route('**/clear.txt', () => {
     clearingStarted = true;
   });
 
-  const pending = run(page, 'print("hello")', ['']);
+  const pending = run(page, 'print("hello")', ['']).then((response) => {
+    replied = true;
+    return response;
+  });
 
   await expect.poll(() => clearingStarted).toBe(true);
 
-  await page.clock.runFor(LIMITS.runnerReadyMs);
+  await page.clock.runFor(LIMITS.runnerReadyMs - 1);
+
+  expect(await signals.evaluate((items) => items.map((s) => s.aborted))).toEqual([false]);
+  expect(replied).toBe(false);
+
+  await page.clock.runFor(1);
+
+  expect(await signals.evaluate((items) => items.map((s) => s.aborted))).toEqual([true]);
 
   const response = await pending;
 
