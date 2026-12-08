@@ -579,6 +579,7 @@ describe('recheck.next', () => {
     const batch = RecheckBatch.parse(await before.json());
 
     expect(batch.items.map((item) => item.submissionId)).toEqual([first]);
+    expect(batch.items[0]!.tests).toEqual(HIDDEN.map((t) => ({ testId: t.id, input: t.input })));
     expect(batch.remaining).toBe(1);
 
     const stored = await send(examId, [result(first)]);
