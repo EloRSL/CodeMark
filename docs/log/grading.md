@@ -4,9 +4,18 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
-Nothing yet.
+### The Workers AI provider needs a binding named `AI`
+- Where: `apps/api/src/modules/grading/workersAi.ts`; `wrangler.toml` has none yet.
+- What: with `AI_PROVIDER=workers-ai` it throws without `env.AI`, or when `AI_MODEL` has no price in `MODEL_PRICES`.
+- Added: 2026-12-08, pull request #?.
 
 ## Changed
+
+### `internal-interfaces.md` section 3, the Workers AI call
+- Docs: `{ messages, max_tokens: 2000 }`, plus `response_format` for JSON-mode models.
+- Code: the gpt-oss models also get `reasoning_effort: 'low'`, and Qwen3's prompt ends with `/no_think`.
+- Why: ADR-006 asks for reasoning as low as each model allows, and ADRs come first (`conventions.md` section 3).
+- Added: 2026-12-08, pull request #?.
 
 ### `internal-interfaces.md` section 3, `gradeSubmissionJob` step 1
 - Docs: return `done` when the submission is missing, isn't counted, or belongs to a practice exam.
