@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### The quality-test script
+- Where: `apps/api/src/modules/grading/quality/cli.mjs`; `README.md` there says how to run it. For tzuntar.
+- What: `tsx cli.mjs <fake or model> <report.json>` grades every sample, saves after each one, resumes from the report and prints the five bars of ADR-006.
+- Added: 2026-12-08, pull request #?.
+
 ### The Workers AI provider needs a binding named `AI`
 - Where: `apps/api/src/modules/grading/workersAi.ts`; `wrangler.toml` has none yet.
 - What: with `AI_PROVIDER=workers-ai` it throws without `env.AI`, or when `AI_MODEL` has no price in `MODEL_PRICES`.

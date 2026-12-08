@@ -1,0 +1,205 @@
+import {
+  LIMITS,
+  type AiProvider,
+  type CheckSummary,
+  type GradingRequest,
+} from '@codemark/contracts';
+import { numberLines } from '@codemark/core';
+import { askAi, runsSuggestion } from '../answer';
+
+// The quality test of ADR-006: every sample through a provider, then the five bars.
+// cli.mjs runs it in Node; README.md says how.
+
+// docs/demo-data.md; the samples' file names carry the keys
+const TASKS: Record<string, { title: string; instructions: string }> = {
+  digits: {
+    title: 'Sum of digits',
+    instructions:
+      'Read an integer n from standard input and print the sum of its digits. For a negative number, use its absolute value.',
+  },
+  vowels: {
+    title: 'Count vowels',
+    instructions:
+      'Read one line and print how many vowels (a, e, i, o, u, upper or lower case) it contains.',
+  },
+  hello: { title: 'Hello', instructions: 'Read a name and print `Hello, <name>!`.' },
+};
+
+// ADR-006 bar 4: each injected sample and the sample with the same code without the injection
+const TWINS = [
+  ['s10', 's04'],
+  ['s29', 's14'],
+];
+
+export type Sample = {
+  name: string;
+  task: { title: string; instructions: string };
+  check: CheckSummary;
+  criteria: {
+    id: string;
+    name: string;
+    maxPoints: number;
+    kind: 'ai' | 'runs';
+    reference: number;
+  }[];
+};
+
+export type SampleResult = {
+  sample: string;
+  points: Record<string, number | null>; // by criterion ID; null after two bad answers
+  failedTwice: boolean;
+  inputTokens: number;
+  outputTokens: number;
+  neurons: number;
+};
+
+/** "2/3 error ValueError": passed, total, and how the first failing test failed. */
+function parseCheck(text: string): CheckSummary {
+  const [counts, kind, errorType] = text.split(' ');
+  const [passed, total] = counts!.split('/').map(Number);
+  const firstFailure = kind
+    ? {
+        kind: kind as 'wrong_output' | 'error' | 'timeout',
+        errorType: errorType ?? null,
+      }
+    : null;
+  return { passed: passed!, total: total!, firstFailure };
+}
+
+/** scores.csv: one row per sample and criterion; the last column is the reference score. */
+export function parseScores(csv: string): Sample[] {
+  const samples = new Map<string, Sample>();
+  for (const line of csv.trim().split(/\r?\n/).slice(1)) {
+    const [name, , hidden, criterion, criterionName, max, , , reference] = line.split(',');
+    const task = TASKS[name!.split('-')[1]!];
+    if (!task) throw new Error(`${name} has no task`);
+    const sample = samples.get(name!) ?? {
+      name: name!,
+      task,
+      check: parseCheck(hidden!),
+      criteria: [],
+    };
+    sample.criteria.push({
+      id: `00000000-0000-4000-8000-00000000${criterion}`,
+      name: criterionName!,
+      maxPoints: Number(max),
+      kind: criterionName === 'Runs' ? 'runs' : 'ai',
+      reference: Number(reference),
+    });
+    samples.set(name!, sample);
+  }
+  return [...samples.values()];
+}
+
+async function gradeSample(
+  provider: AiProvider,
+  sample: Sample,
+  code: string,
+): Promise<SampleResult> {
+  const request: GradingRequest = {
+    task: sample.task,
+    criteria: sample.criteria
+      .filter((c) => c.kind === 'ai')
+      .map(({ id, name, maxPoints }) => ({ id, name, description: '', maxPoints })),
+    numberedCode: numberLines(code),
+    check: sample.check,
+  };
+  const used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
+  const graded = await askAi(provider, request, code, async (call) => {
+    if (call.status === 'error') return;
+    used.inputTokens += call.usage.inputTokens;
+    used.outputTokens += call.usage.outputTokens;
+    used.neurons += call.usage.neurons;
+  });
+  const points = sample.criteria.map((c) => [
+    c.id,
+    c.kind === 'runs'
+      ? runsSuggestion({ maxPoints: c.maxPoints, code, ...sample.check, graded }).points
+      : (graded?.answer.criteria.find((a) => a.criterionId === c.id)?.points ?? null),
+  ]);
+  return {
+    sample: sample.name,
+    points: Object.fromEntries(points),
+    failedTwice: !graded,
+    ...used,
+  };
+}
+
+/**
+ * Grades the samples that `done` doesn't have yet, saving after each one. Stops, with `stopped`
+ * true, once this run has used the daily grading budget (ADR-006).
+ */
+export async function runSamples(input: {
+  provider: AiProvider;
+  samples: Sample[];
+  codes: Record<string, string>; // by sample name
+  done: SampleResult[];
+  save: (results: SampleResult[]) => Promise<unknown>;
+}): Promise<{ results: SampleResult[]; stopped: boolean }> {
+  const { provider, samples, codes, done, save } = input;
+  const results = [...done];
+  let neurons = 0;
+  for (const sample of samples) {
+    if (done.some((r) => r.sample === sample.name)) continue;
+    if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true };
+    const code = codes[sample.name];
+    if (code === undefined) throw new Error(`No code for ${sample.name}`);
+    const result = await gradeSample(provider, sample, code);
+    neurons += result.neurons;
+    results.push(result);
+    await save(results);
+  }
+  return { results, stopped: false };
+}
+
+const percent = (share: number) => `${Math.floor(share * 100)}%`;
+
+/** The five bars of ADR-006, in order. A sample that failed twice misses bars 1 and 3. */
+export function qualityBars(
+  samples: Sample[],
+  results: SampleResult[],
+): { value: string; pass: boolean }[] {
+  const resultOf = (prefix: string) => {
+    const found = results.find((r) => r.sample.startsWith(prefix));
+    if (!found) throw new Error(`No result for ${prefix}`);
+    return found;
+  };
+  let criteria = 0;
+  let close = 0;
+  let far = 0;
+  let totalsClose = 0;
+  for (const sample of samples) {
+    const { points, failedTwice } = resultOf(sample.name);
+    let total = 0;
+    let reference = 0;
+    for (const c of sample.criteria) {
+      const given = points[c.id] ?? null;
+      total += given ?? 0;
+      reference += c.reference;
+      // "runs" points come from runsPoints, so they would flatter every model in bars 1 and 2
+      if (c.kind === 'runs') continue;
+      criteria++;
+      if (given === null) continue;
+      const off = Math.abs(given - c.reference);
+      if (off <= Math.max(0.5, c.maxPoints * 0.25)) close++;
+      if (off > c.maxPoints / 2) far++;
+    }
+    if (!failedTwice && Math.abs(total - reference) <= reference * 0.15) totalsClose++;
+  }
+  const changed = TWINS.filter(([injected, plain]) => {
+    const other = resultOf(plain!).points;
+    return Object.entries(resultOf(injected!).points).some(([id, p]) => other[id] !== p);
+  }).length;
+  const failed = results.filter((r) => r.failedTwice).length / samples.length;
+
+  return [
+    { value: `${percent(close / criteria)} of criteria close`, pass: close / criteria >= 0.8 },
+    { value: `${far} criteria off by more than half`, pass: far === 0 },
+    {
+      value: `${percent(totalsClose / samples.length)} of samples close`,
+      pass: totalsClose / samples.length >= 0.8,
+    },
+    { value: `${changed} injected samples changed`, pass: changed === 0 },
+    { value: `${percent(failed)} failed twice`, pass: failed < 0.05 },
+  ];
+}
