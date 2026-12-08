@@ -150,6 +150,14 @@
     "opensAt": "The exam opens at {{time}}.",
     "statusOutdated": "The exam status may be out of date."
   },
+  "grading": {
+    "title": "AI grading",
+    "queued": "Waiting to be graded: {{jobs}}",
+    "failed": "Grading failed: {{jobs}}",
+    "neurons": "Neurons used today: {{used}} of {{budget}}",
+    "finish": "Should finish by: {{time}}",
+    "noEstimate": "No finish time yet."
+  },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",
     "UNAUTHENTICATED": "Please sign in first.",

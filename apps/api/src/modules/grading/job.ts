@@ -13,13 +13,12 @@ import { getFinalVersion } from '../exams';
 import type { JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getSubmission, isCounted } from '../submissions';
+import { budgetResumesAt, neuronSum, startOfDay } from './budget';
 import { PROMPT_VERSION } from './index';
 import { createAiProvider } from './provider';
 import { aiRequests } from './schema';
 
 // gradeSubmissionJob (internal-interfaces.md section 3, grading). At most 10 D1 queries (CAP-2).
-
-const DAY_MS = 86_400_000;
 
 /** SQL: 1 when the submission already has score records, so it was graded before. */
 const hasRecords = (submissionId: string) =>
@@ -89,19 +88,18 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
     if (!submission) return { kind: 'done' };
     const { examId, code, results, task } = submission;
 
-    const today = Math.floor(now / DAY_MS) * DAY_MS;
     // one query for both keeps the run within CAP-2
     const used = await db
       .select({
-        neurons: sql<number>`coalesce(sum(${aiRequests.neurons}), 0)`,
+        neurons: neuronSum,
         graded: hasRecords(submissionId),
       })
       .from(aiRequests)
-      .where(gte(aiRequests.createdAt, today))
+      .where(gte(aiRequests.createdAt, startOfDay(now)))
       .get();
     if (used!.graded) return { kind: 'done' };
     if (used!.neurons >= LIMITS.aiDailyGradingBudget) {
-      return { kind: 'wait', runAfter: today + DAY_MS + 5 * 60_000 };
+      return { kind: 'wait', runAfter: budgetResumesAt(now) };
     }
 
     const aiCriteria = task.criteria.filter((c) => c.kind === 'ai');

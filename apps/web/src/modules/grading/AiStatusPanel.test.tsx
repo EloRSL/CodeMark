@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import type { AiStatus } from '@codemark/contracts';
+import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AiStatusPanel } from './AiStatusPanel';
+
+const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    i18n: { language: 'en-GB' },
+  }),
+}));
+
+vi.mock('@/lib/api', () => ({ api: apiMock, errorKey: () => 'errors.NOT_FOUND' }));
+
+afterEach(() => {
+  cleanup();
+  apiMock.mockReset();
+});
+
+const examId = '00000000-0000-4000-8000-000000000103';
+const status: AiStatus = {
+  jobsQueued: 3,
+  jobsFailed: 1,
+  neuronsUsedToday: 1234.6,
+  dailyBudget: 9000,
+  estimatedFinish: '2026-12-02T15:03:00.000Z',
+};
+
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <AiStatusPanel examId={examId} />
+    </QueryClientProvider>,
+  );
+}
+
+describe('AiStatusPanel', () => {
+  it('shows the jobs, the Neurons and the finish time in Ljubljana', async () => {
+    apiMock.mockResolvedValue(status);
+    show();
+
+    expect(screen.getByText('common.loading')).toBeTruthy();
+    expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
+    expect(screen.getByText('grading.failed {"jobs":1}')).toBeTruthy();
+    expect(screen.getByText('grading.neurons {"used":1235,"budget":9000}')).toBeTruthy();
+    expect(screen.getByText('grading.finish {"time":"02/12/2026, 16:03:00"}')).toBeTruthy();
+    expect(apiMock).toHaveBeenCalledWith('grading.aiStatus', { params: { examId } });
+  });
+
+  it('says when there is no estimate for the queue yet', async () => {
+    apiMock.mockResolvedValue({ ...status, estimatedFinish: null });
+    show();
+    expect(await screen.findByText('grading.noEstimate')).toBeTruthy();
+  });
+
+  it('shows no estimate and no failures when nothing waits', async () => {
+    apiMock.mockResolvedValue({ ...status, jobsQueued: 0, jobsFailed: 0, estimatedFinish: null });
+    show();
+    expect(await screen.findByText('grading.queued {"jobs":0}')).toBeTruthy();
+    expect(screen.queryByText(/grading\.(finish|noEstimate|failed)/)).toBeNull();
+  });
+
+  it('shows the translated error', async () => {
+    apiMock.mockRejectedValue(new Error('gone'));
+    show();
+    expect((await screen.findByRole('alert')).textContent).toBe('errors.NOT_FOUND');
+  });
+});

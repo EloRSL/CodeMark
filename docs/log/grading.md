@@ -4,7 +4,10 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
-Nothing yet.
+### `AiStatusPanel({ examId: string })`
+- Where: `apps/web/src/modules/grading/`, exported from its `index.ts`; for the review screen.
+- What: the professor's view of `grading.aiStatus`: queued and failed grading jobs, today's Neurons and the finish time. It loads itself every `LIMITS.pollIntervalMs` and needs a `QueryClientProvider`.
+- Added: 2026-12-08, pull request #?.
 
 ## Changed
 
