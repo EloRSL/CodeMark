@@ -25,11 +25,11 @@ const item: RecheckItem = {
   ],
 };
 
-describe('runHiddenTestCheck', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-  });
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 
+describe('runHiddenTestCheck', () => {
   it('checks and submits a batch', async () => {
     mockApi
       .mockResolvedValueOnce({
@@ -201,4 +201,53 @@ it('submits the crash result when an individual input gets no reply', async () =
       ],
     },
   });
+});
+
+it('does not request a batch when already aborted', async () => {
+  const controller = new AbortController();
+  controller.abort();
+
+  await expect(
+    runHiddenTestCheck(examId, createFakeRunner(), controller.signal, vi.fn()),
+  ).rejects.toBe(controller.signal.reason);
+
+  expect(api).not.toHaveBeenCalled();
+});
+
+it('rejects an empty batch with remaining submissions', async () => {
+  mockApi.mockResolvedValueOnce({
+    items: [],
+    remaining: 1,
+  });
+
+  await expect(
+    runHiddenTestCheck(examId, createFakeRunner(), new AbortController().signal, vi.fn()),
+  ).rejects.toThrow('Empty batch with remaining submissions');
+
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it('stops when aborted while fetching a batch', async () => {
+  const controller = new AbortController();
+  const onProgress = vi.fn();
+
+  mockApi.mockImplementationOnce(async () => {
+    controller.abort();
+
+    return {
+      items: [item],
+      remaining: 0,
+    };
+  });
+
+  const runner = createFakeRunner();
+  const run = vi.spyOn(runner, 'run');
+
+  await expect(runHiddenTestCheck(examId, runner, controller.signal, onProgress)).rejects.toBe(
+    controller.signal.reason,
+  );
+
+  expect(run).not.toHaveBeenCalled();
+  expect(onProgress).not.toHaveBeenCalled();
+  expect(api).toHaveBeenCalledTimes(1);
 });

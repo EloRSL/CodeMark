@@ -219,3 +219,53 @@ it('does not retry after cancellation', async () => {
 
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+it('rejects an incorrect number of runner results', async () => {
+  const runner = createFakeRunner();
+
+  vi.spyOn(runner, 'run').mockResolvedValueOnce([]);
+
+  await expect(checkSubmission(runner, item)).rejects.toThrow(
+    'Unexpected number of runner results',
+  );
+});
+
+it('rejects multiple results for a single retried input', async () => {
+  const runner = createFakeRunner();
+
+  const result = {
+    stdout: '42\n',
+    stderr: '',
+    exitCode: 0,
+    timedOut: false,
+    durationMs: 1,
+  };
+
+  vi.spyOn(runner, 'run')
+    .mockRejectedValueOnce(new RunnerNoReplyError('No reply'))
+    .mockResolvedValueOnce([result, result]);
+
+  await expect(checkSubmission(runner, item)).rejects.toThrow(
+    'Unexpected number of runner results',
+  );
+});
+
+it('preserves the UTF-8 BOM when truncating output', async () => {
+  const runner = createFakeRunner();
+
+  const prefix = '\uFEFF' + 'a'.repeat(LIMITS.storedOutputBytes - 3);
+
+  vi.spyOn(runner, 'run').mockResolvedValue(
+    item.tests.map(() => ({
+      stdout: prefix + 'extra',
+      stderr: '',
+      exitCode: 0,
+      timedOut: false,
+      durationMs: 1,
+    })),
+  );
+
+  const results = await checkSubmission(runner, item);
+
+  expect(results.map((result) => result.stdout)).toEqual([prefix, prefix]);
+});
