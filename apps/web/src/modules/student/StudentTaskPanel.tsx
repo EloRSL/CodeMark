@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
+import { PublicTests } from './PublicTests';
 
 export function StudentTaskPanel({
   task,
@@ -59,7 +60,7 @@ export function StudentTaskPanel({
           <p className="text-sm text-muted-foreground">{t('student.nameWarning')}</p>
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
-
+          <PublicTests task={task} code={code} />
           {/* shortcut: disabled until the submit flow (task 10, M3) */}
           <Button disabled>{t('student.submit')}</Button>
 

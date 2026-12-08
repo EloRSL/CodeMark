@@ -245,8 +245,32 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
-  test('7. Run public tests', () => {
-    test.fixme(true, 'needs Run public tests (student-page task 9)');
+  test('7. Run public tests', async () => {
+    test.setTimeout(120_000);
+
+    for (const user of students) {
+      const page = pages[user];
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await page.getByRole('button', { name: sl.student.runPublicTests }).click();
+
+      await expect(page.getByText(sl.student.publicTestsNote, { exact: true })).toBeVisible();
+
+      if (user === 'student3') {
+        await expect(page.getByText(sl.student.testFailed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+
+        await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
+      } else {
+        await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+      }
+    }
+
+    await checkStudentResponses();
   });
 
   test('8. Submit', async () => {
