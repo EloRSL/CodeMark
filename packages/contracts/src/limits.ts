@@ -9,6 +9,7 @@ export const LIMITS = {
   versionBytes: 524288,
   timeLimitMs: { min: 1000, max: 10000, default: 2000 },
   submissionsPerTask: 50,
+  submissionMaxRetries: 3,
   storedOutputBytes: 10240,
   graceMs: 60000,
   pollIntervalMs: 60000,

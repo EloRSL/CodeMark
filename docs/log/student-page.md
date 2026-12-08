@@ -5,6 +5,16 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
+### `LIMITS.submissionMaxRetries`
+- Where: `packages/contracts/src/limits.ts`.
+- What: limits automatic submission retries to three after a network error, approved by Rok.
+- Added: 2026-12-08, pull request #?.
+
+### Submit flow
+- Where: `apps/web/src/modules/student/SubmissionForm.tsx` and `submitCode.ts`.
+- What: confirmation, submission receipts, and network retries with the same retry key. Receipts are restored through `submissions.mine`.
+- Added: 2026-12-08, pull request #?.
+
 ### Student exam page
 - Where: `apps/web/src/modules/student/StudentExamPage.tsx` and `StudentTaskPanel.tsx`.
 - What: `StudentExamPage` receives `ExamForStudent` from `ExamPage`.

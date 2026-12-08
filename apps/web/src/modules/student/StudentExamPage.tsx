@@ -1,10 +1,10 @@
-import type { ExamForStudent } from '@codemark/contracts';
+import type { ExamForStudent, MySubmissionsResponse } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
-import { errorKey } from '@/lib/api';
+import { api, errorKey } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { useCountdown } from './useCountdown';
-
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.ceil(remainingMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
@@ -17,6 +17,14 @@ function formatCountdown(remainingMs: number): string {
 export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
   const { t, i18n } = useTranslation();
   const { exam, view, autocomplete } = detail;
+  const queryClient = useQueryClient();
+  const submissions = useQuery({
+    queryKey: ['my-submissions', exam.id],
+    queryFn: () =>
+      api('submissions.mine', {
+        params: { examId: exam.id },
+      }),
+  });
 
   const { status, serverOffsetMs, error, refresh } = useExamStatus(exam.id);
 
@@ -55,6 +63,12 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
 
       {!status && !error && <p>{t('common.loading')}</p>}
 
+      {submissions.isError && (
+        <p role="alert" className="text-destructive">
+          {t(errorKey(submissions.error))}
+        </p>
+      )}
+
       {view === null ? (
         <p>
           {t('student.opensAt', {
@@ -65,7 +79,33 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
         </p>
       ) : (
         view.tasks.map((task) => (
-          <StudentTaskPanel key={`${exam.id}:${task.id}`} task={task} autocomplete={autocomplete} />
+          <StudentTaskPanel
+            key={`${exam.id}:${task.id}`}
+            task={task}
+            autocomplete={autocomplete}
+            examId={exam.id}
+            version={exam.currentVersion}
+            previousReceipt={submissions.data?.receipts.find(
+              (receipt) => receipt.taskId === task.id,
+            )}
+            onSubmitted={(receipt) => {
+              queryClient.setQueryData<MySubmissionsResponse>(
+                ['my-submissions', exam.id],
+                (previous) => ({
+                  receipts: [
+                    receipt,
+                    ...(previous?.receipts.filter(
+                      (item) => item.submissionId !== receipt.submissionId,
+                    ) ?? []),
+                  ],
+                }),
+              );
+
+              void queryClient.invalidateQueries({
+                queryKey: ['my-submissions', exam.id],
+              });
+            }}
+          />
         ))
       )}
     </div>
