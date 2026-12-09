@@ -8,7 +8,7 @@ CodeMark is one frontend and one backend on one database, split into modules. Ea
 
 | Module | Owner | Owns (tables) | Offers |
 | --- | --- | --- | --- |
-| `accounts` | EloRSL | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` | the current user, membership, access checks |
+| `accounts` | bjaksic84 (EloRSL until 2026-12-09) | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` | the current user, membership, access checks |
 | `platform` | EloRSL | `jobs`, `notices`; the translation files | `enqueue`, `notify`, the status endpoint (ADR-005) |
 | `exams` | butarca | `exams`, `exam_versions`, `task_adjustments` | exam state (ADR-002), versions, `grade` (ADR-003) |
 | exam page | timursic2 | nothing on the server | the runner and the comparison rule (ADR-004) |
