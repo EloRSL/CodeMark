@@ -64,9 +64,10 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
       {!status && !error && <p>{t('common.loading')}</p>}
 
       {submissions.isError && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(submissions.error))}
-        </p>
+        <div role="alert" className="text-destructive">
+          <p>{t(errorKey(submissions.error))}</p>
+          <p>{t('student.submissionsUnavailable')}</p>
+        </div>
       )}
 
       {view === null ? (

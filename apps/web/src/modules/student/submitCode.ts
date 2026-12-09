@@ -29,6 +29,10 @@ export async function submitCode(
 
       retries++;
       onRetry?.();
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, LIMITS.submissionRetryDelaysMs[retries - 1]);
+      });
     }
   }
 }

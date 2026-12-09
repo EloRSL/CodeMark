@@ -142,6 +142,8 @@
     "rubric": "Merila ocenjevanja",
     "code": "Vaša Python koda",
     "points": "Točke",
+    "submissionsUnavailable": "Prejšnjih oddaj ni bilo mogoče naložiti. Oddaje so shranjene; ponovno naložite stran za ogled potrdil.",
+    "submittedLate": "Oddano po roku",
     "submit": "Oddaj v ocenjevanje",
     "submitConfirm": "Ali ste prepričani, da želite oddati kodo v ocenjevanje?",
     "submitting": "Oddajanje...",

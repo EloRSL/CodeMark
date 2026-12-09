@@ -75,7 +75,7 @@ export function SubmitCode({
               }),
             })}
           </p>
-
+          {receipt.late && <p className="text-sm text-destructive">{t('student.submittedLate')}</p>}
           <p className="text-sm">{t('student.submissionId')}</p>
           <p className="break-all font-mono text-sm">{receipt.submissionId}</p>
 

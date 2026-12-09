@@ -1,5 +1,5 @@
 import { LIMITS, type Receipt } from '@codemark/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, NetworkError, ApiClientError } from '../../lib/api';
 import { submitCode } from './submitCode';
 
@@ -21,6 +21,11 @@ const receipt: Receipt = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('submitCode', () => {
@@ -71,13 +76,20 @@ describe('submitCode', () => {
       .mockResolvedValueOnce(receipt);
 
     const onRetry = vi.fn();
+    const pending = submitCode(examId, taskId, 1, code, onRetry);
 
-    const result = await submitCode(examId, taskId, 1, code, onRetry);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(result).toEqual(receipt);
-    expect(api).toHaveBeenCalledTimes(2);
     expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledTimes(1);
 
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(api).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await pending).toEqual(receipt);
+    expect(api).toHaveBeenCalledTimes(2);
     expect(submitApi.mock.calls[0]).toEqual(submitApi.mock.calls[1]);
   });
 
@@ -87,23 +99,39 @@ describe('submitCode', () => {
 
     submitApi.mockRejectedValue(error);
 
-    await expect(submitCode(examId, taskId, 1, code, onRetry)).rejects.toBe(error);
+    const assertion = expect(submitCode(examId, taskId, 1, code, onRetry)).rejects.toBe(error);
+
+    await vi.runAllTimersAsync();
+    await assertion;
 
     expect(api).toHaveBeenCalledTimes(LIMITS.submissionMaxRetries + 1);
-
     expect(onRetry).toHaveBeenCalledTimes(LIMITS.submissionMaxRetries);
   });
 
-  it('accepts a successful final retry', async () => {
+  it('accepts a successful final retry after the exact delays', async () => {
     for (let i = 0; i < LIMITS.submissionMaxRetries; i++) {
       submitApi.mockRejectedValueOnce(new NetworkError('Connection lost'));
     }
 
     submitApi.mockResolvedValueOnce(receipt);
 
-    expect(await submitCode(examId, taskId, 1, code)).toEqual(receipt);
+    const onRetry = vi.fn();
+    const pending = submitCode(examId, taskId, 1, code, onRetry);
 
-    expect(api).toHaveBeenCalledTimes(LIMITS.submissionMaxRetries + 1);
+    await vi.advanceTimersByTimeAsync(0);
+
+    for (const [index, delay] of [2000, 5000, 10000].entries()) {
+      expect(onRetry).toHaveBeenCalledTimes(index + 1);
+
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(api).toHaveBeenCalledTimes(index + 1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(api).toHaveBeenCalledTimes(index + 2);
+    }
+
+    expect(await pending).toEqual(receipt);
+    expect(api).toHaveBeenCalledTimes(4);
   });
 
   it('stops retrying when the server returns an API error', async () => {
@@ -113,7 +141,10 @@ describe('submitCode', () => {
       .mockRejectedValueOnce(new NetworkError('Connection lost'))
       .mockRejectedValueOnce(error);
 
-    await expect(submitCode(examId, taskId, 1, code)).rejects.toBe(error);
+    const assertion = expect(submitCode(examId, taskId, 1, code)).rejects.toBe(error);
+
+    await vi.runAllTimersAsync();
+    await assertion;
 
     expect(api).toHaveBeenCalledTimes(2);
   });

@@ -142,6 +142,8 @@
     "rubric": "Grading rubric",
     "code": "Your Python code",
     "points": "Points",
+    "submissionsUnavailable": "Your earlier submissions couldn't be loaded. They are stored; reload to see their receipts.",
+    "submittedLate": "Submitted late",
     "submit": "Submit for grading",
     "submitConfirm": "Are you sure you want to submit your code for grading?",
     "submitting": "Submitting...",

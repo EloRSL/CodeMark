@@ -6,6 +6,7 @@ import i18n from 'i18next';
 import '../../i18n';
 import { submitCode } from './submitCode';
 import { SubmitCode } from './SubmissionForm';
+import { ApiClientError, NetworkError } from '@/lib/api';
 
 vi.mock('./submitCode', () => ({
   submitCode: vi.fn(),
@@ -40,6 +41,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('SubmissionForm', () => {
@@ -50,14 +52,16 @@ describe('SubmissionForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
 
-    expect(window.confirm).toHaveBeenCalled();
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Are you sure you want to submit your code for grading?',
+    );
     expect(submitCode).not.toHaveBeenCalled();
   });
 
   it('submits the current code after confirmation', async () => {
     vi.mocked(submitCode).mockResolvedValueOnce(receipt);
 
-    render(<SubmitCode {...props} />);
+    render(<SubmitCode {...props} version={3} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
 
@@ -65,12 +69,13 @@ describe('SubmissionForm', () => {
       name: 'Submit for grading',
     });
 
-    expect(submitCode).toHaveBeenCalledWith(examId, taskId, 1, 'print(42)', expect.any(Function));
+    expect(submitCode).toHaveBeenCalledWith(examId, taskId, 3, 'print(42)', expect.any(Function));
 
     expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
   });
 
   it('displays the receipt in Ljubljana time', () => {
+    vi.stubEnv('TZ', 'UTC');
     render(<SubmitCode {...props} receipt={receipt} />);
 
     expect(screen.getByText('Submitted at 16:00')).toBeTruthy();
@@ -96,8 +101,10 @@ describe('SubmissionForm', () => {
     });
   });
 
-  it('displays an error when submission fails', async () => {
-    vi.mocked(submitCode).mockRejectedValueOnce(new Error('Submission failed'));
+  it('displays the API error and clears it on a new submission', async () => {
+    vi.mocked(submitCode)
+      .mockRejectedValueOnce(new ApiClientError('LIMIT_EXCEEDED', 422, 'Submission limit exceeded'))
+      .mockResolvedValueOnce(receipt);
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -105,8 +112,17 @@ describe('SubmissionForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
 
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toBe('A limit has been reached.');
     expect(props.onSubmitted).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await screen.findByRole('button', { name: 'Submit for grading' });
+
+    expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows a message while retrying the submission', async () => {
@@ -139,5 +155,46 @@ describe('SubmissionForm', () => {
     expect(screen.queryByText('Connection lost. Retrying submission...')).toBeNull();
 
     expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
+  });
+
+  it('clears the retry message and enables the button after a network failure', async () => {
+    vi.mocked(submitCode).mockImplementationOnce(
+      async (_examId, _taskId, _version, _code, onRetry) => {
+        onRetry?.();
+        throw new NetworkError('Connection lost');
+      },
+    );
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<SubmitCode {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "The server isn't answering. Check your connection and try again.",
+    );
+
+    expect(screen.queryByText('Connection lost. Retrying submission...')).toBeNull();
+
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Submit for grading',
+      }).disabled,
+    ).toBe(false);
+
+    expect(props.onSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('marks a late receipt as submitted late', () => {
+    render(<SubmitCode {...props} receipt={{ ...receipt, late: true }} />);
+
+    expect(screen.getByText('Submitted late')).toBeTruthy();
+  });
+
+  it('does not mark an on-time receipt as late', () => {
+    render(<SubmitCode {...props} receipt={receipt} />);
+
+    expect(screen.queryByText('Submitted late')).toBeNull();
   });
 });
