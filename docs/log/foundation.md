@@ -1,6 +1,6 @@
-# Role log: foundation and accounts (EloRSL)
+# Role log: foundation (EloRSL)
 
-What the foundation and accounts code adds to the docs, and where it differs from them. Read it before you use anything from this module. Only EloRSL edits this file; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
+What the foundation code (and the `accounts` module until 2026-12-09) adds to the docs, and where it differs from them. Read it before you use anything from this module. Only EloRSL edits this file; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
 

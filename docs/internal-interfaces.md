@@ -161,7 +161,7 @@ Copies every task field except `tests`; `publicTests` = the public tests as `{ i
 function sha256Hex(text: string): Promise<string>;   // SHA-256 of UTF-8 bytes, 64 lowercase hex characters
 ```
 
-### demo/ [EloRSL, with fixtures from every role]
+### demo/ [timursic2, with fixtures from every role; EloRSL until 2026-12-09]
 
 The demo users, exams and the Gate 1 codes (`docs/demo-data.md`), as typed constants. The seed and the Gate 1 script both import them.
 
@@ -207,7 +207,7 @@ function runDueJobs(db: Db, env: Env, now: number, limit: number, handlers: JobH
   6. If `onFailed` throws: log it and write `onFailed: ` plus the message to `last_error`. The job stays `failed`, and the run goes on with the next job.
   7. Returns the number of jobs claimed, including the ones failed in steps 1 and 4.
 
-### accounts [EloRSL]: `apps/api/src/modules/accounts/index.ts`
+### accounts [bjaksic84; EloRSL until 2026-12-09]: `apps/api/src/modules/accounts/index.ts`
 
 ```ts
 type Membership = { examId: string; userId: string; role: UserRole; enrolmentNo: string | null; joinedAt: number };
@@ -390,7 +390,7 @@ After it sends a request, `createIframeRunner` waits at most `LIMITS.runnerReady
 
 ### Translations [EloRSL owns the files]
 
-Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (EloRSL), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (bjaksic84, timursic2), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
+Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (bjaksic84), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (bjaksic84, timursic2), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
 
 Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_few`, `_other`), English two (`_one`, `_other`). Pass `count` and let i18next pick the form. `check:i18n` compares keys with those suffixes removed and fails when a plural key in `sl.json` lacks one of its four forms.
 

@@ -1,6 +1,6 @@
 # Demo data
 
-The full demo seed (foundation task 15, M3) gives every role data at each stage of an exam, for testing. Until then the seed holds only the four demo users. The constants live in `packages/core/src/demo/` (owned by EloRSL, with fixtures from every role). `apps/api/seed/generate.ts` turns them into `apps/api/seed/demo.sql`. All times are relative to the moment `generate.ts` runs, called R below.
+The full demo seed (`student-page.md` task 13, M3) gives every role data at each stage of an exam, for testing. Until then the seed holds only the four demo users. The constants live in `packages/core/src/demo/` (owned by EloRSL, with fixtures from every role). `apps/api/seed/generate.ts` turns them into `apps/api/seed/demo.sql`. All times are relative to the moment `generate.ts` runs, called R below.
 
 - `pnpm db:reset` (local): drop the local database, apply the migrations, generate the seed with R = now, and apply the seed.
 - Deployment: EloRSL applies the generated seed once, by hand, with `wrangler d1 execute codemark-db --remote --file=seed/demo.sql`.

@@ -29,12 +29,12 @@ A role log (`docs/log/`) is merged only after Rok's review, so it describes its 
 
 | GitHub | Area | Role file | Then read |
 | --- | --- | --- | --- |
-| `EloRSL` (Rok, lead) | Foundation, accounts, jobs, notices, translations, deployment | `roles/foundation.md` | ADR-001, ADR-005 |
+| `EloRSL` (Rok, lead) | Foundation, jobs, notices, translations, deployment; reviews and planning | `roles/foundation.md` | ADR-001, ADR-005 |
 | `butarca` | Exam builder, exam lifecycle, grades, CSV | `roles/exams.md` | ADR-002, ADR-003 |
 | `timursic2` | Student exam page, editor, code runner, hidden-test check | `roles/student-page.md` | ADR-004, ADR-002 |
 | `tzuntar` | Submitting, the SEC-1 check, Workers AI quality runs | `roles/submissions.md` | ADR-004, ADR-002, ADR-006 |
 | `lukaazman` | AI grading, storing hidden-test results | `roles/grading.md` | ADR-006, ADR-003, ADR-005, ADR-004 |
-| `bjaksic84` | Review screen, release, results page, submissions and late work | `roles/review.md` | ADR-003, ADR-002, ADR-004 |
+| `bjaksic84` | Review screen, release, results page, submissions and late work, accounts | `roles/review.md` | ADR-003, ADR-002, ADR-004 |
 
 Every role also reads `glossary.md`, `types.md`, and the sections of `api.md` and `internal-interfaces.md` that its role file points to. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names.
 
@@ -91,7 +91,7 @@ Every workspace package is named `@codemark/<folder>` (for example `@codemark/co
 | Area | API module | Web module | Owner |
 | --- | --- | --- | --- |
 | Jobs, notices, status endpoint | `platform` | `src/lib` (API client, status hook) | EloRSL |
-| Users, sessions, membership, access | `accounts` | `accounts` | EloRSL |
+| Users, sessions, membership, access | `accounts` | `accounts` | bjaksic84 (EloRSL until 2026-12-09) |
 | Exams, versions, lifecycle, grades | `exams` | `exams` | butarca |
 | Student exam page, editor, runner | (none) | `student`, `src/lib/runner`, `src/lib/editor`, plus `apps/runner` | timursic2 |
 | Submissions, hidden-test check | `submissions` | `submissions` | bjaksic84; timursic2 and lukaazman write the hidden-test check, tzuntar the submit endpoints |
@@ -248,15 +248,16 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - The deployment's database has migrations `0000` to `0004` (`0001` adds the exam tables, `0002` the score tables, `0003` the submission tables, `0004` the `ai_requests` table). It holds the four demo accounts and no exams. The full demo seed is foundation task 15 (M3).
 - Every teammate has accepted the GitHub invitation and has write access. Rok and tzuntar are the Cloudflare administrators.
 - Since 2026-11-29, bjaksic84 owns the `submissions` module, timursic2 writes `recheck.next` and `HiddenTestCheck`, and lukaazman writes `recheck.submit`. tzuntar keeps #20, #21, `expectNoHiddenData`, the ADR-004 isolation test and the runs that need a Cloudflare login: the `recheck.submit` measurement and the quality test.
+- Since 2026-12-09, Rok does no development tasks: he reviews the pull requests, plans, and starts the frontend with lukaazman and butarca (its tasks come in a later docs update). bjaksic84 owns the `accounts` module and builds foundation tasks 13, 17 and the tests of 14 as `review.md` tasks 9, 14 and 10. timursic2 owns `packages/core/src/demo/` and `apps/api/seed/` and builds the full demo seed (foundation task 15) as `student-page.md` task 13.
 - The cron closes due exams with butarca's `closeDueExams`, then runs one `grade.submission` job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test) with lukaazman's `gradeSubmissionJob`.
 - Stand-ins in `main` (G21), with what each can't do and what replaces it:
   - `createAiProvider` (`apps/api/src/modules/grading/provider.ts`) has only the AI fake. Any other `AI_PROVIDER`, `workers-ai` included, throws until the Workers AI provider (grading task 6, M3).
   - The student exam page's Submit button (`apps/web/src/modules/student/StudentTaskPanel.tsx`) is disabled. The submit flow (student-page task 10, M3) replaces it.
 - The exam editor is complete (pull request #57), but it shows the schema's English messages in the Slovenian UI (issue #62).
 - Issues #63, #65 and #66 list the tests the nightly mutation run found missing in butarca's, timursic2's and bjaksic84's code.
-- Next for timursic2, M3 (by 2026-12-15): pull request #76 (task 7, `recheck.next`, from M2), #78 (issue #65), #81 (task 8, `HiddenTestCheck`, which reruns a submission one input per request after a `RunnerNoReplyError`), #82 (task 9, Run public tests) and #83 (task 10, the submit flow), then tasks 11 and 12.
+- Next for timursic2, M3 (by 2026-12-15): pull request #76 (task 7, `recheck.next`, from M2), #78 (issue #65), #81 (task 8, `HiddenTestCheck`, which reruns a submission one input per request after a `RunnerNoReplyError`), #82 (task 9, Run public tests) and #83 (task 10, the submit flow), then tasks 11 to 13 (13 is the full demo seed, from EloRSL).
 - Next for lukaazman, M3 (by 2026-12-15): pull requests #84 (task 6, the Workers AI provider), #85 (task 8, the quality-test script) and #86 (task 9, `grading.aiStatus`), then task 7, the budget wait. In the limits test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); the real `gradeSubmissionJob` still needs measuring on the deployment.
-- Next for bjaksic84, M3 (by 2026-12-15): pull requests #75 (part of issue #66), #79 (tasks 5 and 6, the review screen and the Release button) and #80 (task 7, the results page), then the rest of issue #66.
+- Next for bjaksic84, M3 (by 2026-12-15): pull requests #75 (part of issue #66), #79 (tasks 5 and 6, the review screen and the Release button) and #80 (task 7, the results page), then task 8 (rater B's scores), tasks 9 and 10 from EloRSL (`members.update` with the student home page and the members page; the access tests for every endpoint), and the rest of issue #66.
 - Next for tzuntar, M3 (by 2026-12-15): measure `recheck.submit` on the deployment, the ADR-004 isolation test, and the quality-test runs against Workers AI.
 - Next for butarca, M3 (by 2026-12-15): pull request #77 (issue #62), issue #63, then task 8, the settings page.
-- Next for EloRSL, M3 (by 2026-12-15): tasks 13 to 16: `members.update` with the student home page and the members page, the access tests for every endpoint, the full demo seed, and the plan for Part 2.
+- Next for EloRSL, M3 (by 2026-12-15): reviewing the open pull requests; task 14, the review of the access rules and SEC-1 tests once bjaksic84's access tests are in; task 16, the plan for Part 2; and starting the frontend with lukaazman and butarca.
