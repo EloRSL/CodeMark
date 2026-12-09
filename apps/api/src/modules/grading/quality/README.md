@@ -31,7 +31,7 @@ The real runs are tzuntar's (ADR-006):
 pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs @cf/openai/gpt-oss-20b quality-gpt-oss-20b.json
 ```
 
-The other three: `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, `@cf/qwen/qwen3-30b-a3b-fp8` (Cloudflare lists this one as deprecated since 2026-11-20).
+The other three: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 
 The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. Send lukaazman the report files and the printed lines.
 
