@@ -1,16 +1,24 @@
-import type { StudentTask } from '@codemark/contracts';
+import type { Receipt, StudentTask } from '@codemark/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
+import { SubmitCode } from './SubmissionForm';
 
 export function StudentTaskPanel({
   task,
   autocomplete,
+  examId,
+  version,
+  previousReceipt,
+  onSubmitted,
 }: {
   task: StudentTask;
   autocomplete: boolean;
+  examId: string;
+  version: number;
+  previousReceipt?: Receipt;
+  onSubmitted: (receipt: Receipt) => void;
 }) {
   const { t } = useTranslation();
   const [code, setCode] = useState(task.starterCode);
@@ -60,10 +68,14 @@ export function StudentTaskPanel({
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
 
-          {/* shortcut: disabled until the submit flow (task 10, M3) */}
-          <Button disabled>{t('student.submit')}</Button>
-
-          <p className="text-sm text-muted-foreground">{t('student.submitUnavailable')}</p>
+          <SubmitCode
+            examId={examId}
+            taskId={task.id}
+            version={version}
+            code={code}
+            receipt={previousReceipt}
+            onSubmitted={onSubmitted}
+          />
         </section>
       </div>
     </article>
