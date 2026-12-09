@@ -100,6 +100,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `timeLimitMs` | `{ min: 1000, max: 10000, default: 2000 }` | per test |
 | `submissionsPerTask` | 50 | per student per task |
 | `submissionMaxRetries` | 3 | how often the browser resends a submission with the same `retryKey` after a `NetworkError` (`flows.md` section 3 step 7) |
+| `submissionRetryDelaysMs` | `[2000, 5000, 10000]` | wait before resends 1, 2 and 3 of a submission |
 | `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser before sending |
 | `graceMs` | 60000 | D12 |
 | `pollIntervalMs` | 60000 | D11 |
