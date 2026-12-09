@@ -14,11 +14,11 @@ Rules:
 | # | Step | How | Expected | Owner |
 | --- | --- | --- | --- | --- |
 | 0 | Set up | fresh database with the demo seed; `test.clock` T0 | | EloRSL |
-| 1 | Professor signs in | sign-in page, "Demo professor" (`auth.demo`) | `Me.role` is `professor`; the Demo banner shows | EloRSL |
+| 1 | Professor signs in | sign-in page, "Demo professor" (`auth.demo`) | `Me.role` is `professor`; the Demo banner shows | bjaksic84 |
 | 2 | Create the exam | create form (`exams.create`): title "Gate exam" (no digit: hidden test `...0405` expects `1`, which GT-2 would find in the title), opens T0 + 10 min, closes T0 + 70 min, not practice | state `draft` | butarca |
 | 3 | Write the task | editor (`exams.saveDraft`): "Sum of digits" exactly as in `demo-data.md`, with new IDs from the editor | saved | butarca |
 | 4 | Publish | publish button (`exams.publish`) | version 1, state `scheduled`; note the join code | butarca |
-| 5 | Students join | Ana, Bor, Cvetka sign in and join (`exams.join`) with 63240001, 63240002, 63240003 | each gets the `examId`; the page shows the title and the opening time | EloRSL, timursic2 |
+| 5 | Students join | Ana, Bor, Cvetka sign in and join (`exams.join`) with 63240001, 63240002, 63240003 | each gets the `examId`; the page shows the title and the opening time | bjaksic84, timursic2 |
 | 6 | The exam opens | `test.clock` T0 + 11 min, then each page's next poll | state `open`; tasks and editor shown | timursic2 |
 | 7 | Run public tests | each student pastes their code (`demo-data.md`) and clicks **Run public tests** | Ana 2 of 2, Bor 2 of 2, Cvetka 0 of 2 with `SyntaxError` in the output | timursic2 |
 | 8 | Submit | **Submit for grading**, confirm (`submissions.create`) | a receipt each: `late: false`, `version: 1`, `sha256` equals `sha256Hex(code)`; "Submitted at 10:11" (Ljubljana time) | timursic2, tzuntar |

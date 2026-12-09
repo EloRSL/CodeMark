@@ -14,6 +14,7 @@ export const LIMITS = {
   storedOutputBytes: 10240,
   graceMs: 60000,
   pollIntervalMs: 60000,
+  requestMs: 20000,
   noticesPerPoll: 50,
   recheckBatchSize: 10,
   runnerInputsPerRequest: 20,

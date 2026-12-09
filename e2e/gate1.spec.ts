@@ -200,7 +200,7 @@ test.describe.serial('Gate 1', () => {
     for (const user of students) {
       const page = pages[user];
       expect((await signIn(user)).role).toBe('student');
-      // stand-in: the join form on the student home page isn't built yet (foundation task 13)
+      // stand-in: the join form on the student home page isn't built yet (review task 9)
       expect(
         await api(user, 'POST', '/exams/join', JoinExamResponse, {
           joinCode,
