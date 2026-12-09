@@ -51,6 +51,13 @@ jobs:
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm build
+      # Playwright skips the Chromium download when the browser is already in its cache folder.
+      - name: Cache Playwright's Chromium
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - id: e2e
         name: pnpm e2e
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

@@ -22,6 +22,12 @@
 /apps/web/src/modules/submissions/        @bjaksic84
 /packages/core/src/hash.ts                @tzuntar
 
+# Accounts (bjaksic84 since 2026-12-09)
+/apps/api/src/modules/accounts/           @bjaksic84
+/apps/web/src/modules/accounts/           @bjaksic84
+# Demo data and seed (timursic2 since 2026-12-09)
+/packages/core/src/demo/                  @timursic2
+/apps/api/seed/                           @timursic2
 # AI grading (lukaazman)
 /apps/api/src/modules/grading/            @lukaazman
 /apps/web/src/modules/grading/            @lukaazman

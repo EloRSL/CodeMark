@@ -1,9 +1,9 @@
-import type { AiProvider } from '@codemark/contracts';
+import { LIMITS, type AiProvider } from '@codemark/contracts';
 import { buildMessages } from './prompt';
 
 /** Neurons per million tokens, from Cloudflare's Workers AI pricing page on 2026-12-08. */
 export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
-  '@cf/qwen/qwen3-30b-a3b-fp8': { input: 4625, output: 30475 },
+  '@cf/google/gemma-4-26b-a4b-it': { input: 9091, output: 27273 },
   '@cf/openai/gpt-oss-20b': { input: 18182, output: 27273 },
   '@cf/openai/gpt-oss-120b': { input: 31818, output: 68182 },
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast': { input: 26668, output: 204805 },
@@ -11,10 +11,12 @@ export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
 
 export const JSON_MODE_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
 
-// ADR-006: reasoning as low as each model allows. Qwen3 has no parameter for it, only a switch
-// in the prompt.
-const NO_THINK_MODELS = ['@cf/qwen/qwen3-30b-a3b-fp8'];
+// ADR-006: reasoning as low as each model allows
+const THINKING_OFF_MODELS = ['@cf/google/gemma-4-26b-a4b-it'];
 const LOW_EFFORT_MODELS = ['@cf/openai/gpt-oss-20b', '@cf/openai/gpt-oss-120b'];
+
+// a job run makes at most two calls, and both have to end before its lock does
+const CALL_LIMIT_MS = LIMITS.jobLockMs / 4;
 
 type Reply = {
   response?: unknown;
@@ -35,13 +37,23 @@ export function workersAiProvider(env: Env): AiProvider {
     name: 'workers-ai',
     async suggestScores(request, previousError) {
       const messages = buildMessages(request, previousError);
-      if (NO_THINK_MODELS.includes(model)) messages[1]!.content += '\n/no_think';
-      const reply = (await AI.run(model, {
+      const call = AI.run(model, {
         messages,
         max_tokens: 2000,
         ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
         ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
-      })) as Reply | undefined;
+        ...(THINKING_OFF_MODELS.includes(model) && {
+          chat_template_kwargs: { enable_thinking: false },
+        }),
+      });
+      // AI.run has no time limit of its own, and its `signal` option can't pass getPlatformProxy
+      let timer: number | null = null;
+      const limit = new Promise<never>((_, reject) => {
+        const message = `Workers AI: ${model} didn't answer within ${CALL_LIMIT_MS / 1000} s`;
+        timer = setTimeout(() => reject(new Error(message)), CALL_LIMIT_MS);
+      });
+      const reply = (await Promise.race([call, limit]).finally(() => clearTimeout(timer))) as
+        Reply | undefined;
 
       // JSON mode answers with a parsed object; an empty chat answer fails the answer checks
       const text = reply?.choices
@@ -51,8 +63,11 @@ export function workersAiProvider(env: Env): AiProvider {
           : reply?.response;
       const inputTokens = reply?.usage?.prompt_tokens;
       const outputTokens = reply?.usage?.completion_tokens;
-      if (typeof text !== 'string' || inputTokens === undefined || outputTokens === undefined) {
-        throw new Error(`Workers AI: ${model} sent no text or no token counts`);
+      // a paid call never has 0 tokens, so 0 or null is a broken reply
+      if (typeof text !== 'string' || !inputTokens || !outputTokens) {
+        throw new Error(
+          `Workers AI: ${model} sent no text or no token counts, usage ${JSON.stringify(reply?.usage)}`,
+        );
       }
       const neurons = (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
       return { raw: text, usage: { model, inputTokens, outputTokens, neurons } };
