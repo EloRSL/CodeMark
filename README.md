@@ -138,27 +138,27 @@ Work on a milestone starts once the previous one is confirmed done. From M3 on, 
 <details>
 <summary><b>M3 Core</b>, by 2026-12-15: A22, A23</summary>
 
-| Who       | Tasks                                                                                                                                                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EloRSL    | Joining an exam with its join code, and the members page; access tests for every endpoint, then a review of the access rules and hidden-data tests of all 33 endpoints; the full demo data; planning Part 2                                         |
-| butarca   | The complete exam editor: up to 10 tasks, Markdown with a preview, rubric criteria, public and hidden tests, time limits; the settings page, "Close now" and the Publish button                                                                     |
-| timursic2 | The hidden-test check in the professor's browser (`HiddenTestCheck`); running the public tests; the submit flow with its receipt; the warnings for unsubmitted changes and late submits; the view before the exam opens, and the task-change banner |
-| tzuntar   | Measuring `recheck.submit` on the deployed Worker; a test that one program can't change the next one's result; running the AI quality test against Workers AI                                                                                       |
-| lukaazman | The Workers AI provider and the prompt; waiting when the daily AI budget is used up; the quality-test script and its report; the AI status panel                                                                                                    |
-| bjaksic84 | The review screen; the Release button; the students' results page; the quality-test scores as the second rater                                                                                                                                      |
+| Who       | Tasks                                                                                                                                                                                                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EloRSL    | Reviewing the pull requests; a review of the access rules and hidden-data tests of all 33 endpoints; planning Part 2; starting the frontend with lukaazman and butarca                                                                                                  |
+| butarca   | The complete exam editor: up to 10 tasks, Markdown with a preview, rubric criteria, public and hidden tests, time limits; the settings page, "Close now" and the Publish button                                                                                         |
+| timursic2 | The hidden-test check in the professor's browser (`HiddenTestCheck`); running the public tests; the submit flow with its receipt; the warnings for unsubmitted changes and late submits; the view before the exam opens, and the task-change banner; the full demo data |
+| tzuntar   | Measuring `recheck.submit` on the deployed Worker; a test that one program can't change the next one's result; running the AI quality test against Workers AI                                                                                                           |
+| lukaazman | The Workers AI provider and the prompt; waiting when the daily AI budget is used up; the quality-test script and its report; the AI status panel                                                                                                                        |
+| bjaksic84 | The review screen; the Release button; the students' results page; the quality-test scores as the second rater; joining an exam with its join code, and the members page; access tests for every endpoint                                                               |
 
 </details>
 
 <details>
 <summary><b>M4 Part 1 complete</b>, by 2026-12-18: A24</summary>
 
-| Who       | Tasks                                                                                                                                                           |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EloRSL    | Uploading a class list; the full README with a walk-through of one exam                                                                                         |
-| butarca   | A preview as students see the exam, with trial grading; changing a task during the exam; removing a task, with the bonus choice; the grades CSV; practice exams |
-| timursic2 | Uploading a `.txt` file into the editor; saving the code in the browser every 5 seconds; the practice exam page                                                 |
-| lukaazman | Trial grading (`grading.trial`); with bjaksic84, a test that an accepted late submission is graded before and after the release                                 |
-| bjaksic84 | Labels for where each score came from, and the score history; the live submissions list with decisions on late work; the late submission test with lukaazman    |
+| Who       | Tasks                                                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| EloRSL    | The full README with a walk-through of one exam                                                                                                                                      |
+| butarca   | A preview as students see the exam, with trial grading; changing a task during the exam; removing a task, with the bonus choice; the grades CSV; practice exams                      |
+| timursic2 | Uploading a `.txt` file into the editor; saving the code in the browser every 5 seconds; the practice exam page                                                                      |
+| lukaazman | Trial grading (`grading.trial`); with bjaksic84, a test that an accepted late submission is graded before and after the release                                                      |
+| bjaksic84 | Labels for where each score came from, and the score history; the live submissions list with decisions on late work; the late submission test with lukaazman; uploading a class list |
 
 </details>
 
@@ -188,14 +188,14 @@ Who builds which Part 2 item is decided when Part 2 is planned, at M3.
 
 ## Team
 
-| GitHub                                     | Area                                                            | Role file                                       |
-| ------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------- |
-| [EloRSL](https://github.com/EloRSL) (lead) | Foundation, accounts, jobs, notices, translations, deployment   | [`foundation.md`](docs/roles/foundation.md)     |
-| [butarca](https://github.com/butarca)      | Exam builder, exam lifecycle, grades, CSV                       | [`exams.md`](docs/roles/exams.md)               |
-| [timursic2](https://github.com/timursic2)  | Student exam page, editor, code runner, hidden-test check       | [`student-page.md`](docs/roles/student-page.md) |
-| [tzuntar](https://github.com/tzuntar)      | Submitting, the hidden-data check, Workers AI quality runs      | [`submissions.md`](docs/roles/submissions.md)   |
-| [lukaazman](https://github.com/lukaazman)  | AI grading, storing hidden-test results                         | [`grading.md`](docs/roles/grading.md)           |
-| [bjaksic84](https://github.com/bjaksic84)  | Review screen, release, results page, submissions and late work | [`review.md`](docs/roles/review.md)             |
+| GitHub                                     | Area                                                                      | Role file                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| [EloRSL](https://github.com/EloRSL) (lead) | Foundation, jobs, notices, translations, deployment; reviews              | [`foundation.md`](docs/roles/foundation.md)     |
+| [butarca](https://github.com/butarca)      | Exam builder, exam lifecycle, grades, CSV                                 | [`exams.md`](docs/roles/exams.md)               |
+| [timursic2](https://github.com/timursic2)  | Student exam page, editor, code runner, hidden-test check                 | [`student-page.md`](docs/roles/student-page.md) |
+| [tzuntar](https://github.com/tzuntar)      | Submitting, the hidden-data check, Workers AI quality runs                | [`submissions.md`](docs/roles/submissions.md)   |
+| [lukaazman](https://github.com/lukaazman)  | AI grading, storing hidden-test results                                   | [`grading.md`](docs/roles/grading.md)           |
+| [bjaksic84](https://github.com/bjaksic84)  | Review screen, release, results page, submissions and late work, accounts | [`review.md`](docs/roles/review.md)             |
 
 ## Getting started
 

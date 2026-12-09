@@ -23,15 +23,15 @@ Index:
 
 | # | Key | Method and path | Access | Module | Owner |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `auth.start` | GET `/api/auth/{provider}/start` | public | accounts | EloRSL |
-| 2 | `auth.callback` | GET `/api/auth/{provider}/callback` | public | accounts | EloRSL |
-| 3 | `auth.demo` | POST `/api/auth/demo` | public | accounts | EloRSL |
-| 4 | `auth.logout` | POST `/api/auth/logout` | signed-in | accounts | EloRSL |
-| 5 | `me.get` | GET `/api/me` | signed-in | accounts | EloRSL |
-| 6 | `me.update` | PATCH `/api/me` | signed-in | accounts | EloRSL |
-| 7 | `exams.join` | POST `/api/exams/join` | student | accounts | EloRSL |
-| 8 | `exams.classList` | PUT `/api/exams/{examId}/class-list` | professor, exam | accounts | EloRSL |
-| 9 | `members.update` | PATCH `/api/exams/{examId}/members/{userId}` | professor, exam | accounts | EloRSL |
+| 1 | `auth.start` | GET `/api/auth/{provider}/start` | public | accounts | bjaksic84 |
+| 2 | `auth.callback` | GET `/api/auth/{provider}/callback` | public | accounts | bjaksic84 |
+| 3 | `auth.demo` | POST `/api/auth/demo` | public | accounts | bjaksic84 |
+| 4 | `auth.logout` | POST `/api/auth/logout` | signed-in | accounts | bjaksic84 |
+| 5 | `me.get` | GET `/api/me` | signed-in | accounts | bjaksic84 |
+| 6 | `me.update` | PATCH `/api/me` | signed-in | accounts | bjaksic84 |
+| 7 | `exams.join` | POST `/api/exams/join` | student | accounts | bjaksic84 |
+| 8 | `exams.classList` | PUT `/api/exams/{examId}/class-list` | professor, exam | accounts | bjaksic84 |
+| 9 | `members.update` | PATCH `/api/exams/{examId}/members/{userId}` | professor, exam | accounts | bjaksic84 |
 | 10 | `exams.status` | GET `/api/exams/{examId}/status` | signed-in, exam | platform | EloRSL |
 | 11 | `exams.create` | POST `/api/exams` | professor | exams | butarca |
 | 12 | `exams.list` | GET `/api/exams` | signed-in | exams | butarca |
@@ -61,7 +61,7 @@ Index:
 
 ---
 
-## accounts (EloRSL)
+## accounts (bjaksic84)
 
 ### 1. `auth.start`: GET `/api/auth/{provider}/start`
 
