@@ -250,6 +250,14 @@ describe('Workers AI provider', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('clears the timer after an answer', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { provider } = provide(GEMMA, { response: '{}', usage });
+    await provider.suggestScores(request);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('passes on a failed call', async () => {
     const { run, provider } = provide(GEMMA, undefined);
     run.mockRejectedValue(new Error('3040: Capacity temporarily exceeded'));
