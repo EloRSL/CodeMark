@@ -52,10 +52,10 @@ If time runs short, Part 1's non-Core items that missed M4 come before any Part 
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S1 | Core | Sign-in with Google or GitHub. The professor role goes only to emails in `PROFESSOR_EMAILS`; everyone else is a student. A student's enrolment number has exactly 8 digits. Demo sign-in works only while `DEMO_MODE` is `"true"`. The sign-in page links to a privacy page (`/privacy.html`), which Google needs before anyone outside its test list can sign in. | EloRSL | | M1 (demo sign-in), M3 (OAuth) |
-| S2 | Core | A student joins an exam with the join code and an enrolment number, which is unique per exam. The professor can correct a student's enrolment number. | EloRSL | | M3 |
-| S3 | | The professor uploads a class list of enrolment numbers. When one exists, only listed numbers can join. | EloRSL | | M4 |
-| S4 | Core | Each student sees only their own work. Every endpoint enforces access (G8). | EloRSL | everyone | M3 |
+| S1 | Core | Sign-in with Google or GitHub. The professor role goes only to emails in `PROFESSOR_EMAILS`; everyone else is a student. A student's enrolment number has exactly 8 digits. Demo sign-in works only while `DEMO_MODE` is `"true"`. The sign-in page links to a privacy page (`/privacy.html`), which Google needs before anyone outside its test list can sign in. | bjaksic84 (EloRSL built it) | | M1 (demo sign-in), M2 (OAuth) |
+| S2 | Core | A student joins an exam with the join code and an enrolment number, which is unique per exam. The professor can correct a student's enrolment number. | bjaksic84 | | M3 |
+| S3 | | The professor uploads a class list of enrolment numbers. When one exists, only listed numbers can join. | bjaksic84 | | M4 |
+| S4 | Core | Each student sees only their own work. Every endpoint enforces access (G8). | bjaksic84 | everyone; EloRSL reviews | M3 |
 | S5 | Core | The interface is in Slovene and English, with a language switch. All text is in `sl.json` and `en.json`, and CI fails on a missing key. | EloRSL | everyone | M3 |
 
 ### The professor sets up an exam
@@ -131,7 +131,7 @@ If time runs short, Part 1's non-Core items that missed M4 come before any Part 
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S40 | Core | Demo accounts and demo data (`docs/demo-data.md`). The demo professor creates an exam, the demo students submit, and setting the closing time to now closes the exam; opening the review screen then starts the hidden-test check and the grading. | EloRSL | everyone (fixtures) | M1 (accounts), M3 (data) |
+| S40 | Core | Demo accounts and demo data (`docs/demo-data.md`). The demo professor creates an exam, the demo students submit, and setting the closing time to now closes the exam; opening the review screen then starts the hidden-test check and the grading. | timursic2 | everyone (fixtures) | M1 (accounts), M3 (data) |
 | S41 | Core | A README with setup steps, the demo accounts and a walk-through of one whole exam. It says that hidden tests run in the professor's browser until Part 2, that the platform assumes a supervised exam, and that Part 1 is for demo and test users only. Each person writes their own section. | EloRSL | everyone | M4 |
 | S42 | | For the hidden tests, Part 2 changes only where they run. Submissions, arrival times, comparison and grading MUST work unchanged when a server runner replaces the browser runner. | everyone | | always |
 | S43 | Core | The Gate 1 script runs as an automated Playwright test with the AI fake and the fake clock (`docs/gate1.md`). | EloRSL | everyone | M2 (stand-ins), M3 (real parts) |

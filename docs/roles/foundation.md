@@ -1,6 +1,6 @@
-# EloRSL: Foundation and accounts
+# EloRSL: Foundation, reviews and planning
 
-**Goal:** give the team a working base in week 1, and keep the whole platform running.
+**Goal:** give the team a working base in week 1, keep the whole platform running, and review the team's work.
 
 **Read first:** `conventions.md`, `glossary.md`, `architecture.md`, `data-model.md` (accounts, platform), `types.md`, `api.md` (#1 to #10, T1, T2), `internal-interfaces.md` (section 1; section 3 platform and accounts; section 4; section 5), ADR-001, ADR-005, `gate1.md`, `demo-data.md`.
 
@@ -11,13 +11,13 @@
 | Kind | What |
 | --- | --- |
 | Repository | root config, `pnpm-workspace.yaml`, the root `package.json` scripts listed in `conventions.md` section 7, `.gitignore` (with the AI agent lines from `conventions.md` section 10), `.github/` (CI, deploy, CODEOWNERS), `AGENTS.md`, `README.md` (structure and your sections) |
-| Packages | `packages/contracts` (you keep it equal to `types.md` and `api.md`; only Rok changes those two docs), `packages/core/src/demo/` |
-| API | `apps/api/src/http/`, `apps/api/src/db/`, `apps/api/src/app.ts`, `apps/api/src/scheduled.ts`, `apps/api/src/platform/clock.ts`, `apps/api/src/modules/accounts/`, `apps/api/src/modules/platform/`, `apps/api/seed/` |
-| Web | `apps/web/src/lib/` (except `runner/` and `editor/`), `apps/web/src/modules/accounts/`, `apps/web/src/i18n/` (you own the files; other roles add their own keys), the app shell, routing, the sign-in page, the Demo banner |
+| Packages | `packages/contracts` (you keep it equal to `types.md` and `api.md`; only Rok changes those two docs) |
+| API | `apps/api/src/http/`, `apps/api/src/db/`, `apps/api/src/app.ts`, `apps/api/src/scheduled.ts`, `apps/api/src/platform/clock.ts`, `apps/api/src/modules/platform/` |
+| Web | `apps/web/src/lib/` (except `runner/` and `editor/`), `apps/web/src/i18n/` (you own the files; other roles add their own keys), the app shell, routing, the Demo banner |
 | E2E | `e2e/` harness and `e2e/gate1.spec.ts` |
-| Tables | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list`, `jobs`, `notices` |
-| Endpoints | #1 to #10, T1, T2 |
-| Accounts | the GitHub repository is Rok's (`EloRSL/CodeMark`); Rok and tzuntar are the two Cloudflare administrators (D23) |
+| Tables | `jobs`, `notices` |
+| Endpoints | #10, T1, T2 |
+| Services | the GitHub repository is Rok's (`EloRSL/CodeMark`); Rok and tzuntar are the two Cloudflare administrators (D23) |
 
 ## You provide
 
@@ -29,7 +29,6 @@
 | Demo sign-in and the demo users | everyone | M1 |
 | `enqueue`, `enqueueQuery`, `notify`, `notifyQuery`, `runDueJobs`, the cron, `test.clock`, `test.runJobs` | butarca, lukaazman, bjaksic84 | M1 |
 | `api()`, `useMe`, `useExamStatus` | butarca, timursic2, lukaazman, bjaksic84 | M1 |
-| `getMembership`, `addMemberQuery`, `listStudentMembers`, `getUserNames`, `resolveScopeExamId` | butarca, bjaksic84 | M1 |
 | An API test helper: a signed-in client per demo user, and `runCron(env)` | everyone | M1 |
 | The Gate 1 script with stand-ins | everyone | M2 |
 
@@ -47,6 +46,8 @@
 ## Tasks in order
 
 Project management (A0) runs alongside every task: the risk register, a short progress report at each milestone from M1 to M5, showing the A22 and A23 work to the course professor at M3, and the final report at M6.
+
+Since 2026-12-09 you do no development tasks. You review the pull requests, plan, and start the frontend with lukaazman and butarca; the frontend's tasks come in a later docs update. Tasks 13, 15 and 17, and the tests of task 14, moved to bjaksic84 and timursic2, and so did the `accounts` module, `packages/core/src/demo/` and `apps/api/seed/`.
 
 ### M1, by 2026-11-29
 
@@ -68,14 +69,14 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ### M3, by 2026-12-15 (Core)
 
-13. `exams.join` and `members.update` (S2), with the student home page at `/` (my exams and the join form) and the members page at `/exams/:examId/students`.
-14. Access tests for every endpoint: signed out, non-member, wrong role (S4, G15). Then review the access rules and SEC-1 tests of all 33 endpoints.
-15. Full demo seed per `demo-data.md`, generated from `packages/core/src/demo/` (S40).
+13. Moved to bjaksic84 (`review.md` task 9): `members.update` (S2), the student home page at `/` and the members page. `exams.join` is done (pull request #58).
+14. Once bjaksic84's access tests for every endpoint are in (`review.md` task 10), review the access rules and SEC-1 tests of all 33 endpoints (S4, G15).
+15. Moved to timursic2 (`student-page.md` task 13): the full demo seed (S40).
 16. Plan Part 2: review the six ADRs (ADR-R3), agree the faculty VM's size and access with the course professor (the sandbox can't start without it), decide who builds which Part 2 item, and write Part 2's scope items, role files and Gate 2 check (`scope.md`, M6).
 
 ### M4, by 2026-12-18
 
-17. `exams.classList` and its upload form (S3).
+17. Moved to bjaksic84 (`review.md` task 14): `exams.classList` and its upload form (S3).
 18. README: setup, demo accounts, a walk-through of one exam, the three Part 1 statements (S41), and the database export to run after every release (`wrangler d1 export codemark-db --remote`). The export is kept in a private folder that only Rok and tzuntar, the two Cloudflare administrators, can open (D23). Collect each role's section of the README.
 
 ### M5, by 2026-12-23
@@ -88,10 +89,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ## Tests you write
 
-- Sessions: expiry, logout, cookie flags.
 - Origin check: a missing and a wrong `Origin` on every method that changes data.
-- `PROFESSOR_EMAILS`: a listed email gets the professor role, any other email the student role, and an email removed from the list is demoted to student at the next sign-in.
-- `exams.join`: each error code, already a member, class list on and off.
 - `runDueJobs`: claim race (two runs, one job), retry delays, a budget wait spends no attempt, failure after 5 attempts calls `onFailed`, an expired lock returns the job to the queue, dedupe.
 - `exams.status`: notice visibility for the professor and for a student, `since` handling, `latestNoticeId`.
 - `check:i18n` fails on a missing key.
