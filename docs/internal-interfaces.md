@@ -337,6 +337,7 @@ function api<K extends EndpointKey>(
 class ApiClientError extends Error { code: ErrorCode; status: number; details?: unknown }   // the API answered with an error
 class NetworkError extends Error {}   // no usable answer: fetch failed (offline, connection dropped) or got no answer within LIMITS.requestMs, or a 502, 503 or 504 without an ApiErrorBody (a proxy or Cloudflare error page); screens show common.networkError, and submit retries it
 // any other answer without an ApiErrorBody becomes ApiClientError with code INTERNAL and the real HTTP status
+// exams.gradesCsv returns the Response unread: reading its body counts toward the same LIMITS.requestMs, so read it at once
 
 /** The translation key to show for any error from api(): common.networkError or errors.<CODE>. */
 function errorKey(error: unknown): 'common.networkError' | `errors.${ErrorCode}`;   // typed, so t(errorKey(e)) needs no cast

@@ -63,8 +63,10 @@ export async function api<K extends EndpointKey>(
   try {
     data = await res.json();
   } catch (error) {
-    // The time limit covers the body too: running out mid-answer is no answer either.
-    if (signal.aborted) throw new NetworkError(`${key}: the answer broke off`, { cause: error });
+    // A body cut off by the time limit or a dropped connection is no answer; a 200 that isn't JSON is a bug.
+    if (signal.aborted || !(error instanceof SyntaxError)) {
+      throw new NetworkError(`${key}: the answer broke off`, { cause: error });
+    }
     if (res.ok) throw error;
   }
   if (res.ok) return data as ResponseOf<K>;

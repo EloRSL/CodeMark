@@ -110,6 +110,15 @@ describe('api()', () => {
     },
   );
 
+  it('throws NetworkError when a dropped connection cuts the body off', async () => {
+    const dropped = new TypeError('network error');
+    const body = new ReadableStream({ start: (stream) => stream.error(dropped) });
+    fetchMock.mockResolvedValue(new Response(body, { status: 200 }));
+    const error = await api('me.get', {}).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as Error).cause).toBe(dropped);
+  });
+
   it('throws the parse error for a 200 answer that is not JSON', async () => {
     fetchMock.mockResolvedValue(new Response('<html>', { status: 200 }));
     await expect(api('me.get', {})).rejects.toBeInstanceOf(SyntaxError);
