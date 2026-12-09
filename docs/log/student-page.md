@@ -5,12 +5,6 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
-### Public test execution
-
-- Where: `apps/web/src/modules/student/PublicTests.tsx` and `runPublicTests.ts`.
-- What: runs all public inputs in one runner request, compares results with `testPassed`, displays individual results and warns when the code has changed.
-- Added: 2026-12-08, pull request #82.
-
 ### Student exam page
 - Where: `apps/web/src/modules/student/StudentExamPage.tsx` and `StudentTaskPanel.tsx`.
 - What: `StudentExamPage` receives `ExamForStudent` from `ExamPage`.

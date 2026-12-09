@@ -61,7 +61,7 @@ export function PublicTests({ task, code }: { task: StudentTask; code: string })
         </p>
       )}
 
-      {checked && checked.code !== code && (
+      {checked && (checked.code !== code || checked.task !== task) && (
         <p role="status" className="text-sm text-muted-foreground">
           {t('student.publicTestsStale')}
         </p>

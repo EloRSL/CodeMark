@@ -155,7 +155,7 @@
     "testStderr": "Izpis napak",
     "testTimedOut": "Časovna omejitev je prekoračena",
     "testExitCode": "Izhodna koda: {{code}}",
-    "publicTestsStale": "Koda se je spremenila. Ponovno zaženite teste.",
+    "publicTestsStale": "Koda ali naloga se je spremenila. Ponovno zaženite teste.",
     "submit": "Oddaj v ocenjevanje",
     "submitUnavailable": "Oddaja še ni na voljo.",
     "nameWarning": "V kodo ne pišite svojega imena.",

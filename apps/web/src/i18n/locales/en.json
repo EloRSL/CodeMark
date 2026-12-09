@@ -155,7 +155,7 @@
     "testStderr": "Error output",
     "testTimedOut": "Time limit exceeded",
     "testExitCode": "Exit code: {{code}}",
-    "publicTestsStale": "The code has changed. Run the tests again.",
+    "publicTestsStale": "The code or the task has changed. Run the tests again.",
     "submit": "Submit for grading",
     "submitUnavailable": "Submitting is not available yet.",
     "nameWarning": "Don't write your name in your code.",

@@ -27,6 +27,22 @@ const task: StudentTask = {
 };
 
 describe('runPublicTests', () => {
+  it('rejects a missing runner result', async () => {
+    const runner = createFakeRunner();
+
+    const results = await runner.run(
+      'print(input())',
+      task.publicTests.map((test) => test.input),
+      task.timeLimitMs,
+    );
+
+    delete results[1];
+
+    vi.spyOn(runner, 'run').mockResolvedValueOnce(results);
+
+    await expect(runPublicTests(runner, task, '')).rejects.toThrow('Missing runner result');
+  });
+
   it('runs all public inputs in one request', async () => {
     const runner = createFakeRunner();
     const run = vi.spyOn(runner, 'run');
@@ -72,6 +88,24 @@ describe('runPublicTests', () => {
   it('rejects an incorrect number of runner results', async () => {
     const runner = createFakeRunner();
     vi.spyOn(runner, 'run').mockResolvedValueOnce([]);
+
+    await expect(runPublicTests(runner, task, '')).rejects.toThrow(
+      'Unexpected number of runner results',
+    );
+  });
+
+  it('rejects more runner results than public tests', async () => {
+    const runner = createFakeRunner();
+
+    const result = {
+      stdout: '42\n',
+      stderr: '',
+      exitCode: 0,
+      timedOut: false,
+      durationMs: 1,
+    };
+
+    vi.spyOn(runner, 'run').mockResolvedValueOnce([result, result, result]);
 
     await expect(runPublicTests(runner, task, '')).rejects.toThrow(
       'Unexpected number of runner results',
