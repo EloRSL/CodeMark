@@ -142,7 +142,7 @@ Worker variables and secrets. Names MUST be exactly these.
 | `RUNNER_ORIGIN` | variable | e.g. `http://localhost:5174` | not read by API code in Part 1. It is there so that `wrangler.toml` holds both origins, and the deploy workflow copies it into `VITE_RUNNER_ORIGIN` |
 | `DEMO_MODE` | variable | `"true"` or `"false"` | `POST /api/auth/demo` |
 | `AI_PROVIDER` | variable | `fake` or `workers-ai` | grading module |
-| `AI_MODEL` | variable | a Workers AI model ID, e.g. `@cf/qwen/qwen3-30b-a3b-fp8` | grading module |
+| `AI_MODEL` | variable | a Workers AI model ID, e.g. `@cf/google/gemma-4-26b-a4b-it` | grading module |
 | `PROFESSOR_EMAILS` | variable | comma-separated, compared lowercase and trimmed | accounts module |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | secret | | accounts module |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | secret | | accounts module |
@@ -187,7 +187,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 | `RUNNER_ORIGIN` | repository variable | same | `https://codemark-runner.pages.dev` |
 | `DEMO_MODE` | repository variable | same | `true` |
 | `AI_PROVIDER` | repository variable | same | `fake` |
-| `AI_MODEL` | repository variable | same | `@cf/qwen/qwen3-30b-a3b-fp8` |
+| `AI_MODEL` | repository variable | same | `@cf/google/gemma-4-26b-a4b-it` |
 | `PROFESSOR_EMAILS` | repository variable | same | not set, so nobody gets the professor role through OAuth |
 | `APP_ENV` | fixed in `deploy.yml` | | `production` |
 | `CLOUDFLARE_API_TOKEN` | secret in the environment `production` | Settings → Environments → `production` | an account API token with Workers Scripts Edit, D1 Edit, Cloudflare Pages Edit and Account Settings Read |
