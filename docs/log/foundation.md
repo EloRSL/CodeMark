@@ -1,24 +1,8 @@
-# Role log: foundation and accounts (EloRSL)
+# Role log: foundation (EloRSL)
 
-What the foundation and accounts code adds to the docs, and where it differs from them. Read it before you use anything from this module. Only EloRSL edits this file; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
+What the foundation code (and the `accounts` module until 2026-12-09) adds to the docs, and where it differs from them. Read it before you use anything from this module. Only EloRSL edits this file; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
-
-### `useMe().error`
-- Where: `apps/web/src/lib/me.ts`; `internal-interfaces.md` section 5 shows `useMe()` without it.
-- What: the `me.get` failure other than `UNAUTHENTICATED` (a `NetworkError` while offline, a server error), or `null`. While `me` is null, a page shows `t(errorKey(error))` instead of taking the user as signed out, as `SignedInLayout` and `SignInPage` do.
-- Added: 2026-12-05, pull request #72.
-
-### The OAuth secrets in `[secrets] required`
-- Where: `apps/api/wrangler.toml`; the API tests set made-up values in `apps/api/vitest.config.ts`.
-- What: `wrangler types` types the four OAuth secrets (architecture.md section 5), and a deploy fails while one isn't set on the Worker. Locally they go in `apps/api/.dev.vars` (SEC-12). Without it, `pnpm dev` warns, the Google and GitHub buttons answer 500, and demo sign-in still works.
-- Added: 2026-12-03, pull request #59.
-
-### `pnpm e2e` runs against the real app
-- Where: `e2e/playwright.config.ts`; the Gate 1 script is `e2e/gate1.spec.ts`.
-- What: starts the Worker on :8787 with `APP_ENV=test` and a fresh local D1 with the demo seed in `apps/api/.wrangler/e2e` (`pnpm dev`'s database stays as it is), Vite on :5173 and the runner site on :5174. Stop `pnpm dev` first.
-- The script keeps every browser's `Date` fixed at the fake clock (`clock.setFixedTime`), so "Close now" sends the fake time.
-- Added: 2026-12-03, pull request #58.
 
 ### `expectRowsGrowth(options): Promise<{ small: number; large: number }>`
 - Where: `apps/api/test/rows.ts`, for API tests only; `apps/api/test/capacity.test.ts` shows it on the endpoints in `main`.
