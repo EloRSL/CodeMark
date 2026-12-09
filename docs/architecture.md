@@ -99,9 +99,12 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `versionBytes` | 524288 | a whole exam content document as JSON |
 | `timeLimitMs` | `{ min: 1000, max: 10000, default: 2000 }` | per test |
 | `submissionsPerTask` | 50 | per student per task |
+| `submissionMaxRetries` | 3 | how often the browser resends a submission with the same `retryKey` after a `NetworkError` (`flows.md` section 3 step 7) |
+| `submissionRetryDelaysMs` | `[2000, 5000, 10000]` | wait before resends 1, 2 and 3 of a submission |
 | `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser before sending |
 | `graceMs` | 60000 | D12 |
 | `pollIntervalMs` | 60000 | D11 |
+| `requestMs` | 20000 | how long `api()` waits for an answer; then it throws a `NetworkError` |
 | `noticesPerPoll` | 50 | notices in one status response; the rest come with the next polls |
 | `recheckBatchSize` | 10 | submissions per hidden-test check batch |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
@@ -192,8 +195,9 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 
 - The `[vars]` in `apps/api/wrangler.toml` are only the local values; the deploy replaces every one of them. To change a deployed value, Rok changes the repository variable, and the new value takes effect at the next deploy.
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
-- The public Actions logs show every repository variable. `PROFESSOR_EMAILS` will hold real emails, so Rok decides how to set it before OAuth lands (M2).
-- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 6, M3; `AI_PROVIDER` stays `fake` until then), and the OAuth secrets, which a Cloudflare administrator sets as Cloudflare secrets (`wrangler secret put`) when OAuth lands in M2.
+- The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
+- The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set.
+- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 6, M3; `AI_PROVIDER` stays `fake` until then).
 - The deployment's database was seeded once, on 2026-11-21. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed is plain `INSERT` statements, so running it again on a seeded database fails on the first existing row.
 
 ## 6. Security rules
