@@ -23,7 +23,7 @@ const allEndpoints: Record<Key, EndpointDef> = { ...endpoints, ...testEndpoints 
 // The owner of each module's endpoints (docs/api.md index).
 const owners: Record<ModuleName, string> = {
   platform: 'EloRSL',
-  accounts: 'EloRSL',
+  accounts: 'bjaksic84',
   exams: 'butarca',
   submissions: 'bjaksic84',
   grading: 'lukaazman',
