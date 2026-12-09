@@ -38,6 +38,11 @@ describe('stub', () => {
 
   it.each([
     ['GET', '/api/exams', 'butarca'],
+    [
+      'PATCH',
+      '/api/exams/00000000-0000-4000-8000-000000000001/members/00000000-0000-4000-8000-000000000002',
+      'bjaksic84',
+    ],
     ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/submissions', 'bjaksic84'],
     ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/recheck', 'timursic2'],
     ['POST', '/api/exams/00000000-0000-4000-8000-000000000001/recheck', 'lukaazman'],

@@ -31,7 +31,8 @@
 
 | What | From | Until it exists |
 | --- | --- | --- |
-| `addMemberQuery`, `notifyQuery`, `implement` | EloRSL | M1 |
+| `notifyQuery`, `implement` | EloRSL | M1 |
+| `addMemberQuery` | bjaksic84 (EloRSL until 2026-12-09) | M1 |
 | `CodeEditor` for starter code and tests | timursic2 | a plain `<textarea>` |
 | `grading.trial` for the preview button | lukaazman | hide the button |
 | `review.getConfirmedScores` for the CSV | bjaksic84 | an empty list |
