@@ -20,6 +20,24 @@ Rules:
 // characters a model may read as a new line, which numberLines doesn't number
 const OTHER_BREAKS = /[\v\f\u0085\u2028\u2029]/g;
 
+// chat templates mark turns with `<|...|>` or `<...|>`; a space keeps code from forming one
+const defuse = (code: string) =>
+  code.replace(OTHER_BREAKS, ' ').replaceAll('<|', '< |').replaceAll('|>', '| >');
+
+// the student chooses `errorType` (the last stderr line), so only a built-in name enters the prompt
+const PYTHON_EXCEPTIONS = new Set(
+  `ArithmeticError AssertionError AttributeError BaseException BaseExceptionGroup BlockingIOError
+BrokenPipeError BufferError ChildProcessError ConnectionAbortedError ConnectionError
+ConnectionRefusedError ConnectionResetError EOFError Exception ExceptionGroup FileExistsError
+FileNotFoundError FloatingPointError GeneratorExit ImportError IndentationError IndexError
+InterruptedError IsADirectoryError KeyError KeyboardInterrupt LookupError MemoryError
+ModuleNotFoundError NameError NotADirectoryError NotImplementedError OSError OverflowError
+PermissionError ProcessLookupError PythonFinalizationError RecursionError ReferenceError
+RuntimeError StopAsyncIteration StopIteration SyntaxError SystemError SystemExit TabError
+TimeoutError TypeError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError
+UnicodeTranslateError ValueError ZeroDivisionError`.split(/\s+/),
+);
+
 const FAILURES = {
   wrong_output: 'printed the wrong output',
   timeout: 'timed out',
@@ -31,7 +49,9 @@ function describeCheck(check: CheckSummary | null): string {
   const passed = `${check.passed} of ${check.total} hidden tests passed.`;
   if (!check.firstFailure) return passed;
   const { kind, errorType } = check.firstFailure;
-  return `${passed} The first failing test ${errorType ? `raised ${errorType}` : FAILURES[kind]}.`;
+  const failure =
+    errorType && PYTHON_EXCEPTIONS.has(errorType) ? `raised ${errorType}` : FAILURES[kind];
+  return `${passed} The first failing test ${failure}.`;
 }
 
 export function buildMessages(request: GradingRequest, previousError?: string) {
@@ -49,10 +69,10 @@ Test results:
 ${describeCheck(check)}
 
 BEGIN STUDENT CODE
-${numberedCode.replace(OTHER_BREAKS, ' ')}
+${defuse(numberedCode)}
 END STUDENT CODE`;
   if (previousError) {
-    user += `\n\nYour previous answer was rejected: ${previousError}\nAnswer again with only the JSON object.`;
+    user += `\n\nYour previous answer was rejected: ${previousError.slice(0, 1000)}\nAnswer again with only the JSON object.`;
   }
   return [
     { role: 'system', content: SYSTEM },
