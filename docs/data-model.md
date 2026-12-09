@@ -16,14 +16,14 @@ Conventions:
 
 | Owner | Module | Tables |
 | --- | --- | --- |
-| EloRSL | accounts | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` |
+| bjaksic84 | accounts | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` |
 | EloRSL | platform | `jobs`, `notices` |
 | butarca | exams | `exams`, `exam_versions`, `task_adjustments` |
 | bjaksic84 | submissions | `submissions`, `hidden_results` |
 | lukaazman | grading | `ai_requests` |
 | bjaksic84 | review | `score_records`, `score_history` |
 
-## accounts (EloRSL)
+## accounts (bjaksic84)
 
 ### users
 

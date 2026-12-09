@@ -199,7 +199,7 @@ test.describe.serial('Gate 1', () => {
     for (const user of students) {
       const page = pages[user];
       expect((await signIn(user)).role).toBe('student');
-      // stand-in: the join form on the student home page isn't built yet (foundation task 13)
+      // stand-in: the join form on the student home page isn't built yet (review task 9)
       expect(
         await api(user, 'POST', '/exams/join', JoinExamResponse, {
           joinCode,
@@ -317,19 +317,22 @@ test.describe.serial('Gate 1', () => {
   test('13. Review', () => {
     test.fixme(
       true,
-      'review.confirm and review.confirmAll answer 501 until #49 (on #48) is merged',
+      'needs the scores from steps 11 and 12 and the review screen (review task 5, M3)',
     );
   });
 
   test('14. Release', () => {
-    test.fixme(true, 'review.release answers 501 until #49 (on #48) is merged');
+    test.fixme(
+      true,
+      'needs the scores confirmed in step 13 and the Release button (review task 6, M3)',
+    );
   });
 
   test('15. Students see results', () => {
-    test.fixme(true, 'review.myResults answers 501 until #49 (on #48) is merged');
+    test.fixme(true, 'needs the release in step 14 and the results page (review task 7, M3)');
   });
 
   test('16. CSV', () => {
-    test.fixme(true, 'from M4; until review task 4 (#49), the CSV has no confirmed points');
+    test.fixme(true, 'from M4; needs the scores confirmed in step 13');
   });
 });
