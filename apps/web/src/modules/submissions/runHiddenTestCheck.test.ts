@@ -117,7 +117,12 @@ it('continues checking until no submissions remain', async () => {
     'recheck.submit',
   ]);
 
-  expect(onProgress).toHaveBeenLastCalledWith(2, 2);
+  expect(onProgress.mock.calls).toEqual([
+    [0, 2],
+    [1, 2],
+    [1, 2],
+    [2, 2],
+  ]);
 });
 
 it('does not submit a batch when a submission fails', async () => {
