@@ -36,15 +36,30 @@ describe('buildStudentView', () => {
               input: 'secret',
               expectedOutput: 'answer',
             },
+            {
+              id: '55555555-5555-4555-8555-555555555555',
+              visibility: 'hidden',
+              input: 'second secret',
+              expectedOutput: 'second answer',
+            },
+            {
+              id: '66666666-6666-4666-8666-666666666666',
+              visibility: 'public',
+              input: 'public',
+              expectedOutput: 'public output',
+            },
           ],
         },
       ],
     };
     const view = buildStudentView(content);
-    expect(view.tasks[0]!.publicTests).toHaveLength(1);
-    expect(view.tasks[0]!.hiddenTestCount).toBe(1);
+    expect(view.tasks[0]!.publicTests).toHaveLength(2);
+    expect(view.tasks[0]!.hiddenTestCount).toBe(2);
     expect(JSON.stringify(view)).not.toContain('44444444-4444-4444-8444-444444444444');
     expect(JSON.stringify(view)).not.toContain('secret');
     expect(JSON.stringify(view)).not.toContain('answer');
+    expect(JSON.stringify(view)).not.toContain('55555555-5555-4555-8555-555555555555');
+    expect(JSON.stringify(view)).not.toContain('second secret');
+    expect(JSON.stringify(view)).not.toContain('second answer');
   });
 });

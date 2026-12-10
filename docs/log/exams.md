@@ -18,3 +18,8 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 - Where: `apps/web/src/modules/exams/`; routes are wired in `apps/web/src/App.tsx`.
 - What: Professor list/editor with pagination, tabs, separate Markdown instructions/tips and starter code, student preview, grading indicators, time units, and Europe/Ljubljana settings.
 - Added: 2026-11-22, pull request #5
+
+### Mutation regression tests
+- Where: `packages/core/src/grade.test.ts`, `lifecycle.test.ts`, `studentView.test.ts`, `apps/web/src/modules/exams/dateTime.test.ts`, and `apps/api/src/modules/exams/routes.test.ts`.
+- What: Adds two-task grade thresholds, null-closing-time submission timing, multiple hidden/public tests, DST gap and malformed text cases, removed-task CSV scoring, and an open-exam task-change notice.
+- Added: 2026-12-10, pull request #63

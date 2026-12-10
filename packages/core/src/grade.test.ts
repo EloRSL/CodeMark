@@ -11,6 +11,43 @@ const input = (overrides: Partial<GradeInput> = {}): GradeInput => ({
 });
 
 describe('grade', () => {
+  it('uses the default thresholds on a two-task total', () => {
+    const twoTasks: GradeInput = {
+      tasks: [
+        {
+          taskId: 'task-1',
+          criteria: [{ criterionId: 'criterion-1', maxPoints: 5 }],
+        },
+        {
+          taskId: 'task-2',
+          criteria: [{ criterionId: 'criterion-2', maxPoints: 5 }],
+        },
+      ],
+      confirmed: [],
+      adjustments: [],
+      settings: DEFAULT_SETTINGS,
+    };
+    for (const [percent, gradeValue] of [
+      [90, 10],
+      [89.999, 9],
+      [80, 9],
+      [79.999, 8],
+      [70, 8],
+      [69.999, 7],
+      [60, 7],
+      [59.999, 6],
+      [50, 6],
+      [49.999, 5],
+    ] as const) {
+      const pointsPerTask = percent / 20;
+      const scored = [
+        { taskId: 'task-1', criterionId: 'criterion-1', points: pointsPerTask },
+        { taskId: 'task-2', criterionId: 'criterion-2', points: pointsPerTask },
+      ];
+      expect(grade({ ...twoTasks, confirmed: scored }).grade).toBe(gradeValue);
+    }
+  });
+
   it('uses points and percent scales', () => {
     expect(grade(input()).grade).toBe(9);
     const points = input({

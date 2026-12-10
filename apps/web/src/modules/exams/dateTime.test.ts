@@ -16,7 +16,15 @@ describe('Europe/Ljubljana date-time conversion', () => {
     expect(parseLjubljanaDateTime('2026-10-25T02:30')).toBe('2026-10-25T00:30:00.000Z');
   });
 
-  it('moves a nonexistent spring-forward time to the next valid local time', () => {
-    expect(parseLjubljanaDateTime('2026-03-29T02:30')).toBe('2026-03-29T01:30:00.000Z');
+  it('rejects nonexistent spring-forward local times', () => {
+    expect(() => parseLjubljanaDateTime('2027-03-28T02:30')).toThrow(
+      'The local date and time is invalid',
+    );
+  });
+
+  it('rejects values with text around a local date-time', () => {
+    expect(() => parseLjubljanaDateTime('x2026-12-03T10:00')).toThrow(
+      'Expected a local date and time',
+    );
   });
 });

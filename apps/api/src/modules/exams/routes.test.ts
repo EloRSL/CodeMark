@@ -35,6 +35,76 @@ afterEach(() => {
 });
 
 describe('exams endpoints', () => {
+  it('builds removed-task CSV rows with per-task confirmed scores', () => {
+    const taskOne = crypto.randomUUID();
+    const taskTwo = crypto.randomUUID();
+    const criterionOne = crypto.randomUUID();
+    const criterionTwo = crypto.randomUUID();
+    const tasks = [
+      {
+        id: taskOne,
+        title: 'First task',
+        instructions: '',
+        tips: '',
+        starterCode: '',
+        timeLimitMs: 2000,
+        criteria: [
+          {
+            id: criterionOne,
+            name: 'Correctness',
+            description: '',
+            maxPoints: 1,
+            kind: 'ai' as const,
+          },
+        ],
+        tests: [],
+      },
+      {
+        id: taskTwo,
+        title: 'Second task',
+        instructions: '',
+        tips: '',
+        starterCode: '',
+        timeLimitMs: 2000,
+        criteria: [
+          {
+            id: criterionTwo,
+            name: 'Correctness',
+            description: '',
+            maxPoints: 1,
+            kind: 'ai' as const,
+          },
+        ],
+        tests: [],
+      },
+    ];
+    const rows = buildGradesCsvRows(
+      [
+        { userId: 'student-1', name: 'Ana-Marija', enrolmentNo: '63240001' },
+        { userId: 'student-2', name: '=SUM(1)', enrolmentNo: '63240002' },
+      ],
+      tasks,
+      [
+        { studentId: 'student-1', taskId: taskOne, criterionId: criterionOne, points: 1 },
+        { studentId: 'student-1', taskId: taskTwo, criterionId: criterionTwo, points: 0.5 },
+        { studentId: 'student-2', taskId: taskTwo, criterionId: criterionTwo, points: 1 },
+      ],
+      [
+        {
+          taskId: taskOne,
+          removed: true,
+          keepAsBonus: false,
+          decidedAt: new Date(T0).toISOString(),
+        },
+      ],
+      DEFAULT_SETTINGS,
+    );
+    expect(rows).toEqual([
+      ['63240001', 'Ana-Marija', '1,00', '0,50', '0,50', '1,00', '50,00', '6'],
+      ['63240002', '=SUM(1)', '', '1,00', '1,00', '1,00', '100,00', '10'],
+    ]);
+  });
+
   it('creates and lists an exam, then protects student draft access', async () => {
     clock.set(T0);
     const professor = await signIn('professor');
@@ -434,6 +504,7 @@ describe('exams endpoints', () => {
       tasks: draft.tasks.map((task) => ({ ...task, title: 'Updated title' })),
     };
     await professor.request('PUT', `/exams/${exam.id}/draft`, changed);
+    clock.set(T0 + 3600001);
     expect(
       (
         await professor.request('POST', `/exams/${exam.id}/versions`, {
@@ -446,6 +517,16 @@ describe('exams endpoints', () => {
       .from(examVersions)
       .where(eq(examVersions.examId, exam.id));
     expect(versions.map(({ version }) => version)).toEqual([1, 2]);
+    expect(
+      (await db.select().from(notices).where(eq(notices.examId, exam.id))).filter(
+        (notice) => notice.kind === 'task_changed',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'task_changed',
+        payload: { version: 2, note: 'Updated' },
+      }),
+    ]);
   });
 
   it('tests CSV format and localized headers after closing', async () => {

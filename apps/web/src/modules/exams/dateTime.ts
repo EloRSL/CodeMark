@@ -56,7 +56,8 @@ export function parseLjubljanaDateTime(value: string): string {
     .filter((candidate) => formatLjubljanaDateTime(new Date(candidate).toISOString()) === value)
     .sort((a, b) => a - b);
 
-  // Ambiguous fall-back times use the earlier instant; spring-forward gaps move forward.
-  const epochMs = candidates[0] ?? localAsUtc - Math.min(...offsets);
+  // Ambiguous fall-back times use the earlier instant. Spring-forward gaps have no valid candidate.
+  const epochMs = candidates[0];
+  if (epochMs === undefined) throw new RangeError('The local date and time is invalid');
   return new Date(epochMs).toISOString();
 }
