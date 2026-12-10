@@ -14,6 +14,8 @@
 /apps/api/src/modules/platform/
 /packages/core/src/index.ts
 /apps/web/src/
+# (a new screen module is Rok's until it gets its pair's line below)
+/apps/web/src/modules/                            @EloRSL
 /e2e/
 /docs/log/
 
@@ -52,3 +54,7 @@
 # Rok: every package's dependencies, and the database's shape, since every merge applies migrations
 package.json                                      @EloRSL
 schema.ts                                         @EloRSL
+
+# Rok: what other checks rely on (which tests Playwright runs; every endpoint's Origin and access check)
+/e2e/playwright.config.ts                         @EloRSL
+/apps/api/src/http/registry.ts                    @EloRSL

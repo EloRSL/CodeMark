@@ -8,7 +8,7 @@ How a pull request is reviewed before it reaches `main`. The author reviews thei
 2. Run the reviews the changed files call for. A pull request with only `docs/` or `README.md` changes gets no agents: search the whole repository for every name, number and path it renames or moves. One with only `package.json` files and `pnpm-lock.yaml` gets no agents either: read the changelog between the two versions, check that each package is the real one, that the lockfile changes only those packages and adds no install script, and that a new package is named in the docs. Every other pull request:
    - `/code-review high`, `/ponytail:ponytail-review` and `/pr-review-toolkit:review-pr tests` (only `tests` when it changes only test files);
    - `/pr-review-toolkit:review-pr errors` when the diff adds or removes error handling: `catch`, `try`, `throw`, `fetch`, `useQuery`, `useMutation`, a time limit or `AbortSignal`, a `??` or `||` fallback, or a retry;
-   - `/security-review` when it changes anything outside `apps/web/src/modules/`, `apps/web/src/components/`, `apps/web/src/i18n/`, `docs/log/` and test files, or when this prints a file name: `git diff origin/main... --name-only -G "innerHTML|eval\(|new Function|window\.open|href=\{|postMessage|localStorage|sessionStorage|fetch\(|markdown"`;
+   - `/security-review` when it changes anything outside `apps/web/src/modules/`, `apps/web/src/components/`, `apps/web/src/i18n/`, `docs/log/` and test files, or when this prints a file name: `git diff origin/main... --name-only -i -G "innerHTML|eval\(|new Function|window\.open|href=\{|postMessage|localStorage|sessionStorage|fetch\(|markdown"`;
    - `/differential-review:differential-review` too when it touches sign-in, sessions, access rules, secrets, the hidden-test check (`HiddenTestCheck` included) or the runner site.
 3. Go through the checklist (section 4) on your diff.
 4. Fix what the reviews find. A finding counts only with a concrete case: this input or this order of events gives this wrong result. Drop what you can't confirm.
@@ -27,14 +27,14 @@ Do it within one working day.
    - Write a short list of what to try, from the task and the docs rather than only from the report, so they don't just repeat what the author tried. For each step: which demo account to sign in with, where to click, what to type and what they should see. Include at least one thing that should fail and the message they should see then. Plain words, no code.
    - Ask them to tell you what they saw at each step. What doesn't match is a finding.
    - If there's nothing to see in the app yet (a server change whose screen comes later), say so, and that the approval then rests on the report and the tests.
-5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" while anything is still to be done in this pull request. Approve only when everything is fixed, or has an issue assigned to whoever does it, linked in the review.
+5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" while anything is still to be done in this pull request. Approve only when everything is fixed, or has an issue assigned to whoever does it, linked in the review. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
 6. When the author pushes again, check only what changed, and whether each thing you asked for is done.
 
 ## 3. Before you merge (the author)
 
 Do this when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
 
-1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered and everything someone agreed to do later, whoever wrote it.
+1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api --paginate repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered and everything someone agreed to do later, whoever wrote it.
 2. Tell the person you work for about each one. Offer to open an issue assigned to whoever has to act, saying what to do, where and when, with a link to the pull request, or to let them talk to the other person first. Open it only if they say yes.
 3. Tell them which open issues are assigned to them (`gh issue list --assignee "@me"`).
 4. When each one is settled, comment `Checked before merging:` and one short sentence for each, or `nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.

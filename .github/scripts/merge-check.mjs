@@ -11,7 +11,8 @@ const ASK = 'Ask your AI to check this pull request before merging.';
 /**
  * The status for a pull request by `author`. `written` is every issue comment, review and inline
  * review comment, as the API returns them. A review without text and a bot's comment aren't
- * writing; an edit is, since it changes `updated_at`.
+ * writing. An edited comment is, since it changes `updated_at`; an edited review keeps its
+ * `submitted_at`, so it isn't.
  */
 export function mergeCheck(author, written) {
   const texts = written.filter(({ user, body }) => user?.type !== 'Bot' && body?.trim());
@@ -35,6 +36,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const number = process.argv[2];
   const gh = (...args) =>
     execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: 1e8 });
+  // shortcut: if this first read fails, nothing is posted and an older pass stays (the failed run
+  // shows only in the Actions tab); retry it here if that ever happens.
   const pr = JSON.parse(gh(`${repo}/pulls/${number}`));
   const post = ({ state, description }) =>
     gh(
