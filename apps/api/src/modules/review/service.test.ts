@@ -227,6 +227,62 @@ describe('suggest', () => {
     expect(await record(RUNS)).toMatchObject({ state: 'suggested', newSuggestion: false });
   });
 
+  it.each([
+    ['points', ai(2), AI_REQUEST],
+    ['reason', ai(1, 'Loops twice.'), AI_REQUEST],
+    ['quotes', { ...ai(1), quotes: [{ line: 2, text: 'print(n)' }] }, AI_REQUEST],
+    ['source', { ...ai(1), source: 'tests' as const }, AI_REQUEST],
+    ['flagged', { ...ai(1), flagged: true }, AI_REQUEST],
+    ['AI request', ai(1), id(902)],
+  ])('writes a suggestion that differs only in its %s', async (_field, suggestion, aiRequestId) => {
+    await suggest(db, firstGrading, T);
+    const { id: loopId } = await record(LOOP);
+    await suggest(db, input([{ criterionId: LOOP, suggestion }], aiRequestId), T + 1000);
+    expect(await historyOf(loopId)).toHaveLength(2);
+    expect(await record(LOOP)).toMatchObject({
+      suggestedPoints: suggestion.points,
+      reason: suggestion.reason,
+      quotes: suggestion.quotes,
+      source: suggestion.source,
+      flagged: suggestion.flagged,
+      aiRequestId,
+      updatedAt: T + 1000,
+    });
+  });
+
+  it("clears the AI's flag when a criterion has to be graded by hand", async () => {
+    await suggest(db, input([{ criterionId: NAMES, suggestion: { ...ai(1), flagged: true } }]), T);
+    await suggest(db, input([{ criterionId: NAMES, suggestion: null }]), T + 1000);
+    expect(await record(NAMES)).toMatchObject({ suggestedPoints: null, flagged: false });
+  });
+
+  it('links the history to the record when another suggest made it first', async () => {
+    // Both read no records; the other one's batch lands between this one's read and its write.
+    const other = () => suggest(db, firstGrading, T);
+    const racing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'batch'
+          ? async (queries: Parameters<typeof db.batch>[0]) => {
+              await other();
+              return target.batch(queries);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    const regrade = input([{ criterionId: LOOP, suggestion: ai(2) }]);
+    await suggest(racing, regrade, T + 1000);
+
+    const { id: loopId } = await record(LOOP);
+    expect(
+      (await historyOf(loopId)).map((h) => [h.oldPoints, h.newPoints, h.oldState, h.newState]),
+    ).toEqual([
+      [null, 1, null, 'suggested'],
+      [1, 2, 'suggested', 'suggested'],
+    ]);
+    const records = new Set((await db.select().from(scoreRecords)).map((r) => r.id));
+    const history = await db.select().from(scoreHistory);
+    expect(history.filter((h) => !records.has(h.scoreRecordId))).toEqual([]);
+  });
+
   it('keeps newSuggestion off when a confirmed record gets the same suggestion again', async () => {
     await suggest(db, firstGrading, T);
     await db
@@ -237,12 +293,18 @@ describe('suggest', () => {
     expect(await record(LOOP)).toMatchObject({ state: 'confirmed', newSuggestion: false });
   });
 
+  const schemaError = { name: 'ZodError' };
   it.each([
-    ['points that are not a multiple of 0.5', [{ criterionId: LOOP, suggestion: ai(1.25) }]],
-    ['negative points', [{ criterionId: LOOP, suggestion: ai(-1) }]],
+    [
+      'points that are not a multiple of 0.5',
+      [{ criterionId: LOOP, suggestion: ai(1.25) }],
+      schemaError,
+    ],
+    ['negative points', [{ criterionId: LOOP, suggestion: ai(-1) }], schemaError],
     [
       'a quote on line 0',
       [{ criterionId: LOOP, suggestion: { ...ai(1), quotes: [{ line: 0, text: '' }] } }],
+      schemaError,
     ],
     [
       'the same criterion twice',
@@ -250,17 +312,46 @@ describe('suggest', () => {
         { criterionId: RUNS, suggestion: tests(3) },
         { criterionId: RUNS, suggestion: tests(2) },
       ],
+      { message: `suggest got the same criterion twice for submission ${SUBMISSION}` },
     ],
-  ])('throws on %s and writes nothing', async (_name, suggestions) => {
+  ])('throws on %s and writes nothing', async (_name, suggestions, error) => {
     const valid = { criterionId: NAMES, suggestion: ai(1) };
-    await expect(suggest(db, input([valid, ...suggestions]), T)).rejects.toThrow();
+    await expect(suggest(db, input([valid, ...suggestions]), T)).rejects.toMatchObject(error);
     expect(await db.select().from(scoreRecords)).toHaveLength(0);
     expect(await db.select().from(scoreHistory)).toHaveLength(0);
   });
 
-  it('writes nothing for an empty list', async () => {
-    const batch = vi.spyOn(db, 'batch');
+  it('reads and writes nothing for an empty list', async () => {
+    const [select, batch] = [vi.spyOn(db, 'select'), vi.spyOn(db, 'batch')];
     await suggest(db, input([]), T);
+    expect(select).not.toHaveBeenCalled();
     expect(batch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a confirm that lands before the write, in the record and its history', async () => {
+    await suggest(db, firstGrading, T);
+    const racing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'batch'
+          ? async (queries: Parameters<typeof db.batch>[0]) => {
+              await suggest(db, input([{ criterionId: LOOP, suggestion: ai(0) }]), T + 500);
+              await db
+                .update(scoreRecords)
+                .set({ state: 'confirmed', points: 1 })
+                .where(eq(scoreRecords.criterionId, LOOP));
+              return target.batch(queries);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    await suggest(racing, input([{ criterionId: LOOP, suggestion: null }]), T + 1000);
+    const loop = await record(LOOP);
+    expect(loop).toMatchObject({ state: 'confirmed', points: 1, newSuggestion: true });
+    expect((await historyOf(loop.id)).at(-1)).toMatchObject({
+      oldPoints: 0,
+      newPoints: null,
+      oldState: 'confirmed',
+      newState: 'confirmed',
+      note: null,
+    });
   });
 });
