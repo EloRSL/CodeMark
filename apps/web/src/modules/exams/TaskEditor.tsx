@@ -2,7 +2,7 @@ import type { Criterion, Task, TestCase } from '@codemark/contracts';
 import { LIMITS, Task as TaskSchema } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { schemaValidationKey } from './schemaValidation';
+import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type TimeUnit = 'milliseconds' | 'seconds';
 
@@ -37,7 +37,7 @@ export function TaskEditor({
     issues.find((issue) => issue.path.join('.') === path.join('.'));
   const fieldErrorText = (...path: (string | number)[]) => {
     const issue = fieldError(...path);
-    return issue ? t(schemaValidationKey(issue)) : null;
+    return issue ? t(schemaValidationKey(issue), schemaValidationValues(issue)) : null;
   };
 
   return (
@@ -124,6 +124,9 @@ export function TaskEditor({
             <option value="seconds">{t('exams.timeUnits.seconds')}</option>
           </select>
         </div>
+        {fieldErrorText('timeLimitMs') && (
+          <span className="block text-sm text-red-700">{fieldErrorText('timeLimitMs')}</span>
+        )}
       </div>
       <div className="space-y-2">
         <h3 className="font-medium">{t('exams.criteria')}</h3>
@@ -181,6 +184,11 @@ export function TaskEditor({
                   value={criterion.description}
                   onChange={(e) => updateCriterion(criterionIndex, { description: e.target.value })}
                 />
+                {fieldErrorText('criteria', criterionIndex, 'description') && (
+                  <span className="block text-sm text-red-700">
+                    {fieldErrorText('criteria', criterionIndex, 'description')}
+                  </span>
+                )}
               </label>
             </div>
             {task.criteria.length > 1 && (

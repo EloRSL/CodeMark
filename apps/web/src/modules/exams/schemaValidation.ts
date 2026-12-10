@@ -1,29 +1,17 @@
+import { LIMITS } from '@codemark/contracts';
+
 type SchemaIssue = {
   code: string;
-  path: readonly unknown[];
+  path: readonly PropertyKey[];
   message: string;
+  origin?: string;
+  minimum?: number | bigint;
+  maximum?: number | bigint;
+  inclusive?: boolean;
+  divisor?: number;
 };
 
-export type SchemaValidationKey =
-  | 'exams.validation.tooSmall'
-  | 'exams.validation.tooBig'
-  | 'exams.validation.invalidFormat'
-  | 'exams.validation.invalidValue'
-  | 'exams.validation.invalidType'
-  | 'exams.validation.notMultipleOf'
-  | 'exams.validation.textTooLong'
-  | 'exams.validation.examContentTooLarge'
-  | 'exams.validation.tooManyPublicTests'
-  | 'exams.validation.tooManyHiddenTests'
-  | 'exams.validation.runsNeedsHiddenTest'
-  | 'exams.validation.oneRunsCriterion'
-  | 'exams.validation.uniqueCriterionIds'
-  | 'exams.validation.uniqueTestIds'
-  | 'exams.validation.uniqueTaskIds'
-  | 'exams.validation.thresholdsNotDecreasing'
-  | 'exams.validation.percentThresholdTen';
-
-export function schemaValidationKey(issue: SchemaIssue): SchemaValidationKey {
+export function schemaValidationKey(issue: SchemaIssue) {
   if (issue.code === 'custom') {
     const path = issue.path.join('.');
 
@@ -49,16 +37,22 @@ export function schemaValidationKey(issue: SchemaIssue): SchemaValidationKey {
     if (path === 'thresholds') {
       return 'exams.validation.thresholdsNotDecreasing';
     }
-    if (path === 'tasks') return 'exams.validation.uniqueTaskIds';
-    if (path !== '') return 'exams.validation.textTooLong';
-    return 'exams.validation.examContentTooLarge';
+    if (path === 'starterCode' || /^tests\.\d+\.(input|expectedOutput)$/.test(path)) {
+      return 'exams.validation.textTooLong';
+    }
+    return 'exams.validation.invalidValue';
   }
 
   switch (issue.code) {
     case 'too_small':
-      return 'exams.validation.tooSmall';
+      if (issue.origin === 'string') return 'exams.validation.fieldRequired';
+      if (issue.path.join('.') === 'timeLimitMs') return 'exams.validation.timeLimitMinimum';
+      if (issue.inclusive === false) return 'exams.validation.numberGreaterThan';
+      return 'exams.validation.numberMinimum';
     case 'too_big':
-      return 'exams.validation.tooBig';
+      if (issue.origin === 'string') return 'exams.validation.stringTooLong';
+      if (issue.path.join('.') === 'timeLimitMs') return 'exams.validation.timeLimitMaximum';
+      return 'exams.validation.numberMaximum';
     case 'invalid_format':
       return 'exams.validation.invalidFormat';
     case 'invalid_value':
@@ -66,8 +60,12 @@ export function schemaValidationKey(issue: SchemaIssue): SchemaValidationKey {
     case 'invalid_type':
       return 'exams.validation.invalidType';
     case 'not_multiple_of':
-      return 'exams.validation.notMultipleOf';
+      return 'exams.validation.numberMultipleOf';
     default:
       return 'exams.validation.invalidValue';
   }
+}
+
+export function schemaValidationValues(issue: SchemaIssue) {
+  return { replace: { ...LIMITS, ...issue } };
 }
