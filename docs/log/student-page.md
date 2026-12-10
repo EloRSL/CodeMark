@@ -5,6 +5,11 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
+### Student exam refresh
+- Where: `StudentExamPage.tsx` and `ExamPage.tsx`.
+- What: The student page invalidates the `['exam', examId]` query when the polled state or version differs. ExamPage preserves the student editor on temporary refresh failures.
+- Added: 2026-12-10, pull request #96.
+
 ### Student exam page
 - Where: `apps/web/src/modules/student/StudentExamPage.tsx` and `StudentTaskPanel.tsx`.
 - What: `StudentExamPage` receives `ExamForStudent` from `ExamPage`.
