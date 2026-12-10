@@ -4,7 +4,7 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
 import '../../i18n';
-import { api } from '../../lib/api';
+import { api, NetworkError } from '../../lib/api';
 import { createFakeRunner } from '../../lib/runner/createFakeRunner';
 import { useRunner } from '../../lib/runner/useRunner';
 import { HiddenTestCheck } from './HiddenTestCheck';
@@ -240,4 +240,59 @@ it('does not submit results after unmounting', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+it('shows the progress and why it stopped', async () => {
+  const item = {
+    submissionId: crypto.randomUUID(),
+    version: 2,
+    code: 'print(input())',
+    timeLimitMs: 2000,
+    tests: [],
+  };
+
+  mockApi
+    .mockResolvedValueOnce({ items: [item], remaining: 2 })
+    .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 })
+    .mockRejectedValueOnce(new NetworkError('offline'));
+
+  vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+
+  const { rerender } = render(<HiddenTestCheck examId={examId} />);
+
+  expect((await screen.findByRole('alert')).textContent).toContain(i18n.t('common.networkError'));
+
+  expect(screen.getByText('1 of 3')).toBeTruthy();
+
+  mockApi.mockReturnValueOnce(new Promise(() => {}));
+
+  await act(async () => rerender(<HiddenTestCheck examId={crypto.randomUUID()} />));
+
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('starts again for another exam, not for another onDone', async () => {
+  mockApi.mockResolvedValueOnce({ items: [], remaining: 0 });
+
+  const [first, latest] = [vi.fn(), vi.fn()];
+  const other = crypto.randomUUID();
+
+  const { rerender } = render(<HiddenTestCheck examId={examId} onDone={first} />);
+
+  rerender(<HiddenTestCheck examId={examId} onDone={latest} />);
+
+  await screen.findByText('Hidden-test check complete.');
+
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(first).not.toHaveBeenCalled();
+  expect(latest).toHaveBeenCalledTimes(1);
+
+  mockApi.mockReturnValueOnce(new Promise(() => {}));
+
+  await act(async () => rerender(<HiddenTestCheck examId={other} onDone={latest} />));
+
+  expect(api).toHaveBeenLastCalledWith('recheck.next', {
+    params: { examId: other },
+  });
+
+  expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
 });

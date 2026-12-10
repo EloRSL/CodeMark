@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RecheckItem } from '@codemark/contracts';
+import type { RecheckItem, Runner } from '@codemark/contracts';
 import { api } from '../../lib/api';
 import { createFakeRunner } from '../../lib/runner/createFakeRunner';
 import { runHiddenTestCheck } from './runHiddenTestCheck';
@@ -255,4 +255,73 @@ it('stops when aborted while fetching a batch', async () => {
   expect(run).not.toHaveBeenCalled();
   expect(onProgress).not.toHaveBeenCalled();
   expect(api).toHaveBeenCalledTimes(1);
+});
+it('submits each submission with its own results', async () => {
+  const items = ['a', 'b', 'c'].map((code, i): RecheckItem => ({
+    submissionId: crypto.randomUUID(),
+    version: i + 3,
+    code,
+    timeLimitMs: 1000 + i,
+    tests: [{ testId: crypto.randomUUID(), input: `${i}` }],
+  }));
+
+  mockApi
+    .mockResolvedValueOnce({ items: items.slice(0, 2), remaining: 1 })
+    .mockResolvedValueOnce({ stored: 2, gradingJobsQueued: 2 })
+    .mockResolvedValueOnce({ items: items.slice(2), remaining: 0 })
+    .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 });
+
+  const result = { stderr: '', exitCode: 0, timedOut: false };
+  const runner: Runner = {
+    run: async (code, inputs, timeLimitMs) =>
+      inputs.map((input) => ({
+        ...result,
+        stdout: code + input,
+        durationMs: timeLimitMs,
+      })),
+  };
+  const onProgress = vi.fn();
+
+  await runHiddenTestCheck(examId, runner, new AbortController().signal, onProgress);
+
+  const sent = ['a0', 'b1', 'c2'].map((stdout, i) => ({
+    submissionId: items[i]?.submissionId,
+    version: i + 3,
+    outputs: [
+      {
+        ...result,
+        testId: items[i]?.tests[0]?.testId,
+        stdout,
+        durationMs: 1000 + i,
+      },
+    ],
+  }));
+
+  expect(mockApi.mock.calls[1]?.[1].body).toEqual({
+    results: sent.slice(0, 2),
+  });
+  expect(mockApi.mock.calls[3]?.[1].body).toEqual({
+    results: sent.slice(2),
+  });
+  expect(onProgress.mock.calls).toEqual([
+    [0, 3],
+    [2, 3],
+    [2, 3],
+    [3, 3],
+  ]);
+});
+
+it.each(['recheck.next', 'recheck.submit'])('stops when %s fails', async (failing) => {
+  const error = new Error('offline');
+
+  mockApi.mockImplementation(async (key) => {
+    if (key === failing) throw error;
+    return { items: [item], remaining: 0 };
+  });
+
+  await expect(
+    runHiddenTestCheck(examId, createFakeRunner(), new AbortController().signal, vi.fn()),
+  ).rejects.toBe(error);
+
+  expect(mockApi.mock.calls.filter(([key]) => key === failing)).toHaveLength(1);
 });
