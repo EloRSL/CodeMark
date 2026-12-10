@@ -1,5 +1,6 @@
 import type { Receipt } from '@codemark/contracts';
-import { useState } from 'react';
+import { sha256Hex } from '@codemark/core';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
@@ -9,6 +10,7 @@ export function SubmitCode({
   examId,
   taskId,
   version,
+  timeIsUp,
   code,
   receipt,
   onSubmitted,
@@ -16,6 +18,7 @@ export function SubmitCode({
   examId: string;
   taskId: string;
   version: number;
+  timeIsUp: boolean;
   code: string;
   receipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
@@ -24,9 +27,44 @@ export function SubmitCode({
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
+  const [hashCheck, setHashCheck] = useState<{
+    code: string;
+    sha256: string | null;
+  } | null>(null);
+
+  const hasReceipt = receipt !== undefined;
+
+  useEffect(() => {
+    if (!hasReceipt) {
+      return;
+    }
+
+    let active = true;
+
+    void sha256Hex(code).then(
+      (sha256) => {
+        if (active) {
+          setHashCheck({ code, sha256 });
+        }
+      },
+      (error: unknown) => {
+        console.error(error);
+        if (active) {
+          setHashCheck({ code, sha256: null });
+        }
+      },
+    );
+
+    return () => {
+      active = false;
+    };
+  }, [code, hasReceipt]);
 
   async function submit() {
-    if (submitting || !window.confirm(t('student.submitConfirm'))) {
+    if (
+      submitting ||
+      !window.confirm(t(timeIsUp ? 'student.submitLateConfirm' : 'student.submitConfirm'))
+    ) {
       return;
     }
 
@@ -63,6 +101,17 @@ export function SubmitCode({
           {t('student.retryingSubmission')}
         </p>
       )}
+      {receipt &&
+        hashCheck?.code === code &&
+        (hashCheck.sha256 === null ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t('student.codeHashUnavailable')}
+          </p>
+        ) : hashCheck.sha256 !== receipt.sha256 ? (
+          <p role="status" className="text-sm text-destructive">
+            {t('student.unsubmittedChanges')}
+          </p>
+        ) : null)}
       {receipt && (
         <div role="status" className="space-y-2 rounded-lg border p-3">
           <p className="font-medium">

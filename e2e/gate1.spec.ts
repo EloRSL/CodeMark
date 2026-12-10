@@ -307,6 +307,15 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
+
+      await page.locator('.cm-content').fill(`${code[user]}\n# changed`);
+
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeVisible();
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
       const mine = await api(user, 'GET', `/exams/${examId}/my-submissions`, MySubmissionsResponse);
 
       expect(mine.receipts).toHaveLength(1);
@@ -353,6 +362,16 @@ test.describe.serial('Gate 1', () => {
     await expect(pages.student1.getByText('00:00:00', { exact: true })).toBeVisible();
 
     await expect(pages.student1.getByText(sl.student.timeIsUp)).toBeVisible();
+    const page = pages.student1;
+
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toBe(sl.student.submitLateConfirm);
+      await dialog.dismiss();
+    });
+
+    await expect(page.getByRole('button', { name: sl.student.submit })).toBeEnabled();
+
+    await page.getByRole('button', { name: sl.student.submit }).click();
 
     await checkStudentResponses();
   });
