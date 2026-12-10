@@ -198,7 +198,7 @@ export function ExamPage() {
     );
   }
 
-  if (detail.isError)
+  if (detail.isError && (!detail.data || !transientError))
     return (
       <p role="alert" className="text-destructive">
         {t(errorKey(detail.error))}
@@ -208,7 +208,17 @@ export function ExamPage() {
   if (!detail.data || detail.data.role !== 'professor') return null;
 
   const professor = detail.data;
-  if (isPreviewRoute) return <Outlet context={draft} />;
+  if (isPreviewRoute)
+    return (
+      <>
+        {detail.isError && (
+          <p role="alert" className="text-destructive">
+            {t(errorKey(detail.error))}
+          </p>
+        )}
+        <Outlet context={draft} />
+      </>
+    );
   // The form's key order never changes, so comparing JSON compares every field.
   const settingsChanged =
     settingsForm !== null &&
@@ -248,6 +258,11 @@ export function ExamPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {detail.isError && (
+        <p role="alert" className="text-destructive">
+          {t(errorKey(detail.error))}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={goBack}>
