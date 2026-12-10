@@ -10,6 +10,7 @@ export function StudentTaskPanel({
   autocomplete,
   examId,
   version,
+  taskChangedVersion,
   previousReceipt,
   onSubmitted,
 }: {
@@ -17,6 +18,7 @@ export function StudentTaskPanel({
   autocomplete: boolean;
   examId: string;
   version: number;
+  taskChangedVersion?: number;
   previousReceipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
 }) {
@@ -67,6 +69,15 @@ export function StudentTaskPanel({
           <p className="text-sm text-muted-foreground">{t('student.nameWarning')}</p>
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
+
+          {previousReceipt &&
+            taskChangedVersion !== undefined &&
+            previousReceipt.version < taskChangedVersion &&
+            version >= taskChangedVersion && (
+              <p role="status" className="text-sm text-destructive">
+                {t('student.canSubmitAgain')}
+              </p>
+            )}
 
           <SubmitCode
             examId={examId}

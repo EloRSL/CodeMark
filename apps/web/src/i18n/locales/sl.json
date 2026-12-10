@@ -155,6 +155,8 @@
     "timeLeft": "Preostali čas",
     "timeIsUp": "Čas je potekel",
     "opensAt": "Izpit se začne ob {{time}}.",
+    "taskChanged": "Naloge izpita so se spremenile.",
+    "canSubmitAgain": "Ta naloga se je spremenila. Oddate jo lahko ponovno.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
   "errors": {

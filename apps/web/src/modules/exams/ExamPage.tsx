@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { api, errorKey } from '@/lib/api';
+import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
@@ -178,16 +178,34 @@ export function ExamPage() {
   }, [draft, examId, settingsForm, detail.data]);
 
   if (detail.isLoading) return <p>{t('common.loading')}</p>;
+
+  const transientError =
+    detail.error instanceof NetworkError ||
+    (detail.error instanceof ApiClientError && detail.error.status >= 500);
+
+  if (detail.data?.role === 'student' && (!detail.isError || transientError)) {
+    return (
+      <>
+        {detail.isError && (
+          <div role="alert" className="text-destructive">
+            <p>{t(errorKey(detail.error))}</p>
+            <p>{t('student.statusOutdated')}</p>
+          </div>
+        )}
+
+        <StudentExamPage detail={detail.data} />
+      </>
+    );
+  }
+
   if (detail.isError)
     return (
       <p role="alert" className="text-destructive">
         {t(errorKey(detail.error))}
       </p>
     );
-  if (!detail.data) return null;
-  if (detail.data.role === 'student') {
-    return <StudentExamPage detail={detail.data} />;
-  }
+
+  if (!detail.data || detail.data.role !== 'professor') return null;
 
   const professor = detail.data;
   if (isPreviewRoute) return <Outlet context={draft} />;

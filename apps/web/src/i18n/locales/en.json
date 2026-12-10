@@ -155,7 +155,9 @@
     "timeLeft": "Time remaining",
     "timeIsUp": "Time is up",
     "opensAt": "The exam opens at {{time}}.",
-    "statusOutdated": "The exam status may be out of date."
+    "statusOutdated": "The exam status may be out of date.",
+    "taskChanged": "The exam tasks have changed.",
+    "canSubmitAgain": "This task changed. You can submit again."
   },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",
