@@ -1,0 +1,204 @@
+import {
+  ApiErrorBody,
+  endpoints,
+  LIMITS,
+  type EndpointKey,
+  type UserRole,
+} from '@codemark/contracts';
+import { DEMO_USERS, sha256Hex } from '@codemark/core';
+import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { signIn } from '../../../test/client';
+import { seedLoadExam, T0 } from '../../../test/rows';
+import { app } from '../../app';
+import { createDb } from '../../db/client';
+import { scoreRecords, sessions, submissions, users } from '../../db/schema';
+import { clock } from '../../platform/clock';
+import { addMemberQuery } from './index';
+
+// S4, G8, G15: every endpoint turns away a signed-out caller, a non-member and a member with the
+// other role before its handler runs (API-5). No body is sent: the schemas come after these checks.
+
+// A stub answers 501 to everyone and checks no access (registry.ts). The pull request that builds
+// one of these removes it here, so the cases below cover it.
+const NOT_BUILT: EndpointKey[] = [
+  'exams.classList',
+  'members.update',
+  'submissions.list',
+  'submissions.lateDecision',
+  'grading.trial',
+  'grading.aiStatus',
+];
+
+type Call = (method: string, path: string) => Promise<Response>;
+
+const db = createDb(env.DB);
+const NOW = T0 + 600_000; // the seeded exam is open
+const built = (Object.keys(endpoints) as EndpointKey[]).filter((key) => !NOT_BUILT.includes(key));
+const builtWhere = (test: (access: string, scoped: boolean) => boolean) =>
+  built.filter((key) => test(endpoints[key].access, endpoints[key].scope !== 'none'));
+const accessErrors = [401, 403, 404];
+
+const call =
+  (headers: Record<string, string>): Call =>
+  async (method, path) =>
+    app.request(`/api${path}`, { method, headers: { Origin: env.APP_ORIGIN, ...headers } }, env);
+const signedOut = call({});
+
+let params: Record<string, string>;
+let professor: Call; // the exam's professor
+let student: Call; // a student of the exam
+let outsider: Call; // a student who isn't a member
+let otherProfessor: Call; // a professor who isn't a member
+// PROFESSOR_EMAILS changed after they joined: their role in the exam is the other one.
+let promoted: Call; // a professor who is a student of the exam
+let demoted: Call; // a student who is the exam's professor
+
+function pathOf(key: EndpointKey): string {
+  return endpoints[key].path.replace(/:(\w+)/g, (_, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error(`No test value for :${name} of ${key}`);
+    return value;
+  });
+}
+
+async function errorOf(res: Response) {
+  return { status: res.status, code: ApiErrorBody.parse(await res.json()).error.code };
+}
+
+/** A new user with a session row (auth.demo has only the demo users), a member of `exam` if given. */
+async function signInNewUser(
+  role: UserRole,
+  exam?: { examId: string; role: UserRole },
+): Promise<Call> {
+  const id = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  await db.batch([
+    db
+      .insert(users)
+      .values({ id, email: `${id}@access.invalid`, name: 'New', role, createdAt: T0 }),
+    db.insert(sessions).values({
+      tokenHash: await sha256Hex(token),
+      userId: id,
+      createdAt: NOW,
+      expiresAt: NOW + LIMITS.sessionMs,
+    }),
+    ...(exam
+      ? [
+          addMemberQuery(db, {
+            ...exam,
+            userId: id,
+            enrolmentNo: exam.role === 'student' ? '99999999' : null,
+            joinedAt: T0,
+          }),
+        ]
+      : []),
+  ]);
+  return call({ Cookie: `__Host-session=${token}` });
+}
+
+beforeAll(async () => {
+  clock.set(NOW);
+  // The demo professor and student1 are members; student2 isn't.
+  const exam = await seedLoadExam(db, { students: 0, perTask: 0 });
+  const submission = await db
+    .select({ id: submissions.id })
+    .from(submissions)
+    .where(eq(submissions.examId, exam.examId))
+    .get();
+  if (!submission) throw new Error('seedLoadExam made no submission');
+  const scoreRecordId = crypto.randomUUID();
+  await db.insert(scoreRecords).values({
+    id: scoreRecordId,
+    submissionId: submission.id,
+    criterionId: crypto.randomUUID(),
+    state: 'suggested',
+    updatedAt: T0,
+  });
+  params = {
+    provider: 'github',
+    examId: exam.examId,
+    taskId: exam.taskIds[0]!,
+    userId: DEMO_USERS.student1.id,
+    submissionId: submission.id,
+    scoreRecordId,
+  };
+  professor = (await signIn('professor')).request;
+  student = (await signIn('student1')).request;
+  outsider = (await signIn('student2')).request;
+  otherProfessor = await signInNewUser('professor');
+  promoted = await signInNewUser('professor', { examId: exam.examId, role: 'student' });
+  demoted = await signInNewUser('student', { examId: exam.examId, role: 'professor' });
+});
+afterAll(() => clock.set(null));
+
+describe('access to every endpoint (S4, G8)', () => {
+  it.each(builtWhere((access) => access === 'public'))(
+    '%s lets a signed-out caller through',
+    async (key) => {
+      const res = await signedOut(endpoints[key].method, pathOf(key));
+      expect(accessErrors).not.toContain(res.status);
+    },
+  );
+
+  it.each(builtWhere((access) => access !== 'public'))(
+    '%s answers 401 UNAUTHENTICATED to a signed-out caller',
+    async (key) => {
+      const res = await signedOut(endpoints[key].method, pathOf(key));
+      expect(await errorOf(res)).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+    },
+  );
+
+  it.each(builtWhere((_, scoped) => scoped))(
+    '%s answers 404 NOT_FOUND to a student and a professor who are not members',
+    async (key) => {
+      const answers = [outsider, otherProfessor].map(async (caller) =>
+        errorOf(await caller(endpoints[key].method, pathOf(key))),
+      );
+      const notFound = { status: 404, code: 'NOT_FOUND' };
+      expect(await Promise.all(answers)).toEqual([notFound, notFound]);
+    },
+  );
+
+  it.each(builtWhere((access) => access === 'professor' || access === 'student'))(
+    '%s answers 403 FORBIDDEN to the other role',
+    async (key) => {
+      const caller = endpoints[key].access === 'professor' ? student : professor;
+      const res = await caller(endpoints[key].method, pathOf(key));
+      expect(await errorOf(res)).toEqual({ status: 403, code: 'FORBIDDEN' });
+    },
+  );
+
+  // API-5 step 4: in an exam, the role in the exam counts, not the user's role.
+  it.each(builtWhere((access, scoped) => scoped && access !== 'signed-in'))(
+    '%s answers 403 FORBIDDEN to a user whose role in the exam is the other one',
+    async (key) => {
+      const caller = endpoints[key].access === 'professor' ? promoted : demoted;
+      const res = await caller(endpoints[key].method, pathOf(key));
+      expect(await errorOf(res)).toEqual({ status: 403, code: 'FORBIDDEN' });
+    },
+  );
+
+  it.each(builtWhere((_, scoped) => scoped))(
+    '%s lets a member with its role through',
+    async (key) => {
+      const access = endpoints[key].access;
+      const callers =
+        access === 'professor'
+          ? [professor]
+          : access === 'student'
+            ? [student]
+            : [professor, student];
+      for (const caller of callers) {
+        const res = await caller(endpoints[key].method, pathOf(key));
+        expect(accessErrors).not.toContain(res.status);
+      }
+    },
+  );
+
+  it.each(NOT_BUILT)('%s is still a 501 stub; remove it from NOT_BUILT once built', async (key) => {
+    const res = await signedOut(endpoints[key].method, pathOf(key));
+    expect(await errorOf(res)).toEqual({ status: 501, code: 'NOT_IMPLEMENTED' });
+  });
+});

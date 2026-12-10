@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### The access tests and `NOT_BUILT`
+- Where: `apps/api/src/modules/accounts/access.test.ts`.
+- What: every endpoint of the registry answers 401 signed out, 404 to a non-member (a student and a professor), and 403 to the other role, also to a professor who is a student of the exam. The endpoints in `NOT_BUILT` must still answer 501. The pull request that builds one removes it from `NOT_BUILT` (bjaksic84 approves, G18), and its cases then run.
+- Added: 2026-12-10, pull request #93.
+
 ### `review.release`: the `RELEASE_NOT_READY` counts
 - Where: `apps/api/src/modules/review/release.ts`.
 - What: every case of the error has the counts: a practice exam has no counted submissions, so both are 0, and an exam that isn't closed yet has the counts so far. The `results_released` notice goes out with `notifyOnceQuery`, so a second release at the same time adds none.
