@@ -15,7 +15,8 @@ import {
   type DemoUser,
   type ExamContent,
 } from '@codemark/contracts';
-import { DEMO_USERS, expectNoHiddenData, sha256Hex } from '@codemark/core';
+import { DEMO_USERS, DEMO_TASKS, DEMO_CODE } from '@codemark/core/demo';
+import { expectNoHiddenData, sha256Hex } from '@codemark/core';
 import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
 
 // The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
@@ -27,49 +28,27 @@ const T0 = Date.parse('2026-12-01T09:00:00.000Z');
 const iso = (ms: number) => new Date(ms).toISOString();
 const id = () => crypto.randomUUID();
 
-// "Sum of digits" exactly as in docs/demo-data.md, with new IDs.
+// "Sum of digits" from the shared demo data, with new IDs.
 const content: ExamContent = {
   schemaVersion: 1,
   tasks: [
     {
+      ...DEMO_TASKS.sumOfDigits,
       id: id(),
-      title: 'Sum of digits',
-      instructions:
-        'Read an integer n from standard input and print the sum of its digits. For a negative number, use its absolute value.',
-      tips: '`abs()` and `str()` can help.',
-      starterCode: 'n = int(input())\n',
-      timeLimitMs: 2000,
-      criteria: [
-        { id: id(), name: 'Reads the input correctly', description: '', maxPoints: 1, kind: 'ai' },
-        {
-          id: id(),
-          name: 'Uses a loop over the digits',
-          description: '',
-          maxPoints: 2,
-          kind: 'ai',
-        },
-        { id: id(), name: 'Handles negative numbers', description: '', maxPoints: 1, kind: 'ai' },
-        { id: id(), name: 'Runs', description: '', maxPoints: 3, kind: 'runs' },
-      ],
-      tests: [
-        { id: id(), visibility: 'public', input: '123\n', expectedOutput: '6\n' },
-        { id: id(), visibility: 'public', input: '0\n', expectedOutput: '0\n' },
-        { id: id(), visibility: 'hidden', input: '9999\n', expectedOutput: '36\n' },
-        { id: id(), visibility: 'hidden', input: '-45\n', expectedOutput: '9\n' },
-        { id: id(), visibility: 'hidden', input: '100000\n', expectedOutput: '1\n' },
-      ],
+      criteria: DEMO_TASKS.sumOfDigits.criteria.map((criterion) => ({
+        ...criterion,
+        id: id(),
+      })),
+      tests: DEMO_TASKS.sumOfDigits.tests.map((test) => ({
+        ...test,
+        id: id(),
+      })),
     },
   ],
 };
 
 const students = ['student1', 'student2', 'student3'] as const satisfies DemoUser[];
-// Ana's, Bor's and Cvetka's code from docs/demo-data.md.
-const code: Record<(typeof students)[number], string> = {
-  student1: 'n = int(input())\nprint(sum(int(d) for d in str(abs(n))))\n',
-  student2: 'n = int(input())\ntotal = 0\nfor d in str(n):\n    total += int(d)\nprint(total)\n',
-  student3:
-    'n = int(input())\ntotal = 0\nfor d in str(abs(n))\n    total += int(d)\nprint(total)\n',
-};
+const code = DEMO_CODE;
 const contexts = {} as Record<DemoUser, BrowserContext>;
 const pages = {} as Record<DemoUser, Page>;
 // Every response a student receives, kept until checkStudentResponses reads it (GT-2).
