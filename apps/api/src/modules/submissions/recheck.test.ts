@@ -10,7 +10,7 @@ import {
   type LateDecision,
 } from '@codemark/contracts';
 import { buildStudentView, expectNoHiddenData } from '@codemark/core';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth } from '../../../test/rows';
@@ -519,6 +519,64 @@ describe('recheck.next', () => {
     expect(RecheckBatch.parse(body)).toEqual(body);
   });
 
+  it('gives each item its own code, task and time limit', async () => {
+    const { examId, taskId } = await makeExam();
+    const otherId = crypto.randomUUID();
+    const otherTest = {
+      id: crypto.randomUUID(),
+      input: 'SECRET3\n',
+      expectedOutput: 'ANSWER3\n',
+    };
+    const snapshot = content(taskId);
+    snapshot.tasks.push({
+      ...content(otherId, [otherTest]).tasks[0]!,
+      timeLimitMs: 5000,
+    });
+    await db
+      .update(examVersions)
+      .set({ snapshot, studentView: buildStudentView(snapshot) })
+      .where(and(eq(examVersions.examId, examId), eq(examVersions.version, 2)));
+
+    const added = await addSubmission(examId, otherId, {
+      arrivedAt: T0 + 1000,
+    });
+    const second = await addSubmission(examId, taskId, {
+      arrivedAt: T0 + 2000,
+    });
+
+    // the oldest has the highest ID, so reading the codes by ID gives the other order
+    const first = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+    await db
+      .update(submissions)
+      .set({ id: first, code: 'print(1)' })
+      .where(eq(submissions.id, added));
+
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      items: [
+        {
+          submissionId: first,
+          version: 2,
+          code: 'print(1)',
+          timeLimitMs: 5000,
+          tests: [{ testId: otherTest.id, input: otherTest.input }],
+        },
+        {
+          submissionId: second,
+          version: 2,
+          code: 'print(input())',
+          timeLimitMs: LIMITS.timeLimitMs.default,
+          tests: HIDDEN.map((t) => ({ testId: t.id, input: t.input })),
+        },
+      ],
+      remaining: 0,
+    });
+  });
+
   it('returns an empty batch when there are no submissions', async () => {
     const { examId } = await makeExam();
     clock.set(CLOSED);
@@ -607,6 +665,14 @@ describe('recheck.next', () => {
       status: 409,
       code: 'CONFLICT',
     });
+    clock.set(T0 - 1000);
+
+    const scheduled = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(await errorOf(scheduled)).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
+    });
   });
 
   it('denies access to students and non-members', async () => {
@@ -639,6 +705,13 @@ describe('recheck.next', () => {
       user: 'professor',
       growth: 'linear',
       closed: true,
+      // check results for one task, so a read of every exam's results fails too
+      setup: async (db, exam) => {
+        await db.run(sql`INSERT INTO hidden_results
+          (submission_id, version, results, passed, total, checked_by, created_at)
+          SELECT id, 1, '[]', 0, 0, 'load', 0 FROM submissions
+          WHERE exam_id = ${exam.examId} AND task_id = ${exam.taskIds[0]}`);
+      },
       path: (exam) => `/exams/${exam.examId}/recheck`,
     });
   });
@@ -655,6 +728,20 @@ describe('recheck.next', () => {
     const batch = RecheckBatch.parse(await res.json());
 
     expect(batch.items.map((item) => item.submissionId)).toEqual([submissionId]);
+    expect((await send(examId, [result(submissionId)])).status).toBe(200);
+
+    const late = await addSubmission(examId, taskId, {
+      arrivedAt: CLOSED,
+      late: true,
+      lateDecision: 'accepted',
+    });
+
+    const next = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(await next.json()).toMatchObject({
+      items: [{ submissionId: late }],
+      remaining: 0,
+    });
   });
 
   it('returns only the counted submission', async () => {
