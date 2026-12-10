@@ -5,6 +5,11 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
+### Full demo seed
+- Where: `packages/core/src/demo/`, exported through `@codemark/core/demo`, and `apps/api/seed/sql.ts`.
+- What: Shared demo exams, tasks, submissions and hidden-test results for the seed and Gate 1; the separate export keeps hidden demo fixtures out of the web bundle.
+- Added: 2026-12-10, pull request #98.
+
 ### Student exam page
 - Where: `apps/web/src/modules/student/StudentExamPage.tsx` and `StudentTaskPanel.tsx`.
 - What: `StudentExamPage` receives `ExamForStudent` from `ExamPage`.
