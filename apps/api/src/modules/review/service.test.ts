@@ -327,4 +327,31 @@ describe('suggest', () => {
     expect(select).not.toHaveBeenCalled();
     expect(batch).not.toHaveBeenCalled();
   });
+
+  it('keeps a confirm that lands before the write, in the record and its history', async () => {
+    await suggest(db, firstGrading, T);
+    const racing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'batch'
+          ? async (queries: Parameters<typeof db.batch>[0]) => {
+              await suggest(db, input([{ criterionId: LOOP, suggestion: ai(0) }]), T + 500);
+              await db
+                .update(scoreRecords)
+                .set({ state: 'confirmed', points: 1 })
+                .where(eq(scoreRecords.criterionId, LOOP));
+              return target.batch(queries);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    await suggest(racing, input([{ criterionId: LOOP, suggestion: null }]), T + 1000);
+    const loop = await record(LOOP);
+    expect(loop).toMatchObject({ state: 'confirmed', points: 1, newSuggestion: true });
+    expect((await historyOf(loop.id)).at(-1)).toMatchObject({
+      oldPoints: 0,
+      newPoints: null,
+      oldState: 'confirmed',
+      newState: 'confirmed',
+      note: null,
+    });
+  });
 });
