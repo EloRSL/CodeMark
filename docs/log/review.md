@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### `StudentHomePage({ me })`
+- Where: `apps/web/src/modules/accounts/StudentHomePage.tsx`; `HomePage` in `App.tsx` shows it at `/` to a student.
+- What: the join form, then the student's exams from `exams.list`. The form asks for the enrolment number only while `me.enrolmentNo` is null, and opens `/exams/:examId` after `exams.join`. Gate 1 step 5 joins through it.
+- Added: 2026-12-10, pull request #94.
+
 ### The access tests and `NOT_BUILT`
 - Where: `apps/api/src/modules/accounts/access.test.ts`.
 - What: every endpoint of the registry answers 401 signed out, 404 to a non-member (a student and a professor), and 403 to the other role, also to a professor who is a student of the exam. The endpoints in `NOT_BUILT` must still answer 501. The pull request that builds one removes it from `NOT_BUILT` (bjaksic84 approves, G18), and its cases then run.

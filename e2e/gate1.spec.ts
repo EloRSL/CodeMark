@@ -200,15 +200,17 @@ test.describe.serial('Gate 1', () => {
     for (const user of students) {
       const page = pages[user];
       expect((await signIn(user)).role).toBe('student');
-      // stand-in: the join form on the student home page isn't built yet (review task 9)
-      expect(
-        await api(user, 'POST', '/exams/join', JoinExamResponse, {
-          joinCode,
-          enrolmentNo: DEMO_USERS[user].enrolmentNo,
-        }),
-      ).toEqual({ examId });
+      // The home page's join form takes the number from the account, which the seed set.
+      await page.getByRole('textbox', { name: sl.accounts.home.joinCode }).fill(joinCode);
+      const joined = page.waitForResponse(`${app}/api/exams/join`);
       const response = page.waitForResponse(`${app}/api/exams/${examId}`);
-      await page.goto(`${app}/exams/${examId}`);
+      await page.getByRole('button', { name: sl.accounts.home.join }).click();
+      expect((await joined).request().postDataJSON()).toEqual({
+        joinCode,
+        enrolmentNo: DEMO_USERS[user].enrolmentNo,
+      });
+      expect(JoinExamResponse.parse(await (await joined).json())).toEqual({ examId });
+      await expect(page).toHaveURL(`${app}/exams/${examId}`);
       await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
 
       const openingTime = new Date(T0 + 10 * MIN).toLocaleString('sl', {

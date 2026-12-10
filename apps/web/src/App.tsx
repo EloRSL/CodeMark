@@ -16,6 +16,7 @@ import { DemoBanner } from '@/lib/DemoBanner';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 import { SignInPage } from '@/modules/accounts/SignInPage';
+import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
 import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamLayout } from '@/modules/exams/ExamLayout';
@@ -124,13 +125,9 @@ function PageError({ error }: { error: Error }) {
 }
 
 function HomePage() {
-  const { t } = useTranslation();
   const { me } = useMe();
   if (!me) return null;
-  if (me.role === 'professor') return <ExamsPage />;
-  return (
-    <p>{t('accounts.home.signedInAs', { name: me.name, role: t(`accounts.roles.${me.role}`) })}</p>
-  );
+  return me.role === 'professor' ? <ExamsPage /> : <StudentHomePage me={me} />;
 }
 
 /** Signed in, the interface follows the account's saved language. */
