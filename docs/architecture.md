@@ -202,7 +202,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 
 ## 6. Security rules
 
-Rok reviews every change that touches these rules.
+A change that touches these rules gets the security reviews in `docs/review.md` section 1.
 
 | ID | Rule |
 | --- | --- |

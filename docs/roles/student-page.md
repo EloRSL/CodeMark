@@ -14,7 +14,7 @@
 | Core | `packages/core/src/compare.ts`, `compare.cases.json` (with tzuntar) |
 | Demo data | `packages/core/src/demo/` and `apps/api/seed/` (since 2026-12-09; EloRSL built the demo users) |
 | Web | `apps/web/src/lib/runner/`, `apps/web/src/lib/editor/`, `apps/web/src/modules/student/` (exam page, countdown, submit flow, banner, practice); `HiddenTestCheck` in `apps/web/src/modules/submissions/` |
-| API | `recheck.next` (#24) in `apps/api/src/modules/submissions/`. bjaksic84 owns that module, its tables and its web folder, so your pull requests there, `HiddenTestCheck` included, need bjaksic84's approval (G18) |
+| API | `recheck.next` (#24) in `apps/api/src/modules/submissions/`. bjaksic84 owns that module, its tables and its web folder, so bjaksic84 or butarca approves your pull requests there, `HiddenTestCheck` included (G18) |
 | Endpoints | #24 |
 
 ## You provide
