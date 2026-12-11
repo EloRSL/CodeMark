@@ -122,6 +122,7 @@
       "titleRequired": "The title is required.",
       "openingRequired": "The opening time is required.",
       "closingRequired": "The closing time is required.",
+      "timeSkipped": "This time doesn't exist in Ljubljana: the clocks move forward an hour that night. Choose another time.",
       "fieldRequired": "This field is required.",
       "stringTooLong": "Use at most {{maximum}} characters.",
       "numberMinimum": "At least {{minimum}}.",

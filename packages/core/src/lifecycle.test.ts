@@ -32,6 +32,7 @@ describe('stateOf', () => {
 describe('isOnTime', () => {
   it('checks practice and grace boundaries', () => {
     expect(isOnTime({ ...base, practice: true, closesAt: null }, 999999)).toBe(true);
+    expect(isOnTime({ ...base, closesAt: null }, 999999)).toBe(false);
     expect(isOnTime(base, base.closesAt! - 1000)).toBe(true);
     expect(isOnTime(base, base.closesAt! + LIMITS.graceMs - 1)).toBe(true);
     expect(isOnTime(base, base.closesAt! + LIMITS.graceMs)).toBe(false);

@@ -89,3 +89,47 @@ describe('ExamSettingsSection validation messages', () => {
     ).toEqual(['Najmanj 0.', 'Najmanj 0.', 'Pragi ne smejo padati od ocene 6 do ocene 10.']);
   });
 });
+
+describe('ExamSettingsSection times', () => {
+  function renderTimes(opensAt: string, closesAt: string) {
+    const { container } = render(
+      <ExamSettingsSection
+        exam={exam}
+        form={{ ...form, opensAt, closesAt }}
+        onFormChange={nothing}
+        changed
+        onSave={nothing}
+        onCloseNow={nothing}
+        saveFeedback={feedback}
+        closeNowFeedback={feedback}
+      />,
+    );
+    const [opens, closes] = [...container.querySelectorAll('input[type="datetime-local"]')].map(
+      (input) => input.parentElement?.querySelector('.text-red-700')?.textContent ?? null,
+    );
+    const save = screen.getByRole('button', { name: 'Shrani nastavitve' });
+    return { opens, closes, save };
+  }
+
+  it('says under the right field that a spring-forward time does not exist', () => {
+    const skipped =
+      'Ta čas v Ljubljani ne obstaja: tisto noč se ura premakne naprej za eno uro. Izberite drug čas.';
+    expect(renderTimes('2027-03-28T02:30', '2027-03-28T10:00')).toMatchObject({
+      opens: skipped,
+      closes: null,
+    });
+    expect(screen.getByRole('button', { name: 'Shrani nastavitve' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    cleanup();
+    const second = renderTimes('2027-03-27T10:00', '2027-03-28T02:15');
+    expect(second).toMatchObject({ opens: null, closes: skipped });
+    expect(second.save).toHaveProperty('disabled', true);
+    cleanup();
+    expect(renderTimes('2027-03-28T03:30', '2027-03-28T10:00').save).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+});

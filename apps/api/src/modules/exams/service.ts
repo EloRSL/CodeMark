@@ -403,8 +403,6 @@ export async function newExamVersion(db: Db, examId: string, note: string, now: 
   if (state === 'closed' || state === 'released') {
     throw new ApiError('EXAM_CLOSED', 'The exam is closed');
   }
-  if (state !== 'scheduled' && state !== 'open')
-    throw new ApiError('CONFLICT', 'This state cannot add a version');
   if (row.draft.tasks.length === 0) throw new ApiError('BAD_REQUEST', 'The draft has no task');
   const current = await getVersion(db, examId, row.currentVersion);
   if (current && JSON.stringify(current.snapshot) === JSON.stringify(row.draft)) {
