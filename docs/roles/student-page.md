@@ -2,7 +2,7 @@
 
 **Goal:** give students a calm, reliable place to write and submit code, give the team one trustworthy runner, and check every counted submission against the hidden tests.
 
-**Read first:** `conventions.md`, `glossary.md`, `data-model.md` (submissions), `types.md` (`runner.ts`, `examContent.ts`, `api/exams.ts`, `api/submissions.ts`, `api/platform.ts`), `api.md` (#13, #20, #21, #24, #25), `internal-interfaces.md` (section 2 `compare.ts`; section 3 submissions; section 5; section 6), `flows.md` (sections 3, 4, 5, 7, 10), ADR-004, ADR-002, `architecture.md` SEC-6 to SEC-9.
+**Read first:** `conventions.md`, `glossary.md`, `data-model.md` (submissions), `types.md` (`runner.ts`, `examContent.ts`, `api/exams.ts`, `api/submissions.ts`, `api/platform.ts`), `api.md` (#13, #20, #21, #24, #25), `internal-interfaces.md` (section 2 `compare.ts`; section 3 submissions; section 5; section 6), `flows.md` (sections 3, 4, 5, 7, 10), `demo-data.md`, ADR-004, ADR-002, `architecture.md` SEC-6 to SEC-9.
 
 **AI agents:** if you work with an AI agent, it MUST read `AGENTS.md` in the repository root before it starts any task (`conventions.md` section 10).
 
@@ -12,8 +12,9 @@
 | --- | --- |
 | Runner site | `apps/runner/` (runner page, Web Worker, pinned Pyodide files, `_headers`) |
 | Core | `packages/core/src/compare.ts`, `compare.cases.json` (with tzuntar) |
+| Demo data | `packages/core/src/demo/` and `apps/api/seed/` (since 2026-12-09; EloRSL built the demo users) |
 | Web | `apps/web/src/lib/runner/`, `apps/web/src/lib/editor/`, `apps/web/src/modules/student/` (exam page, countdown, submit flow, banner, practice); `HiddenTestCheck` in `apps/web/src/modules/submissions/` |
-| API | `recheck.next` (#24) in `apps/api/src/modules/submissions/`. bjaksic84 owns that module, its tables and its web folder, so your pull requests there, `HiddenTestCheck` included, need bjaksic84's approval (G18) |
+| API | `recheck.next` (#24) in `apps/api/src/modules/submissions/`. bjaksic84 owns that module, its tables and its web folder, so bjaksic84 or butarca approves your pull requests there, `HiddenTestCheck` included (G18) |
 | Endpoints | #24 |
 
 ## You provide
@@ -27,6 +28,7 @@
 | `useCountdown` | you | M2 |
 | `recheck.next` | you (`HiddenTestCheck`) | M2 |
 | `HiddenTestCheck` | bjaksic84 (review screen) | M3 |
+| The full demo seed | everyone | M3 |
 
 ## You use
 
@@ -62,11 +64,12 @@
 11. The unsubmitted-changes warning, and the "time is up" warning before a late submit (S17).
 12. The view for the Scheduled state; reload when the state changes; the task-change banner from `task_changed` notices (S24, student side).
 
+13. From EloRSL (2026-12-09): the full demo seed per `demo-data.md`, generated from `packages/core/src/demo/` (S40). EloRSL applies it to the deployment (D23).
 ### M4, by 2026-12-18
 
-13. `.txt` upload and drag and drop with the replace confirmation (S13).
-14. Autosave to `localStorage` every 5 seconds, key `exam:{examId}:task:{taskId}` (S14).
-15. Practice exam page: no countdown, never late (S11).
+14. `.txt` upload and drag and drop with the replace confirmation (S13).
+15. Autosave to `localStorage` every 5 seconds, key `exam:{examId}:task:{taskId}` (S14).
+16. Practice exam page: no countdown, never late (S11).
 
 ## Tests you write
 

@@ -10,10 +10,12 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Two jobs run side by side, so the end-to-end tests don't wait for the other checks.
+# The main ruleset requires the job named check, which passes only when both passed.
 jobs:
-  check:
+  static-and-unit:
     runs-on: ubuntu-latest
-    # A normal run takes about two minutes; a hung step fails here instead of after six hours (G21).
+    # A normal run takes about a minute; a hung step fails here instead of after six hours (G21).
     timeout-minutes: 15
     steps:
       # Actions are pinned to a commit, so a moved tag can't change what runs; Dependabot updates them.
@@ -48,15 +50,6 @@ jobs:
         name: pnpm test --coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test --coverage
-      - id: build
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm build
-      - id: e2e
-        name: pnpm e2e
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          pnpm --filter @codemark/e2e exec playwright install --with-deps chromium
-          pnpm e2e
       # What a failed run leaves behind, to download from the run's summary page.
       - name: Keep the coverage report
         if: ${{ !cancelled() && steps.test.outcome == 'failure' }}
@@ -65,6 +58,27 @@ jobs:
           name: coverage-report
           path: coverage/
           retention-days: 7
+
+  e2e:
+    runs-on: ubuntu-latest
+    # A normal run takes about a minute and a half; a hung step fails here instead of after six hours (G21).
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The runner image already has the libraries Chromium needs, so no --with-deps; a missing one
+      # fails here and names itself. No headless shell: the tests use the full Chromium.
+      - id: e2e
+        name: pnpm e2e
+        run: |
+          pnpm --filter @codemark/e2e exec playwright install --no-shell chromium
+          pnpm e2e
       - name: Keep the Playwright traces
         if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -72,3 +86,20 @@ jobs:
           name: playwright-traces
           path: e2e/test-results/
           retention-days: 7
+
+  # always(): with plain needs, a failed job would skip this one, and GitHub counts a skipped
+  # required check as passed. A cancelled run fails here too.
+  check:
+    needs: [static-and-unit, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          STATIC_AND_UNIT: ${{ needs.static-and-unit.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          if [ "$STATIC_AND_UNIT" != success ] || [ "$E2E" != success ]; then
+            echo "::error::static-and-unit: $STATIC_AND_UNIT, e2e: $E2E. Both must pass."
+            exit 1
+          fi
