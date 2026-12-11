@@ -3,13 +3,14 @@ import {
   ApiErrorBody,
   DEFAULT_SETTINGS,
   LIMITS,
+  RecheckBatch,
   RecheckSubmitResponse,
   type CheckedOutput,
   type ExamContent,
   type LateDecision,
 } from '@codemark/contracts';
 import { buildStudentView, expectNoHiddenData } from '@codemark/core';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth } from '../../../test/rows';
@@ -478,5 +479,351 @@ describe('recheck.submit', () => {
     const versions = await db.select().from(examVersions).where(eq(examVersions.examId, examId));
     expect(versions).toHaveLength(2);
     for (const version of versions) expectNoHiddenData(response, version.snapshot);
+  });
+});
+
+describe('recheck.next', () => {
+  it('returns only the final version hidden test inputs', async () => {
+    const { examId, taskId } = await makeExam();
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+
+    const body = await res.json();
+
+    expect(body).toEqual({
+      items: [
+        {
+          submissionId,
+          version: 2,
+          code: 'print(input())',
+          timeLimitMs: LIMITS.timeLimitMs.default,
+          tests: HIDDEN.map((test) => ({
+            testId: test.id,
+            input: test.input,
+          })),
+        },
+      ],
+      remaining: 0,
+    });
+
+    expect(JSON.stringify(body)).not.toContain('expectedOutput');
+
+    for (const test of HIDDEN) {
+      expect(JSON.stringify(body)).not.toContain(test.expectedOutput.trim());
+    }
+
+    expect(RecheckBatch.parse(body)).toEqual(body);
+  });
+
+  it('gives each item its own code, task and time limit', async () => {
+    const { examId, taskId } = await makeExam();
+    const otherId = crypto.randomUUID();
+    const otherTest = {
+      id: crypto.randomUUID(),
+      input: 'SECRET3\n',
+      expectedOutput: 'ANSWER3\n',
+    };
+    const snapshot = content(taskId);
+    snapshot.tasks.push({
+      ...content(otherId, [otherTest]).tasks[0]!,
+      timeLimitMs: 5000,
+    });
+    await db
+      .update(examVersions)
+      .set({ snapshot, studentView: buildStudentView(snapshot) })
+      .where(and(eq(examVersions.examId, examId), eq(examVersions.version, 2)));
+
+    const added = await addSubmission(examId, otherId, {
+      arrivedAt: T0 + 1000,
+    });
+    const second = await addSubmission(examId, taskId, {
+      arrivedAt: T0 + 2000,
+    });
+
+    // the oldest has the highest ID, so reading the codes by ID gives the other order
+    const first = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+    await db
+      .update(submissions)
+      .set({ id: first, code: 'print(1)' })
+      .where(eq(submissions.id, added));
+
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      items: [
+        {
+          submissionId: first,
+          version: 2,
+          code: 'print(1)',
+          timeLimitMs: 5000,
+          tests: [{ testId: otherTest.id, input: otherTest.input }],
+        },
+        {
+          submissionId: second,
+          version: 2,
+          code: 'print(input())',
+          timeLimitMs: LIMITS.timeLimitMs.default,
+          tests: HIDDEN.map((t) => ({ testId: t.id, input: t.input })),
+        },
+      ],
+      remaining: 0,
+    });
+  });
+
+  it('returns an empty batch when there are no submissions', async () => {
+    const { examId } = await makeExam();
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [], remaining: 0 });
+  });
+
+  it('limits the batch and skips checked submissions', async () => {
+    const { examId, taskId } = await makeExam({ otherTasks: true });
+    const secondStudent = await signIn('student2');
+
+    await db.insert(examMembers).values({
+      examId,
+      userId: secondStudent.me.id,
+      role: 'student',
+      enrolmentNo: '63240002',
+      joinedAt: T0,
+    });
+    const earlierSnapshot = content(taskId, [
+      {
+        id: crypto.randomUUID(),
+        input: 'OLD_SECRET\n',
+        expectedOutput: 'OLD_ANSWER\n',
+      },
+    ]);
+
+    await db
+      .update(examVersions)
+      .set({
+        snapshot: earlierSnapshot,
+        studentView: buildStudentView(earlierSnapshot),
+      })
+      .where(and(eq(examVersions.examId, examId), eq(examVersions.version, 1)));
+
+    const first = await addSubmission(examId, taskId, {
+      arrivedAt: T0 + 1000,
+    });
+
+    const second = await addSubmission(examId, taskId, {
+      arrivedAt: T0 + 2000,
+    });
+
+    await db
+      .update(submissions)
+      .set({ studentId: secondStudent.me.id })
+      .where(eq(submissions.id, second));
+
+    clock.set(CLOSED);
+
+    const path = `/exams/${examId}/recheck?limit=1`;
+
+    const before = await professor.request('GET', path);
+    expect(before.status).toBe(200);
+
+    const batch = RecheckBatch.parse(await before.json());
+
+    expect(batch.items.map((item) => item.submissionId)).toEqual([first]);
+    expect(batch.items[0]!.tests).toEqual(HIDDEN.map((t) => ({ testId: t.id, input: t.input })));
+    expect(batch.remaining).toBe(1);
+
+    const stored = await send(examId, [result(first)]);
+    expect(stored.status).toBe(200);
+
+    const after = await professor.request('GET', path);
+    expect(after.status).toBe(200);
+
+    const next = RecheckBatch.parse(await after.json());
+
+    expect(next.items.map((item) => item.submissionId)).toEqual([second]);
+    expect(next.remaining).toBe(0);
+  });
+
+  it('rejects requests before the exam closes', async () => {
+    const { examId } = await makeExam();
+
+    await db.update(exams).set({ closedAt: null }).where(eq(exams.id, examId));
+
+    clock.set(T0 + 1000);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(await errorOf(res)).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
+    });
+    clock.set(T0 - 1000);
+
+    const scheduled = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(await errorOf(scheduled)).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
+    });
+  });
+
+  it('denies access to students and non-members', async () => {
+    const { examId, taskId } = await makeExam();
+    await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const path = `/exams/${examId}/recheck`;
+
+    const memberResponse = await student.request('GET', path);
+    expect(memberResponse.status).toBe(403);
+
+    const outsiderResponse = await outsider.request('GET', path);
+    expect(outsiderResponse.status).toBe(404);
+
+    for (const response of [memberResponse, outsiderResponse]) {
+      const body = await response.text();
+
+      for (const test of HIDDEN) {
+        expect(body).not.toContain(test.input.trim());
+        expect(body).not.toContain(test.expectedOutput.trim());
+      }
+    }
+  });
+
+  it('reads rows at most linearly as the exam grows (CAP-8)', async () => {
+    clock.set(CLOSED);
+
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'linear',
+      closed: true,
+      // check results for one task, so a read of every exam's results fails too
+      setup: async (db, exam) => {
+        await db.run(sql`INSERT INTO hidden_results
+          (submission_id, version, results, passed, total, checked_by, created_at)
+          SELECT id, 1, '[]', 0, 0, 'load', 0 FROM submissions
+          WHERE exam_id = ${exam.examId} AND task_id = ${exam.taskIds[0]}`);
+      },
+      path: (exam) => `/exams/${exam.examId}/recheck`,
+    });
+  });
+
+  it('allows recheck after results are released', async () => {
+    const { examId, taskId } = await makeExam({ phase: 'released' });
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+
+    const batch = RecheckBatch.parse(await res.json());
+
+    expect(batch.items.map((item) => item.submissionId)).toEqual([submissionId]);
+    expect((await send(examId, [result(submissionId)])).status).toBe(200);
+
+    const late = await addSubmission(examId, taskId, {
+      arrivedAt: CLOSED,
+      late: true,
+      lateDecision: 'accepted',
+    });
+
+    const next = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(await next.json()).toMatchObject({
+      items: [{ submissionId: late }],
+      remaining: 0,
+    });
+  });
+
+  it('returns only the counted submission', async () => {
+    const { examId, taskId } = await makeExam();
+
+    await addSubmission(examId, taskId, {
+      arrivedAt: T0 + 1000,
+    });
+
+    const latest = await addSubmission(examId, taskId, {
+      arrivedAt: T0 + 2000,
+    });
+
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+
+    const batch = RecheckBatch.parse(await res.json());
+
+    expect(batch.items.map((item) => item.submissionId)).toEqual([latest]);
+    expect(batch.remaining).toBe(0);
+  });
+
+  it('returns an empty tests array for a task without hidden tests', async () => {
+    const { examId, taskId } = await makeExam();
+    const snapshot = content(taskId, []);
+
+    await db
+      .update(examVersions)
+      .set({
+        snapshot,
+        studentView: buildStudentView(snapshot),
+      })
+      .where(and(eq(examVersions.examId, examId), eq(examVersions.version, 2)));
+
+    const submissionId = await addSubmission(examId, taskId);
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      items: [
+        {
+          submissionId,
+          version: 2,
+          code: 'print(input())',
+          timeLimitMs: LIMITS.timeLimitMs.default,
+          tests: [],
+        },
+      ],
+      remaining: 0,
+    });
+  });
+
+  it('rejects unauthenticated callers', async () => {
+    const { examId } = await makeExam();
+    clock.set(CLOSED);
+
+    const res = await app.request(
+      `/api/exams/${examId}/recheck`,
+      { method: 'GET', headers: { Origin: env.APP_ORIGIN } },
+      env,
+    );
+
+    expect(await errorOf(res)).toMatchObject({
+      status: 401,
+      code: 'UNAUTHENTICATED',
+    });
+  });
+
+  it.each(['0', '11', 'abc'])('rejects invalid limit %s', async (limit) => {
+    const { examId } = await makeExam();
+    clock.set(CLOSED);
+
+    const res = await professor.request('GET', `/exams/${examId}/recheck?limit=${limit}`);
+
+    expect(await errorOf(res)).toMatchObject({
+      status: 400,
+      code: 'BAD_REQUEST',
+    });
   });
 });

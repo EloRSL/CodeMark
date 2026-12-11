@@ -6,6 +6,7 @@ import {
   ExamSummary,
   JoinExamResponse,
   Me,
+  MySubmissionsResponse,
   Receipt,
   SaveDraftResponse,
   TestClockResponse,
@@ -239,7 +240,7 @@ test.describe.serial('Gate 1', () => {
       await expect(pages[user].getByText(sl.student.rubric)).toBeVisible();
       await expect(pages[user].getByText(sl.student.nameWarning)).toBeVisible();
       await expect(pages[user].locator('.cm-content')).toContainText('n = int(input())');
-      await expect(pages[user].getByRole('button', { name: sl.student.submit })).toBeDisabled();
+      await expect(pages[user].getByRole('button', { name: sl.student.submit })).toBeEnabled();
       await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
     }
     await checkStudentResponses();
@@ -251,23 +252,76 @@ test.describe.serial('Gate 1', () => {
 
   test('8. Submit', async () => {
     const taskId = content.tasks[0]!.id;
+
     for (const user of students) {
-      // stand-in: Submit for grading comes with student-page task 10 (M3)
-      const receipt = await api(
-        user,
-        'POST',
-        `/exams/${examId}/tasks/${taskId}/submissions`,
-        Receipt,
-        { code: code[user], version: 1, retryKey: id() },
+      const page = pages[user];
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      const submitUrl = `${app}/api/exams/${examId}/tasks/${taskId}/submissions`;
+      const requests: string[] = [];
+
+      if (user === 'student1') {
+        await page.route(submitUrl, async (route) => {
+          requests.push(route.request().postData() ?? '');
+
+          if (requests.length === 1) {
+            // The server stores the submission, but the browser loses the response.
+            const firstResponse = await route.fetch();
+            expect(firstResponse.ok()).toBe(true);
+            await route.abort('failed');
+          } else {
+            await route.continue();
+          }
+        });
+      }
+
+      page.once('dialog', (dialog) => dialog.accept());
+
+      const response = page.waitForResponse(
+        (r) =>
+          r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
+          r.request().method() === 'POST',
       );
+
+      await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+
+      const receipt = Receipt.parse(await (await response).json());
+      if (user === 'student1') {
+        expect(requests).toHaveLength(2);
+        expect(requests[0]).toBe(requests[1]);
+
+        await page.unroute(submitUrl);
+      }
       expect(receipt).toMatchObject({
         taskId,
         version: 1,
         late: false,
         sha256: await sha256Hex(code[user]),
-        arrivedAt: iso(T0 + 11 * MIN), // "Submitted at 10:11" in Ljubljana time
+        arrivedAt: iso(T0 + 11 * MIN),
       });
+
+      await expect(
+        page.getByText(sl.student.submittedAt.replace('{{time}}', '10:11'), { exact: true }),
+      ).toBeVisible();
+
+      await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+      await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      const mine = await api(user, 'GET', `/exams/${examId}/my-submissions`, MySubmissionsResponse);
+
+      expect(mine.receipts).toHaveLength(1);
+      expect(mine.receipts[0]).toEqual(receipt);
+      await page.reload();
+
+      await expect(
+        page.getByText(sl.student.submittedAt.replace('{{time}}', '10:11'), { exact: true }),
+      ).toBeVisible();
+
+      await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+
+      await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
     }
+
     await checkStudentResponses();
   });
 
@@ -304,10 +358,7 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('11. Hidden-test check', () => {
-    test.fixme(
-      true,
-      'recheck.next answers 501 until student-page task 7, recheck.submit until #46 is merged',
-    );
+    test.fixme(true, 'needs HiddenTestCheck (student-page task 8, M3)');
   });
 
   test('12. AI grading', () => {
