@@ -60,8 +60,12 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
     mutationFn: () =>
       api('members.update', { params: { examId, userId: member.userId }, body: { enrolmentNo } }),
     onSuccess: async () => {
-      // After the reload, so the field doesn't show the old number in between.
-      await client.invalidateQueries({ queryKey: ['submissions.list', examId] });
+      // After the reload, so the field doesn't show the old number in between. A failed reload
+      // shows as this row's error and keeps the typed number, instead of "Saved" next to the old one.
+      await client.invalidateQueries(
+        { queryKey: ['submissions.list', examId] },
+        { throwOnError: true },
+      );
       setEdited(null);
     },
   });

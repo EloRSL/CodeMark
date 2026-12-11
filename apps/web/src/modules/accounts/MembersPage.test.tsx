@@ -26,11 +26,15 @@ const member = (name: string, enrolmentNo: string): SubmissionListMember => ({
 const bor = member('Bor', '63240001');
 const ana = member('Ana', '63240002');
 
-/** Answers submissions.list with `members` and members.update with `update`. */
-function renderPage(members: SubmissionListMember[], update: () => Promise<unknown>) {
+/** Answers submissions.list with `members` (or its error) and members.update with `update`. */
+function renderPage(members: SubmissionListMember[] | Error, update: () => Promise<unknown>) {
   vi.mocked(api).mockImplementation(((key: string) =>
-    key === 'submissions.list' ? Promise.resolve({ members }) : update()) as typeof api);
-  const client = new QueryClient();
+    key !== 'submissions.list'
+      ? update()
+      : members instanceof Error
+        ? Promise.reject(members)
+        : Promise.resolve({ members })) as typeof api);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/exams/${examId}/students`]}>
@@ -64,6 +68,12 @@ describe('MembersPage', () => {
     expect(api).toHaveBeenCalledWith('submissions.list', { params: { examId } });
   });
 
+  it('says so when the list fails to load', async () => {
+    renderPage(new ApiClientError('FORBIDDEN', 403, 'no'), () => Promise.resolve({}));
+    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.FORBIDDEN);
+    expect(screen.queryByText(sl.accounts.members.empty)).toBeNull();
+  });
+
   it('says so when no student has joined', async () => {
     renderPage([], () => Promise.reject(new Error('no update')));
     expect(await screen.findByText(sl.accounts.members.empty)).toBeTruthy();
@@ -74,8 +84,10 @@ describe('MembersPage', () => {
     const field = await fieldOf('Ana');
     const save = saveIn(rowOf(field));
     expect(save.disabled).toBe(true); // unchanged
-    fireEvent.change(field, { target: { value: '6324999' } });
-    expect(save.disabled).toBe(true); // 7 digits
+    for (const wrong of ['6324999', '6324abcd']) {
+      fireEvent.change(field, { target: { value: wrong } });
+      expect(save.disabled).toBe(true); // 7 digits, and 8 characters that aren't all digits
+    }
     fireEvent.change(field, { target: { value: '63249999' } });
     fireEvent.click(save);
     expect((await within(rowOf(field)).findByText(sl.accounts.members.saved)).role).toBe('status');
@@ -83,6 +95,21 @@ describe('MembersPage', () => {
       params: { examId, userId: ana.userId },
       body: { enrolmentNo: '63249999' },
     });
+  });
+
+  it('shows a failed reload after a save as an error, not as saved', async () => {
+    renderPage([bor, ana], () => Promise.resolve({ ...ana, email: 'a@x.si', role: 'student' }));
+    const field = await fieldOf('Ana');
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'submissions.list'
+        ? Promise.reject(new ApiClientError('INTERNAL', 500, 'down'))
+        : Promise.resolve({ ...ana, email: 'a@x.si', role: 'student' })) as typeof api);
+    fireEvent.change(field, { target: { value: '63249999' } });
+    fireEvent.click(saveIn(rowOf(field)));
+
+    expect((await within(rowOf(field)).findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
+    expect(within(rowOf(field)).queryByText(sl.accounts.members.saved)).toBeNull();
+    expect(field.value).toBe('63249999');
   });
 
   it('shows the stored number after a reload, so Save never writes an old one', async () => {
