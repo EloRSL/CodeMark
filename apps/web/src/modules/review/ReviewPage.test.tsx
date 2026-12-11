@@ -6,7 +6,7 @@ import {
   type SubmissionReview,
 } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +42,7 @@ vi.mock('@/lib/editor', () => ({
 
 const EXAM = '00000000-0000-4000-8000-0000000000e1';
 const TASK = '00000000-0000-4000-8000-0000000000a1';
+const TASK2 = '00000000-0000-4000-8000-0000000000a2';
 const id = (n: string) => `00000000-0000-4000-8000-0000000000${n}`;
 const [S0, S1, S2] = [id('50'), id('51'), id('52')] as const;
 const [C1, C2, C3] = [id('c1'), id('c2'), id('c3')] as const;
@@ -63,25 +64,45 @@ function exam(state: ExamForProfessor['exam']['state']): ExamForProfessor {
     joinCode: 'JOIN',
     settings: DEFAULT_SETTINGS,
     draft: { schemaVersion: 1, tasks: [] },
-    finalVersionTasks: [{ id: TASK, title: 'Digits' }],
+    finalVersionTasks: [
+      { id: TASK, title: 'Digits' },
+      { id: TASK2, title: 'Sums' },
+    ],
     versions: [],
     adjustments: [],
   };
 }
 
-const item = (submissionId: string, studentName: string) => ({
+const item = (
+  submissionId: string,
+  studentName: string,
+  fields: Partial<ReviewQueue['items'][number]> = {},
+): ReviewQueue['items'][number] => ({
   submissionId,
   taskId: TASK,
   studentName,
   enrolmentNo: '63240001',
   late: false,
   checked: true,
-  ai: 'done' as const,
+  ai: 'done',
   confirmed: 0,
   criteria: 3,
+  ...fields,
 });
+// The two rows differ in every field, so a value shown in the wrong row fails a test.
 const firstPage: ReviewQueue = {
-  items: [item(S0, 'Ana'), item(S1, 'Bor')],
+  items: [
+    item(S0, 'Ana'),
+    item(S1, 'Bor', {
+      taskId: TASK2,
+      enrolmentNo: '63240002',
+      late: true,
+      checked: false,
+      ai: 'manual',
+      confirmed: 2,
+      criteria: 4,
+    }),
+  ],
   nextCursor: 'page-2',
   notChecked: 1,
 };
@@ -151,14 +172,18 @@ const review: SubmissionReview = {
   history: [],
 };
 
-function renderAt(entry: string | { pathname: string; state: unknown }, element: ReactNode) {
+function renderAt(
+  entry: string | { pathname: string; state: unknown },
+  element: ReactNode,
+  submissionElement: ReactNode = element,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/exams/:examId/review" element={element} />
-          <Route path="/exams/:examId/review/:submissionId" element={element} />
+          <Route path="/exams/:examId/review/:submissionId" element={submissionElement} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -196,11 +221,39 @@ describe('ReviewPage', () => {
     expect((await screen.findByRole('link', { name: 'Ana' })).getAttribute('href')).toBe(
       `/exams/${EXAM}/review/${S0}`,
     );
-    expect(screen.getAllByText('Digits')).toHaveLength(2);
+    const cells = (name: string) =>
+      within(screen.getByRole('link', { name }).closest('tr')!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(cells('Ana')).toEqual([
+      'Ana 63240001',
+      'Digits',
+      'review.checked',
+      'review.ai.done',
+      'review.confirmedCount {"confirmed":0,"criteria":3}',
+    ]);
+    expect(cells('Bor')).toEqual([
+      'Bor 63240002review.late',
+      'Sums',
+      'review.notCheckedYet',
+      'review.ai.manual',
+      'review.confirmedCount {"confirmed":2,"criteria":4}',
+    ]);
     expect(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` })).toBeTruthy();
     expect(callsOf('review.queue')).toEqual([
       { params: { examId: EXAM }, query: { filter: 'needs-review', cursor: undefined } },
     ]);
+  });
+
+  it('opens a submission with Next to the following one of the page', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission' ? Promise.resolve(review) : base(key, args),
+    );
+    renderAt(`/exams/${EXAM}/review`, <ReviewPage />, <SubmissionReviewPage />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Ana' }));
+    expect(await screen.findByRole('button', { name: 'review.next' })).toBeTruthy();
+    expect(callsOf('review.submission')).toEqual([{ params: { submissionId: S0 } }]);
   });
 
   it('asks for the chosen filter and steps through the pages with the cursor', async () => {
@@ -230,6 +283,8 @@ describe('ReviewPage', () => {
     const base = apiMock.getMockImplementation()!;
     let ready = false;
     apiMock.mockImplementation((key: string, args: unknown) => {
+      if (key === 'exams.get' && callsOf('review.release').length === 2)
+        return Promise.resolve(exam('released'));
       if (key !== 'review.release') return base(key, args);
       if (ready) return Promise.resolve({ releasedAt: '2026-12-02T09:00:00.000Z' });
       return Promise.reject(
@@ -252,7 +307,15 @@ describe('ReviewPage', () => {
 
     ready = true;
     fireEvent.click(release);
-    expect(await screen.findByText(/^review\.releasedAt/)).toBeTruthy();
+    // 09:00 UTC is 10:00 in Ljubljana.
+    expect(
+      await screen.findByText('review.releasedAt {"time":"12/2/2026, 10:00:00 AM"}'),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'review.release' })).toBeNull(),
+    );
+    expect(screen.queryByText(/^review\.notReady/)).toBeNull();
+    expect(screen.queryByText('review.released')).toBeNull();
     expect(callsOf('review.release')).toEqual([
       { params: { examId: EXAM } },
       { params: { examId: EXAM } },
@@ -353,6 +416,10 @@ describe('SubmissionReviewPage', () => {
     renderAt(fromQueue(S1), <SubmissionReviewPage />);
 
     expect((await screen.findByTestId('code')).dataset.lines).toBe('2,3');
+    // 10:11 UTC is 11:11 in Ljubljana, and the submission isn't late.
+    expect(screen.getByText(/review\.arrivedAt/).textContent).toBe(
+      'Digits · review.arrivedAt {"time":"12/1/2026, 11:11:00 AM"}',
+    );
     expect(screen.getByText('review.check {"passed":2,"total":3}')).toBeTruthy();
     expect(screen.getByText('review.suggested {"points":1}')).toBeTruthy();
     expect(screen.getByText('The loop skips the last digit.')).toBeTruthy();
@@ -361,6 +428,42 @@ describe('SubmissionReviewPage', () => {
     expect(screen.getByText('review.confirmed {"points":0.5}')).toBeTruthy();
     expect(screen.getByText('review.newSuggestion')).toBeTruthy();
     expect(screen.getByText('review.waiting')).toBeTruthy(); // "Runs" has no record yet
+  });
+
+  it('shows each record under its own criterion, whatever their order', async () => {
+    const [first, second] = review.scoreRecords;
+    apiMock.mockResolvedValue({
+      ...review,
+      scoreRecords: [
+        {
+          ...second!,
+          suggestion: {
+            points: 0,
+            reason: 'No negative input is read.',
+            quotes: [],
+            source: 'ai',
+            flagged: false,
+          },
+        },
+        first!,
+      ],
+    });
+    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    const section = async (name: string) =>
+      within(
+        (await screen.findByRole('heading', { name: new RegExp(`^${name}`) })).closest('section')!,
+      );
+
+    const loop = await section('Uses a loop');
+    expect(loop.getByText('The loop skips the last digit.')).toBeTruthy();
+    expect(loop.getByText('review.flagged')).toBeTruthy();
+    expect(loop.getByLabelText<HTMLInputElement>('review.points').value).toBe('1');
+
+    const negatives = await section('Handles negatives');
+    expect(negatives.getByText('No negative input is read.')).toBeTruthy();
+    expect(negatives.queryByText('review.flagged')).toBeNull();
+    // The confirmed points win over the suggested ones.
+    expect(negatives.getByLabelText<HTMLInputElement>('review.points').value).toBe('0.5');
   });
 
   it('sends the shown points and only a changed comment', async () => {
@@ -451,7 +554,30 @@ describe('SubmissionReviewPage', () => {
         : base(key, args),
     );
     renderAt(fromQueue(S1), <SubmissionReviewPage />);
-    fireEvent.click((await screen.findAllByRole('button', { name: 'review.confirm' }))[0]!);
+    const [points] = await screen.findAllByLabelText<HTMLInputElement>('review.points');
+    fireEvent.change(points!, { target: { value: '2' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'review.confirm' })[0]!);
     expect(await screen.findByText('errors.CONFLICT')).toBeTruthy();
+    // A failed confirm keeps what the professor typed.
+    expect(points!.value).toBe('2');
+  });
+
+  it('shows the error of Accept all, and Next leaves it behind', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.confirmAll'
+        ? Promise.reject(new ApiClientError('CONFLICT', 409, 'changed'))
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'review.acceptAll' }));
+    expect(await screen.findByText('errors.CONFLICT')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'review.next' }));
+    await waitFor(() =>
+      expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S2 } }),
+    );
+    await screen.findByTestId('code');
+    expect(screen.queryByText('errors.CONFLICT')).toBeNull();
   });
 });
