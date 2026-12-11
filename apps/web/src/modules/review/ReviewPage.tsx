@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ApiClientError, api, errorKey } from '@/lib/api';
+import { HiddenTestCheck } from '@/modules/submissions/HiddenTestCheck';
 
 /** The location state a queue link passes on, so "Next" steps through the page it came from. */
 export type QueueState = { queue: string[] };
@@ -114,14 +115,11 @@ function ReviewQueue({ examId }: { examId: string }) {
         <p>{t('review.notClosed')}</p>
       ) : (
         <>
-          {/* shortcut: the not-checked count stands in for timursic2's HiddenTestCheck (student-page task 8, M3); put it here once it's in main */}
-          {queue.data && (
-            <p role="status">
-              {queue.data.notChecked === 0
-                ? t('review.allChecked')
-                : t('review.notChecked', { count: queue.data.notChecked })}
-            </p>
-          )}
+          <HiddenTestCheck
+            examId={examId}
+            // The check stores results, so the queue's checked marks change.
+            onDone={() => void client.invalidateQueries({ queryKey: ['review.queue', examId] })}
+          />
 
           <div role="tablist" aria-label={t('review.filter')} className="flex flex-wrap gap-2">
             {ReviewFilter.options.map((option) => (

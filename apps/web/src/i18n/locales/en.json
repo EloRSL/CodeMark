@@ -185,12 +185,10 @@
   "review": {
     "title": "Review",
     "open": "Review submissions",
+    "openConfirm": "You have unsaved changes. Open the review anyway? Unsaved changes to the exam will be lost.",
     "backToExam": "Back to the exam",
     "backToQueue": "Back to the list",
     "notClosed": "The review opens once the exam has closed.",
-    "allChecked": "Hidden-test check: every submission is checked.",
-    "notChecked_one": "Hidden-test check: {{count}} submission isn't checked yet.",
-    "notChecked_other": "Hidden-test check: {{count}} submissions aren't checked yet.",
     "filter": "Show",
     "filters": {
       "needs-review": "Needs review",

@@ -260,11 +260,9 @@ export function ExamPage() {
             <Button
               variant="outline"
               onClick={() => {
-                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes.
-                if (
-                  (settingsChanged || draftChanged) &&
-                  !window.confirm(t('exams.unsavedChangesConfirm'))
-                )
+                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes,
+                // so the question says the edits will be lost.
+                if ((settingsChanged || draftChanged) && !window.confirm(t('review.openConfirm')))
                   return;
                 navigate('review');
               }}

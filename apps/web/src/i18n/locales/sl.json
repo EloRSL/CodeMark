@@ -185,14 +185,10 @@
   "review": {
     "title": "Pregled",
     "open": "Preglej oddaje",
+    "openConfirm": "Imate neshranjene spremembe. Želite vseeno odpreti pregled? Neshranjene spremembe izpita bodo izgubljene.",
     "backToExam": "Nazaj na izpit",
     "backToQueue": "Nazaj na seznam",
     "notClosed": "Pregled bo na voljo, ko se izpit zapre.",
-    "allChecked": "Preverjanje s skritimi preizkusi: vse oddaje so preverjene.",
-    "notChecked_one": "Preverjanje s skritimi preizkusi: {{count}} oddaja še ni preverjena.",
-    "notChecked_two": "Preverjanje s skritimi preizkusi: {{count}} oddaji še nista preverjeni.",
-    "notChecked_few": "Preverjanje s skritimi preizkusi: {{count}} oddaje še niso preverjene.",
-    "notChecked_other": "Preverjanje s skritimi preizkusi: {{count}} oddaj še ni preverjenih.",
     "filter": "Prikaži",
     "filters": {
       "needs-review": "Za pregled",

@@ -27,6 +27,11 @@ vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
   api: apiMock,
 }));
+vi.mock('@/modules/submissions/HiddenTestCheck', () => ({
+  HiddenTestCheck: ({ examId, onDone }: { examId: string; onDone?: () => void }) => (
+    <button onClick={onDone}>hidden-test check of {examId}</button>
+  ),
+}));
 vi.mock('@/lib/editor', () => ({
   CodeEditor: ({ value, highlightLines }: CodeEditorProps) => (
     <pre data-testid="code" data-lines={highlightLines?.join()}>
@@ -192,7 +197,7 @@ describe('ReviewPage', () => {
       `/exams/${EXAM}/review/${S0}`,
     );
     expect(screen.getAllByText('Digits')).toHaveLength(2);
-    expect(screen.getByText('review.notChecked {"count":1}')).toBeTruthy();
+    expect(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` })).toBeTruthy();
     expect(callsOf('review.queue')).toEqual([
       { params: { examId: EXAM }, query: { filter: 'needs-review', cursor: undefined } },
     ]);
@@ -267,10 +272,17 @@ describe('ReviewPage', () => {
     expect(await screen.findByText('errors.CONFLICT')).toBeTruthy();
   });
 
-  it('waits for the exam to close before it asks for the queue', async () => {
+  it('reloads the queue once the hidden-test check is done', async () => {
+    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: `hidden-test check of ${EXAM}` }));
+    await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
+  });
+
+  it('waits for the exam to close before it checks or asks for the queue', async () => {
     apiMock.mockImplementation(() => Promise.resolve(exam('open')));
     renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
     expect(await screen.findByText('review.notClosed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /hidden-test check/ })).toBeNull();
     expect(callsOf('review.queue')).toEqual([]);
     expect(screen.queryByRole('button', { name: 'review.release' })).toBeNull();
   });

@@ -100,7 +100,7 @@ describe('ExamPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'exams.addTask' }));
     fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
-    expect(confirm).toHaveBeenCalledWith('exams.unsavedChangesConfirm');
+    expect(confirm).toHaveBeenCalledWith('review.openConfirm');
     expect(screen.queryByText('review screen')).toBeNull(); // the professor kept the edits
 
     fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
