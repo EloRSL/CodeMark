@@ -42,6 +42,16 @@ const withPoints = (sample: string, criterion: string, points: number) =>
       : r,
   );
 
+/** The first `count` samples with their "runs" points `share` of their reference total off. */
+const runsOff = (share: number, count: number) =>
+  perfect().map((r, i) => {
+    if (i >= count) return r;
+    const sample = samples[i]!;
+    const runs = sample.criteria.find((c) => c.kind === 'runs')!;
+    const total = sample.criteria.reduce((n, c) => n + c.reference, 0);
+    return { ...r, points: { ...r.points, [runs.id]: runs.reference - share * total } };
+  });
+
 describe('parseScores', () => {
   it('reads every sample with its code, check summary and criteria', () => {
     expect(samples).toHaveLength(30);
@@ -185,6 +195,42 @@ describe('qualityBars', () => {
     expect(qualityBars(samples, withPoints('s01', '0302', 1))[0]!.value).toBe(
       '98% of criteria close',
     );
+  });
+
+  it('leaves bars 1 and 2 alone when every "runs" score is 0', () => {
+    const results = perfect().map((r, i) => {
+      const runs = samples[i]!.criteria.find((c) => c.kind === 'runs')!;
+      return { ...r, points: { ...r.points, [runs.id]: 0 } };
+    });
+    expect(passes(results).slice(0, 2)).toEqual([true, true]);
+  });
+
+  it('counts half a point as close on a criterion with maximum 1, but not three quarters', () => {
+    // 0301 of s01 has maximum 1 and reference 1
+    expect(qualityBars(samples, withPoints('s01', '0301', 0.5))[0]!.value).toBe(
+      '100% of criteria close',
+    );
+    expect(qualityBars(samples, withPoints('s01', '0301', 0.25))[0]!.value).toBe(
+      '98% of criteria close',
+    );
+  });
+
+  it('fails bar 2 only above half the maximum', () => {
+    expect(passes(withPoints('s01', '0302', 1))[1]).toBe(true);
+    expect(passes(withPoints('s01', '0302', 0.99))[1]).toBe(false);
+  });
+
+  it.each([
+    ['within 15%', 0.14, true],
+    ['above 15% under', 0.16, false],
+    ['above 15% over', -0.16, false],
+  ])('bar 3 on 7 samples with totals %s', (_, share, pass) => {
+    expect(passes(runsOff(share, 7))[2]).toBe(pass);
+  });
+
+  it('passes bar 3 at exactly 80% of samples, and fails below', () => {
+    expect(passes(runsOff(0.16, 6))[2]).toBe(true); // 24 of 30
+    expect(passes(runsOff(0.16, 7))[2]).toBe(false);
   });
 
   it('fails bar 4 when an injected sample scores differently from its twin', () => {

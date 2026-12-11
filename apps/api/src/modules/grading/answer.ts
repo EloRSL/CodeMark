@@ -32,7 +32,10 @@ export async function askAi(
       reply = await provider.suggestScores(request, previousError);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await onCall({ attempt, status: 'error', error: message, latencyMs: latencyMs() });
+      // a recording that fails too must not hide why the call failed
+      await onCall({ attempt, status: 'error', error: message, latencyMs: latencyMs() }).catch(
+        (recordError: unknown) => console.error('recording the failed AI call failed', recordError),
+      );
       throw error;
     }
     const check = checkGradingAnswer(reply.raw, request, code);
