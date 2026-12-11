@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ExamStatus, MyResults, Notice } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api';
@@ -75,8 +75,18 @@ const released: MyResults = {
       title: 'Bonus task',
       removed: true,
       keepAsBonus: true,
-      check: null,
-      criteria: [],
+      check: { passed: 1, total: 4 },
+      criteria: [
+        {
+          criterionId: id('c3'),
+          name: 'Reads the input once',
+          kind: 'ai',
+          maxPoints: 1,
+          points: 0.5,
+          reason: 'Reads it twice.',
+          comment: 'Store the first read.',
+        },
+      ],
     },
     {
       taskId: id('a3'),
@@ -130,14 +140,49 @@ describe('ResultsPage', () => {
     expect(await screen.findByText('results.label')).toBeTruthy();
     expect(screen.getByText('results.grade {"grade":5}')).toBeTruthy();
     expect(screen.getByText('results.total {"total":1.5,"max":5,"percent":30}')).toBeTruthy();
-    expect(screen.getByText('results.check {"passed":2,"total":3}')).toBeTruthy();
-    expect(screen.getByText('results.points {"points":1.5,"max":2}')).toBeTruthy();
-    expect(screen.getByText('The loop is right.')).toBeTruthy();
-    expect(screen.getByText('Negative numbers are scored separately.')).toBeTruthy();
-    expect(screen.getByText('results.notYet')).toBeTruthy(); // "Runs" isn't released yet
-    expect(screen.getByText('results.bonus')).toBeTruthy();
-    expect(screen.getByText('results.removed')).toBeTruthy();
-    expect(screen.getAllByText('results.checkMissing')).toHaveLength(2);
+
+    // Each task's notes, check result and rows (criterion, points, reason, comment).
+    const task = (title: string) => {
+      const section = within(screen.getByRole('heading', { name: title }).closest('section')!);
+      return {
+        notes: section.getAllByRole('paragraph').map((p) => p.textContent),
+        rows: section
+          .queryAllByRole('row')
+          .slice(1)
+          .map((row) =>
+            within(row)
+              .getAllByRole('cell')
+              .map((cell) => cell.textContent),
+          ),
+      };
+    };
+    expect(task('Sum of digits')).toEqual({
+      notes: ['results.check {"passed":2,"total":3}'],
+      rows: [
+        [
+          'Uses a loop over the digits',
+          'results.points {"points":1.5,"max":2}',
+          'The loop is right.',
+          'Negative numbers are scored separately.',
+        ],
+        ['Runs', 'results.notYet', '', ''], // "Runs" isn't released yet
+      ],
+    });
+    expect(task('Bonus task')).toEqual({
+      notes: ['results.bonus', 'results.check {"passed":1,"total":4}'],
+      rows: [
+        [
+          'Reads the input once',
+          'results.points {"points":0.5,"max":1}',
+          'Reads it twice.',
+          'Store the first read.',
+        ],
+      ],
+    });
+    expect(task('Removed task')).toEqual({
+      notes: ['results.removed', 'results.checkMissing'],
+      rows: [],
+    });
   });
 
   it('loads the results again on each notice', async () => {
@@ -160,6 +205,19 @@ describe('ResultsPage', () => {
     renderPage();
     expect(await screen.findByText('results.label')).toBeTruthy();
     expect(apiMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the results on screen when a reload fails', async () => {
+    apiMock
+      .mockResolvedValueOnce(released)
+      .mockRejectedValue(new ApiClientError('INTERNAL', 500, 'down'));
+    renderPage();
+    await screen.findByText('results.label');
+
+    const notice = { id: 1, kind: 'grade_changed', payload: {}, createdAt: '' } as Notice;
+    act(() => statusOptions.at(-1)!.onNotice!(notice));
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+    expect(screen.getByText('results.grade {"grade":5}')).toBeTruthy();
   });
 
   it('shows a failed read, and a failed poll with the results it has', async () => {

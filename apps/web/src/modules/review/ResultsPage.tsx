@@ -24,14 +24,13 @@ export function ResultsPage() {
     if (releasedSinceRead) void refetch();
   }, [releasedSinceRead, refetch]);
 
-  if (results.isLoading) return <p>{t('common.loading')}</p>;
-  if (results.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(results.error))}
-      </p>
-    );
-  if (!results.data) return null;
+  // A failed reload keeps the old data, so the results stay on screen under the error.
+  const resultsError = results.isError && (
+    <p role="alert" className="text-destructive">
+      {t(errorKey(results.error))}
+    </p>
+  );
+  if (!results.data) return resultsError || <p>{t('common.loading')}</p>;
   const { released, tasks, total, max, percent, grade } = results.data;
 
   return (
@@ -43,6 +42,7 @@ export function ResultsPage() {
         <h1 className="text-2xl font-semibold">{t('results.title')}</h1>
       </div>
 
+      {resultsError}
       {statusError && (
         <div role="alert" className="text-destructive">
           <p>{t(errorKey(statusError))}</p>
