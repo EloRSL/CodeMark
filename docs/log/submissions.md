@@ -1,8 +1,14 @@
 # Role log: submissions (bjaksic84, lukaazman, timursic2, tzuntar)
 
-What the submissions code adds to the docs, and where it differs from them. Read it before you use anything from this module. bjaksic84, lukaazman, timursic2 and tzuntar each add the entries for their part of the module; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
+What the submissions code adds to the docs, and where it differs from them. Read it before you use anything from this module. bjaksic84, lukaazman, timursic2 and tzuntar each add the entries for their part of the module. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
+
+### `HiddenTestCheck` (timursic2)
+
+- Where: `apps/web/src/modules/submissions/HiddenTestCheck.tsx`.
+- What: accepts `examId` and optional `onDone`, checks hidden tests in sequential batches, reports progress, recovers from runner crashes and truncates output to the stored UTF-8 byte limit.
+- Added: 2026-12-08, pull request #81.
 
 ### `expectNoHiddenData(json: unknown, exam: ExamContent): void` (tzuntar)
 - Where: `packages/core/src/hiddenData.ts`, exported from `@codemark/core`, so API tests and the Gate 1 script (GT-2) both use it; it throws an `Error`, so it works in Vitest and Playwright. Call it once per version a student could have seen.

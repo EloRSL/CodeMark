@@ -1,0 +1,112 @@
+import { LIMITS, type Runner } from '@codemark/contracts';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { errorKey } from '../../lib/api';
+import { useRunner } from '../../lib/runner/useRunner';
+import { runHiddenTestCheck } from './runHiddenTestCheck';
+
+export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: () => void }) {
+  const { t } = useTranslation();
+  const runner = useRunner();
+
+  const [progress, setProgress] = useState({
+    done: 0,
+    total: 0,
+  });
+
+  const [slow, setSlow] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
+
+  const onDoneRef = useRef(onDone);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const trackedRunner: Runner = {
+      async run(code, inputs, timeLimitMs) {
+        timer = setTimeout(() => {
+          if (!signal.aborted) {
+            setSlow(true);
+          }
+        }, LIMITS.runnerReadyMs);
+
+        try {
+          return await runner.run(code, inputs, timeLimitMs);
+        } finally {
+          clearTimeout(timer);
+
+          if (!signal.aborted) {
+            setSlow(false);
+          }
+        }
+      },
+    };
+
+    async function start() {
+      await Promise.resolve();
+
+      if (signal.aborted) {
+        return;
+      }
+
+      setProgress({ done: 0, total: 0 });
+      setSlow(false);
+      setFinished(false);
+      setError(null);
+
+      try {
+        await runHiddenTestCheck(examId, trackedRunner, signal, (done, total) => {
+          if (!signal.aborted) {
+            setProgress({ done, total });
+          }
+        });
+
+        if (!signal.aborted) {
+          setFinished(true);
+          onDoneRef.current?.();
+        }
+      } catch (error: unknown) {
+        if (!signal.aborted) {
+          console.error(error);
+          setError(errorKey(error));
+        }
+      }
+    }
+
+    void start();
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [examId, runner]);
+
+  return (
+    <section className="space-y-2 rounded-lg border p-4">
+      <h2 className="font-semibold">{t('submissions.hiddenTestCheck')}</h2>
+
+      <div role="status">
+        <p>{t('submissions.checkProgress', progress)}</p>
+
+        {slow && <p>{t('submissions.checkSlow')}</p>}
+
+        {finished && <p>{t('submissions.checkDone')}</p>}
+      </div>
+
+      {error && (
+        <div role="alert" className="text-destructive">
+          <p>{t(error)}</p>
+          <p>{t('submissions.checkFailed')}</p>
+        </div>
+      )}
+    </section>
+  );
+}
