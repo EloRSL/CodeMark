@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
-import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
+import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 
 export function ExamsPage() {
   const { t, i18n } = useTranslation();
@@ -37,6 +37,8 @@ export function ExamsPage() {
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['exams'] }),
   });
+  const opensAtSkipped = opensAt !== '' && !existsInLjubljana(opensAt);
+  const closesAtSkipped = !practice && closesAt !== '' && !existsInLjubljana(closesAt);
   const filteredExams = (list.data?.exams ?? [])
     .filter((exam) =>
       exam.title
@@ -82,6 +84,11 @@ export function ExamsPage() {
                 value={opensAt}
                 onChange={(e) => setOpensAt(e.target.value)}
               />
+              {opensAtSkipped && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.timeSkipped')}
+                </span>
+              )}
             </label>
             {!practice && (
               <label className="space-y-1">
@@ -92,6 +99,11 @@ export function ExamsPage() {
                   value={closesAt}
                   onChange={(e) => setClosesAt(e.target.value)}
                 />
+                {closesAtSkipped && (
+                  <span className="block text-sm text-red-700">
+                    {t('exams.validation.timeSkipped')}
+                  </span>
+                )}
               </label>
             )}
             <label className="flex items-center gap-2">
@@ -104,7 +116,14 @@ export function ExamsPage() {
             </label>
             <Button
               type="submit"
-              disabled={create.isPending || !title || !opensAt || (!practice && !closesAt)}
+              disabled={
+                create.isPending ||
+                !title ||
+                !opensAt ||
+                (!practice && !closesAt) ||
+                opensAtSkipped ||
+                closesAtSkipped
+              }
             >
               {t('exams.create')}
             </Button>

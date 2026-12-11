@@ -2,7 +2,7 @@ import { ExamSettings, type ExamForProfessor } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
-import { formatLjubljanaDateTime } from './dateTime';
+import { existsInLjubljana, formatLjubljanaDateTime } from './dateTime';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type SettingsForm = {
@@ -49,6 +49,9 @@ export function ExamSettingsSection({
 }) {
   const { t } = useTranslation();
   const set = (patch: Partial<SettingsForm>) => onFormChange({ ...form, ...patch });
+  const opensAtSkipped = form.opensAt !== '' && !existsInLjubljana(form.opensAt);
+  const closesAtSkipped =
+    !exam.practice && form.closesAt !== '' && !existsInLjubljana(form.closesAt);
   const settingsResult = ExamSettings.safeParse({
     scale: form.scale,
     thresholds: form.thresholds,
@@ -106,6 +109,11 @@ export function ExamSettingsSection({
                   {t('exams.validation.openingRequired')}
                 </span>
               )}
+              {opensAtSkipped && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.timeSkipped')}
+                </span>
+              )}
             </label>
           )}
           {(exam.state === 'draft' || exam.state === 'scheduled' || exam.state === 'open') && (
@@ -121,6 +129,11 @@ export function ExamSettingsSection({
               {!exam.practice && !form.closesAt && (
                 <span className="block text-sm text-red-700">
                   {t('exams.validation.closingRequired')}
+                </span>
+              )}
+              {closesAtSkipped && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.timeSkipped')}
                 </span>
               )}
             </label>
@@ -167,7 +180,12 @@ export function ExamSettingsSection({
           <Button
             variant="outline"
             disabled={
-              !changed || !form.title.trim() || !form.opensAt || (!exam.practice && !form.closesAt)
+              !changed ||
+              !form.title.trim() ||
+              !form.opensAt ||
+              (!exam.practice && !form.closesAt) ||
+              opensAtSkipped ||
+              closesAtSkipped
             }
             onClick={onSave}
           >
