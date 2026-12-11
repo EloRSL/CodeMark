@@ -30,7 +30,8 @@
       "enrolmentNo": "Enrolment number (8 digits)",
       "join": "Join",
       "myExams": "My exams",
-      "noExams": "You haven't joined an exam yet."
+      "noExams": "You haven't joined an exam yet.",
+      "codeNotFound": "No exam has this join code. Check the code and try again."
     },
     "members": {
       "open": "Students",

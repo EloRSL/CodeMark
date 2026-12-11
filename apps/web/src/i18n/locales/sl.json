@@ -30,7 +30,8 @@
       "enrolmentNo": "Vpisna številka (8 števk)",
       "join": "Pridruži se",
       "myExams": "Moji izpiti",
-      "noExams": "Pridružili se še niste nobenemu izpitu."
+      "noExams": "Pridružili se še niste nobenemu izpitu.",
+      "codeNotFound": "Noben izpit nima te kode. Preverite kodo in poskusite znova."
     },
     "members": {
       "open": "Študenti",
