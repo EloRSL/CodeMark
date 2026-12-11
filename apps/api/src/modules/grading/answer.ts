@@ -1,0 +1,70 @@
+import type { AiProvider, AiUsage, GradingAnswer, GradingRequest } from '@codemark/contracts';
+import { checkGradingAnswer, runsPoints } from '@codemark/core';
+
+// What a grading job and the quality test do with the AI's answer. No database and no Worker
+// imports: the quality test also runs this in Node.
+
+export type Graded = { answer: GradingAnswer; flagged: string[] };
+
+/** One call to the AI, as it is recorded. A failed call has no usage. */
+export type AiCall = {
+  attempt: number;
+  latencyMs: number;
+  error: string | null;
+} & ({ status: 'error' } | { status: 'ok' | 'invalid'; usage: AiUsage });
+
+/**
+ * Asks for suggestions and checks the answer; a failed check gets one retry with its error
+ * (ADR6-3). Null after two bad answers. Throws, after reporting the call, when the call fails.
+ */
+export async function askAi(
+  provider: AiProvider,
+  request: GradingRequest,
+  code: string,
+  onCall: (call: AiCall) => Promise<unknown>,
+): Promise<Graded | null> {
+  let previousError: string | undefined;
+  for (const attempt of [1, 2]) {
+    const started = performance.now();
+    const latencyMs = () => Math.round(performance.now() - started);
+    let reply: Awaited<ReturnType<AiProvider['suggestScores']>>;
+    try {
+      reply = await provider.suggestScores(request, previousError);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // a recording that fails too must not hide why the call failed
+      await onCall({ attempt, status: 'error', error: message, latencyMs: latencyMs() }).catch(
+        (recordError: unknown) => console.error('recording the failed AI call failed', recordError),
+      );
+      throw error;
+    }
+    const check = checkGradingAnswer(reply.raw, request, code);
+    await onCall({
+      attempt,
+      status: check.ok ? 'ok' : 'invalid',
+      error: check.ok ? null : check.error,
+      latencyMs: latencyMs(),
+      usage: reply.usage,
+    });
+    if (check.ok) return check;
+    previousError = check.error;
+  }
+  return null;
+}
+
+/** The "runs" suggestion: points from the tests, plus the AI's smallTypo when none passed. */
+export function runsSuggestion(input: {
+  maxPoints: number;
+  code: string;
+  passed: number;
+  total: number;
+  graded: Graded | null;
+}): { points: number; reason: string } {
+  const { maxPoints, code, passed, total, graded } = input;
+  // an empty program earns 0 (ADR3-5)
+  const smallTypo = !!graded?.answer.runs.smallTypo && passed === 0 && code.trim() !== '';
+  return {
+    points: runsPoints({ maxPoints, passed, total, smallTypo }),
+    reason: smallTypo ? graded.answer.runs.reason : '',
+  };
+}

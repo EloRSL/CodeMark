@@ -416,8 +416,17 @@ describe('gradeSubmissionJob', () => {
     await expect(run(submissionId)).rejects.toThrow('AI is down');
 
     expect(
-      (await aiRows()).map((r) => [r.attempt, r.status, r.error, r.model, r.latencyMs]),
-    ).toEqual([[1, 'error', 'AI is down', model, 250]]);
+      (await aiRows()).map((r) => [
+        r.attempt,
+        r.status,
+        r.error,
+        r.model,
+        r.latencyMs,
+        r.inputTokens,
+        r.outputTokens,
+        r.neurons,
+      ]),
+    ).toEqual([[1, 'error', 'AI is down', model, 250, 0, 0, 0]]);
     expect(await recordsOf(submissionId)).toEqual([]);
   });
 

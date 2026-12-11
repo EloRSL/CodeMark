@@ -1,11 +1,5 @@
-import {
-  LIMITS,
-  type GradingAnswer,
-  type GradingRequest,
-  type StoredTestResult,
-  type Task,
-} from '@codemark/contracts';
-import { buildCheckSummary, checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
+import { LIMITS, type GradingRequest, type StoredTestResult, type Task } from '@codemark/contracts';
+import { buildCheckSummary, numberLines } from '@codemark/core';
 import { eq, gte, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { scoreRecords, submissions } from '../../db/schema';
@@ -13,6 +7,7 @@ import { getFinalVersion } from '../exams';
 import type { JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getSubmission, isCounted } from '../submissions';
+import { askAi, runsSuggestion, type Graded } from './answer';
 import { PROMPT_VERSION } from './prompt';
 import { createAiProvider } from './provider';
 import { aiRequests } from './schema';
@@ -48,18 +43,21 @@ function buildSuggestions(
   task: Task,
   code: string,
   results: StoredTestResult[],
-  graded: { answer: GradingAnswer; flagged: string[] } | null,
+  graded: Graded | null,
 ): SuggestInput['suggestions'] {
   const passed = results.filter((r) => r.passed).length;
-  // an empty program earns 0 (ADR3-5)
-  const smallTypo = !!graded?.answer.runs.smallTypo && passed === 0 && code.trim() !== '';
   return task.criteria.map((c) => {
     if (c.kind === 'runs') {
       return {
         criterionId: c.id,
         suggestion: {
-          points: runsPoints({ maxPoints: c.maxPoints, passed, total: results.length, smallTypo }),
-          reason: smallTypo ? graded!.answer.runs.reason : '',
+          ...runsSuggestion({
+            maxPoints: c.maxPoints,
+            code,
+            passed,
+            total: results.length,
+            graded,
+          }),
           quotes: [],
           source: 'tests',
           flagged: false,
@@ -105,7 +103,7 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
     }
 
     const aiCriteria = task.criteria.filter((c) => c.kind === 'ai');
-    let graded: { answer: GradingAnswer; flagged: string[] } | null = null;
+    let graded: Graded | null = null;
     let aiRequestId: string | null = null;
     if (aiCriteria.length > 0) {
       const request: GradingRequest = {
@@ -120,50 +118,33 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
         check: buildCheckSummary(results),
       };
       const provider = createAiProvider(ctx.env);
-      let previousError: string | undefined;
-      for (const attempt of [1, 2]) {
-        const row = {
-          id: crypto.randomUUID(),
+      graded = await askAi(provider, request, code, async (call) => {
+        const id = crypto.randomUUID();
+        // a failed call reports no usage: it is recorded with the configured model and no Neurons
+        const usage =
+          call.status === 'error'
+            ? {
+                model: provider.name === 'fake' ? 'fake' : ctx.env.AI_MODEL,
+                inputTokens: 0,
+                outputTokens: 0,
+                neurons: 0,
+              }
+            : call.usage;
+        await db.insert(aiRequests).values({
+          id,
           examId,
           submissionId,
-          kind: 'grade' as const,
+          kind: 'grade',
           promptVersion: PROMPT_VERSION,
-          attempt,
+          attempt: call.attempt,
+          ...usage,
+          status: call.status,
+          error: call.error,
+          latencyMs: call.latencyMs,
           createdAt: now,
-        };
-        const started = performance.now();
-        const latencyMs = () => Math.round(performance.now() - started);
-        let reply: Awaited<ReturnType<typeof provider.suggestScores>>;
-        try {
-          reply = await provider.suggestScores(request, previousError);
-        } catch (error) {
-          await db.insert(aiRequests).values({
-            ...row,
-            model: provider.name === 'fake' ? 'fake' : ctx.env.AI_MODEL,
-            inputTokens: 0,
-            outputTokens: 0,
-            neurons: 0,
-            status: 'error',
-            error: error instanceof Error ? error.message : String(error),
-            latencyMs: latencyMs(),
-          });
-          throw error;
-        }
-        const check = checkGradingAnswer(reply.raw, request, code);
-        await db.insert(aiRequests).values({
-          ...row,
-          ...reply.usage,
-          status: check.ok ? 'ok' : 'invalid',
-          error: check.ok ? null : check.error,
-          latencyMs: latencyMs(),
         });
-        aiRequestId = row.id;
-        if (check.ok) {
-          graded = check;
-          break;
-        }
-        previousError = check.error;
-      }
+        if (call.status !== 'error') aiRequestId = id;
+      });
     }
 
     await suggest(

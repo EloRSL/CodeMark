@@ -1,0 +1,8 @@
+# Only for cli.mjs: gives it the real AI binding with the runner's own Cloudflare login (ADR-006).
+# The app's wrangler.toml has none, so local work and CI never call Workers AI (CAP-7).
+name = "codemark-quality"
+compatibility_date = "2026-11-01"
+
+[ai]
+binding = "AI"
+remote = true

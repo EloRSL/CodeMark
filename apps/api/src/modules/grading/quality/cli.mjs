@@ -1,0 +1,70 @@
+// Runs the quality test for one candidate model; README.md says how. A thin shell around run.ts,
+// in plain JavaScript because the API's type check has no Node types.
+import console from 'node:console';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
+import { PROMPT_VERSION } from '../prompt.ts';
+import { createAiProvider } from '../provider.ts';
+import { MODEL_PRICES } from '../workersAi.ts';
+import { parseScores, qualityBars, runSamples } from './run.ts';
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const [model, out] = process.argv.slice(2);
+if (!model || !out || (model !== 'fake' && !MODEL_PRICES[model])) {
+  console.error(`Usage: cli.mjs <fake or model> <report.json>\n${Object.keys(MODEL_PRICES)}`);
+  process.exit(1);
+}
+const report = resolve(out);
+const earlier = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : null;
+if (earlier && (earlier.model !== model || earlier.promptVersion !== PROMPT_VERSION)) {
+  throw new Error(
+    `${report} holds ${earlier.model} with prompt ${earlier.promptVersion}: use a new file`,
+  );
+}
+
+const samples = parseScores(readFileSync(here('./scores.csv'), 'utf8'));
+const codes = Object.fromEntries(
+  readdirSync(here('./samples')).map((file) => [
+    file.slice(0, -'.py'.length),
+    readFileSync(here(`./samples/${file}`), 'utf8'),
+  ]),
+);
+
+let proxy;
+let env = { AI_PROVIDER: 'fake' };
+if (model !== 'fake') {
+  const { getPlatformProxy } = await import('wrangler');
+  proxy = await getPlatformProxy({ configPath: here('./wrangler.toml') });
+  env = { AI_PROVIDER: 'workers-ai', AI_MODEL: model, AI: proxy.env.AI };
+}
+
+try {
+  const { results, stopped } = await runSamples({
+    provider: createAiProvider(env),
+    samples,
+    codes,
+    done: earlier?.results ?? [],
+    save: async (results) => {
+      writeFileSync(
+        report,
+        `${JSON.stringify({ model, promptVersion: PROMPT_VERSION, results }, null, 2)}\n`,
+      );
+      console.log(`${results.length}/${samples.length} ${results.at(-1).sample}`);
+    },
+  });
+  if (stopped) {
+    console.log('The daily grading budget is used up. Run the same command on the next UTC day.');
+  } else {
+    const mean = (key) => Math.round(results.reduce((n, r) => n + r[key], 0) / results.length);
+    qualityBars(samples, results).forEach((bar, i) =>
+      console.log(`Bar ${i + 1}: ${bar.pass ? 'pass' : 'FAIL'} (${bar.value})`),
+    );
+    console.log(
+      `Per grading: ${mean('inputTokens')} input tokens, ${mean('outputTokens')} output tokens, ${mean('neurons')} Neurons`,
+    );
+  }
+} finally {
+  await proxy?.dispose();
+}
