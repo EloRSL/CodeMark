@@ -1,6 +1,6 @@
 # Role log: review, results, submissions and accounts (bjaksic84)
 
-What the review, results, submissions and accounts code adds to the docs (the `accounts` module's entries up to 2026-12-09 are in `foundation.md`), and where it differs from them. Read it before you use anything from this module. Only bjaksic84 edits this file; Rok reviews every change. Rules and format: `conventions.md` G20 and section 11.
+What the review, results, submissions and accounts code adds to the docs (the `accounts` module's entries up to 2026-12-09 are in `foundation.md`), and where it differs from them. Read it before you use anything from this module. Only bjaksic84 edits this file. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
 
@@ -11,7 +11,7 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ### The access tests and `NOT_BUILT`
 - Where: `apps/api/src/modules/accounts/access.test.ts`.
-- What: every endpoint of the registry answers 401 signed out, 404 to a non-member (a student and a professor), and 403 to the other role, also to a professor who is a student of the exam. The endpoints in `NOT_BUILT` must still answer 501. The pull request that builds one removes it from `NOT_BUILT` (bjaksic84 approves, G18), and its cases then run.
+- What: every endpoint of the registry answers 401 signed out, 404 to a non-member (a student and a professor), and 403 to the other role, also to a professor who is a student of the exam. The endpoints in `NOT_BUILT` must still answer 501. The pull request that builds one removes it from `NOT_BUILT` (bjaksic84 approves, G18), and its cases then run. `API_MD_ACCESS` in the same file is a copy of api.md's access column, so a pull request that changes an endpoint's access or scope in api.md changes it there too.
 - Added: 2026-12-10, pull request #93.
 
 ### `review.release`: the `RELEASE_NOT_READY` counts
