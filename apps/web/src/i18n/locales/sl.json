@@ -32,6 +32,17 @@
       "myExams": "Moji izpiti",
       "noExams": "Pridružili se še niste nobenemu izpitu.",
       "codeNotFound": "Noben izpit nima te kode. Preverite kodo in poskusite znova."
+    },
+    "members": {
+      "open": "Študenti",
+      "title": "Študenti",
+      "backToExam": "Nazaj na izpit",
+      "empty": "Pridružil se še ni noben študent.",
+      "name": "Ime",
+      "enrolmentNo": "Vpisna številka (8 števk)",
+      "enrolmentNoOf": "Vpisna številka: {{name}}",
+      "save": "Shrani",
+      "saved": "Shranjeno."
     }
   },
   "exams": {

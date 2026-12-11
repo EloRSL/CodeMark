@@ -15,6 +15,7 @@ import { ApiClientError, api, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
+import { MembersPage } from '@/modules/accounts/MembersPage';
 import { SignInPage } from '@/modules/accounts/SignInPage';
 import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
 import { ExamsPage } from '@/modules/exams/ExamsPage';
@@ -60,6 +61,7 @@ export function App() {
                   <Route index element={<></>} />
                   <Route path="preview" element={<ExamPreviewPage />} />
                 </Route>
+                <Route path="students" element={<MembersPage />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFoundPage />} />

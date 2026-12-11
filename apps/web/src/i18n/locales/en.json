@@ -32,6 +32,17 @@
       "myExams": "My exams",
       "noExams": "You haven't joined an exam yet.",
       "codeNotFound": "No exam has this join code. Check the code and try again."
+    },
+    "members": {
+      "open": "Students",
+      "title": "Students",
+      "backToExam": "Back to the exam",
+      "empty": "No student has joined yet.",
+      "name": "Name",
+      "enrolmentNo": "Enrolment number (8 digits)",
+      "enrolmentNoOf": "Enrolment number of {{name}}",
+      "save": "Save",
+      "saved": "Saved."
     }
   },
   "exams": {
