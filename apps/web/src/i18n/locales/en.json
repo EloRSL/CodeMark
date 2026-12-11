@@ -162,13 +162,27 @@
     "rubric": "Grading rubric",
     "code": "Your Python code",
     "points": "Points",
+    "submissionsUnavailable": "Your earlier submissions couldn't be loaded. They are stored; reload to see their receipts.",
+    "submittedLate": "Submitted late",
     "submit": "Submit for grading",
-    "submitUnavailable": "Submitting is not available yet.",
+    "submitConfirm": "Are you sure you want to submit your code for grading?",
+    "submitting": "Submitting...",
+    "submittedAt": "Submitted at {{time}}",
+    "submissionId": "Submission ID",
+    "submissionHash": "SHA-256",
+    "retryingSubmission": "Connection lost. Retrying submission...",
     "nameWarning": "Don't write your name in your code.",
     "timeLeft": "Time remaining",
     "timeIsUp": "Time is up",
     "opensAt": "The exam opens at {{time}}.",
     "statusOutdated": "The exam status may be out of date."
+  },
+  "submissions": {
+    "hiddenTestCheck": "Hidden-test check",
+    "checkProgress": "{{done}} of {{total}}",
+    "checkSlow": "Still checking this submission. Keep this page open.",
+    "checkDone": "Hidden-test check complete.",
+    "checkFailed": "Hidden-test check stopped. Reopen this page to continue."
   },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",
