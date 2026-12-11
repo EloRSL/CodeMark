@@ -7,15 +7,17 @@ import {
 } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api';
 import type { CodeEditorProps } from '@/lib/editor';
-import { ReviewPage } from './ReviewPage';
+import { ReviewLayout, ReviewPage } from './ReviewPage';
 import { SubmissionReviewPage } from './SubmissionReviewPage';
 
-const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
+const { apiMock, checkMounts } = vi.hoisted(() => ({
+  apiMock: vi.fn(),
+  checkMounts: { count: 0 },
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -27,11 +29,18 @@ vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
   api: apiMock,
 }));
-vi.mock('@/modules/submissions/HiddenTestCheck', () => ({
-  HiddenTestCheck: ({ examId, onDone }: { examId: string; onDone?: () => void }) => (
-    <button onClick={onDone}>hidden-test check of {examId}</button>
-  ),
-}));
+vi.mock('@/modules/submissions/HiddenTestCheck', async () => {
+  const { useEffect } = await import('react');
+  return {
+    HiddenTestCheck: ({ examId, onDone }: { examId: string; onDone?: () => void }) => {
+      // Each mount starts the check again, so the test counts them.
+      useEffect(() => {
+        checkMounts.count += 1;
+      }, []);
+      return <button onClick={onDone}>hidden-test check of {examId}</button>;
+    },
+  };
+});
 vi.mock('@/lib/editor', () => ({
   CodeEditor: ({ value, highlightLines }: CodeEditorProps) => (
     <pre data-testid="code" data-lines={highlightLines?.join()}>
@@ -172,18 +181,17 @@ const review: SubmissionReview = {
   history: [],
 };
 
-function renderAt(
-  entry: string | { pathname: string; state: unknown },
-  element: ReactNode,
-  submissionElement: ReactNode = element,
-) {
+// The routes as App.tsx has them.
+function renderAt(entry: string | { pathname: string; state: unknown }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route path="/exams/:examId/review" element={element} />
-          <Route path="/exams/:examId/review/:submissionId" element={submissionElement} />
+          <Route path="/exams/:examId/review" element={<ReviewLayout />}>
+            <Route index element={<ReviewPage />} />
+            <Route path=":submissionId" element={<SubmissionReviewPage />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -199,6 +207,7 @@ afterEach(() => {
 });
 beforeEach(() => {
   apiMock.mockReset();
+  checkMounts.count = 0;
 });
 
 describe('ReviewPage', () => {
@@ -216,7 +225,7 @@ describe('ReviewPage', () => {
   });
 
   it('lists the queue with task titles and links that carry the page for Next', async () => {
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
 
     expect((await screen.findByRole('link', { name: 'Ana' })).getAttribute('href')).toBe(
       `/exams/${EXAM}/review/${S0}`,
@@ -250,14 +259,27 @@ describe('ReviewPage', () => {
     apiMock.mockImplementation((key: string, args: unknown) =>
       key === 'review.submission' ? Promise.resolve(review) : base(key, args),
     );
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />, <SubmissionReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     fireEvent.click(await screen.findByRole('link', { name: 'Ana' }));
     expect(await screen.findByRole('button', { name: 'review.next' })).toBeTruthy();
     expect(callsOf('review.submission')).toEqual([{ params: { submissionId: S0 } }]);
+
+    // The check goes on while the professor reviews, and its results reload the submission.
+    expect(checkMounts.count).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` }));
+    await waitFor(() => expect(callsOf('review.submission')).toHaveLength(2));
+  });
+
+  it('shows a student no queue and runs no check', async () => {
+    apiMock.mockImplementation(() => Promise.resolve({ ...exam('closed'), role: 'student' }));
+    renderAt(`/exams/${EXAM}/review`);
+    expect(await screen.findByText('errors.FORBIDDEN')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /hidden-test check/ })).toBeNull();
+    expect(callsOf('review.queue')).toEqual([]);
   });
 
   it('asks for the chosen filter and steps through the pages with the cursor', async () => {
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     fireEvent.click(await screen.findByRole('button', { name: 'exams.nextPage' }));
     expect(await screen.findByRole('link', { name: 'Cvetka' })).toBeTruthy();
     expect(callsOf('review.queue').at(-1)).toMatchObject({ query: { cursor: 'page-2' } });
@@ -294,7 +316,7 @@ describe('ReviewPage', () => {
         }),
       );
     });
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     const release = await screen.findByRole('button', { name: 'review.release' });
 
     fireEvent.click(release); // the professor cancels the confirmation
@@ -332,7 +354,7 @@ describe('ReviewPage', () => {
         return Promise.reject(new ApiClientError('INTERNAL', 500, 'down'));
       return base(key, args);
     });
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     fireEvent.click(await screen.findByRole('button', { name: 'review.release' }));
 
     expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
@@ -348,20 +370,20 @@ describe('ReviewPage', () => {
         ? Promise.reject(new ApiClientError('CONFLICT', 409, 'conflict'))
         : base(key, args),
     );
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     fireEvent.click(await screen.findByRole('button', { name: 'review.release' }));
     expect(await screen.findByText('errors.CONFLICT')).toBeTruthy();
   });
 
   it('reloads the queue once the hidden-test check is done', async () => {
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     fireEvent.click(await screen.findByRole('button', { name: `hidden-test check of ${EXAM}` }));
     await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
   });
 
   it('waits for the exam to close before it checks or asks for the queue', async () => {
     apiMock.mockImplementation(() => Promise.resolve(exam('open')));
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     expect(await screen.findByText('review.notClosed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /hidden-test check/ })).toBeNull();
     expect(callsOf('review.queue')).toEqual([]);
@@ -373,7 +395,7 @@ describe('ReviewPage', () => {
     apiMock.mockImplementation((key: string, args: unknown) =>
       key === 'exams.get' ? Promise.resolve(exam('released')) : base(key, args),
     );
-    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    renderAt(`/exams/${EXAM}/review`);
     expect(await screen.findByText('review.released')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'review.release' })).toBeNull();
   });
@@ -382,6 +404,7 @@ describe('ReviewPage', () => {
 describe('SubmissionReviewPage', () => {
   beforeEach(() => {
     apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) => {
+      if (key === 'exams.get') return Promise.resolve(exam('closed'));
       if (key === 'review.submission') {
         const [first, ...rest] = review.scoreRecords;
         // After Accept all, the first record comes back confirmed, as the API returns it.
@@ -413,7 +436,7 @@ describe('SubmissionReviewPage', () => {
   });
 
   it('highlights the quoted lines and shows each criterion with its suggestion', async () => {
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    renderAt(fromQueue(S1));
 
     expect((await screen.findByTestId('code')).dataset.lines).toBe('2,3');
     // 10:11 UTC is 11:11 in Ljubljana, and the submission isn't late.
@@ -432,7 +455,8 @@ describe('SubmissionReviewPage', () => {
 
   it('shows each record under its own criterion, whatever their order', async () => {
     const [first, second] = review.scoreRecords;
-    apiMock.mockResolvedValue({
+    const base = apiMock.getMockImplementation()!;
+    const reordered = {
       ...review,
       scoreRecords: [
         {
@@ -447,8 +471,11 @@ describe('SubmissionReviewPage', () => {
         },
         first!,
       ],
-    });
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    };
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission' ? Promise.resolve(reordered) : base(key, args),
+    );
+    renderAt(fromQueue(S1));
     const section = async (name: string) =>
       within(
         (await screen.findByRole('heading', { name: new RegExp(`^${name}`) })).closest('section')!,
@@ -467,7 +494,7 @@ describe('SubmissionReviewPage', () => {
   });
 
   it('sends the shown points and only a changed comment', async () => {
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    renderAt(fromQueue(S1));
     const [first, second] = await screen.findAllByRole('button', { name: 'review.confirm' });
 
     fireEvent.click(first!);
@@ -496,7 +523,7 @@ describe('SubmissionReviewPage', () => {
   });
 
   it('accepts all and steps to the next submission of the queue page', async () => {
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    renderAt(fromQueue(S1));
     const [points] = await screen.findAllByLabelText('review.points');
     fireEvent.change(points!, { target: { value: '2' } }); // typed, not confirmed yet
     fireEvent.click(screen.getByRole('button', { name: 'review.acceptAll' }));
@@ -517,14 +544,19 @@ describe('SubmissionReviewPage', () => {
   });
 
   it('has no Next when opened without a queue page', async () => {
-    renderAt(`/exams/${EXAM}/review/${S1}`, <SubmissionReviewPage />);
+    renderAt(`/exams/${EXAM}/review/${S1}`);
     await screen.findByTestId('code');
     expect(screen.queryByRole('button', { name: 'review.next' })).toBeNull();
   });
 
   it('turns Accept all off when no record has a suggestion left to confirm', async () => {
-    apiMock.mockResolvedValue({ ...review, scoreRecords: [review.scoreRecords[1]] });
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission'
+        ? Promise.resolve({ ...review, scoreRecords: [review.scoreRecords[1]] })
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1));
     expect(
       (await screen.findByRole('button', { name: 'review.acceptAll' })).hasAttribute('disabled'),
     ).toBe(true);
@@ -537,7 +569,7 @@ describe('SubmissionReviewPage', () => {
         ? Promise.reject(new ApiClientError('INTERNAL', 500, 'down'))
         : base(key, args),
     );
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    renderAt(fromQueue(S1));
     const [, points] = await screen.findAllByLabelText<HTMLInputElement>('review.points');
     fireEvent.change(points!, { target: { value: '1' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'review.confirm' })[0]!);
@@ -553,7 +585,7 @@ describe('SubmissionReviewPage', () => {
         ? Promise.reject(new ApiClientError('CONFLICT', 409, 'changed'))
         : base(key, args),
     );
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    renderAt(fromQueue(S1));
     const [points] = await screen.findAllByLabelText<HTMLInputElement>('review.points');
     fireEvent.change(points!, { target: { value: '2' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'review.confirm' })[0]!);
@@ -569,7 +601,7 @@ describe('SubmissionReviewPage', () => {
         ? Promise.reject(new ApiClientError('CONFLICT', 409, 'changed'))
         : base(key, args),
     );
-    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    renderAt(fromQueue(S1));
     fireEvent.click(await screen.findByRole('button', { name: 'review.acceptAll' }));
     expect(await screen.findByText('errors.CONFLICT')).toBeTruthy();
 

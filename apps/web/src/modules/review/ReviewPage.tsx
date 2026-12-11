@@ -1,8 +1,8 @@
-import { ReviewFilter } from '@codemark/contracts';
+import { type ExamForProfessor, ReviewFilter } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, Outlet, useOutletContext, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { HiddenTestCheck } from '@/modules/submissions/HiddenTestCheck';
@@ -20,14 +20,63 @@ function notReadyCounts(error: unknown): { notChecked: number; notConfirmed: num
     : null;
 }
 
+/**
+ * The frame of the review screen, around the queue and each submission: the hidden-test check
+ * runs at its top while the professor is anywhere on the screen (flows.md, after-exam step 2).
+ */
+export function ReviewLayout() {
+  const { examId = '' } = useParams();
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const detail = useQuery({
+    queryKey: ['exam', examId],
+    queryFn: () => api('exams.get', { params: { examId } }),
+  });
+
+  // A failed refetch keeps the old data, so the screen and the running check stay.
+  const detailError = detail.isError && (
+    <p role="alert" className="mx-auto max-w-7xl text-destructive">
+      {t(errorKey(detail.error))}
+    </p>
+  );
+  if (!detail.data) return detailError || <p>{t('common.loading')}</p>;
+  if (detail.data.role !== 'professor')
+    return (
+      <p role="alert" className="text-destructive">
+        {t('errors.FORBIDDEN')}
+      </p>
+    );
+  const state = detail.data.exam.state;
+
+  return (
+    <div className="space-y-6">
+      {detailError}
+      {(state === 'closed' || state === 'released') && (
+        <div className="mx-auto max-w-7xl">
+          <HiddenTestCheck
+            examId={examId}
+            // The check stores results, so the queue's checked marks and a submission's check change.
+            onDone={() => {
+              void client.invalidateQueries({ queryKey: ['review.queue', examId] });
+              void client.invalidateQueries({ queryKey: ['review.submission'] });
+            }}
+          />
+        </div>
+      )}
+      <Outlet context={detail.data} />
+    </div>
+  );
+}
+
 /** The review screen (S32, S34, S36): the queue of counted submissions and the release. */
 export function ReviewPage() {
   const { examId = '' } = useParams();
+  const exam = useOutletContext<ExamForProfessor>();
   // Another exam starts again from its first page, so no cursor goes to the wrong exam.
-  return <ReviewQueue key={examId} examId={examId} />;
+  return <ReviewQueue key={examId} examId={examId} exam={exam} />;
 }
 
-function ReviewQueue({ examId }: { examId: string }) {
+function ReviewQueue({ examId, exam }: { examId: string; exam: ExamForProfessor }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [filter, setFilter] = useState<ReviewFilter>('needs-review');
@@ -35,12 +84,7 @@ function ReviewQueue({ examId }: { examId: string }) {
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
 
-  const detail = useQuery({
-    queryKey: ['exam', examId],
-    queryFn: () => api('exams.get', { params: { examId } }),
-  });
-  const exam = detail.data?.role === 'professor' ? detail.data : null;
-  const state = exam?.exam.state;
+  const state = exam.exam.state;
   const reviewable = state === 'closed' || state === 'released';
 
   const queue = useQuery({
@@ -53,20 +97,6 @@ function ReviewQueue({ examId }: { examId: string }) {
     mutationFn: () => api('review.release', { params: { examId } }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
-
-  // A failed refetch keeps the old data, so a release that worked still shows its time.
-  const detailError = detail.isError && (
-    <p role="alert" className="text-destructive">
-      {t(errorKey(detail.error))}
-    </p>
-  );
-  if (!detail.data) return detailError || <p>{t('common.loading')}</p>;
-  if (!exam)
-    return (
-      <p role="alert" className="text-destructive">
-        {t('errors.FORBIDDEN')}
-      </p>
-    );
 
   const taskTitle = new Map(exam.finalVersionTasks.map((task) => [task.id, task.title]));
   const items = queue.data?.items ?? [];
@@ -95,7 +125,6 @@ function ReviewQueue({ examId }: { examId: string }) {
         )}
       </div>
 
-      {detailError}
       {release.isSuccess && (
         <p role="status">
           {t('review.releasedAt', {
@@ -116,12 +145,6 @@ function ReviewQueue({ examId }: { examId: string }) {
         <p>{t('review.notClosed')}</p>
       ) : (
         <>
-          <HiddenTestCheck
-            examId={examId}
-            // The check stores results, so the queue's checked marks change.
-            onDone={() => void client.invalidateQueries({ queryKey: ['review.queue', examId] })}
-          />
-
           <div role="tablist" aria-label={t('review.filter')} className="flex flex-wrap gap-2">
             {ReviewFilter.options.map((option) => (
               <Button
