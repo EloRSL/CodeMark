@@ -22,96 +22,142 @@ const base: Task = {
   tests: [],
 };
 const nothing = () => undefined;
+const points = (maxPoints: number) => ({ criteria: [{ ...criterion, id: id(), maxPoints }] });
+const publicTests = (count: number) =>
+  Array.from({ length: count }, () => ({ ...testCase, id: id() }));
+const hiddenTests = (count: number) =>
+  publicTests(count).map((test) => ({ ...test, visibility: 'hidden' as const }));
+const { timeLimitMs } = LIMITS;
 
 beforeEach(async () => {
   await i18n.changeLanguage('sl');
 });
 
-function fieldErrors(
-  patch: Partial<Task>,
-  label: string,
-  timeUnit: 'milliseconds' | 'seconds' = 'milliseconds',
-) {
+function renderTask(patch: Partial<Task>) {
   render(
     <TaskEditor
       task={{ ...base, ...patch }}
       number={1}
-      timeUnit={timeUnit}
+      timeUnit="milliseconds"
       onTimeUnitChange={nothing}
       onChange={nothing}
       onRemove={nothing}
     />,
   );
+}
+
+/** The error next to each field with this label, in row order. */
+function errorsNextTo(label: string) {
   return screen
     .getAllByText(label)
     .map((span) => span.parentElement?.querySelector('.text-red-700')?.textContent ?? null);
 }
 
 describe('TaskEditor validation messages', () => {
-  it('shows an error only next to the invalid criterion', () => {
-    const criteria = [
-      { ...criterion, id: id() },
-      { ...criterion, id: id(), name: '' },
-    ];
-    expect(fieldErrors({ criteria }, 'Ime merila')).toEqual([null, 'Polje je obvezno.']);
+  it('shows each criterion error only next to its own criterion and field', () => {
+    renderTask({
+      criteria: [
+        { ...criterion, id: id() },
+        { ...criterion, id: id(), name: '', maxPoints: 101, description: 'x'.repeat(2001) },
+      ],
+    });
+    expect(errorsNextTo('Ime merila')).toEqual([null, 'Polje je obvezno.']);
+    expect(errorsNextTo('Največ točk')).toEqual([null, 'Največ 100.']);
+    expect(errorsNextTo('Opis')).toEqual([null, 'Največ 2000 znakov.']);
   });
 
-  it('shows text-length errors next to the correct test field', () => {
-    const tests = [
-      { ...testCase, id: id() },
-      { ...testCase, id: id(), expectedOutput: 'x'.repeat(LIMITS.testIoBytes + 1) },
-    ];
-    expect(fieldErrors({ tests }, 'Pričakovani izhod')).toEqual([null, 'Besedilo je predolgo.']);
+  it('shows each test error only next to its own test and field', () => {
+    const tooLong = 'x'.repeat(LIMITS.testIoBytes + 1);
+    renderTask({
+      tests: [
+        { ...testCase, id: id() },
+        { ...testCase, id: id(), input: tooLong },
+        { ...testCase, id: id(), expectedOutput: tooLong },
+      ],
+    });
+    expect(errorsNextTo('Vhod preizkusa')).toEqual([null, 'Besedilo je predolgo.', null]);
+    expect(errorsNextTo('Pričakovani izhod')).toEqual([null, null, 'Besedilo je predolgo.']);
+  });
+
+  it('shows text errors next to instructions, tips and starter code', () => {
+    renderTask({
+      instructions: 'x'.repeat(10001),
+      starterCode: 'x'.repeat(LIMITS.codeBytes + 1),
+    });
+    expect(errorsNextTo('Navodila')).toEqual(['Največ 10000 znakov.']);
+    expect(errorsNextTo('Namigi')).toEqual([null]);
+    expect(errorsNextTo('Začetna koda')).toEqual(['Besedilo je predolgo.']);
     cleanup();
-    expect(fieldErrors({ tests }, 'Vhod preizkusa')).toEqual([null, null]);
+    renderTask({ tips: 'x'.repeat(10001) });
+    expect(errorsNextTo('Navodila')).toEqual([null]);
+    expect(errorsNextTo('Namigi')).toEqual(['Največ 10000 znakov.']);
   });
 
-  it('shows field-specific limit details and the time unit', () => {
-    expect(fieldErrors({ timeLimitMs: 500 }, 'Čas reševanja', 'seconds')).toEqual([
-      'Čas reševanja mora biti najmanj 1000 ms.',
-    ]);
-    cleanup();
-    expect(
-      fieldErrors(
-        {
-          criteria: [{ ...base.criteria[0]!, description: 'x'.repeat(2001) }],
-        },
-        'Opis',
-      ),
-    ).toEqual(['Največ 2000 znakov.']);
-  });
-
-  it('states the maximum length for a task title', () => {
-    expect(fieldErrors({ title: 'x'.repeat(201) }, 'Naslov naloge')).toEqual([
+  it.each([
+    [
+      { title: 'x'.repeat(201) },
+      'taskTitle' as const,
       'Največ 200 znakov.',
-    ]);
+      'Use at most 200 characters.',
+    ],
+    [
+      { timeLimitMs: timeLimitMs.min - 1 },
+      'solvingTime' as const,
+      `Čas reševanja mora biti najmanj ${timeLimitMs.min} ms.`,
+      `The time limit must be at least ${timeLimitMs.min} milliseconds.`,
+    ],
+    [
+      { timeLimitMs: timeLimitMs.max + 1 },
+      'solvingTime' as const,
+      `Čas reševanja mora biti največ ${timeLimitMs.max} ms.`,
+      `The time limit must be at most ${timeLimitMs.max} milliseconds.`,
+    ],
+    [points(0), 'criterionPoints' as const, 'Več kot 0.', 'More than 0.'],
+    [points(101), 'criterionPoints' as const, 'Največ 100.', 'At most 100.'],
+    [points(0.3), 'criterionPoints' as const, 'V korakih po 0,5.', 'Use increments of 0.5.'],
+  ])('states the limit next to the field in both languages (%#)', async (patch, field, sl, en) => {
+    for (const [language, text] of [
+      ['sl', sl],
+      ['en', en],
+    ] as const) {
+      await i18n.changeLanguage(language);
+      renderTask(patch);
+      expect(errorsNextTo(i18n.t(`exams.fields.${field}`))).toEqual([text]);
+      cleanup();
+    }
   });
 
-  it('interpolates numeric limits and increments', () => {
-    expect(
-      fieldErrors({ criteria: [{ ...base.criteria[0]!, maxPoints: 101 }] }, 'Največ točk'),
-    ).toEqual(['Največ 100.']);
-    cleanup();
-    expect(
-      fieldErrors({ criteria: [{ ...base.criteria[0]!, maxPoints: 0.3 }] }, 'Največ točk'),
-    ).toEqual(['V korakih po 0,5.']);
-  });
-
-  it('shows the test-count limit from the contract', () => {
-    const tests = Array.from({ length: LIMITS.publicTestsPerTask + 1 }, () => ({
-      ...testCase,
-      id: id(),
-    }));
-    render(
-      <TaskEditor
-        task={{ ...base, tests }}
-        number={1}
-        timeUnit="milliseconds"
-        onTimeUnitChange={nothing}
-        onChange={nothing}
-        onRemove={nothing}
-      />,
-    );
-    expect(screen.getByText(`Največ ${LIMITS.publicTestsPerTask} javnih preizkusov.`)).toBeTruthy();
+  it.each([
+    [
+      { tests: publicTests(LIMITS.publicTestsPerTask + 1) },
+      `Največ ${LIMITS.publicTestsPerTask} javnih preizkusov.`,
+      `Use at most ${LIMITS.publicTestsPerTask} public tests.`,
+    ],
+    [
+      { tests: hiddenTests(LIMITS.hiddenTestsPerTask + 1) },
+      `Največ ${LIMITS.hiddenTestsPerTask} skritih preizkusov.`,
+      `Use at most ${LIMITS.hiddenTestsPerTask} hidden tests.`,
+    ],
+    [
+      {
+        criteria: [
+          { ...criterion, id: id(), kind: 'runs' as const },
+          { ...criterion, id: id(), kind: 'runs' as const },
+        ],
+        tests: hiddenTests(1),
+      },
+      'Dovoljeno je samo eno merilo Izvajanje testov.',
+      'Only one runs criterion is allowed.',
+    ],
+  ])('shows the task-level limit in both languages (%#)', async (patch, sl, en) => {
+    for (const [language, text] of [
+      ['sl', sl],
+      ['en', en],
+    ] as const) {
+      await i18n.changeLanguage(language);
+      renderTask(patch);
+      expect(screen.getByText(text)).toBeTruthy();
+      cleanup();
+    }
   });
 });

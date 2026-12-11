@@ -21,14 +21,10 @@ export function schemaValidationKey(issue: SchemaIssue) {
       if (issue.message.includes("'runs' criterion")) {
         return 'exams.validation.runsNeedsHiddenTest';
       }
-      if (issue.message.includes('Test IDs')) return 'exams.validation.uniqueTestIds';
     }
 
-    if (path === 'criteria') {
-      if (issue.message.includes("'runs' criterion")) {
-        return 'exams.validation.oneRunsCriterion';
-      }
-      if (issue.message.includes('Criterion IDs')) return 'exams.validation.uniqueCriterionIds';
+    if (path === 'criteria' && issue.message.includes("'runs' criterion")) {
+      return 'exams.validation.oneRunsCriterion';
     }
 
     if (path === 'thresholds.10') {
