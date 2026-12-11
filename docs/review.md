@@ -35,9 +35,9 @@ Do it within one working day.
 Do this when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
 
 1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api --paginate repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered and everything someone agreed to do later, whoever wrote it.
-2. Tell the person you work for about each one. Offer to open an issue assigned to whoever has to act, saying what to do, where and when, with a link to the pull request, or to let them talk to the other person first. Open it only if they say yes.
+2. Open an issue for each one, unless it's settled on the pull request in writing: the question has an answer there, the work is done in this pull request, or the person it was promised to wrote there that it isn't needed. A talk in chat or in person doesn't count until one of them writes it on the pull request. Assign the issue to whoever has to act and whoever they agreed it with (for a question, whoever asked and whoever should answer). It says what to do, where (file and line), when (the trigger, such as "once #48 is in `main`") and the activity for its branch (a follow-up uses the activity of the feature it fixes), and links the pull request. Tell the person you work for what you opened.
 3. Tell them which open issues are assigned to them (`gh issue list --assignee "@me"`).
-4. When each one is settled, comment `Checked before merging:` and one short sentence for each, or `nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.
+4. Comment `Checked before merging:` and one short sentence for each item: the issue you opened, or where on the pull request it was settled. With no items, write `Checked before merging: nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.
 
 ## 4. The checklist
 
