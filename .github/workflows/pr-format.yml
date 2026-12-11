@@ -28,6 +28,6 @@ jobs:
           # The merge commit and its base, for the diff of the role logs.
           fetch-depth: 2
       # The runner's own Node is enough: the scripts use no packages.
-      - run: node --test .github/scripts/check-pr.test.mjs
+      - run: node --test .github/scripts/check-pr.test.mjs .github/scripts/merge-check.test.mjs
       # The script reads the title and description from the event file, so they can't run shell code.
       - run: node .github/scripts/check-pr.mjs

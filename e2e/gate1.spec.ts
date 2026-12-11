@@ -377,10 +377,7 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('11. Hidden-test check', () => {
-    test.fixme(
-      true,
-      'recheck.next answers 501 until student-page task 7, recheck.submit until #46 is merged',
-    );
+    test.fixme(true, 'needs HiddenTestCheck (student-page task 8, M3)');
   });
 
   test('12. AI grading', () => {
