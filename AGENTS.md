@@ -22,8 +22,9 @@ Instructions for AI coding agents working on CodeMark, the AI-Assisted Programmi
 
 ## Pull requests
 
+- Read `docs/review.md` as it is on `main`: run `git fetch`, then `git show origin/main:docs/review.md`. A branch made before its last change has an older copy.
 - Before you open a pull request, review it as `docs/review.md` section 1 says, in a new session.
-- When the person you work for has to review someone's pull request, follow `docs/review.md` section 2. Help them try the change; don't approve for them.
+- When the person you work for asks you to review someone's pull request, first check that they are its reviewer: the author's partner, or in the pair `.github/CODEOWNERS` names for a file it changes (`gh api user --jq .login` gives their name, `docs/conventions.md` section 12, step 4 the pairs). Then follow `docs/review.md` section 2 and no other way of reviewing. If they aren't its reviewer, tell them and ask before you start. Help them try the change; don't approve for them.
 - Before the person you work for merges a pull request, or when GitHub shows "Ask your AI to check this pull request before merging", follow `docs/review.md` section 3.
 
 ## Before you say a task is done
