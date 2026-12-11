@@ -20,6 +20,12 @@ Instructions for AI coding agents working on CodeMark, the AI-Assisted Programmi
 - Change only files your role owns, plus your role log.
 - You MUST follow G19 for every commit and pull request: few commits, short plain titles like a person would write, no `feat:`-style prefixes, no long generated descriptions. The branch is named after the activity (`A22-runner-timeouts`) and the pull request title starts with it (`A22 - Add runner timeouts`), as in `docs/conventions.md` section 12.
 
+## Pull requests
+
+- Before you open a pull request, review it as `docs/review.md` section 1 says, in a new session.
+- When the person you work for has to review someone's pull request, follow `docs/review.md` section 2. Help them try the change; don't approve for them.
+- Before the person you work for merges a pull request, or when GitHub shows "Ask your AI to check this pull request before merging", follow `docs/review.md` section 3.
+
 ## Before you say a task is done
 
 - Check every item of the definition of done in `docs/conventions.md` section 8, including the role log.
