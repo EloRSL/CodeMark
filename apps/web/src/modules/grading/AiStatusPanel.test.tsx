@@ -37,6 +37,7 @@ function show() {
       <AiStatusPanel examId={examId} />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 describe('AiStatusPanel', () => {
@@ -47,7 +48,7 @@ describe('AiStatusPanel', () => {
     expect(screen.getByText('common.loading')).toBeTruthy();
     expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
     expect(screen.getByText('grading.failed {"jobs":1}')).toBeTruthy();
-    expect(screen.getByText('grading.neurons {"used":1235,"budget":9000}')).toBeTruthy();
+    expect(screen.getByText('grading.neurons {"used":1234,"budget":9000}')).toBeTruthy();
     expect(screen.getByText('grading.finish {"time":"02/12/2026, 16:03:00"}')).toBeTruthy();
     expect(apiMock).toHaveBeenCalledWith('grading.aiStatus', { params: { examId } });
   });
@@ -63,6 +64,21 @@ describe('AiStatusPanel', () => {
     show();
     expect(await screen.findByText('grading.queued {"jobs":0}')).toBeTruthy();
     expect(screen.queryByText(/grading\.(finish|noEstimate|failed)/)).toBeNull();
+  });
+
+  it('keeps the last status under the error when a reload fails, and clears it after a good one', async () => {
+    apiMock.mockResolvedValueOnce(status).mockRejectedValueOnce(new Error('gone'));
+    const client = show();
+    expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
+
+    await client.refetchQueries();
+    expect((await screen.findByRole('alert')).textContent).toBe('errors.NOT_FOUND');
+    expect(screen.getByText('grading.queued {"jobs":3}')).toBeTruthy();
+
+    apiMock.mockResolvedValueOnce({ ...status, jobsQueued: 2 });
+    await client.refetchQueries();
+    expect(await screen.findByText('grading.queued {"jobs":2}')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows the translated error', async () => {

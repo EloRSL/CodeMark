@@ -29,7 +29,7 @@ export function AiStatusPanel({ examId }: { examId: string }) {
           {data.jobsFailed > 0 && <p>{t('grading.failed', { jobs: data.jobsFailed })}</p>}
           <p>
             {t('grading.neurons', {
-              used: Math.round(data.neuronsUsedToday),
+              used: Math.floor(data.neuronsUsedToday), // never shows a full budget the job still has room in
               budget: data.dailyBudget,
             })}
           </p>

@@ -1,6 +1,7 @@
 import { AiStatus, ApiErrorBody, LIMITS, type JobStatus } from '@codemark/contracts';
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { app } from '../../app';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth, seedLoadExam, T0, type LoadExam } from '../../../test/rows';
 import { createDb, type Db } from '../../db/client';
@@ -154,9 +155,7 @@ describe('grading.aiStatus', () => {
     const caller = client();
     const res = caller
       ? await status(caller, exam.examId)
-      : await (
-          await import('../../app')
-        ).app.request(`/api/exams/${exam.examId}/ai-status`, {}, env);
+      : await app.request(`/api/exams/${exam.examId}/ai-status`, {}, env);
     expect(res.status).toBe(code);
     expect(ApiErrorBody.parse(await res.json()).error.code).toBe(error);
   });
