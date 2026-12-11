@@ -8,11 +8,13 @@ How the team builds CodeMark, the AI-Assisted Programming Exam Platform: how to 
 - Every rule has an ID, such as `G4` or `SEC-2`. Pull request descriptions name the IDs they implement or rely on.
 - Terms have one meaning each, defined in `glossary.md`. Use the exact term and never a synonym: write "hidden-test check", never "re-run" or "verification".
 - There are no diagrams. Every flow is written out as numbered steps in `flows.md`.
-- If the docs don't say how to do something a task needs, stop. Don't invent an endpoint, a field, a table, a column, an error code, a job type, a notice kind or a library. Ask Rok, and leave that part undone until Rok answers. Anything else that is new or different inside your own module goes into your role log (G20).
+- If the docs don't say how to do something a task needs, stop. Don't invent an endpoint, a field, a table, a column, an error code, a job type, a notice kind or a library. Ask Rok (section 2), and leave that part undone until Rok answers. Anything else that is new or different inside your own module goes into your role log (G20).
 
 ## 2. Who decides
 
 Rok is the PM and architect. He makes every scope and technical decision, and only he changes a contract, an ADR or these docs. The one exception: each role changes its own role log in `docs/log/` (G20). Anyone MAY suggest a change to Rok, but nothing changes just because the team agrees to it.
+
+Every question, to Rok or to a teammate, goes in an issue labelled `question`: assigned to whoever should answer and to you, saying what you need to know and where (file, task or pull request), and linked from the pull request it is for once that exists. Never ask only in a comment or with an @mention: a comment scrolls away, and nobody is reminded of it. The one exception is a question between the author and a reviewer about the pull request under review: it stays in the review, where the other one answers it, and `review.md` section 3 turns one still unanswered at merge into an issue. Whoever is asked answers in the issue within one working day, and the asker closes it once they have read the answer. Before any task, every agent tells its person about their open questions (`AGENTS.md`).
 
 ## 3. When two documents disagree
 
