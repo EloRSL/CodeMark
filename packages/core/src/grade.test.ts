@@ -16,11 +16,11 @@ describe('grade', () => {
       tasks: [
         {
           taskId: 'task-1',
-          criteria: [{ criterionId: 'criterion-1', maxPoints: 5 }],
+          criteria: [{ criterionId: 'criterion-1', maxPoints: 4 }],
         },
         {
           taskId: 'task-2',
-          criteria: [{ criterionId: 'criterion-2', maxPoints: 5 }],
+          criteria: [{ criterionId: 'criterion-2', maxPoints: 6 }],
         },
       ],
       confirmed: [],
@@ -39,13 +39,27 @@ describe('grade', () => {
       [50, 6],
       [49.999, 5],
     ] as const) {
-      const pointsPerTask = percent / 20;
+      // Task 1 always gets 2 of 4 points, task 2 the rest of the total (out of 10).
       const scored = [
-        { taskId: 'task-1', criterionId: 'criterion-1', points: pointsPerTask },
-        { taskId: 'task-2', criterionId: 'criterion-2', points: pointsPerTask },
+        { taskId: 'task-1', criterionId: 'criterion-1', points: 2 },
+        { taskId: 'task-2', criterionId: 'criterion-2', points: percent / 10 - 2 },
       ];
       expect(grade({ ...twoTasks, confirmed: scored }).grade).toBe(gradeValue);
     }
+  });
+
+  it('keeps a percent that floating point puts just under its threshold', () => {
+    // 57 / 100 * 100 is 56.99999999999999 in JavaScript.
+    const result = grade({
+      tasks: [{ taskId: 'task-1', criteria: [{ criterionId: 'criterion-1', maxPoints: 100 }] }],
+      confirmed: [{ taskId: 'task-1', criterionId: 'criterion-1', points: 57 }],
+      adjustments: [],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        thresholds: { '6': 50, '7': 57, '8': 70, '9': 80, '10': 90 },
+      },
+    });
+    expect(result.grade).toBe(7);
   });
 
   it('uses points and percent scales', () => {

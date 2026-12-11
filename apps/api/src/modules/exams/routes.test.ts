@@ -53,7 +53,7 @@ describe('exams endpoints', () => {
             id: criterionOne,
             name: 'Correctness',
             description: '',
-            maxPoints: 1,
+            maxPoints: 4,
             kind: 'ai' as const,
           },
         ],
@@ -69,9 +69,9 @@ describe('exams endpoints', () => {
         criteria: [
           {
             id: criterionTwo,
-            name: 'Correctness',
+            name: 'Style',
             description: '',
-            maxPoints: 1,
+            maxPoints: 6,
             kind: 'ai' as const,
           },
         ],
@@ -85,9 +85,9 @@ describe('exams endpoints', () => {
       ],
       tasks,
       [
-        { studentId: 'student-1', taskId: taskOne, criterionId: criterionOne, points: 1 },
-        { studentId: 'student-1', taskId: taskTwo, criterionId: criterionTwo, points: 0.5 },
-        { studentId: 'student-2', taskId: taskTwo, criterionId: criterionTwo, points: 1 },
+        { studentId: 'student-1', taskId: taskOne, criterionId: criterionOne, points: 4 },
+        { studentId: 'student-1', taskId: taskTwo, criterionId: criterionTwo, points: 3 },
+        { studentId: 'student-2', taskId: taskTwo, criterionId: criterionTwo, points: 6 },
       ],
       [
         {
@@ -100,8 +100,8 @@ describe('exams endpoints', () => {
       DEFAULT_SETTINGS,
     );
     expect(rows).toEqual([
-      ['63240001', 'Ana-Marija', '1,00', '0,50', '0,50', '1,00', '50,00', '6'],
-      ['63240002', '=SUM(1)', '', '1,00', '1,00', '1,00', '100,00', '10'],
+      ['63240001', 'Ana-Marija', '4,00', '3,00', '3,00', '6,00', '50,00', '6'],
+      ['63240002', '=SUM(1)', '', '6,00', '6,00', '6,00', '100,00', '10'],
     ]);
   });
 
@@ -441,6 +441,82 @@ describe('exams endpoints', () => {
     }
   });
 
+  it('exports the whole CSV text with a removed task in both languages', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const students = [await signIn('student1'), await signIn('student2')];
+    const originalUsers = await db.select().from(users);
+    const create = await professor.request('POST', '/exams', {
+      title: 'Whole CSV',
+      opensAt: new Date(T0).toISOString(),
+      closesAt: new Date(T0 + 3600000).toISOString(),
+      practice: false,
+    });
+    const exam = (await create.json()) as { id: string };
+    const task = (title: string, maxPoints: number) => ({
+      id: crypto.randomUUID(),
+      title,
+      instructions: '',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria: [
+        { id: crypto.randomUUID(), name: title, description: '', maxPoints, kind: 'ai' as const },
+      ],
+      tests: [],
+    });
+    const [kept, removed] = [task('Sum', 4), task('Loop', 6)];
+    await professor.request('PUT', `/exams/${exam.id}/draft`, {
+      schemaVersion: 1,
+      tasks: [kept, removed],
+    });
+    expect((await professor.request('POST', `/exams/${exam.id}/publish`)).status).toBe(200);
+    await db.insert(examMembers).values(
+      students.map((student, index) => ({
+        examId: exam.id,
+        userId: student.me.id,
+        role: 'student' as const,
+        enrolmentNo: `6324000${index + 1}`,
+        joinedAt: T0,
+      })),
+    );
+    clock.set(T0 + 7200000);
+    expect(
+      (
+        await professor.request('PUT', `/exams/${exam.id}/tasks/${removed.id}/adjustment`, {
+          removed: true,
+          keepAsBonus: false,
+        })
+      ).status,
+    ).toBe(200);
+
+    try {
+      await db.update(users).set({ name: 'Ana-Marija' }).where(eq(users.id, students[0]!.me.id));
+      await db.update(users).set({ name: '=SUM(1)' }).where(eq(users.id, students[1]!.me.id));
+      const rows =
+        "63240001;Ana-Marija;;;0,00;4,00;0,00;5\r\n63240002;'=SUM(1);;;0,00;4,00;0,00;5\r\n";
+      for (const [locale, header] of [
+        ['en', 'Enrolment number;Name;Sum;Loop (removed);Total;Max;Percent;Grade'],
+        ['sl', 'Vpisna številka;Ime;Sum;Loop (odstranjena);Skupaj;Največ;Odstotek;Ocena'],
+      ] as const) {
+        await db.update(users).set({ locale }).where(eq(users.id, professor.me.id));
+        const response = await professor.request('GET', `/exams/${exam.id}/grades.csv`);
+        // ignoreBOM keeps the BOM, which text() would strip.
+        const csv = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+          await response.arrayBuffer(),
+        );
+        expect(csv).toBe(`\ufeff${header}\r\n${rows}`);
+      }
+    } finally {
+      for (const user of originalUsers) {
+        await db
+          .update(users)
+          .set({ name: user.name, locale: user.locale })
+          .where(eq(users.id, user.id));
+      }
+    }
+  });
+
   it('publishes changed drafts as new versions and rejects invalid version transitions', async () => {
     clock.set(T0);
     const professor = await signIn('professor');
@@ -498,12 +574,22 @@ describe('exams endpoints', () => {
         await professor.request('POST', `/exams/${exam.id}/versions`, { note: 'Same' }),
       ),
     ).toMatchObject({ status: 409, code: 'CONFLICT' });
+    await professor.request('PUT', `/exams/${exam.id}/draft`, { schemaVersion: 1, tasks: [] });
+    expect(
+      await errorCode(
+        await professor.request('POST', `/exams/${exam.id}/versions`, { note: 'Empty' }),
+      ),
+    ).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
 
-    const changed = {
+    const retitled = (title: string) => ({
       ...draft,
-      tasks: draft.tasks.map((task) => ({ ...task, title: 'Updated title' })),
-    };
-    await professor.request('PUT', `/exams/${exam.id}/draft`, changed);
+      tasks: draft.tasks.map((task) => ({ ...task, title })),
+    });
+    await professor.request('PUT', `/exams/${exam.id}/draft`, retitled('Scheduled title'));
+    expect(
+      (await professor.request('POST', `/exams/${exam.id}/versions`, { note: 'Scheduled' })).status,
+    ).toBe(200);
+    await professor.request('PUT', `/exams/${exam.id}/draft`, retitled('Updated title'));
     clock.set(T0 + 3600001);
     expect(
       (
@@ -516,15 +602,16 @@ describe('exams endpoints', () => {
       .select({ version: examVersions.version })
       .from(examVersions)
       .where(eq(examVersions.examId, exam.id));
-    expect(versions.map(({ version }) => version)).toEqual([1, 2]);
+    expect(versions.map(({ version }) => version)).toEqual([1, 2, 3]);
     expect(
       (await db.select().from(notices).where(eq(notices.examId, exam.id))).filter(
         (notice) => notice.kind === 'task_changed',
       ),
     ).toEqual([
       expect.objectContaining({
+        userId: null,
         kind: 'task_changed',
-        payload: { version: 2, note: 'Updated' },
+        payload: { version: 3, note: 'Updated' },
       }),
     ]);
   });
@@ -787,6 +874,13 @@ describe('exams endpoints', () => {
       practice: false,
     });
     const normal = (await normalCreate.json()) as { id: string };
+    const moved = await professor.request('PATCH', `/exams/${normal.id}/settings`, {
+      opensAt: new Date(T0 + 500).toISOString(),
+    });
+    expect(((await moved.json()) as { opensAt: string }).opensAt).toBe(
+      new Date(T0 + 500).toISOString(),
+    );
+    expect((await getExam(db, normal.id))?.opensAt).toBe(T0 + 500);
     await db.update(exams).set({ phase: 'published' }).where(eq(exams.id, normal.id));
     clock.set(T0 + 1000);
     expect(
