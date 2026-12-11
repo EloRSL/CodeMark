@@ -54,13 +54,13 @@ function ReviewQueue({ examId }: { examId: string }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
 
-  if (detail.isLoading) return <p>{t('common.loading')}</p>;
-  if (detail.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(detail.error))}
-      </p>
-    );
+  // A failed refetch keeps the old data, so a release that worked still shows its time.
+  const detailError = detail.isError && (
+    <p role="alert" className="text-destructive">
+      {t(errorKey(detail.error))}
+    </p>
+  );
+  if (!detail.data) return detailError || <p>{t('common.loading')}</p>;
   if (!exam)
     return (
       <p role="alert" className="text-destructive">
@@ -95,6 +95,7 @@ function ReviewQueue({ examId }: { examId: string }) {
         )}
       </div>
 
+      {detailError}
       {release.isSuccess && (
         <p role="status">
           {t('review.releasedAt', {

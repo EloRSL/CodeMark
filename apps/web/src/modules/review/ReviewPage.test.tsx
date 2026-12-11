@@ -259,6 +259,24 @@ describe('ReviewPage', () => {
     ]);
   });
 
+  it('keeps the release time when the exam fails to load again after it', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) => {
+      if (key === 'review.release')
+        return Promise.resolve({ releasedAt: '2026-12-02T09:00:00.000Z' });
+      if (key === 'exams.get' && callsOf('review.release').length > 0)
+        return Promise.reject(new ApiClientError('INTERNAL', 500, 'down'));
+      return base(key, args);
+    });
+    renderAt(`/exams/${EXAM}/review`, <ReviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'review.release' }));
+
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+    expect(screen.getByText(/^review\.releasedAt/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ana' })).toBeTruthy();
+  });
+
   it('shows the error code when a release fails without the counts', async () => {
     vi.stubGlobal('confirm', () => true);
     const base = apiMock.getMockImplementation()!;
@@ -407,6 +425,22 @@ describe('SubmissionReviewPage', () => {
     expect(
       (await screen.findByRole('button', { name: 'review.acceptAll' })).hasAttribute('disabled'),
     ).toBe(true);
+  });
+
+  it('keeps the typed points when the reload after a confirm fails', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission' && callsOf('review.confirm').length > 0
+        ? Promise.reject(new ApiClientError('INTERNAL', 500, 'down'))
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1), <SubmissionReviewPage />);
+    const [, points] = await screen.findAllByLabelText<HTMLInputElement>('review.points');
+    fireEvent.change(points!, { target: { value: '1' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'review.confirm' })[0]!);
+
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+    expect(screen.getAllByLabelText<HTMLInputElement>('review.points')[1]!.value).toBe('1');
   });
 
   it('shows the error of a confirm', async () => {

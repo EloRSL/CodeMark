@@ -39,14 +39,13 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
     onSettled: refresh,
   });
 
-  if (review.isLoading) return <p>{t('common.loading')}</p>;
-  if (review.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(review.error))}
-      </p>
-    );
-  if (!review.data) return null;
+  // A failed refetch keeps the old data, so the forms and what was typed in them stay.
+  const reviewError = review.isError && (
+    <p role="alert" className="text-destructive">
+      {t(errorKey(review.error))}
+    </p>
+  );
+  if (!review.data) return reviewError || <p>{t('common.loading')}</p>;
 
   const { submission, task, check, scoreRecords } = review.data;
   const quotedLines = scoreRecords.flatMap(
@@ -96,6 +95,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
           )}
         </div>
       </div>
+      {reviewError}
       {acceptAll.isError && (
         <p role="alert" className="text-destructive">
           {t(errorKey(acceptAll.error))}
