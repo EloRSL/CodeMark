@@ -200,9 +200,6 @@ async function runRequest(request: RunnerRequest): Promise<void> {
           controller.signal.addEventListener('abort', () => reject(controller.signal.reason));
         }),
       ]);
-    } catch (error: unknown) {
-      controller.signal.throwIfAborted();
-      throw error;
     } finally {
       clearTimeout(clearTimer);
     }
