@@ -84,7 +84,7 @@ describe('ExamPage', () => {
 
   it('opens the students page once the exam is published', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const renderIn = (state: 'draft' | 'open') => {
+    const renderIn = (state: 'draft' | 'open' | 'closed') => {
       apiMock.mockResolvedValue({ ...examDetail, exam: { ...examDetail.exam, state } });
       render(
         <QueryClientProvider client={client}>
@@ -101,6 +101,12 @@ describe('ExamPage', () => {
     renderIn('draft');
     await screen.findByRole('button', { name: 'exams.preview' });
     expect(screen.queryByRole('button', { name: 'accounts.members.open' })).toBeNull();
+    cleanup();
+    client.clear();
+
+    // Also after closing, when late decisions and corrections happen.
+    renderIn('closed');
+    expect(await screen.findByRole('button', { name: 'accounts.members.open' })).toBeTruthy();
     cleanup();
     client.clear();
 

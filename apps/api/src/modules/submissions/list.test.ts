@@ -59,7 +59,8 @@ async function makeExam(versions: string[][], options: { practice?: boolean } = 
       phase: versions.length === 0 ? 'draft' : 'published',
       practice,
       settings: DEFAULT_SETTINGS,
-      draft: content(versions.at(-1) ?? []),
+      // A task no version has, so a read of the draft instead of the current version fails (CAP-5).
+      draft: content([crypto.randomUUID()]),
       currentVersion: versions.length,
       createdBy: professor.id,
       createdAt: T0 - MIN,
@@ -147,7 +148,10 @@ const none = (taskId: string) => ({
 
 describe('submissions.list', () => {
   it('lists every student by enrolment number, with each task of the current version', async () => {
-    const [a, b, gone] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    // Fixed IDs whose sorted order isn't the version's order, so a sort by ID fails.
+    const [a, b, gone] = ['01', '02', '03'].map(
+      (n) => `00000000-0000-4000-8000-0000000000${n}`,
+    ) as [string, string, string];
     const examId = await makeExam([
       [a, gone],
       [b, a],
@@ -158,8 +162,8 @@ describe('submissions.list', () => {
     const waiting = await submit(examId, a, ana.id, T0 + 70 * MIN, 'pending');
     await submit(examId, a, ana.id, T0 + 71 * MIN, 'rejected');
     await check(anaA);
-    // Ana, task b: an accepted late one counts over an on-time one.
-    await submit(examId, b, ana.id, T0 + 3 * MIN);
+    // Ana, task b: an accepted late one counts over an on-time one, whose check doesn't count.
+    await check(await submit(examId, b, ana.id, T0 + 3 * MIN));
     const anaB = await submit(examId, b, ana.id, T0 + 80 * MIN, 'accepted');
     // Bor: only late work waiting, and work on a task the current version removed.
     const borWaiting = await submit(examId, b, bor.id, T0 + 75 * MIN, 'pending');
