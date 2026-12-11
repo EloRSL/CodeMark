@@ -19,6 +19,8 @@ How a pull request is reviewed before it reaches `main`. The author reviews thei
 
 Do it within one working day.
 
+The author's partner reviews the whole pull request. A reviewer from the other pair, asked because the change touches their module (`conventions.md` section 12, step 4), does each step below only for the files `.github/CODEOWNERS` gives their pair, and has their person try only what those files change in the app.
+
 1. Check first: CI passes on the pull request's newest commit, the Mutation workflow's `changed-lines` job included (it may say skipped), and the author's report comment is there. If not, ask for that in a review with "Request changes" and stop.
 2. In a new session, compare the change with its task: read the task in the author's role file and the `api.md` rows and `flows.md` steps it names. Is every part there? Is anything there the task doesn't ask for? Is every stand-in that names the task gone (search for `task <N>` in `e2e/gate1.spec.ts` and the code)?
 3. Go through the checklist (section 4) on the diff once. This is a quick read against a list of mistakes we kept making, and it's worth a second look because those mistakes kept getting past their authors. Don't run the review commands from section 1, step 2 (`/code-review`, ponytail, `/pr-review-toolkit`, `/security-review`, `differential-review`) again: they are slow and costly, and run a second time they mostly find what the author already fixed. Then read the author's report and point out any finding that was dropped without a good reason.
