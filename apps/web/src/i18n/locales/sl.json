@@ -142,13 +142,27 @@
     "rubric": "Merila ocenjevanja",
     "code": "Vaša Python koda",
     "points": "Točke",
+    "submissionsUnavailable": "Prejšnjih oddaj ni bilo mogoče naložiti. Oddaje so shranjene; ponovno naložite stran za ogled potrdil.",
+    "submittedLate": "Oddano po roku",
     "submit": "Oddaj v ocenjevanje",
-    "submitUnavailable": "Oddaja še ni na voljo.",
+    "submitConfirm": "Ali ste prepričani, da želite oddati kodo v ocenjevanje?",
+    "submitting": "Oddajanje...",
+    "submittedAt": "Oddano ob {{time}}",
+    "submissionId": "ID oddaje",
+    "submissionHash": "SHA-256",
+    "retryingSubmission": "Povezava je prekinjena. Ponovno pošiljanje oddaje...",
     "nameWarning": "V kodo ne pišite svojega imena.",
     "timeLeft": "Preostali čas",
     "timeIsUp": "Čas je potekel",
     "opensAt": "Izpit se začne ob {{time}}.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
+  },
+  "submissions": {
+    "hiddenTestCheck": "Preverjanje skritih testov",
+    "checkProgress": "{{done}} od {{total}}",
+    "checkSlow": "Preverjanje te oddaje še poteka. Stran pustite odprto.",
+    "checkDone": "Preverjanje skritih testov je končano.",
+    "checkFailed": "Preverjanje skritih testov je bilo prekinjeno. Ponovno odprite stran za nadaljevanje."
   },
   "errors": {
     "BAD_REQUEST": "Podatki niso veljavni.",

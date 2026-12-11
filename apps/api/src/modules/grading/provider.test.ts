@@ -107,9 +107,9 @@ describe('AI fake', () => {
 });
 
 describe('createAiProvider', () => {
-  it.each(['workers-ai', 'other'])('throws for %s', (name) => {
-    expect(() => createAiProvider({ ...env, AI_PROVIDER: name })).toThrow(
-      `AI_PROVIDER '${name}' is not available`,
+  it('throws for an unknown AI_PROVIDER', () => {
+    expect(() => createAiProvider({ ...env, AI_PROVIDER: 'other' })).toThrow(
+      "AI_PROVIDER 'other' is not available",
     );
   });
 });
