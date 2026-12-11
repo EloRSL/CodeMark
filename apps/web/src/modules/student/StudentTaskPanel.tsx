@@ -10,6 +10,7 @@ export function StudentTaskPanel({
   autocomplete,
   examId,
   version,
+  timeIsUp,
   previousReceipt,
   onSubmitted,
 }: {
@@ -17,6 +18,7 @@ export function StudentTaskPanel({
   autocomplete: boolean;
   examId: string;
   version: number;
+  timeIsUp: boolean;
   previousReceipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
 }) {
@@ -72,6 +74,7 @@ export function StudentTaskPanel({
             examId={examId}
             taskId={task.id}
             version={version}
+            timeIsUp={timeIsUp}
             code={code}
             receipt={previousReceipt}
             onSubmitted={onSubmitted}

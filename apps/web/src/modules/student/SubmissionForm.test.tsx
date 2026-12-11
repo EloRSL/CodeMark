@@ -7,6 +7,7 @@ import '../../i18n';
 import { submitCode } from './submitCode';
 import { SubmitCode } from './SubmissionForm';
 import { ApiClientError, NetworkError } from '@/lib/api';
+import { sha256Hex } from '@codemark/core';
 
 vi.mock('./submitCode', () => ({
   submitCode: vi.fn(),
@@ -28,6 +29,7 @@ const props = {
   examId,
   taskId,
   version: 1,
+  timeIsUp: false,
   code: 'print(42)',
   onSubmitted: vi.fn(),
 };
@@ -57,7 +59,23 @@ describe('SubmissionForm', () => {
     );
     expect(submitCode).not.toHaveBeenCalled();
   });
+  it('warns when time is up but still allows submission', async () => {
+    vi.mocked(submitCode).mockResolvedValueOnce(receipt);
 
+    render(<SubmitCode {...props} timeIsUp={true} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
+    );
+
+    await screen.findByRole('button', { name: 'Submit for grading' });
+
+    expect(submitCode).toHaveBeenCalledWith(examId, taskId, 1, 'print(42)', expect.any(Function));
+
+    expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
+  });
   it('submits the current code after confirmation', async () => {
     vi.mocked(submitCode).mockResolvedValueOnce(receipt);
 
@@ -185,7 +203,68 @@ describe('SubmissionForm', () => {
 
     expect(props.onSubmitted).not.toHaveBeenCalled();
   });
+  it('does not warn before the first submission', () => {
+    render(<SubmitCode {...props} />);
 
+    expect(screen.queryByText('Unsubmitted changes')).toBeNull();
+  });
+  it('shows an error when the code hash cannot be calculated', async () => {
+    vi.spyOn(crypto.subtle, 'digest').mockRejectedValueOnce(new Error('Hash failed'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<SubmitCode {...props} receipt={receipt} />);
+
+    expect(await screen.findByText('Could not check for unsubmitted changes.')).toBeTruthy();
+
+    expect(screen.queryByText('Unsubmitted changes')).toBeNull();
+  });
+  it('ignores an outdated code hash', async () => {
+    const latestReceipt = {
+      ...receipt,
+      sha256: await sha256Hex(props.code),
+    };
+
+    const oldDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(props.code));
+
+    let finish!: (value: ArrayBuffer) => void;
+
+    vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(
+      () =>
+        new Promise<ArrayBuffer>((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    const { rerender } = render(<SubmitCode {...props} receipt={latestReceipt} />);
+
+    rerender(<SubmitCode {...props} receipt={latestReceipt} code="print(43)" />);
+
+    expect(await screen.findByText('Unsubmitted changes')).toBeTruthy();
+
+    await act(async () => {
+      finish(oldDigest);
+    });
+
+    expect(screen.getByText('Unsubmitted changes')).toBeTruthy();
+  });
+  it('warns when the code differs from the latest receipt', async () => {
+    const { rerender } = render(<SubmitCode {...props} receipt={receipt} />);
+
+    expect(await screen.findByText('Unsubmitted changes')).toBeTruthy();
+
+    const latestReceipt = {
+      ...receipt,
+      sha256: await sha256Hex(props.code),
+    };
+
+    rerender(<SubmitCode {...props} receipt={latestReceipt} />);
+
+    expect(screen.queryByText('Unsubmitted changes')).toBeNull();
+
+    rerender(<SubmitCode {...props} receipt={latestReceipt} code="print(43)" />);
+
+    expect(await screen.findByText('Unsubmitted changes')).toBeTruthy();
+  });
   it('marks a late receipt as submitted late', () => {
     render(<SubmitCode {...props} receipt={{ ...receipt, late: true }} />);
 
