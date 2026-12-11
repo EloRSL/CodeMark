@@ -138,8 +138,6 @@
       "tooManyHiddenTests": "Use at most {{hiddenTestsPerTask}} hidden tests.",
       "runsNeedsHiddenTest": "A runs criterion needs at least one hidden test.",
       "oneRunsCriterion": "Only one runs criterion is allowed.",
-      "uniqueCriterionIds": "Criterion IDs must be unique within the task.",
-      "uniqueTestIds": "Test IDs must be unique within the task.",
       "thresholdsNotDecreasing": "Thresholds must not decrease from grade 6 to grade 10.",
       "percentThresholdTen": "The grade 10 threshold cannot exceed 100 on the percent scale."
     },
