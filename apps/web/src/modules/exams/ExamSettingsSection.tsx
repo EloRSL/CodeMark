@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
 import { formatLjubljanaDateTime } from './dateTime';
+import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type SettingsForm = {
   title: string;
@@ -54,6 +55,12 @@ export function ExamSettingsSection({
     autocomplete: form.autocomplete,
   });
   const settingsIssues = settingsResult.success ? [] : settingsResult.error.issues;
+  const thresholdIssues = settingsIssues.filter((issue) =>
+    /^thresholds\.\d+$/.test(issue.path.join('.')),
+  );
+  const settingsFormIssues = settingsIssues.filter((issue) => !thresholdIssues.includes(issue));
+  const issueText = (issue: (typeof settingsIssues)[number]) =>
+    t(schemaValidationKey(issue), schemaValidationValues(issue));
 
   return (
     <details open className="rounded border p-4">
@@ -141,14 +148,21 @@ export function ExamSettingsSection({
                   set({ thresholds: { ...form.thresholds, [grade]: Number(e.target.value) } })
                 }
               />
+              {thresholdIssues
+                .filter((issue) => issue.path.join('.') === `thresholds.${grade}`)
+                .map((issue) => (
+                  <span key={issue.message} className="block text-sm text-red-700">
+                    {issueText(issue)}
+                  </span>
+                ))}
             </label>
           ))}
         </div>
-        {settingsIssues.length > 0 && (
-          <p className="text-sm text-red-700">
-            {settingsIssues.map((issue) => issue.message).join('. ')}
+        {settingsFormIssues.map((issue) => (
+          <p key={`${issue.path.join('.')}-${issue.message}`} className="text-sm text-red-700">
+            {issueText(issue)}
           </p>
-        )}
+        ))}
         <div className="flex gap-2">
           <Button
             variant="outline"
