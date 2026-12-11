@@ -74,5 +74,11 @@ describe('schemaValidationKey', () => {
     expect(
       schemaValidationKey({ code: 'custom', path: ['instructions'], message: 'New check' }),
     ).toBe('exams.validation.invalidValue');
+    expect(schemaValidationKey({ code: 'custom', path: ['criteria'], message: 'New check' })).toBe(
+      'exams.validation.invalidValue',
+    );
+    expect(
+      schemaValidationKey({ code: 'custom', path: ['title'], message: "A 'runs' criterion check" }),
+    ).toBe('exams.validation.invalidValue');
   });
 });
