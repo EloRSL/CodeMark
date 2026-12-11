@@ -24,7 +24,6 @@ import { addMemberQuery } from './index';
 // one of these removes it here, so the cases below cover it.
 const NOT_BUILT: EndpointKey[] = [
   'exams.classList',
-  'members.update',
   'submissions.list',
   'submissions.lateDecision',
   'grading.trial',

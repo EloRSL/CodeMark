@@ -25,11 +25,13 @@
       "noVerifiedEmail": "This account has no verified email address. Verify it with Google or GitHub and try again."
     },
     "home": {
-      "signedInAs": "You're signed in as {{name}} ({{role}})."
-    },
-    "roles": {
-      "professor": "professor",
-      "student": "student"
+      "joinTitle": "Join an exam",
+      "joinCode": "Join code",
+      "enrolmentNo": "Enrolment number (8 digits)",
+      "join": "Join",
+      "myExams": "My exams",
+      "noExams": "You haven't joined an exam yet.",
+      "codeNotFound": "No exam has this join code. Check the code and try again."
     }
   },
   "exams": {

@@ -4,6 +4,7 @@ import {
   ExamSummary,
   LIMITS,
   Me,
+  Member,
   type DemoUser,
 } from '@codemark/contracts';
 import { DEMO_USERS, sha256Hex } from '@codemark/core';
@@ -11,6 +12,7 @@ import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
+import { expectRowsGrowth } from '../../../test/rows';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { classList, examMembers, exams, sessions, users } from '../../db/schema';
@@ -383,10 +385,168 @@ describe('exams.join', () => {
   });
 });
 
+describe('members.update', () => {
+  const HOUR = 3_600_000;
+  const { student1: ana, student2: bor } = DEMO_USERS;
+
+  /** A draft exam with Ana (63240001) and Bor (63240002) as students; the clock stands at T0. */
+  async function makeExam() {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const res = await professor.request('POST', '/exams', {
+      title: 'Members',
+      opensAt: new Date(T0 + HOUR).toISOString(),
+      closesAt: new Date(T0 + 2 * HOUR).toISOString(),
+      practice: false,
+    });
+    const { id: examId } = ExamSummary.parse(await res.json());
+    await db.batch([
+      addMemberQuery(db, {
+        examId,
+        userId: ana.id,
+        role: 'student',
+        enrolmentNo: '63240001',
+        joinedAt: T0,
+      }),
+      addMemberQuery(db, {
+        examId,
+        userId: bor.id,
+        role: 'student',
+        enrolmentNo: '63240002',
+        joinedAt: T0,
+      }),
+    ]);
+    const update = (userId: string, enrolmentNo: string) =>
+      professor.request('PATCH', `/exams/${examId}/members/${userId}`, { enrolmentNo });
+    return { examId, update };
+  }
+  const numberOf = async (examId: string, userId: string) =>
+    (
+      await db
+        .select({ enrolmentNo: examMembers.enrolmentNo })
+        .from(examMembers)
+        .where(and(eq(examMembers.examId, examId), eq(examMembers.userId, userId)))
+        .get()
+    )?.enrolmentNo;
+
+  it("sets the number in this exam only, also one that isn't on the class list", async () => {
+    const { examId, update } = await makeExam();
+    const other = await makeExam();
+    await db.insert(classList).values({ examId, enrolmentNo: '63240001' });
+
+    const res = await update(ana.id, '63249999');
+
+    expect(res.status).toBe(200);
+    expect(Member.parse(await res.json())).toEqual({
+      userId: ana.id,
+      name: ana.name,
+      email: ana.email,
+      role: 'student',
+      enrolmentNo: '63249999',
+    });
+    expect(await numberOf(examId, ana.id)).toBe('63249999');
+    expect(await numberOf(other.examId, ana.id)).toBe('63240001');
+    const user = await db.select().from(users).where(eq(users.id, ana.id)).get();
+    expect(user?.enrolmentNo).toBe(ana.enrolmentNo);
+  });
+
+  it.each(['draft', 'released'] as const)('is allowed while the exam is %s', async (phase) => {
+    const { examId, update } = await makeExam();
+    await db.update(exams).set({ phase, currentVersion: 1 }).where(eq(exams.id, examId));
+    expect((await update(ana.id, '63249999')).status).toBe(200);
+  });
+
+  it('answers 200 and keeps the number when it is set again', async () => {
+    const { examId, update } = await makeExam();
+    expect((await update(ana.id, '63240001')).status).toBe(200);
+    expect(await numberOf(examId, ana.id)).toBe('63240001');
+  });
+
+  it("answers 409 ENROLMENT_TAKEN for another member's number and changes nothing", async () => {
+    const { examId, update } = await makeExam();
+    expect(await errorOf(await update(ana.id, '63240002'))).toEqual({
+      status: 409,
+      code: 'ENROLMENT_TAKEN',
+      message: 'Another member of this exam has this number',
+    });
+    expect(await numberOf(examId, ana.id)).toBe('63240001');
+  });
+
+  it.each([
+    ['the professor', DEMO_USERS.professor.id],
+    ["a student who isn't a member", DEMO_USERS.student3.id],
+    ['an unknown user', crypto.randomUUID()],
+  ])('answers 404 NOT_FOUND for %s', async (_, userId) => {
+    const { update } = await makeExam();
+    expect(await errorOf(await update(userId, '63249999'))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'No such student in this exam',
+    });
+  });
+
+  it('answers 500 INTERNAL and logs the cause when the update fails otherwise', async () => {
+    const { examId } = await makeExam();
+    const professor = await signIn('professor');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Only the update fails, and not on a unique key, so it isn't ENROLMENT_TAKEN.
+    const busy = new Error('D1_ERROR: the database is busy');
+    const reject = () => Promise.reject(busy);
+    const failing = {
+      bind: () => failing,
+      ...{ run: reject, all: reject, raw: reject, first: reject },
+    } as unknown as D1PreparedStatement;
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'prepare') {
+          return (query: string) => (query.startsWith('update') ? failing : target.prepare(query));
+        }
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const path = `/api/exams/${examId}/members/${ana.id}`;
+    const res = await app.request(
+      path,
+      {
+        method: 'PATCH',
+        headers: { Cookie: professor.cookie, Origin: env.APP_ORIGIN },
+        body: JSON.stringify({ enrolmentNo: '63249999' }),
+      },
+      { ...env, DB },
+    );
+    expect(await errorCode(res)).toEqual({ status: 500, code: 'INTERNAL' });
+    expect(log).toHaveBeenCalledWith(
+      `PATCH ${path} failed`,
+      expect.objectContaining({ cause: busy }),
+    );
+    expect(await numberOf(examId, ana.id)).toBe('63240001');
+  });
+
+  it('answers 400 BAD_REQUEST for a number without 8 digits', async () => {
+    const { update } = await makeExam();
+    expect(await errorCode(await update(ana.id, '6324000'))).toEqual({
+      status: 400,
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it("doesn't read more rows as the class grows (CAP-8)", async () => {
+    clock.set(T0);
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'none',
+      method: 'PATCH',
+      path: (exam) => `/exams/${exam.examId}/members/${exam.studentIds[0]}`,
+      body: () => ({ enrolmentNo: '69999999' }),
+    });
+  });
+});
+
 describe('Origin check (SEC-4) on the accounts endpoints that change data', () => {
-  const changing = (['auth.demo', 'auth.logout', 'me.update', 'exams.join'] as const).flatMap(
-    (key) => [undefined, 'https://evil.example'].map((origin) => ({ key, origin })),
-  );
+  const changing = (
+    ['auth.demo', 'auth.logout', 'me.update', 'exams.join', 'members.update'] as const
+  ).flatMap((key) => [undefined, 'https://evil.example'].map((origin) => ({ key, origin })));
 
   it.each(changing)('$key with Origin $origin answers 403', async ({ key, origin }) => {
     const ana = await signIn('student1');
