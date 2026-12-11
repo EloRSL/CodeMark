@@ -181,5 +181,57 @@
     "AI_UNAVAILABLE": "AI grading isn't available right now. Try again later.",
     "NOT_IMPLEMENTED": "This feature isn't available yet.",
     "INTERNAL": "Something went wrong. Try again."
+  },
+  "review": {
+    "title": "Review",
+    "open": "Review submissions",
+    "openConfirm": "You have unsaved changes. Open the review anyway? Unsaved changes to the exam will be lost.",
+    "backToExam": "Back to the exam",
+    "backToQueue": "Back to the list",
+    "notClosed": "The review opens once the exam has closed.",
+    "filter": "Show",
+    "filters": {
+      "needs-review": "Needs review",
+      "not-checked": "Not checked",
+      "confirmed": "Confirmed",
+      "all": "All"
+    },
+    "empty": "No submissions here.",
+    "columns": {
+      "student": "Student",
+      "task": "Task",
+      "check": "Hidden tests",
+      "ai": "AI",
+      "confirmed": "Confirmed"
+    },
+    "late": "Late",
+    "checked": "Checked",
+    "notCheckedYet": "Not checked",
+    "ai": {
+      "waiting": "Waiting",
+      "done": "Done",
+      "manual": "Grade by hand"
+    },
+    "confirmedCount": "{{confirmed}} of {{criteria}}",
+    "release": "Release results",
+    "releaseConfirm": "Release the results to every student? This can't be undone.",
+    "released": "The results are released.",
+    "releasedAt": "The results were released at {{time}}.",
+    "notReady": "Not ready yet. Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
+    "arrivedAt": "submitted at {{time}}",
+    "acceptAll": "Accept all",
+    "next": "Next submission",
+    "check": "Hidden tests: {{passed}} of {{total}} passed",
+    "checkMissing": "Hidden tests: not checked yet",
+    "maxPoints": "(max {{max, number}})",
+    "waiting": "Waiting for grading.",
+    "suggested": "Suggested points: {{points, number}}",
+    "noSuggestion": "No suggestion: grade it yourself.",
+    "flagged": "The AI quoted a line that doesn't match the code, so the quote was left out.",
+    "confirmed": "Confirmed points: {{points, number}}",
+    "newSuggestion": "A new suggestion arrived after you confirmed this score.",
+    "points": "Points",
+    "comment": "Comment",
+    "confirm": "Confirm"
   }
 }

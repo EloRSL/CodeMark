@@ -181,5 +181,57 @@
     "AI_UNAVAILABLE": "Ocenjevanje z umetno inteligenco trenutno ni na voljo. Poskusite znova pozneje.",
     "NOT_IMPLEMENTED": "Ta funkcija še ni na voljo.",
     "INTERNAL": "Prišlo je do napake. Poskusite znova."
+  },
+  "review": {
+    "title": "Pregled",
+    "open": "Preglej oddaje",
+    "openConfirm": "Imate neshranjene spremembe. Želite vseeno odpreti pregled? Neshranjene spremembe izpita bodo izgubljene.",
+    "backToExam": "Nazaj na izpit",
+    "backToQueue": "Nazaj na seznam",
+    "notClosed": "Pregled bo na voljo, ko se izpit zapre.",
+    "filter": "Prikaži",
+    "filters": {
+      "needs-review": "Za pregled",
+      "not-checked": "Nepreverjene",
+      "confirmed": "Potrjene",
+      "all": "Vse"
+    },
+    "empty": "Tu ni oddaj.",
+    "columns": {
+      "student": "Študent",
+      "task": "Naloga",
+      "check": "Skriti preizkusi",
+      "ai": "UI",
+      "confirmed": "Potrjeno"
+    },
+    "late": "Prepozno",
+    "checked": "Preverjeno",
+    "notCheckedYet": "Ni preverjeno",
+    "ai": {
+      "waiting": "Čaka",
+      "done": "Končano",
+      "manual": "Ročno ocenjevanje"
+    },
+    "confirmedCount": "{{confirmed}} od {{criteria}}",
+    "release": "Objavi rezultate",
+    "releaseConfirm": "Ali želite rezultate objaviti vsem študentom? Tega ni mogoče preklicati.",
+    "released": "Rezultati so objavljeni.",
+    "releasedAt": "Rezultati so bili objavljeni {{time}}.",
+    "notReady": "Še ni pripravljeno. Nepreverjene oddaje: {{notChecked}}. Ne povsem potrjene: {{notConfirmed}}.",
+    "arrivedAt": "oddano {{time}}",
+    "acceptAll": "Sprejmi vse",
+    "next": "Naslednja oddaja",
+    "check": "Skriti preizkusi: uspešnih {{passed}} od {{total}}",
+    "checkMissing": "Skriti preizkusi: še ni preverjeno",
+    "maxPoints": "(največ {{max, number}})",
+    "waiting": "Čaka na ocenjevanje.",
+    "suggested": "Predlagane točke: {{points, number}}",
+    "noSuggestion": "Ni predloga: ocenite sami.",
+    "flagged": "UI je navedla vrstico, ki se ne ujema s kodo, zato je navedba izpuščena.",
+    "confirmed": "Potrjene točke: {{points, number}}",
+    "newSuggestion": "Po vaši potrditvi je prispel nov predlog.",
+    "points": "Točke",
+    "comment": "Komentar",
+    "confirm": "Potrdi"
   }
 }

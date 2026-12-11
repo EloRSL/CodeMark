@@ -20,6 +20,8 @@ import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamLayout } from '@/modules/exams/ExamLayout';
 import { ExamPreviewPage } from '@/modules/exams/ExamPreviewPage';
+import { ReviewLayout, ReviewPage } from '@/modules/review/ReviewPage';
+import { SubmissionReviewPage } from '@/modules/review/SubmissionReviewPage';
 
 /** Screens show only errors.<CODE>; the console gets the rest, so a failed request can be traced (G21). */
 function logError(source: unknown, error: Error) {
@@ -58,6 +60,10 @@ export function App() {
                 <Route element={<ExamPage />}>
                   <Route index element={<></>} />
                   <Route path="preview" element={<ExamPreviewPage />} />
+                </Route>
+                <Route path="review" element={<ReviewLayout />}>
+                  <Route index element={<ReviewPage />} />
+                  <Route path=":submissionId" element={<SubmissionReviewPage />} />
                 </Route>
               </Route>
             </Route>

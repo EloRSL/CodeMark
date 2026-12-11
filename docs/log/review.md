@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### The review screen's routes
+- Where: `apps/web/src/modules/review/ReviewPage.tsx` and `SubmissionReviewPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to the first one once the exam is closed.
+- What: `/exams/:examId/review` is the queue with the filters and the Release button, and `/exams/:examId/review/:submissionId` is one submission. Both are children of `ReviewLayout`, which runs `HiddenTestCheck` at the top of both, so opening a submission doesn't stop the check. A link to the second one that passes `{ queue: string[] }` (the queue page's submission IDs) as its location state gets a Next button.
+- Added: 2026-12-07, pull request #79.
+
 ### `review.release`: the `RELEASE_NOT_READY` counts
 - Where: `apps/api/src/modules/review/release.ts`.
 - What: every case of the error has the counts: a practice exam has no counted submissions, so both are 0, and an exam that isn't closed yet has the counts so far. The `results_released` notice goes out with `notifyOnceQuery`, so a second release at the same time adds none.

@@ -256,6 +256,20 @@ export function ExamPage() {
           >
             {t('exams.preview')}
           </Button>
+          {(professor.exam.state === 'closed' || professor.exam.state === 'released') && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes,
+                // so the question says the edits will be lost.
+                if ((settingsChanged || draftChanged) && !window.confirm(t('review.openConfirm')))
+                  return;
+                navigate('review');
+              }}
+            >
+              {t('review.open')}
+            </Button>
+          )}
           {professor.exam.state === 'draft' && (
             <Button onClick={publishDraft} disabled={publish.isPending || save.isPending}>
               {t('exams.publish')}

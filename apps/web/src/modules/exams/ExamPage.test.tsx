@@ -81,4 +81,33 @@ describe('ExamPage', () => {
 
     client.clear();
   });
+
+  it('opens the review of a closed exam without saving the draft, after asking about edits', async () => {
+    apiMock.mockResolvedValue({ ...examDetail, exam: { ...examDetail.exam, state: 'closed' } });
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/exams/00000000-0000-4000-8000-000000000057']}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+            <Route path="/exams/:examId/review" element={<p>review screen</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'exams.addTask' }));
+    fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
+    expect(confirm).toHaveBeenCalledWith('review.openConfirm');
+    expect(screen.queryByText('review screen')).toBeNull(); // the professor kept the edits
+
+    fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
+    expect(await screen.findByText('review screen')).toBeTruthy();
+    // exams.saveDraft answers EXAM_CLOSED once the exam closes, so nothing is saved.
+    expect(apiMock).not.toHaveBeenCalledWith('exams.saveDraft', expect.anything());
+
+    client.clear();
+  });
 });
