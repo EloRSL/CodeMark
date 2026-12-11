@@ -177,6 +177,14 @@
     "opensAt": "Izpit se začne ob {{time}}.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
+  "grading": {
+    "title": "Ocenjevanje z umetno inteligenco",
+    "queued": "Čaka na oceno: {{jobs}}",
+    "failed": "Ocenjevanje ni uspelo: {{jobs}}",
+    "neurons": "Danes porabljenih Neuronov: {{used}} od {{budget}}",
+    "finish": "Predvideni konec: {{time}}",
+    "noEstimate": "Predvidenega konca še ni."
+  },
   "submissions": {
     "hiddenTestCheck": "Preverjanje skritih testov",
     "checkProgress": "{{done}} od {{total}}",

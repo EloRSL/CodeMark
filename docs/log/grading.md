@@ -14,6 +14,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 - What: the call is recorded as `error` and the job retries. Its Neurons are unknown, so it counts 0 toward the Neurons used today.
 - Added: 2026-12-09, pull request #84.
 
+### `AiStatusPanel({ examId: string })`
+- Where: `apps/web/src/modules/grading/`, exported from its `index.ts`; for the review screen.
+- What: the professor's view of `grading.aiStatus`: queued and failed grading jobs, today's Neurons and the finish time. It loads itself every `LIMITS.pollIntervalMs` and needs a `QueryClientProvider`.
+- Added: 2026-12-08, pull request #86.
+
 ## Changed
 
 ### `internal-interfaces.md` section 3, the Workers AI call
