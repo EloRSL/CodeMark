@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { api, errorKey } from '@/lib/api';
+import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 
 /** The student's exams and the join form (flows.md section 3, steps 1 and 2). */
@@ -41,6 +41,10 @@ export function StudentHomePage({ me }: { me: Me }) {
           <input
             className="w-full rounded border px-3 py-2"
             autoComplete="off"
+            // JoinExamBody's limits; the browser names the problem next to the field.
+            required
+            minLength={4}
+            maxLength={32}
             value={joinCode}
             onChange={(event) => setJoinCode(event.target.value)}
           />
@@ -59,15 +63,16 @@ export function StudentHomePage({ me }: { me: Me }) {
         )}
         <Button
           type="submit"
-          disabled={
-            join.isPending || !joinCode || (me.enrolmentNo === null && !/^\d{8}$/.test(enrolmentNo))
-          }
+          disabled={join.isPending || (me.enrolmentNo === null && !/^\d{8}$/.test(enrolmentNo))}
         >
           {t('accounts.home.join')}
         </Button>
         {join.isError && (
           <p role="alert" className="text-sm text-destructive sm:col-span-3">
-            {t(errorKey(join.error))}
+            {/* For a join, NOT_FOUND means the code (api.md #7). */}
+            {join.error instanceof ApiClientError && join.error.code === 'NOT_FOUND'
+              ? t('accounts.home.codeNotFound')
+              : t(errorKey(join.error))}
           </p>
         )}
       </form>
