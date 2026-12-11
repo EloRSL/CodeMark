@@ -159,6 +159,13 @@
     "canSubmitAgain": "Ta naloga se je spremenila. Oddate jo lahko ponovno.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
+  "submissions": {
+    "hiddenTestCheck": "Preverjanje skritih testov",
+    "checkProgress": "{{done}} od {{total}}",
+    "checkSlow": "Preverjanje te oddaje še poteka. Stran pustite odprto.",
+    "checkDone": "Preverjanje skritih testov je končano.",
+    "checkFailed": "Preverjanje skritih testov je bilo prekinjeno. Ponovno odprite stran za nadaljevanje."
+  },
   "errors": {
     "BAD_REQUEST": "Podatki niso veljavni.",
     "UNAUTHENTICATED": "Najprej se prijavite.",
