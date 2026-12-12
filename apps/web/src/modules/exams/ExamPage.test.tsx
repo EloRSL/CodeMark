@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { ExamPage } from './ExamPage';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
@@ -44,6 +44,170 @@ afterEach(() => {
 
 beforeEach(() => {
   apiMock.mockResolvedValue(examDetail);
+});
+
+describe('a saved draft', () => {
+  const examId = examDetail.exam.id;
+  const taskTitle = 'exams.fields.taskTitle';
+  let server: ExamForProfessor;
+  let savedDrafts: ExamForProfessor['draft'][];
+
+  beforeEach(() => {
+    server = {
+      ...examDetail,
+      draft: {
+        schemaVersion: 1,
+        tasks: [
+          {
+            id: '00000000-0000-4000-8000-000000000108',
+            title: 'Old title',
+            instructions: '',
+            tips: '',
+            starterCode: '',
+            timeLimitMs: 2000,
+            criteria: [],
+            tests: [],
+          },
+        ],
+      },
+    };
+    savedDrafts = [];
+    apiMock.mockReset();
+    apiMock.mockImplementation(async (key: string, args: { body: ExamForProfessor['draft'] }) => {
+      if (key === 'exams.get') return server;
+      if (key !== 'exams.saveDraft') throw new Error(`Unexpected ${key}`);
+      savedDrafts.push(args.body);
+      server = { ...server, draft: args.body };
+      return { savedAt: '2026-12-01T09:00:00.000Z' };
+    });
+  });
+
+  async function openExam() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
+          <Routes>
+            <Route path="/" element={<Link to={`/exams/${examId}`}>Open the exam</Link>} />
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByLabelText(taskTitle);
+    return client;
+  }
+
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const valueOf = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+
+  async function leaveAndComeBack() {
+    click('exams.back');
+    fireEvent.click(await screen.findByRole('link', { name: 'Open the exam' }));
+    await screen.findByLabelText(taskTitle);
+  }
+
+  it('is still there after leaving and coming back, and in the next save', async () => {
+    await openExam();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await screen.findByText('exams.saveSuccess');
+    expect(apiMock).toHaveBeenCalledTimes(2); // exams.get and the save: a save loads nothing
+
+    await leaveAndComeBack();
+    expect(valueOf(taskTitle)).toBe('New title');
+
+    type('exams.fields.tips', 'A tip');
+    click('exams.saveDraft');
+    await waitFor(() => expect(savedDrafts).toHaveLength(2));
+    expect(savedDrafts[1]?.tasks[0]).toMatchObject({ title: 'New title', tips: 'A tip' });
+  });
+
+  it('is not replaced by an exams.get that started before the save', async () => {
+    await openExam();
+    const reload = Promise.withResolvers<ExamForProfessor>();
+    apiMock.mockResolvedValueOnce(server.exam); // exams.updateSettings
+    apiMock.mockReturnValueOnce(reload.promise); // the exams.get after it
+    type('exams.fields.title', 'New exam title');
+    click('exams.saveSettings');
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3));
+    server = { ...server, exam: { ...server.exam, title: 'New exam title' } };
+    const beforeSave = server;
+
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await screen.findByText('exams.saveSuccess');
+    expect(apiMock.mock.calls.slice(3).map(([key]) => key as string)).toEqual([
+      'exams.saveDraft',
+      'exams.get', // after the save, so it reads the new draft
+    ]);
+    reload.resolve(beforeSave);
+    await screen.findByRole('heading', { name: 'New exam title' });
+
+    await leaveAndComeBack();
+    expect(valueOf(taskTitle)).toBe('New title');
+  });
+
+  it('starts a failed exams.get again instead of only hiding its error', async () => {
+    await openExam();
+    const saving = Promise.withResolvers<{ savedAt: string }>();
+    apiMock.mockReturnValueOnce(saving.promise);
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
+
+    apiMock.mockResolvedValueOnce(server.exam); // exams.updateSettings
+    apiMock.mockRejectedValueOnce(new Error('No answer')); // the exams.get after it
+    type('exams.fields.title', 'New exam title');
+    click('exams.saveSettings');
+    await screen.findByRole('alert');
+    server = { ...server, exam: { ...server.exam, title: 'New exam title' } };
+
+    saving.resolve({ savedAt: '2026-12-01T09:00:00.000Z' });
+    await screen.findByRole('heading', { name: 'New exam title' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not reach the cache when the save fails', async () => {
+    const client = await openExam();
+    apiMock.mockRejectedValueOnce(new Error('No answer'));
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await screen.findByRole('alert');
+    expect(client.getQueryData(['exam', examId])).toEqual(server);
+  });
+
+  it('keeps what was typed during the save, and unsaved settings', async () => {
+    const client = await openExam();
+    const saving = Promise.withResolvers<{ savedAt: string }>();
+    apiMock.mockReturnValueOnce(saving.promise);
+    type('exams.fields.title', 'Unsaved exam title');
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
+    type(taskTitle, 'Newer title');
+    saving.resolve({ savedAt: '2026-12-01T09:00:00.000Z' });
+    await waitFor(() =>
+      expect(client.getQueryData(['exam', examId])).toHaveProperty(
+        'draft.tasks.0.title',
+        'New title',
+      ),
+    );
+
+    click('exams.saveDraft');
+    await waitFor(() => expect(savedDrafts).toHaveLength(1));
+    expect(savedDrafts[0]?.tasks[0]?.title).toBe('Newer title');
+    expect(valueOf(taskTitle)).toBe('Newer title');
+    expect(valueOf('exams.fields.title')).toBe('Unsaved exam title');
+    await waitFor(() =>
+      expect(client.getQueryData(['exam', examId])).toHaveProperty(
+        'draft.tasks.0.title',
+        'Newer title',
+      ),
+    );
+  });
 });
 
 describe('ExamPage', () => {
