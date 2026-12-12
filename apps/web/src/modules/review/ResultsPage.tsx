@@ -88,7 +88,7 @@ export function ResultsPage() {
                       <td>{criterion.name}</td>
                       <td className="whitespace-nowrap">
                         {criterion.points === null
-                          ? t('results.notYet')
+                          ? t('results.noPoints')
                           : t('results.points', {
                               points: criterion.points,
                               max: criterion.maxPoints,

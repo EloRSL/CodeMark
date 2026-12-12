@@ -196,7 +196,7 @@
       "comment": "Komentar"
     },
     "points": "{{points, number}} od {{max, number}}",
-    "notYet": "Še ni objavljeno"
+    "noPoints": "Ni objavljenih točk"
   },
   "submissions": {
     "hiddenTestCheck": "Preverjanje skritih testov",

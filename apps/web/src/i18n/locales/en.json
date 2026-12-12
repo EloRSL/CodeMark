@@ -196,7 +196,7 @@
       "comment": "Comment"
     },
     "points": "{{points, number}} of {{max, number}}",
-    "notYet": "Not released yet"
+    "noPoints": "No released points"
   },
   "submissions": {
     "hiddenTestCheck": "Hidden-test check",

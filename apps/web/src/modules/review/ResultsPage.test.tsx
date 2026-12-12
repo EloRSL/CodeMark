@@ -165,7 +165,7 @@ describe('ResultsPage', () => {
           'The loop is right.',
           'Negative numbers are scored separately.',
         ],
-        ['Runs', 'results.notYet', '', ''], // "Runs" isn't released yet
+        ['Runs', 'results.noPoints', '', ''], // no released points: not confirmed, or never coming
       ],
     });
     expect(task('Bonus task')).toEqual({
