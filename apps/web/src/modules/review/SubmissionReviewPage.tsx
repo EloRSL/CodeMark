@@ -1,4 +1,4 @@
-import type { Criterion, ScoreRecord } from '@codemark/contracts';
+import { ConfirmBody, type Criterion, type ScoreRecord } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -223,6 +223,8 @@ function CriterionReview({
             <label className="min-w-48 flex-1 text-sm">
               {t('review.comment')}
               <textarea
+                // ConfirmBody's limit, so a long comment stops at the field, not at a 400.
+                maxLength={ConfirmBody.shape.comment.unwrap().maxLength ?? undefined}
                 value={comment}
                 onChange={(event) => setTypedComment(event.target.value)}
                 className="block w-full rounded border px-2 py-1"

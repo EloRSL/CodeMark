@@ -506,6 +506,7 @@ describe('SubmissionReviewPage', () => {
 
     const [, points] = screen.getAllByLabelText('review.points');
     const [, comment] = screen.getAllByLabelText('review.comment');
+    expect(comment!.getAttribute('maxLength')).toBe('1000'); // ConfirmBody's limit
     fireEvent.change(points!, { target: { value: '1' } });
     fireEvent.change(comment!, { target: { value: '' } });
     fireEvent.click(second!);
