@@ -42,7 +42,8 @@
       "enrolmentNo": "Vpisna številka (8 števk)",
       "enrolmentNoOf": "Vpisna številka: {{name}}",
       "save": "Shrani",
-      "saved": "Shranjeno."
+      "saved": "Shranjeno.",
+      "enrolmentTaken": "To vpisno številko na tem izpitu že uporablja drug študent."
     }
   },
   "exams": {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { api, errorKey } from '@/lib/api';
+import { ApiClientError, api, errorKey } from '@/lib/api';
 
 /** The exam's students by enrolment number, where the professor corrects a number (S2). */
 export function MembersPage() {
@@ -59,14 +59,15 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
   const update = useMutation({
     mutationFn: () =>
       api('members.update', { params: { examId, userId: member.userId }, body: { enrolmentNo } }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       // After the reload, so the field doesn't show the old number in between. A failed reload
       // shows as this row's error and keeps the typed number, instead of "Saved" next to the old one.
       await client.invalidateQueries(
         { queryKey: ['submissions.list', examId] },
         { throwOnError: true },
       );
-      setEdited(null);
+      // Digits typed after Save stay; only the number just saved gives way to the stored one.
+      setEdited((now) => (now === saved.enrolmentNo ? null : now));
     },
   });
   const errorId = `enrolment-error-${member.userId}`;
@@ -107,7 +108,10 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
           </Button>
           {update.isError && (
             <p id={errorId} role="alert" className="text-sm text-destructive">
-              {t(errorKey(update.error))}
+              {/* The general text tells a joining student to ask the professor; this is the professor. */}
+              {update.error instanceof ApiClientError && update.error.code === 'ENROLMENT_TAKEN'
+                ? t('accounts.members.enrolmentTaken')
+                : t(errorKey(update.error))}
             </p>
           )}
           {/* Always present, so screen readers announce the text when it appears. */}

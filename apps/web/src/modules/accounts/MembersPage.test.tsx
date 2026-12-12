@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { SubmissionListMember } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
@@ -25,6 +25,13 @@ const member = (name: string, enrolmentNo: string): SubmissionListMember => ({
 });
 const bor = member('Bor', '63240001');
 const ana = member('Ana', '63240002');
+/** What members.update answers once Ana's number is `enrolmentNo`. */
+const savedAna = (enrolmentNo: string) => ({
+  ...ana,
+  enrolmentNo,
+  email: 'a@x.si',
+  role: 'student',
+});
 
 /** Answers submissions.list with `members` (or its error) and members.update with `update`. */
 function renderPage(members: SubmissionListMember[] | Error, update: () => Promise<unknown>) {
@@ -80,7 +87,7 @@ describe('MembersPage', () => {
   });
 
   it('saves a changed 8-digit number with members.update', async () => {
-    renderPage([bor, ana], () => Promise.resolve({ ...ana, email: 'a@x.si', role: 'student' }));
+    renderPage([bor, ana], () => Promise.resolve(savedAna('63249999')));
     const field = await fieldOf('Ana');
     const save = saveIn(rowOf(field));
     expect(save.disabled).toBe(true); // unchanged
@@ -98,18 +105,52 @@ describe('MembersPage', () => {
   });
 
   it('shows a failed reload after a save as an error, not as saved', async () => {
-    renderPage([bor, ana], () => Promise.resolve({ ...ana, email: 'a@x.si', role: 'student' }));
+    renderPage([bor, ana], () => Promise.resolve(savedAna('63249999')));
     const field = await fieldOf('Ana');
     vi.mocked(api).mockImplementation(((key: string) =>
       key === 'submissions.list'
         ? Promise.reject(new ApiClientError('INTERNAL', 500, 'down'))
-        : Promise.resolve({ ...ana, email: 'a@x.si', role: 'student' })) as typeof api);
+        : Promise.resolve(savedAna('63249999'))) as typeof api);
     fireEvent.change(field, { target: { value: '63249999' } });
     fireEvent.click(saveIn(rowOf(field)));
 
     expect((await within(rowOf(field)).findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
     expect(within(rowOf(field)).queryByText(sl.accounts.members.saved)).toBeNull();
     expect(field.value).toBe('63249999');
+  });
+
+  it('keeps digits typed after Save while the list reloads', async () => {
+    renderPage([bor, ana], () => Promise.resolve(savedAna('63249999')));
+    const field = await fieldOf('Ana');
+    let reload: ((value: unknown) => void) | undefined;
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'submissions.list'
+        ? new Promise<unknown>((resolve) => (reload = resolve))
+        : Promise.resolve(savedAna('63249999'))) as typeof api);
+    fireEvent.change(field, { target: { value: '63249999' } });
+    fireEvent.click(saveIn(rowOf(field)));
+    await waitFor(() => expect(reload).toBeDefined());
+
+    fireEvent.change(field, { target: { value: '6324888' } }); // correcting again before the reload
+    reload!({ members: [bor, { ...ana, enrolmentNo: '63249999' }] });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(field.value).toBe('6324888');
+  });
+
+  it('shows Saved next to the corrected student when the reload reorders the list', async () => {
+    renderPage([bor, ana], () => Promise.resolve(savedAna('63230000')));
+    const field = await fieldOf('Ana');
+    // Ana's new number sorts her before Bor.
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'submissions.list'
+        ? Promise.resolve({ members: [{ ...ana, enrolmentNo: '63230000' }, bor] })
+        : Promise.resolve(savedAna('63230000'))) as typeof api);
+    fireEvent.change(field, { target: { value: '63230000' } });
+    fireEvent.click(saveIn(rowOf(field)));
+
+    await waitFor(() => expect(screen.getAllByRole('row')[1]!.textContent).toContain('Ana'));
+    expect(within(rowOf(await fieldOf('Ana'))).getByText(sl.accounts.members.saved)).toBeTruthy();
+    expect(within(rowOf(await fieldOf('Bor'))).queryByText(sl.accounts.members.saved)).toBeNull();
   });
 
   it('shows the stored number after a reload, so Save never writes an old one', async () => {
@@ -130,7 +171,8 @@ describe('MembersPage', () => {
     fireEvent.change(field, { target: { value: '63240001' } });
     fireEvent.click(saveIn(rowOf(field)));
     const alert = await within(rowOf(field)).findByRole('alert');
-    expect(alert.textContent).toBe(sl.errors.ENROLMENT_TAKEN);
+    // The page's own text: the general one tells a joining student to ask the professor.
+    expect(alert.textContent).toBe(sl.accounts.members.enrolmentTaken);
     expect(field.getAttribute('aria-describedby')).toBe(alert.id);
     expect(within(rowOf(await fieldOf('Bor'))).queryByRole('alert')).toBeNull();
 

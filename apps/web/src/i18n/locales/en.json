@@ -42,7 +42,8 @@
       "enrolmentNo": "Enrolment number (8 digits)",
       "enrolmentNoOf": "Enrolment number of {{name}}",
       "save": "Save",
-      "saved": "Saved."
+      "saved": "Saved.",
+      "enrolmentTaken": "Another student on this exam already uses this enrolment number."
     }
   },
   "exams": {
