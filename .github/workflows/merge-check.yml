@@ -2,11 +2,12 @@ name: Merge check
 
 # Sets the merge-check status on a pull request's head (docs/review.md section 3).
 # A comment doesn't rerun a pull request's checks, so this listens to comments and reviews too.
-# pull_request_target and issue_comment run main's copy of this file and check out only main,
-# never the pull request's code. The two review events run the branch's copy, as ci.yml does.
+# issue_comment runs main's copy of this file; pull_request and the two review events run the pull
+# request's copy merged with main, as ci.yml does. Every run checks out only main, never the pull
+# request's code. Not pull_request_target: GitHub blocks it on public repositories since 2026-12-02.
 # An edited review keeps its old time in the API, so only new reviews count (docs/review.md section 2).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
   issue_comment:
     types: [created, edited, deleted]

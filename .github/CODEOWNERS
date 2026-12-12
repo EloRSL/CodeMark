@@ -20,32 +20,32 @@
 /docs/log/
 
 # bjaksic84 and butarca: exams, submissions, review, accounts
-/apps/api/src/modules/exams/                      @bjaksic84 @butarca @tzuntar
-/apps/api/src/modules/submissions/                @bjaksic84 @butarca @tzuntar
-/apps/api/src/modules/review/                     @bjaksic84 @butarca @tzuntar
-/apps/api/src/modules/accounts/                   @bjaksic84 @butarca @tzuntar
-/apps/web/src/modules/exams/                      @bjaksic84 @butarca @tzuntar
-/apps/web/src/modules/submissions/                @bjaksic84 @butarca @tzuntar
-/apps/web/src/modules/review/                     @bjaksic84 @butarca @tzuntar
-/apps/web/src/modules/accounts/                   @bjaksic84 @butarca @tzuntar
-/packages/core/src/lifecycle.ts                   @bjaksic84 @butarca @tzuntar
-/packages/core/src/grade.ts                       @bjaksic84 @butarca @tzuntar
-/packages/core/src/studentView.ts                 @bjaksic84 @butarca @tzuntar
-/packages/core/src/hash.ts                        @bjaksic84 @butarca @tzuntar
+/apps/api/src/modules/exams/                      @bjaksic84 @butarca
+/apps/api/src/modules/submissions/                @bjaksic84 @butarca
+/apps/api/src/modules/review/                     @bjaksic84 @butarca
+/apps/api/src/modules/accounts/                   @bjaksic84 @butarca
+/apps/web/src/modules/exams/                      @bjaksic84 @butarca
+/apps/web/src/modules/submissions/                @bjaksic84 @butarca
+/apps/web/src/modules/review/                     @bjaksic84 @butarca
+/apps/web/src/modules/accounts/                   @bjaksic84 @butarca
+/packages/core/src/lifecycle.ts                   @bjaksic84 @butarca
+/packages/core/src/grade.ts                       @bjaksic84 @butarca
+/packages/core/src/studentView.ts                 @bjaksic84 @butarca
+/packages/core/src/hash.ts                        @bjaksic84 @butarca
 
 # timursic2 and lukaazman: the student page, runner, editor, demo data and AI grading
-/apps/runner/                                     @timursic2 @lukaazman @tzuntar
-/apps/web/src/lib/runner/                         @timursic2 @lukaazman @tzuntar
-/apps/web/src/lib/editor/                         @timursic2 @lukaazman @tzuntar
-/apps/web/src/modules/student/                    @timursic2 @lukaazman @tzuntar
-/apps/api/src/modules/grading/                    @timursic2 @lukaazman @tzuntar
-/apps/web/src/modules/grading/                    @timursic2 @lukaazman @tzuntar
-/packages/core/src/compare.ts                     @timursic2 @lukaazman @tzuntar
-/packages/core/src/compare.cases.json             @timursic2 @lukaazman @tzuntar
-/packages/core/src/grading.ts                     @timursic2 @lukaazman @tzuntar
-/packages/core/src/demo/                          @timursic2 @lukaazman @tzuntar
-/apps/api/seed/                                   @timursic2 @lukaazman @tzuntar
-/docs/ai-quality.md                               @timursic2 @lukaazman @tzuntar
+/apps/runner/                                     @timursic2 @lukaazman
+/apps/web/src/lib/runner/                         @timursic2 @lukaazman
+/apps/web/src/lib/editor/                         @timursic2 @lukaazman
+/apps/web/src/modules/student/                    @timursic2 @lukaazman
+/apps/api/src/modules/grading/                    @timursic2 @lukaazman
+/apps/web/src/modules/grading/                    @timursic2 @lukaazman
+/packages/core/src/compare.ts                     @timursic2 @lukaazman
+/packages/core/src/compare.cases.json             @timursic2 @lukaazman
+/packages/core/src/grading.ts                     @timursic2 @lukaazman
+/packages/core/src/demo/                          @timursic2 @lukaazman
+/apps/api/seed/                                   @timursic2 @lukaazman
+/docs/ai-quality.md                               @timursic2 @lukaazman
 
 # No name: tests, wherever they are
 *.test.ts
