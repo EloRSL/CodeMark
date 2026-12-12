@@ -4,6 +4,8 @@ const db = '.wrangler/e2e';
 
 export default defineConfig({
   testDir: '.',
+  // The tests of one file spread over the workers; Gate 1 still runs in order (test.describe.serial).
+  fullyParallel: true,
   // A test.only left in a commit fails CI instead of quietly skipping every other test.
   forbidOnly: !!process.env.CI,
   // A failed test keeps its trace in test-results/, which CI uploads.
