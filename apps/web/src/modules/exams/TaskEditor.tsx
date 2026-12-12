@@ -2,6 +2,7 @@ import type { Criterion, Task, TestCase } from '@codemark/contracts';
 import { LIMITS, Task as TaskSchema } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type TimeUnit = 'milliseconds' | 'seconds';
 
@@ -33,7 +34,11 @@ export function TaskEditor({
   const parsed = TaskSchema.safeParse(task);
   const issues = parsed.success ? [] : parsed.error.issues;
   const fieldError = (...path: (string | number)[]) =>
-    issues.find((issue) => issue.path.join('.') === path.join('.'))?.message;
+    issues.find((issue) => issue.path.join('.') === path.join('.'));
+  const fieldErrorText = (...path: (string | number)[]) => {
+    const issue = fieldError(...path);
+    return issue ? t(schemaValidationKey(issue), schemaValidationValues(issue)) : null;
+  };
 
   return (
     <section className="space-y-3 rounded border p-4">
@@ -52,8 +57,8 @@ export function TaskEditor({
           value={task.title}
           onChange={(e) => update({ title: e.target.value })}
         />
-        {fieldError('title') && (
-          <span className="block text-sm text-red-700">{fieldError('title')}</span>
+        {fieldErrorText('title') && (
+          <span className="block text-sm text-red-700">{fieldErrorText('title')}</span>
         )}
       </label>
       <label className="block space-y-1">
@@ -64,8 +69,8 @@ export function TaskEditor({
           value={task.instructions}
           onChange={(e) => update({ instructions: e.target.value })}
         />
-        {fieldError('instructions') && (
-          <span className="block text-sm text-red-700">{fieldError('instructions')}</span>
+        {fieldErrorText('instructions') && (
+          <span className="block text-sm text-red-700">{fieldErrorText('instructions')}</span>
         )}
       </label>
       <label className="block space-y-1">
@@ -76,8 +81,8 @@ export function TaskEditor({
           value={task.tips}
           onChange={(e) => update({ tips: e.target.value })}
         />
-        {fieldError('tips') && (
-          <span className="block text-sm text-red-700">{fieldError('tips')}</span>
+        {fieldErrorText('tips') && (
+          <span className="block text-sm text-red-700">{fieldErrorText('tips')}</span>
         )}
       </label>
       <label className="block space-y-1">
@@ -88,8 +93,8 @@ export function TaskEditor({
           value={task.starterCode}
           onChange={(e) => update({ starterCode: e.target.value })}
         />
-        {fieldError('starterCode') && (
-          <span className="block text-sm text-red-700">{fieldError('starterCode')}</span>
+        {fieldErrorText('starterCode') && (
+          <span className="block text-sm text-red-700">{fieldErrorText('starterCode')}</span>
         )}
       </label>
       <p className="text-sm text-muted-foreground">{t('exams.markdownSupported')}</p>
@@ -119,6 +124,9 @@ export function TaskEditor({
             <option value="seconds">{t('exams.timeUnits.seconds')}</option>
           </select>
         </div>
+        {fieldErrorText('timeLimitMs') && (
+          <span className="block text-sm text-red-700">{fieldErrorText('timeLimitMs')}</span>
+        )}
       </div>
       <div className="space-y-2">
         <h3 className="font-medium">{t('exams.criteria')}</h3>
@@ -132,9 +140,9 @@ export function TaskEditor({
                   value={criterion.name}
                   onChange={(e) => updateCriterion(criterionIndex, { name: e.target.value })}
                 />
-                {fieldError('criteria', criterionIndex, 'name') && (
+                {fieldErrorText('criteria', criterionIndex, 'name') && (
                   <span className="block text-sm text-red-700">
-                    {fieldError('criteria', criterionIndex, 'name')}
+                    {fieldErrorText('criteria', criterionIndex, 'name')}
                   </span>
                 )}
               </label>
@@ -163,9 +171,9 @@ export function TaskEditor({
                     updateCriterion(criterionIndex, { maxPoints: Number(e.target.value) })
                   }
                 />
-                {fieldError('criteria', criterionIndex, 'maxPoints') && (
+                {fieldErrorText('criteria', criterionIndex, 'maxPoints') && (
                   <span className="block text-sm text-red-700">
-                    {fieldError('criteria', criterionIndex, 'maxPoints')}
+                    {fieldErrorText('criteria', criterionIndex, 'maxPoints')}
                   </span>
                 )}
               </label>
@@ -176,6 +184,11 @@ export function TaskEditor({
                   value={criterion.description}
                   onChange={(e) => updateCriterion(criterionIndex, { description: e.target.value })}
                 />
+                {fieldErrorText('criteria', criterionIndex, 'description') && (
+                  <span className="block text-sm text-red-700">
+                    {fieldErrorText('criteria', criterionIndex, 'description')}
+                  </span>
+                )}
               </label>
             </div>
             {task.criteria.length > 1 && (
@@ -215,7 +228,9 @@ export function TaskEditor({
             {t('exams.addCriterion')}
           </Button>
         )}
-        {fieldError('criteria') && <p className="text-sm text-red-700">{fieldError('criteria')}</p>}
+        {fieldErrorText('criteria') && (
+          <p className="text-sm text-red-700">{fieldErrorText('criteria')}</p>
+        )}
       </div>
       <div className="space-y-2">
         <h3 className="font-medium">{t('exams.tests')}</h3>
@@ -244,9 +259,9 @@ export function TaskEditor({
                   value={test.input}
                   onChange={(e) => updateTest(testIndex, { input: e.target.value })}
                 />
-                {fieldError('tests', testIndex, 'input') && (
+                {fieldErrorText('tests', testIndex, 'input') && (
                   <span className="block text-sm text-red-700">
-                    {fieldError('tests', testIndex, 'input')}
+                    {fieldErrorText('tests', testIndex, 'input')}
                   </span>
                 )}
               </label>
@@ -257,9 +272,9 @@ export function TaskEditor({
                   value={test.expectedOutput}
                   onChange={(e) => updateTest(testIndex, { expectedOutput: e.target.value })}
                 />
-                {fieldError('tests', testIndex, 'expectedOutput') && (
+                {fieldErrorText('tests', testIndex, 'expectedOutput') && (
                   <span className="block text-sm text-red-700">
-                    {fieldError('tests', testIndex, 'expectedOutput')}
+                    {fieldErrorText('tests', testIndex, 'expectedOutput')}
                   </span>
                 )}
               </label>
@@ -291,7 +306,9 @@ export function TaskEditor({
             {t('exams.addTest')}
           </Button>
         )}
-        {fieldError('tests') && <p className="text-sm text-red-700">{fieldError('tests')}</p>}
+        {fieldErrorText('tests') && (
+          <p className="text-sm text-red-700">{fieldErrorText('tests')}</p>
+        )}
       </div>
     </section>
   );
