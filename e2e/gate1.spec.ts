@@ -228,13 +228,19 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('6. The exam opens', async () => {
+    test.setTimeout(120_000);
+
     await setClock(T0 + 11 * MIN);
+
     for (const user of students) {
       // The browser clock is deliberately five minutes ahead of the server.
       await contexts[user].clock.setFixedTime(T0 + 16 * MIN);
-      await pages[user].reload();
-      await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible();
+    }
 
+    for (const user of students) {
+      await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible({
+        timeout: 75_000,
+      });
       await expect(pages[user].getByText(sl.student.instructions, { exact: true })).toBeVisible();
       await expect(pages[user].getByText(sl.student.tips, { exact: true })).toBeVisible();
       await expect(pages[user].getByText(sl.student.rubric)).toBeVisible();
@@ -324,7 +330,50 @@ test.describe.serial('Gate 1', () => {
 
     await checkStudentResponses();
   });
+  test('8a. Task changes during the exam', async () => {
+    test.setTimeout(120_000);
 
+    const professor = pages.professor;
+    const student = pages.student1;
+
+    const note = 'The instructions have been clarified.';
+    const instructions = `${content.tasks[0]!.instructions} Print only the result.`;
+    const studentCode = 'print(42)';
+
+    await expect(student.getByText(sl.student.timeLeft)).toBeVisible();
+
+    await student.locator('.cm-content').fill(studentCode);
+
+    await professor.reload();
+
+    await professor
+      .getByRole('textbox', {
+        name: sl.exams.fields.instructions,
+        exact: true,
+      })
+      .fill(instructions, { timeout: 10_000 });
+    await professor.getByPlaceholder(sl.exams.versionNote).fill(note);
+
+    await professor.getByRole('button', { name: sl.exams.newVersion, exact: true }).click();
+
+    await expect(professor.getByText(`2: ${note}`, { exact: true })).toBeVisible();
+
+    await student.bringToFront();
+
+    await expect(student.getByText(sl.student.taskChanged, { exact: true })).toBeVisible({
+      timeout: 75_000,
+    });
+
+    await expect(student.getByText(note, { exact: true })).toBeVisible();
+
+    await expect(student.getByText(instructions, { exact: true })).toBeVisible();
+
+    await expect(student.getByText(sl.student.canSubmitAgain, { exact: true })).toBeVisible();
+
+    await expect(student.locator('.cm-content')).toHaveText(studentCode);
+
+    await checkStudentResponses();
+  });
   test('9. Close now', async () => {
     const page = pages.professor;
     await setClock(T0 + 12 * MIN);

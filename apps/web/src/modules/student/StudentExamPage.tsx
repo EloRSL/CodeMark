@@ -1,10 +1,11 @@
-import type { ExamForStudent, MySubmissionsResponse } from '@codemark/contracts';
+import type { ExamForStudent, MySubmissionsResponse, Notice } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { api, errorKey } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { useCountdown } from './useCountdown';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.ceil(remainingMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
@@ -18,6 +19,12 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
   const { t, i18n } = useTranslation();
   const { exam, view, autocomplete } = detail;
   const queryClient = useQueryClient();
+  const [taskChange, setTaskChange] = useState<{
+    examId: string;
+    notice: Extract<Notice, { kind: 'task_changed' }>;
+  } | null>(null);
+
+  const taskChangedNotice = taskChange?.examId === exam.id ? taskChange.notice : null;
   const submissions = useQuery({
     queryKey: ['my-submissions', exam.id],
     queryFn: () =>
@@ -26,7 +33,20 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
       }),
   });
 
-  const { status, serverOffsetMs, error, refresh } = useExamStatus(exam.id);
+  const { status, serverOffsetMs, error, refresh } = useExamStatus(exam.id, {
+    onNotice: (notice) => {
+      if (notice.kind === 'task_changed') {
+        setTaskChange({ examId: exam.id, notice });
+      }
+    },
+  });
+  useEffect(() => {
+    if (status && (status.state !== exam.state || status.version !== exam.currentVersion)) {
+      void queryClient.invalidateQueries({
+        queryKey: ['exam', exam.id],
+      });
+    }
+  }, [status, exam.state, exam.currentVersion, exam.id, queryClient]);
 
   const remainingMs = useCountdown(
     status?.state === 'open' || status?.state === 'closed' ? status.closesAt : null,
@@ -53,6 +73,14 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
           </div>
         )}
       </header>
+
+      {taskChangedNotice && (
+        <div role="status" className="space-y-2 rounded-lg border p-4">
+          <p className="font-semibold">{t('student.taskChanged')}</p>
+
+          <p className="whitespace-pre-wrap">{taskChangedNotice.payload.note}</p>
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="text-destructive">
@@ -86,6 +114,7 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
             autocomplete={autocomplete}
             examId={exam.id}
             version={exam.currentVersion}
+            taskChangedVersion={taskChangedNotice?.payload.version}
             previousReceipt={submissions.data?.receipts.find(
               (receipt) => receipt.taskId === task.id,
             )}
