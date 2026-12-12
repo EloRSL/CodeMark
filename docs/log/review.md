@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### The results page's route
+- Where: `apps/web/src/modules/review/ResultsPage.tsx`, routed in `apps/web/src/App.tsx`. The student's exam page links to it once the exam is released.
+- What: `/exams/:examId/results` shows the caller's `review.myResults`. It loads them again on each notice, and when the status poll says released but they were read before the release.
+- Added: 2026-12-07, pull request #80.
+
 ### `review.release`: the `RELEASE_NOT_READY` counts
 - Where: `apps/api/src/modules/review/release.ts`.
 - What: every case of the error has the counts: a practice exam has no counted submissions, so both are 0, and an exam that isn't closed yet has the counts so far. The `results_released` notice goes out with `notifyOnceQuery`, so a second release at the same time adds none.

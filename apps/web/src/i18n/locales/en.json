@@ -177,6 +177,27 @@
     "opensAt": "The exam opens at {{time}}.",
     "statusOutdated": "The exam status may be out of date."
   },
+  "results": {
+    "title": "Results",
+    "open": "See your results",
+    "backToExam": "Back to the exam",
+    "notReleased": "Your results aren't released yet.",
+    "label": "Suggested by AI, confirmed by your professor",
+    "grade": "Grade: {{grade}}",
+    "total": "Total: {{total, number}} of {{max, number}} ({{percent, number}} %)",
+    "check": "Hidden tests: {{passed}} of {{total}} passed",
+    "checkMissing": "Hidden tests: no result",
+    "removed": "Removed from the grade.",
+    "bonus": "Removed from the grade; its points count as a bonus.",
+    "columns": {
+      "criterion": "Criterion",
+      "points": "Points",
+      "reason": "Reason",
+      "comment": "Comment"
+    },
+    "points": "{{points, number}} of {{max, number}}",
+    "notYet": "Not released yet"
+  },
   "submissions": {
     "hiddenTestCheck": "Hidden-test check",
     "checkProgress": "{{done}} of {{total}}",
