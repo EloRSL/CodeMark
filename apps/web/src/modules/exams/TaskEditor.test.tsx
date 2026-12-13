@@ -75,8 +75,8 @@ describe('TaskEditor validation messages', () => {
         { ...testCase, id: id(), expectedOutput: tooLong },
       ],
     });
-    expect(errorsNextTo('Vhod preizkusa')).toEqual([null, 'Besedilo je predolgo.', null]);
-    expect(errorsNextTo('Pričakovani izhod')).toEqual([null, null, 'Besedilo je predolgo.']);
+    expect(errorsNextTo('Vhod preizkusa')).toEqual([null, 'Največ 8 KB besedila.', null]);
+    expect(errorsNextTo('Pričakovani izhod')).toEqual([null, null, 'Največ 8 KB besedila.']);
   });
 
   it('shows text errors next to instructions, tips and starter code', () => {
@@ -86,7 +86,7 @@ describe('TaskEditor validation messages', () => {
     });
     expect(errorsNextTo('Navodila')).toEqual(['Največ 10000 znakov.']);
     expect(errorsNextTo('Namigi')).toEqual([null]);
-    expect(errorsNextTo('Začetna koda')).toEqual(['Besedilo je predolgo.']);
+    expect(errorsNextTo('Začetna koda')).toEqual(['Največ 100 KB besedila.']);
     cleanup();
     renderTask({ tips: 'x'.repeat(10001) });
     expect(errorsNextTo('Navodila')).toEqual([null]);
@@ -111,6 +111,18 @@ describe('TaskEditor validation messages', () => {
       'solvingTime' as const,
       `Čas reševanja mora biti največ ${timeLimitMs.max} ms.`,
       `The time limit must be at most ${timeLimitMs.max} milliseconds.`,
+    ],
+    [
+      { starterCode: 'x'.repeat(LIMITS.codeBytes + 1) },
+      'starterCode' as const,
+      'Največ 100 KB besedila.',
+      'Use at most 100 KB of text.',
+    ],
+    [
+      { tests: [{ ...testCase, id: id(), expectedOutput: 'x'.repeat(LIMITS.testIoBytes + 1) }] },
+      'testOutput' as const,
+      'Največ 8 KB besedila.',
+      'Use at most 8 KB of text.',
     ],
     [points(0), 'criterionPoints' as const, 'Več kot 0.', 'More than 0.'],
     [points(101), 'criterionPoints' as const, 'Največ 100.', 'At most 100.'],

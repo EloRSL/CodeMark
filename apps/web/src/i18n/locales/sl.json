@@ -133,7 +133,7 @@
       "invalidFormat": "Vrednost ima neveljavno obliko.",
       "invalidValue": "Vrednost ni veljavna.",
       "invalidType": "Vrednost ima neveljavno vrsto.",
-      "textTooLong": "Besedilo je predolgo.",
+      "textTooLong": "Največ {{kb}} KB besedila.",
       "tooManyPublicTests": "Največ {{publicTestsPerTask}} javnih preizkusov.",
       "tooManyHiddenTests": "Največ {{hiddenTestsPerTask}} skritih preizkusov.",
       "runsNeedsHiddenTest": "Merilo Izvajanje testov potrebuje vsaj en skriti preizkus.",

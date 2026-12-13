@@ -133,7 +133,7 @@
       "invalidFormat": "The value has an invalid format.",
       "invalidValue": "The value is invalid.",
       "invalidType": "The value has an invalid type.",
-      "textTooLong": "The text is too long.",
+      "textTooLong": "Use at most {{kb}} KB of text.",
       "tooManyPublicTests": "Use at most {{publicTestsPerTask}} public tests.",
       "tooManyHiddenTests": "Use at most {{hiddenTestsPerTask}} hidden tests.",
       "runsNeedsHiddenTest": "A runs criterion needs at least one hidden test.",

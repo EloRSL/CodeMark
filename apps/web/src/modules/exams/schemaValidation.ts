@@ -63,5 +63,7 @@ export function schemaValidationKey(issue: SchemaIssue) {
 }
 
 export function schemaValidationValues(issue: SchemaIssue) {
-  return { replace: { ...LIMITS, ...issue } };
+  // textTooLong's issue has its byte limit only in the contract's English message.
+  const maxBytes = issue.path[0] === 'starterCode' ? LIMITS.codeBytes : LIMITS.testIoBytes;
+  return { replace: { ...LIMITS, ...issue, kb: maxBytes / 1024 } };
 }
