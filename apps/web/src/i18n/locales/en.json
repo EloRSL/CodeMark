@@ -25,11 +25,25 @@
       "noVerifiedEmail": "This account has no verified email address. Verify it with Google or GitHub and try again."
     },
     "home": {
-      "signedInAs": "You're signed in as {{name}} ({{role}})."
+      "joinTitle": "Join an exam",
+      "joinCode": "Join code",
+      "enrolmentNo": "Enrolment number (8 digits)",
+      "join": "Join",
+      "myExams": "My exams",
+      "noExams": "You haven't joined an exam yet.",
+      "codeNotFound": "No exam has this join code. Check the code and try again."
     },
-    "roles": {
-      "professor": "professor",
-      "student": "student"
+    "members": {
+      "open": "Students",
+      "title": "Students",
+      "backToExam": "Back to the exam",
+      "empty": "No student has joined yet.",
+      "name": "Name",
+      "enrolmentNo": "Enrolment number (8 digits)",
+      "enrolmentNoOf": "Enrolment number of {{name}}",
+      "save": "Save",
+      "saved": "Saved.",
+      "enrolmentTaken": "Another student on this exam already uses this enrolment number."
     }
   },
   "exams": {
@@ -133,13 +147,11 @@
       "invalidFormat": "The value has an invalid format.",
       "invalidValue": "The value is invalid.",
       "invalidType": "The value has an invalid type.",
-      "textTooLong": "The text is too long.",
+      "textTooLong": "Use at most {{kb}} KB of text.",
       "tooManyPublicTests": "Use at most {{publicTestsPerTask}} public tests.",
       "tooManyHiddenTests": "Use at most {{hiddenTestsPerTask}} hidden tests.",
       "runsNeedsHiddenTest": "A runs criterion needs at least one hidden test.",
       "oneRunsCriterion": "Only one runs criterion is allowed.",
-      "uniqueCriterionIds": "Criterion IDs must be unique within the task.",
-      "uniqueTestIds": "Test IDs must be unique within the task.",
       "thresholdsNotDecreasing": "Thresholds must not decrease from grade 6 to grade 10.",
       "percentThresholdTen": "The grade 10 threshold cannot exceed 100 on the percent scale."
     },
@@ -162,10 +174,27 @@
     "rubric": "Grading rubric",
     "code": "Your Python code",
     "points": "Points",
+    "runPublicTests": "Run public tests",
+    "runningPublicTests": "Running public tests...",
+    "publicTestsNote": "Public test results do not decide your grade.",
+    "noPublicTests": "This task has no public tests.",
+    "publicTest": "Test {{number}}",
+    "testPassed": "Passed",
+    "testFailed": "Failed",
+    "testInput": "Input",
+    "expectedOutput": "Expected output",
+    "actualOutput": "Actual output",
+    "testStderr": "Error output",
+    "testTimedOut": "Time limit exceeded",
+    "testExitCode": "Exit code: {{code}}",
+    "publicTestsStale": "The code or the task has changed. Run the tests again.",
     "submissionsUnavailable": "Your earlier submissions couldn't be loaded. They are stored; reload to see their receipts.",
     "submittedLate": "Submitted late",
     "submit": "Submit for grading",
     "submitConfirm": "Are you sure you want to submit your code for grading?",
+    "submitLateConfirm": "Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?",
+    "unsubmittedChanges": "Unsubmitted changes",
+    "codeHashUnavailable": "Could not check for unsubmitted changes.",
     "submitting": "Submitting...",
     "submittedAt": "Submitted at {{time}}",
     "submissionId": "Submission ID",
@@ -201,5 +230,57 @@
     "AI_UNAVAILABLE": "AI grading isn't available right now. Try again later.",
     "NOT_IMPLEMENTED": "This feature isn't available yet.",
     "INTERNAL": "Something went wrong. Try again."
+  },
+  "review": {
+    "title": "Review",
+    "open": "Review submissions",
+    "openConfirm": "You have unsaved changes. Open the review anyway? Unsaved changes to the exam will be lost.",
+    "backToExam": "Back to the exam",
+    "backToQueue": "Back to the list",
+    "notClosed": "The review opens once the exam has closed.",
+    "filter": "Show",
+    "filters": {
+      "needs-review": "Needs review",
+      "not-checked": "Not checked",
+      "confirmed": "Confirmed",
+      "all": "All"
+    },
+    "empty": "No submissions here.",
+    "columns": {
+      "student": "Student",
+      "task": "Task",
+      "check": "Hidden tests",
+      "ai": "AI",
+      "confirmed": "Confirmed"
+    },
+    "late": "Late",
+    "checked": "Checked",
+    "notCheckedYet": "Not checked",
+    "ai": {
+      "waiting": "Waiting",
+      "done": "Done",
+      "manual": "Grade by hand"
+    },
+    "confirmedCount": "{{confirmed}} of {{criteria}}",
+    "release": "Release results",
+    "releaseConfirm": "Release the results to every student? This can't be undone.",
+    "released": "The results are released.",
+    "releasedAt": "The results were released at {{time}}.",
+    "notReady": "Not ready yet. Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
+    "arrivedAt": "submitted at {{time}}",
+    "acceptAll": "Accept all",
+    "next": "Next submission",
+    "check": "Hidden tests: {{passed}} of {{total}} passed",
+    "checkMissing": "Hidden tests: not checked yet",
+    "maxPoints": "(max {{max, number}})",
+    "waiting": "Waiting for grading.",
+    "suggested": "Suggested points: {{points, number}}",
+    "noSuggestion": "No suggestion: grade it yourself.",
+    "flagged": "The AI quoted a line that doesn't match the code, so the quote was left out.",
+    "confirmed": "Confirmed points: {{points, number}}",
+    "newSuggestion": "A new suggestion arrived after you confirmed this score.",
+    "points": "Points",
+    "comment": "Comment",
+    "confirm": "Confirm"
   }
 }
