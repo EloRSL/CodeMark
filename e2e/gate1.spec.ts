@@ -495,7 +495,7 @@ test.describe.serial('Gate 1', () => {
 
     expect(receipt).toMatchObject({
       taskId,
-      version: 1,
+      version: 2,
       late: true,
       sha256: await sha256Hex(lateCode),
       arrivedAt: iso(T0 + 13 * MIN + 1000),

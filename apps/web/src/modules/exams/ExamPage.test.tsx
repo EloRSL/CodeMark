@@ -23,7 +23,13 @@ vi.mock('@/lib/api', async (importOriginal) => {
   };
 });
 vi.mock('@/modules/student/StudentExamPage', () => ({
-  StudentExamPage: () => <textarea aria-label="Test student editor" defaultValue="print(42)" />,
+  StudentExamPage: ({ showStatusError }: { showStatusError: boolean }) => (
+    <textarea
+      aria-label="Test student editor"
+      defaultValue="print(42)"
+      data-show-status-error={showStatusError}
+    />
+  ),
 }));
 const examDetail = {
   role: 'professor',
@@ -566,6 +572,7 @@ describe('ExamPage', () => {
 
     expect(preservedEditor).toBe(editor);
     expect(preservedEditor).toHaveProperty('value', 'print(123)');
+    expect(preservedEditor.getAttribute('data-show-status-error')).toBe('false');
     apiMock.mockResolvedValue(studentDetail);
 
     await client.invalidateQueries({
