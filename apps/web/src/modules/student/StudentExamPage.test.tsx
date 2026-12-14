@@ -498,6 +498,11 @@ describe('StudentExamPage', () => {
     await screen.findByText(receiptA.submissionId);
 
     expect(screen.getAllByRole('article')).toHaveLength(2);
+    const editor = screen.getAllByRole('textbox', { name: 'Test editor' })[0]!;
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
 
     vi.mocked(useExamStatus).mockReturnValue({
       status: openStatus,
@@ -511,6 +516,21 @@ describe('StudentExamPage', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.queryAllByRole('article')).toHaveLength(0);
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    expect(screen.getAllByRole('textbox', { name: 'Test editor' })[0]).toHaveProperty(
+      'value',
+      'print(123)',
+    );
   });
   it.each([
     new NetworkError('Connection lost'),
@@ -570,5 +590,51 @@ describe('StudentExamPage', () => {
     ).toBe(editor);
 
     expect(editor).toHaveProperty('value', 'print(123)');
+  });
+  it('does not repeat a status warning already shown by the parent', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    const client = new QueryClient();
+
+    render(
+      <QueryClientProvider client={client}>
+        <StudentExamPage detail={detail} showStatusError={false} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+  it('updates starter code only in an untouched editor', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+    const [editorA, editorB] = screen.getAllByRole('textbox');
+
+    fireEvent.change(editorB!, {
+      target: { value: 'print(123)' },
+    });
+
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: {
+        schemaVersion: 1,
+        tasks: [
+          { ...taskA, starterCode: 'print(99)' },
+          { ...taskB, starterCode: 'print(99)' },
+        ],
+      },
+    });
+
+    expect(editorA).toHaveProperty('value', 'print(99)');
+    expect(editorB).toHaveProperty('value', 'print(123)');
   });
 });

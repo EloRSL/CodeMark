@@ -618,8 +618,12 @@ describe('ExamPage', () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByRole('textbox', {
+    const editor = await screen.findByRole('textbox', {
       name: 'Test student editor',
+    });
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
     });
 
     apiMock.mockRejectedValueOnce(error);
@@ -635,7 +639,18 @@ describe('ExamPage', () => {
         name: 'Test student editor',
       }),
     ).toBeNull();
+    apiMock.mockResolvedValue(studentDetail);
 
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    const restoredEditor = await screen.findByRole('textbox', {
+      name: 'Test student editor',
+    });
+
+    expect(restoredEditor).toHaveProperty('value', 'print(123)');
+    expect(screen.queryByRole('alert')).toBeNull();
     client.clear();
   });
   it.each([

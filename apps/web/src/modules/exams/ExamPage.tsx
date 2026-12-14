@@ -201,17 +201,21 @@ export function ExamPage() {
     detail.error instanceof NetworkError ||
     (detail.error instanceof ApiClientError && detail.error.status >= 500);
 
-  if (detail.data?.role === 'student' && (!detail.isError || transientError)) {
+  if (detail.data?.role === 'student') {
+    const accessDenied = detail.isError && !transientError;
+
     return (
       <>
         {detail.isError && (
           <div role="alert" className="text-destructive">
             <p>{t(errorKey(detail.error))}</p>
-            <p>{t('student.statusOutdated')}</p>
+            {transientError && <p>{t('student.statusOutdated')}</p>}
           </div>
         )}
 
-        <StudentExamPage detail={detail.data} />
+        <div hidden={accessDenied}>
+          <StudentExamPage detail={detail.data} showStatusError={!detail.isError} />{' '}
+        </div>
       </>
     );
   }

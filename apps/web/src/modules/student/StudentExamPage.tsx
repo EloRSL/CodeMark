@@ -15,7 +15,13 @@ function formatCountdown(remainingMs: number): string {
   return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
 }
 
-export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
+export function StudentExamPage({
+  detail,
+  showStatusError = true,
+}: {
+  detail: ExamForStudent;
+  showStatusError?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const { exam, view, autocomplete } = detail;
   const queryClient = useQueryClient();
@@ -53,97 +59,99 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
     serverOffsetMs,
     refresh,
   );
-  if (error instanceof ApiClientError && [401, 403, 404].includes(error.status)) {
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(error))}
-      </p>
-    );
-  }
+  const accessDenied = error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{exam.title}</h1>
+    <>
+      {accessDenied && (
+        <p role="alert" className="text-destructive">
+          {t(errorKey(error))}
+        </p>
+      )}
+      <div hidden={accessDenied} className="mx-auto max-w-7xl space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold">{exam.title}</h1>
 
-        {remainingMs !== null && (
-          <div className="rounded-lg border px-4 py-2">
-            <p className="text-sm text-muted-foreground">{t('student.timeLeft')}</p>
+          {remainingMs !== null && (
+            <div className="rounded-lg border px-4 py-2">
+              <p className="text-sm text-muted-foreground">{t('student.timeLeft')}</p>
 
-            <p className="font-mono text-2xl font-semibold tabular-nums">
-              {formatCountdown(remainingMs)}
-            </p>
+              <p className="font-mono text-2xl font-semibold tabular-nums">
+                {formatCountdown(remainingMs)}
+              </p>
 
-            {remainingMs === 0 && (
-              <p className="text-sm text-destructive">{t('student.timeIsUp')}</p>
-            )}
+              {remainingMs === 0 && (
+                <p className="text-sm text-destructive">{t('student.timeIsUp')}</p>
+              )}
+            </div>
+          )}
+        </header>
+
+        {taskChangedNotice && (
+          <div role="status" className="space-y-2 rounded-lg border p-4">
+            <p className="font-semibold">{t('student.taskChanged')}</p>
+
+            <p className="whitespace-pre-wrap">{taskChangedNotice.payload.note}</p>
           </div>
         )}
-      </header>
 
-      {taskChangedNotice && (
-        <div role="status" className="space-y-2 rounded-lg border p-4">
-          <p className="font-semibold">{t('student.taskChanged')}</p>
+        {error && showStatusError && (
+          <div role="alert" className="text-destructive">
+            <p>{t(errorKey(error))}</p>
+            <p>{t('student.statusOutdated')}</p>
+          </div>
+        )}
 
-          <p className="whitespace-pre-wrap">{taskChangedNotice.payload.note}</p>
-        </div>
-      )}
+        {!status && !error && <p>{t('common.loading')}</p>}
 
-      {error && (
-        <div role="alert" className="text-destructive">
-          <p>{t(errorKey(error))}</p>
-          <p>{t('student.statusOutdated')}</p>
-        </div>
-      )}
+        {submissions.isError && (
+          <div role="alert" className="text-destructive">
+            <p>{t(errorKey(submissions.error))}</p>
+            <p>{t('student.submissionsUnavailable')}</p>
+          </div>
+        )}
 
-      {!status && !error && <p>{t('common.loading')}</p>}
+        {view === null ? (
+          <p>
+            {t('student.opensAt', {
+              time: new Date(status?.opensAt ?? exam.opensAt).toLocaleString(i18n.language, {
+                timeZone: 'Europe/Ljubljana',
+              }),
+            })}
+          </p>
+        ) : (
+          view.tasks.map((task) => (
+            <StudentTaskPanel
+              key={`${exam.id}:${task.id}`}
+              task={task}
+              autocomplete={autocomplete}
+              examId={exam.id}
+              version={exam.currentVersion}
+              taskChangedVersion={taskChangedNotice?.payload.version}
+              previousReceipt={submissions.data?.receipts.find(
+                (receipt) => receipt.taskId === task.id,
+              )}
+              onSubmitted={(receipt) => {
+                queryClient.setQueryData<MySubmissionsResponse>(
+                  ['my-submissions', exam.id],
+                  (previous) => ({
+                    receipts: [
+                      receipt,
+                      ...(previous?.receipts.filter(
+                        (item) => item.submissionId !== receipt.submissionId,
+                      ) ?? []),
+                    ],
+                  }),
+                );
 
-      {submissions.isError && (
-        <div role="alert" className="text-destructive">
-          <p>{t(errorKey(submissions.error))}</p>
-          <p>{t('student.submissionsUnavailable')}</p>
-        </div>
-      )}
-
-      {view === null ? (
-        <p>
-          {t('student.opensAt', {
-            time: new Date(status?.opensAt ?? exam.opensAt).toLocaleString(i18n.language, {
-              timeZone: 'Europe/Ljubljana',
-            }),
-          })}
-        </p>
-      ) : (
-        view.tasks.map((task) => (
-          <StudentTaskPanel
-            key={`${exam.id}:${task.id}`}
-            task={task}
-            autocomplete={autocomplete}
-            examId={exam.id}
-            version={exam.currentVersion}
-            taskChangedVersion={taskChangedNotice?.payload.version}
-            previousReceipt={submissions.data?.receipts.find(
-              (receipt) => receipt.taskId === task.id,
-            )}
-            onSubmitted={(receipt) => {
-              queryClient.setQueryData<MySubmissionsResponse>(
-                ['my-submissions', exam.id],
-                (previous) => ({
-                  receipts: [
-                    receipt,
-                    ...(previous?.receipts.filter(
-                      (item) => item.submissionId !== receipt.submissionId,
-                    ) ?? []),
-                  ],
-                }),
-              );
-
-              void queryClient.invalidateQueries({
-                queryKey: ['my-submissions', exam.id],
-              });
-            }}
-          />
-        ))
-      )}
-    </div>
+                void queryClient.invalidateQueries({
+                  queryKey: ['my-submissions', exam.id],
+                });
+              }}
+            />
+          ))
+        )}
+      </div>
+    </>
   );
 }

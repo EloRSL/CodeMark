@@ -24,8 +24,8 @@ export function StudentTaskPanel({
   onSubmitted: (receipt: Receipt) => void;
 }) {
   const { t } = useTranslation();
-  const [code, setCode] = useState(task.starterCode);
-
+  const [editedCode, setCode] = useState<string | null>(null);
+  const code = editedCode ?? task.starterCode;
   return (
     <article className="space-y-4 rounded-lg border p-4">
       <h2 className="text-xl font-semibold">{task.title}</h2>
