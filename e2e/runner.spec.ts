@@ -828,3 +828,58 @@ test('times out when clear.txt never responds', async ({ page }) => {
     message: expect.stringContaining('clear.txt timed out'),
   });
 });
+test('reports a clear.txt timeout while reading the response body', async ({ page }) => {
+  await page.clock.install({
+    time: new Date('2026-12-01T10:00:00Z'),
+  });
+  await page.clock.pauseAt(new Date('2026-12-01T10:01:00Z'));
+
+  const frame = page.frame({ url: `${runnerOrigin}/` });
+
+  if (!frame) {
+    throw new Error('Runner iframe is missing');
+  }
+
+  const signals = await frame.evaluateHandle(() => {
+    const signals: AbortSignal[] = [];
+    const originalFetch = window.fetch.bind(window);
+
+    window.fetch = async (input, init) => {
+      const signal = init?.signal;
+
+      if (input !== '/clear.txt' || !signal) {
+        return originalFetch(input, init);
+      }
+
+      signals.push(signal);
+
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            signal.addEventListener(
+              'abort',
+              () => {
+                controller.error(new DOMException('Aborted', 'AbortError'));
+              },
+              { once: true },
+            );
+          },
+        }),
+      );
+    };
+
+    return signals;
+  });
+
+  const pending = run(page, 'print("hello")', ['']);
+
+  await expect.poll(() => signals.evaluate((items) => items.length)).toBe(1);
+
+  await page.clock.runFor(LIMITS.runnerReadyMs);
+
+  expect(await pending).toMatchObject({
+    type: 'error',
+    code: 'RUNNER_CRASHED',
+    message: expect.stringContaining('clear.txt timed out'),
+  });
+});
