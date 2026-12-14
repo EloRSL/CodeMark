@@ -106,6 +106,7 @@ it('shows a warning while a runner request takes too long', async () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
+    expect(screen.getByText('0 of 1')).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(LIMITS.runnerReadyMs - 1);
