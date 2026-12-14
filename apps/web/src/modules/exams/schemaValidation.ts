@@ -21,14 +21,10 @@ export function schemaValidationKey(issue: SchemaIssue) {
       if (issue.message.includes("'runs' criterion")) {
         return 'exams.validation.runsNeedsHiddenTest';
       }
-      if (issue.message.includes('Test IDs')) return 'exams.validation.uniqueTestIds';
     }
 
-    if (path === 'criteria') {
-      if (issue.message.includes("'runs' criterion")) {
-        return 'exams.validation.oneRunsCriterion';
-      }
-      if (issue.message.includes('Criterion IDs')) return 'exams.validation.uniqueCriterionIds';
+    if (path === 'criteria' && issue.message.includes("'runs' criterion")) {
+      return 'exams.validation.oneRunsCriterion';
     }
 
     if (path === 'thresholds.10') {
@@ -67,5 +63,7 @@ export function schemaValidationKey(issue: SchemaIssue) {
 }
 
 export function schemaValidationValues(issue: SchemaIssue) {
-  return { replace: { ...LIMITS, ...issue } };
+  // textTooLong's issue has its byte limit only in the contract's English message.
+  const maxBytes = issue.path[0] === 'starterCode' ? LIMITS.codeBytes : LIMITS.testIoBytes;
+  return { replace: { ...LIMITS, ...issue, kb: maxBytes / 1024 } };
 }
