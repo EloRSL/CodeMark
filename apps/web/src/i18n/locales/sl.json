@@ -25,11 +25,13 @@
       "noVerifiedEmail": "Račun nima potrjenega e-poštnega naslova. Potrdite ga pri Googlu ali GitHubu in poskusite znova."
     },
     "home": {
-      "signedInAs": "Prijavljeni ste kot {{name}} ({{role}})."
-    },
-    "roles": {
-      "professor": "profesor",
-      "student": "študent"
+      "joinTitle": "Pridružite se izpitu",
+      "joinCode": "Koda za pridružitev",
+      "enrolmentNo": "Vpisna številka (8 števk)",
+      "join": "Pridruži se",
+      "myExams": "Moji izpiti",
+      "noExams": "Pridružili se še niste nobenemu izpitu.",
+      "codeNotFound": "Noben izpit nima te kode. Preverite kodo in poskusite znova."
     }
   },
   "exams": {

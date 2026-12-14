@@ -1,4 +1,4 @@
-import type { ExamContent, Task, UpdateSettingsBody } from '@codemark/contracts';
+import type { ExamContent, ExamDetail, Task, UpdateSettingsBody } from '@codemark/contracts';
 import { endpoints, LIMITS } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -125,11 +125,21 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
+        // An exams.get still running may have read the draft before this save, and after a failed one
+        // the rest of the exam may be old. Start it again before setQueryData clears its error.
+        void client.refetchQueries({
+          queryKey: ['exam', examId],
+          predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
+        });
+        // The page fills its draft from this cache when it opens again.
+        client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
+          cached?.role === 'professor' ? { ...cached, draft: content } : cached,
+        );
       });
       saveQueue.current = operation.catch(() => undefined);
       return operation;
     },
-    [save.mutateAsync],
+    [client, examId, save.mutateAsync],
   );
 
   useEffect(() => {
