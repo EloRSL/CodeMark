@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### `MembersPage` at `/exams/:examId/students`
+- Where: `apps/web/src/modules/accounts/MembersPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to it from publishing on, with a Students button (text `accounts.members.open`) that asks and saves like Back.
+- What: the exam's students from `submissions.list`, in its order (enrolment number), each with a form that corrects the number through `members.update` and shows its error next to that field.
+- Added: 2026-12-11, pull request #100.
+
 ### `StudentHomePage({ me })`
 - Where: `apps/web/src/modules/accounts/StudentHomePage.tsx`; `HomePage` in `App.tsx` shows it at `/` to a student.
 - What: the join form, then the student's exams from `exams.list`. The form asks for the enrolment number only while `me.enrolmentNo` is null, and opens `/exams/:examId` after `exams.join`. Gate 1 step 5 joins through it.

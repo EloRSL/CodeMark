@@ -56,13 +56,12 @@ function finalTaskIds(examId: SQLWrapper | string): SQL {
 const countOrder = sql`${submissions.late} DESC, ${submissions.arrivedAt} DESC, ${submissions}.rowid DESC`;
 
 /**
- * When nothing was counted, makes sure that's not because the current version's row is missing:
- * the task list would be empty, so nothing would count, with no error (G21).
+ * Throws when the exam's current version has no row. A read of its tasks would find none, so
+ * nothing would count or be listed, with no error (G21).
  */
 async function expectVersionRow(db: Db, examId: string): Promise<void> {
   const exam = await db
     .select({
-      practice: exams.practice,
       currentVersion: exams.currentVersion,
       storedVersion: examVersions.version, // null when the current version has no row
     })
@@ -73,7 +72,7 @@ async function expectVersionRow(db: Db, examId: string): Promise<void> {
     )
     .where(eq(exams.id, examId))
     .get();
-  if (exam && !exam.practice && exam.currentVersion > 0 && exam.storedVersion === null) {
+  if (exam && exam.currentVersion > 0 && exam.storedVersion === null) {
     throw new Error(`Exam ${examId} has no row for its current version ${exam.currentVersion}`);
   }
 }
