@@ -17,4 +17,8 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Changed
 
-Nothing yet.
+### Gate 1 step 10
+- Docs: gate1.md, step 10.
+- Code: The test also verifies late submission confirmation and receipt.
+- Why: Regression coverage for the late submission warning (S17, S18).
+- Added: 2026-12-14, pull request #95.

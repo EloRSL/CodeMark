@@ -69,23 +69,15 @@ describe('ExamSettingsSection validation messages', () => {
     expect(errors.join(' ')).not.toContain('..');
   });
 
-  it('shows below-minimum messages next to each grade field', () => {
-    const container = renderWithThresholds({
-      '6': -1,
-      '7': -2,
-      '8': 0,
-      '9': 1,
-      '10': 2,
-    });
-    const thresholdInputs = screen.getAllByRole('spinbutton');
-    expect(thresholdInputs[0]?.parentElement?.querySelector('.text-red-700')?.textContent).toBe(
-      'Najmanj 0.',
-    );
-    expect(thresholdInputs[1]?.parentElement?.querySelector('.text-red-700')?.textContent).toBe(
-      'Najmanj 0.',
-    );
-    expect(
-      [...container.querySelectorAll('.text-red-700')].map((node) => node.textContent),
-    ).toEqual(['Najmanj 0.', 'Najmanj 0.', 'Pragi ne smejo padati od ocene 6 do ocene 10.']);
+  it.each([
+    ['sl', 'Najmanj 0.', 'Prag za oceno 10 na odstotni lestvici ne sme biti nad 100.'],
+    ['en', 'At least 0.', 'The grade 10 threshold cannot exceed 100 on the percent scale.'],
+  ])('shows each threshold error only next to its own grade (%s)', async (language, six, ten) => {
+    await i18n.changeLanguage(language);
+    renderWithThresholds({ '6': -1, '7': 60, '8': 70, '9': 80, '10': 101 });
+    const errorsByGrade = screen
+      .getAllByRole('spinbutton')
+      .map((input) => input.parentElement?.querySelector('.text-red-700')?.textContent ?? null);
+    expect(errorsByGrade).toEqual([six, null, null, null, ten]);
   });
 });

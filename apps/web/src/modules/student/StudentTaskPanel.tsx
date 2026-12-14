@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
+import { PublicTests } from './PublicTests';
 import { SubmitCode } from './SubmissionForm';
 
 export function StudentTaskPanel({
@@ -10,6 +11,7 @@ export function StudentTaskPanel({
   autocomplete,
   examId,
   version,
+  timeIsUp,
   previousReceipt,
   onSubmitted,
 }: {
@@ -17,6 +19,7 @@ export function StudentTaskPanel({
   autocomplete: boolean;
   examId: string;
   version: number;
+  timeIsUp: boolean;
   previousReceipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
 }) {
@@ -68,10 +71,13 @@ export function StudentTaskPanel({
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
 
+          <PublicTests task={task} code={code} />
+
           <SubmitCode
             examId={examId}
             taskId={task.id}
             version={version}
+            timeIsUp={timeIsUp}
             code={code}
             receipt={previousReceipt}
             onSubmitted={onSubmitted}

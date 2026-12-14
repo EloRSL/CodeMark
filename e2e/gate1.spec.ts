@@ -280,8 +280,32 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
-  test('7. Run public tests', () => {
-    test.fixme(true, 'needs Run public tests (student-page task 9)');
+  test('7. Run public tests', async () => {
+    test.setTimeout(120_000);
+
+    for (const user of students) {
+      const page = pages[user];
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await page.getByRole('button', { name: sl.student.runPublicTests }).click();
+
+      await expect(page.getByText(sl.student.publicTestsNote, { exact: true })).toBeVisible();
+
+      if (user === 'student3') {
+        await expect(page.getByText(sl.student.testFailed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+
+        await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
+      } else {
+        await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+      }
+    }
+
+    await checkStudentResponses();
   });
 
   test('8. Submit', async () => {
@@ -341,6 +365,16 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
+      await page.locator('.cm-content').fill(`${code[user]}\n# changed`);
+
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeVisible();
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
       const mine = await api(user, 'GET', `/exams/${examId}/my-submissions`, MySubmissionsResponse);
 
       expect(mine.receipts).toHaveLength(1);
@@ -387,6 +421,40 @@ test.describe.serial('Gate 1', () => {
     await expect(pages.student1.getByText('00:00:00', { exact: true })).toBeVisible();
 
     await expect(pages.student1.getByText(sl.student.timeIsUp)).toBeVisible();
+    const page = pages.student1;
+
+    const lateCode = `${code.student1}\nprint("late")`;
+    const taskId = content.tasks[0]!.id;
+
+    await page.locator('.cm-content').fill(lateCode);
+
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toBe(sl.student.submitLateConfirm);
+      await dialog.accept();
+    });
+
+    const response = page.waitForResponse(
+      (r) =>
+        r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
+        r.request().method() === 'POST',
+    );
+
+    await expect(page.getByRole('button', { name: sl.student.submit })).toBeEnabled();
+
+    await page.getByRole('button', { name: sl.student.submit }).click();
+
+    const receipt = Receipt.parse(await (await response).json());
+
+    expect(receipt).toMatchObject({
+      taskId,
+      version: 1,
+      late: true,
+      sha256: await sha256Hex(lateCode),
+      arrivedAt: iso(T0 + 13 * MIN + 1000),
+    });
+
+    await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
+    await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
     await checkStudentResponses();
   });

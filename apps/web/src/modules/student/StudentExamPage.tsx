@@ -94,6 +94,7 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
             autocomplete={autocomplete}
             examId={exam.id}
             version={exam.currentVersion}
+            timeIsUp={remainingMs === 0}
             previousReceipt={submissions.data?.receipts.find(
               (receipt) => receipt.taskId === task.id,
             )}
