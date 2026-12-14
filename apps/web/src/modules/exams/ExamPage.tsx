@@ -125,12 +125,20 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
+        const refreshError = client.getQueryState(['exam', examId])?.error;
         // An exams.get still running may have read the draft before this save, and after a failed one
         // the rest of the exam may be old. Start it again before setQueryData clears its error.
         void client.refetchQueries({
           queryKey: ['exam', examId],
           predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
         });
+        if (
+          refreshError &&
+          !(refreshError instanceof NetworkError) &&
+          !(refreshError instanceof ApiClientError && refreshError.status >= 500)
+        ) {
+          return;
+        }
         // The page fills its draft from this cache when it opens again.
         client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
           cached?.role === 'professor' ? { ...cached, draft: content } : cached,

@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
 import '../../i18n';
-import { api, NetworkError } from '@/lib/api';
+import { api, ApiClientError, NetworkError } from '@/lib/api';
 import { StudentExamPage } from './StudentExamPage';
 import { useExamStatus } from '@/lib/status';
 import type { ExamStatus } from '@codemark/contracts';
@@ -314,7 +314,7 @@ describe('StudentExamPage', () => {
         createdAt: openStatus.serverTime,
       });
     });
-
+    expect(screen.queryByText('This task changed. You can submit again.')).toBeNull();
     rerenderPage({
       ...detail,
       exam: { ...detail.exam, currentVersion: 4 },
@@ -435,7 +435,140 @@ describe('StudentExamPage', () => {
     );
 
     await screen.findByText(newReceipt.submissionId);
-
+    expect(api).toHaveBeenCalledWith('submissions.create', {
+      params: { examId, taskId: taskA.id },
+      body: {
+        code: 'print(42)',
+        version: 4,
+        retryKey: expect.any(String),
+      },
+    });
     expect(within(panel).queryByText('This task changed. You can submit again.')).toBeNull();
+  });
+  it('preserves each task code when tasks are reordered', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    const [panelA, panelB] = screen.getAllByRole('article');
+
+    fireEvent.change(within(panelA!).getByRole('textbox', { name: 'Test editor' }), {
+      target: { value: 'print(111)' },
+    });
+
+    fireEvent.change(within(panelB!).getByRole('textbox', { name: 'Test editor' }), {
+      target: { value: 'print(222)' },
+    });
+
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: {
+        schemaVersion: 1,
+        tasks: [taskB, taskA],
+      },
+    });
+
+    const [updatedPanelB, updatedPanelA] = screen.getAllByRole('article');
+
+    expect(within(updatedPanelB!).getByText('Task B')).toBeTruthy();
+    expect(within(updatedPanelA!).getByText('Task A')).toBeTruthy();
+
+    expect(within(updatedPanelB!).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+      'value',
+      'print(222)',
+    );
+
+    expect(within(updatedPanelA!).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+      'value',
+      'print(111)',
+    );
+  });
+  it.each([
+    new ApiClientError('UNAUTHENTICATED', 401, 'Session expired'),
+    new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+    new ApiClientError('NOT_FOUND', 404, 'Exam not found'),
+  ])('hides student tasks when status polling fails with %s', async (error) => {
+    submissionsApi.mockResolvedValue({
+      receipts: [receiptA],
+    });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  });
+  it.each([
+    new NetworkError('Connection lost'),
+    new ApiClientError('INTERNAL', 500, 'Server error'),
+    new ApiClientError('INTERNAL', 503, 'Service unavailable'),
+  ])('preserves student code when status polling fails with %s', async (error) => {
+    submissionsApi.mockResolvedValue({
+      receipts: [receiptA],
+    });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    const editor = screen.getAllByRole('textbox', {
+      name: 'Test editor',
+    })[0]!;
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    expect(
+      screen.getAllByRole('textbox', {
+        name: 'Test editor',
+      })[0],
+    ).toBe(editor);
+
+    expect(editor).toHaveProperty('value', 'print(123)');
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    expect(
+      screen.getAllByRole('textbox', {
+        name: 'Test editor',
+      })[0],
+    ).toBe(editor);
+
+    expect(editor).toHaveProperty('value', 'print(123)');
   });
 });

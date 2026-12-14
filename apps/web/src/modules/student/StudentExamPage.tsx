@@ -1,6 +1,6 @@
 import type { ExamForStudent, MySubmissionsResponse, Notice } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
-import { api, errorKey } from '@/lib/api';
+import { api, ApiClientError, errorKey } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { useCountdown } from './useCountdown';
@@ -53,7 +53,13 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
     serverOffsetMs,
     refresh,
   );
-
+  if (error instanceof ApiClientError && [401, 403, 404].includes(error.status)) {
+    return (
+      <p role="alert" className="text-destructive">
+        {t(errorKey(error))}
+      </p>
+    );
+  }
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
