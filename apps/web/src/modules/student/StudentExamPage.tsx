@@ -128,6 +128,7 @@ export function StudentExamPage({
               examId={exam.id}
               version={exam.currentVersion}
               taskChangedVersion={taskChangedNotice?.payload.version}
+              timeIsUp={remainingMs === 0}
               previousReceipt={submissions.data?.receipts.find(
                 (receipt) => receipt.taskId === task.id,
               )}
