@@ -194,6 +194,7 @@
     "submitConfirm": "Are you sure you want to submit your code for grading?",
     "submitLateConfirm": "Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?",
     "unsubmittedChanges": "Unsubmitted changes",
+    "checkingUnsubmittedChanges": "Checking for unsubmitted changes...",
     "codeHashUnavailable": "Could not check for unsubmitted changes.",
     "submitting": "Submitting...",
     "submittedAt": "Submitted at {{time}}",

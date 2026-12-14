@@ -218,6 +218,39 @@ describe('SubmissionForm', () => {
 
     expect(screen.queryByText('Unsubmitted changes')).toBeNull();
   });
+  it('shows a message while checking for unsubmitted changes', async () => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(props.code));
+
+    const latestReceipt = {
+      ...receipt,
+      sha256: await sha256Hex(props.code),
+    };
+
+    const { rerender } = render(<SubmitCode {...props} receipt={latestReceipt} code="print(43)" />);
+
+    expect(await screen.findByText('Unsubmitted changes')).toBeTruthy();
+
+    let finish!: (value: ArrayBuffer) => void;
+
+    vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(
+      () =>
+        new Promise<ArrayBuffer>((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    rerender(<SubmitCode {...props} receipt={latestReceipt} />);
+
+    expect(screen.getByText('Checking for unsubmitted changes...')).toBeTruthy();
+
+    await act(async () => {
+      finish(digest);
+    });
+
+    expect(screen.queryByText('Checking for unsubmitted changes...')).toBeNull();
+
+    expect(screen.queryByText('Unsubmitted changes')).toBeNull();
+  });
   it('ignores an outdated code hash', async () => {
     const latestReceipt = {
       ...receipt,

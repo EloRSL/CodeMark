@@ -96,11 +96,19 @@ export function SubmitCode({
           {t(error)}
         </p>
       )}
+
       {retrying && (
         <p role="status" className="text-sm text-muted-foreground">
           {t('student.retryingSubmission')}
         </p>
       )}
+
+      {receipt && hashCheck?.code !== code && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('student.checkingUnsubmittedChanges')}
+        </p>
+      )}
+
       {receipt &&
         hashCheck?.code === code &&
         (hashCheck.sha256 === null ? (
@@ -112,6 +120,7 @@ export function SubmitCode({
             {t('student.unsubmittedChanges')}
           </p>
         ) : null)}
+
       {receipt && (
         <div role="status" className="space-y-2 rounded-lg border p-3">
           <p className="font-medium">
