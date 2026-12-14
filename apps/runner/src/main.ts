@@ -6,7 +6,6 @@ const appOrigin: string = import.meta.env.VITE_APP_ORIGIN;
 const pyodideVersion: string = import.meta.env.VITE_PYODIDE_VERSION;
 
 let busy = false;
-class WorkerCrashError extends Error {}
 
 function reply(response: RunnerResponse): void {
   window.parent.postMessage(response, appOrigin);
@@ -30,7 +29,7 @@ async function createWorkerSession() {
 
   worker.addEventListener('error', (event) => {
     fail(
-      new WorkerCrashError(
+      new Error(
         event instanceof ErrorEvent
           ? `Runner worker crashed: ${event.message} (${event.filename}:${event.lineno})`
           : 'Runner worker script failed to load',
@@ -216,14 +215,18 @@ async function runRequest(request: RunnerRequest): Promise<void> {
       try {
         response = await session.run(request, input);
 
-        if (response?.type === 'error' && response.code === 'RUNNER_CRASHED') {
-          throw new WorkerCrashError(response.message);
+        if (
+          response !== null &&
+          (response.type !== 'result' ||
+            response.requestId !== request.requestId ||
+            response.results.length !== 1)
+        ) {
+          throw new Error(
+            response.type === 'error' ? response.message : 'Unexpected runner response',
+          );
         }
       } catch (error: unknown) {
-        if (!(error instanceof WorkerCrashError)) {
-          throw error;
-        }
-
+        // Pyodide has loaded; handle execution failures as specified in section 6 step 9.
         console.error(error);
         session.close();
         session = undefined;
@@ -254,25 +257,7 @@ async function runRequest(request: RunnerRequest): Promise<void> {
         continue;
       }
 
-      if (response.type === 'error') {
-        throw new Error(response.message);
-      }
-
-      if (
-        response.type !== 'result' ||
-        response.requestId !== request.requestId ||
-        response.results.length !== 1
-      ) {
-        throw new Error('Unexpected runner response');
-      }
-
-      const result = response.results[0];
-
-      if (result === undefined) {
-        throw new Error('Missing runner result');
-      }
-
-      results.push(result);
+      results.push(...response.results);
     }
 
     reply({

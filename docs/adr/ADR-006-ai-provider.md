@@ -21,7 +21,7 @@ The grading module calls the AI only through `AiProvider.suggestScores(request)`
 
 ## Model choice and quality bar
 
-The quality test uses 20 to 30 sample solutions: good ones, buggy ones and ones that don't compile, and a few with comments that try to instruct the grader. It compares four candidate models: `@cf/qwen/qwen3-30b-a3b-fp8`, `@cf/openai/gpt-oss-20b`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, each with reasoning set as low as it allows. Two team members score each sample on their own, then agree on one reference score. The cheapest model that meets all five bars below wins:
+The quality test uses 20 to 30 sample solutions: good ones, buggy ones and ones that don't compile, and a few with comments that try to instruct the grader. It compares four candidate models: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-20b`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, each with reasoning set as low as it allows. Gemma 4 took the place of Qwen3 30B on 2026-12-09, because Workers AI stopped serving Qwen3 30B on 2026-11-20. Two team members score each sample on their own, then agree on one reference score. The cheapest model that meets all five bars below wins:
 
 1. On at least 80% of criteria, within max(0.5, 25% of the criterion's maximum) of the reference.
 2. On no criterion, off by more than half the maximum.

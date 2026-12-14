@@ -1,13 +1,21 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
+  ConfirmAllResponse,
   ExamDetail,
   ExamForProfessor,
   ExamStatus,
   ExamSummary,
   JoinExamResponse,
+  LIMITS,
   Me,
+  MySubmissionsResponse,
   Receipt,
+  RecheckSubmitResponse,
+  ReleaseResponse,
+  ReviewQueue,
   SaveDraftResponse,
+  ScoreRecord,
+  SubmissionReview,
   TestClockResponse,
   TestRunJobsResponse,
   VersionResponse,
@@ -117,6 +125,30 @@ async function signIn(user: DemoUser): Promise<Me> {
   return me;
 }
 
+const names = {
+  student1: DEMO_USERS.student1.name,
+  student2: DEMO_USERS.student2.name,
+  student3: DEMO_USERS.student3.name,
+};
+
+/** Opens a student's submission from the professor's queue; returns what the screen loaded. */
+async function openSubmission(user: (typeof students)[number]): Promise<SubmissionReview> {
+  const page = pages.professor;
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith('/review') && r.url().includes('/api/submissions/'),
+  );
+  await page.getByRole('link', { name: names[user], exact: true }).click();
+  const review = SubmissionReview.parse(await (await response).json());
+  await expect(page.getByRole('heading', { name: new RegExp(`^${names[user]}`) })).toBeVisible();
+  return review;
+}
+
+/** The section of one criterion on the professor's submission screen. */
+const criterionSection = (name: string) =>
+  pages.professor
+    .locator('section')
+    .filter({ has: pages.professor.getByRole('heading', { name: new RegExp(`^${name}`) }) });
+
 /** GT-2 for everything the students' pages received so far; `content` is the only version. */
 async function checkStudentResponses() {
   for (const body of await Promise.all(studentBodies.splice(0))) expectNoHiddenData(body, content);
@@ -199,15 +231,17 @@ test.describe.serial('Gate 1', () => {
     for (const user of students) {
       const page = pages[user];
       expect((await signIn(user)).role).toBe('student');
-      // stand-in: the join form on the student home page isn't built yet (review task 9)
-      expect(
-        await api(user, 'POST', '/exams/join', JoinExamResponse, {
-          joinCode,
-          enrolmentNo: DEMO_USERS[user].enrolmentNo,
-        }),
-      ).toEqual({ examId });
+      // The home page's join form takes the number from the account, which the seed set.
+      await page.getByRole('textbox', { name: sl.accounts.home.joinCode }).fill(joinCode);
+      const joined = page.waitForResponse(`${app}/api/exams/join`);
       const response = page.waitForResponse(`${app}/api/exams/${examId}`);
-      await page.goto(`${app}/exams/${examId}`);
+      await page.getByRole('button', { name: sl.accounts.home.join }).click();
+      expect((await joined).request().postDataJSON()).toEqual({
+        joinCode,
+        enrolmentNo: DEMO_USERS[user].enrolmentNo,
+      });
+      expect(JoinExamResponse.parse(await (await joined).json())).toEqual({ examId });
+      await expect(page).toHaveURL(`${app}/exams/${examId}`);
       await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
 
       const openingTime = new Date(T0 + 10 * MIN).toLocaleString('sl', {
@@ -239,35 +273,112 @@ test.describe.serial('Gate 1', () => {
       await expect(pages[user].getByText(sl.student.rubric)).toBeVisible();
       await expect(pages[user].getByText(sl.student.nameWarning)).toBeVisible();
       await expect(pages[user].locator('.cm-content')).toContainText('n = int(input())');
-      await expect(pages[user].getByRole('button', { name: sl.student.submit })).toBeDisabled();
+      await expect(pages[user].getByRole('button', { name: sl.student.submit })).toBeEnabled();
       await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
     }
     await checkStudentResponses();
   });
 
-  test('7. Run public tests', () => {
-    test.fixme(true, 'needs Run public tests (student-page task 9)');
+  test('7. Run public tests', async () => {
+    test.setTimeout(120_000);
+
+    for (const user of students) {
+      const page = pages[user];
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await page.getByRole('button', { name: sl.student.runPublicTests }).click();
+
+      await expect(page.getByText(sl.student.publicTestsNote, { exact: true })).toBeVisible();
+
+      if (user === 'student3') {
+        await expect(page.getByText(sl.student.testFailed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+
+        await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
+      } else {
+        await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+      }
+    }
+
+    await checkStudentResponses();
   });
 
   test('8. Submit', async () => {
     const taskId = content.tasks[0]!.id;
+
     for (const user of students) {
-      // stand-in: Submit for grading comes with student-page task 10 (M3)
-      const receipt = await api(
-        user,
-        'POST',
-        `/exams/${examId}/tasks/${taskId}/submissions`,
-        Receipt,
-        { code: code[user], version: 1, retryKey: id() },
+      const page = pages[user];
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      const submitUrl = `${app}/api/exams/${examId}/tasks/${taskId}/submissions`;
+      const requests: string[] = [];
+
+      if (user === 'student1') {
+        await page.route(submitUrl, async (route) => {
+          requests.push(route.request().postData() ?? '');
+
+          if (requests.length === 1) {
+            // The server stores the submission, but the browser loses the response.
+            const firstResponse = await route.fetch();
+            expect(firstResponse.ok()).toBe(true);
+            await route.abort('failed');
+          } else {
+            await route.continue();
+          }
+        });
+      }
+
+      page.once('dialog', (dialog) => dialog.accept());
+
+      const response = page.waitForResponse(
+        (r) =>
+          r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
+          r.request().method() === 'POST',
       );
+
+      await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+
+      const receipt = Receipt.parse(await (await response).json());
+      if (user === 'student1') {
+        expect(requests).toHaveLength(2);
+        expect(requests[0]).toBe(requests[1]);
+
+        await page.unroute(submitUrl);
+      }
       expect(receipt).toMatchObject({
         taskId,
         version: 1,
         late: false,
         sha256: await sha256Hex(code[user]),
-        arrivedAt: iso(T0 + 11 * MIN), // "Submitted at 10:11" in Ljubljana time
+        arrivedAt: iso(T0 + 11 * MIN),
       });
+
+      await expect(
+        page.getByText(sl.student.submittedAt.replace('{{time}}', '10:11'), { exact: true }),
+      ).toBeVisible();
+
+      await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+      await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      const mine = await api(user, 'GET', `/exams/${examId}/my-submissions`, MySubmissionsResponse);
+
+      expect(mine.receipts).toHaveLength(1);
+      expect(mine.receipts[0]).toEqual(receipt);
+      await page.reload();
+
+      await expect(
+        page.getByText(sl.student.submittedAt.replace('{{time}}', '10:11'), { exact: true }),
+      ).toBeVisible();
+
+      await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+
+      await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
     }
+
     await checkStudentResponses();
   });
 
@@ -303,29 +414,172 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
-  test('11. Hidden-test check', () => {
-    test.fixme(
-      true,
-      'recheck.next answers 501 until student-page task 7, recheck.submit until #46 is merged',
+  test('11. Hidden-test check', async () => {
+    test.setTimeout(60_000); // the runner loads Pyodide, then runs three submissions
+    const page = pages.professor;
+    await page.reload(); // the page shows the review button once it reads the state closed
+    const submitted = page.waitForResponse(
+      (r) => r.url() === `${app}/api/exams/${examId}/recheck` && r.request().method() === 'POST',
     );
+    // The queue reloads once the check is done; then nothing is left unchecked.
+    const queue = page.waitForResponse(
+      async (r) =>
+        r.url().startsWith(`${app}/api/exams/${examId}/review`) &&
+        ReviewQueue.parse(await r.json()).notChecked === 0,
+    );
+    await page.getByRole('button', { name: sl.review.open }).click();
+    expect(RecheckSubmitResponse.parse(await (await submitted).json())).toEqual({
+      stored: 3,
+      gradingJobsQueued: 3,
+    });
+    await expect(page.getByText(sl.submissions.checkDone)).toBeVisible();
+    await queue;
+    // Before AI grading no submission has records, so "Needs review" is empty (api.md #28).
+    await page.getByRole('tab', { name: sl.review.filters.all }).click();
+    for (const user of students) {
+      await expect(
+        page.getByRole('row').filter({ has: page.getByRole('link', { name: names[user] }) }),
+      ).toContainText(sl.review.checked);
+    }
+
+    // Ana 3 of 3, Bor 2 of 3 with an error as his first failure, Cvetka 0 of 3.
+    const expected = { student1: 3, student2: 2, student3: 0 };
+    for (const user of students) {
+      const { check } = await openSubmission(user);
+      expect(check).toMatchObject({ passed: expected[user], total: 3 });
+      await expect(
+        page.getByText(
+          sl.review.check.replace('{{passed}}', `${expected[user]}`).replace('{{total}}', '3'),
+        ),
+      ).toBeVisible();
+      if (user === 'student2') {
+        expect(check!.tests.find((t) => !t.passed)).toMatchObject({ exitCode: 1, timedOut: false });
+      }
+      await page.getByRole('link', { name: sl.review.backToQueue }).click();
+      await page.getByRole('tab', { name: sl.review.filters.all }).click();
+    }
   });
 
-  test('12. AI grading', () => {
-    test.fixme(true, 'needs the check results and grading jobs from step 11 (#46)');
+  test('12. AI grading', async () => {
+    expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
+      jobsRun: 3,
+    });
+    // The suggestions of the AI fake, as the screen shows them (docs/gate1.md).
+    const suggested = {
+      student1: { read: '1', loop: '2', negative: '1', runs: '3' },
+      student2: { read: '0.5', loop: '1', negative: '0.5', runs: '2' },
+      student3: { read: '0.5', loop: '1', negative: '0.5', runs: '1' },
+    };
+    const criteria = {
+      read: 'Reads the input correctly',
+      loop: 'Uses a loop over the digits',
+      negative: 'Handles negative numbers',
+      runs: 'Runs',
+    };
+    const page = pages.professor;
+    await page.reload(); // the queue shows the AI suggestions
+    for (const user of students) {
+      const review = await openSubmission(user);
+      for (const [key, name] of Object.entries(criteria)) {
+        await expect(criterionSection(name).getByLabel(sl.review.points)).toHaveValue(
+          suggested[user][key as keyof typeof criteria],
+        );
+      }
+      // Each "ai" suggestion quotes line 1, the first non-empty line.
+      for (const record of review.scoreRecords.filter((r) => r.suggestion?.source === 'ai')) {
+        expect(record.suggestion!.quotes.map((q) => q.line)).toEqual([1]);
+      }
+      await page.getByRole('link', { name: sl.review.backToQueue }).click();
+    }
   });
 
-  test('13. Review', () => {
-    test.fixme(
-      true,
-      'needs the scores from steps 11 and 12 and the review screen (review task 5, M3)',
+  test('13. Review', async () => {
+    const page = pages.professor;
+    const acceptAll = async (confirmed: number) => {
+      const response = page.waitForResponse((r) => r.url().endsWith('/confirm-all'));
+      await page.getByRole('button', { name: sl.review.acceptAll }).click();
+      expect(ConfirmAllResponse.parse(await (await response).json())).toEqual({ confirmed });
+    };
+
+    await openSubmission('student1');
+    await acceptAll(4);
+    await page.getByRole('link', { name: sl.review.backToQueue }).click();
+
+    await openSubmission('student2');
+    const loop = criterionSection('Uses a loop over the digits');
+    await loop.getByLabel(sl.review.points).fill('2');
+    await loop
+      .getByLabel(sl.review.comment)
+      .fill('Correct loop; negative numbers are scored separately.');
+    const confirmed = page.waitForResponse((r) => r.url().endsWith('/confirm'));
+    await loop.getByRole('button', { name: sl.review.confirm }).click();
+    const record = ScoreRecord.parse(await (await confirmed).json());
+    expect(record).toMatchObject({
+      state: 'confirmed',
+      points: 2,
+      comment: 'Correct loop; negative numbers are scored separately.',
+    });
+    // Accept all confirms the other three; the reload after it brings the history.
+    const reloaded = page.waitForResponse(
+      (r) => r.url().endsWith('/review') && r.url().includes('/api/submissions/'),
     );
+    await acceptAll(3);
+    const { history } = SubmissionReview.parse(await (await reloaded).json());
+    // Newest first: the AI suggested 1, then the professor confirmed 2 with the comment.
+    expect(history.filter((h) => h.scoreRecordId === record.id)).toEqual([
+      expect.objectContaining({
+        oldState: 'suggested',
+        newPoints: 2,
+        newState: 'confirmed',
+        actorName: DEMO_USERS.professor.name,
+        note: 'Correct loop; negative numbers are scored separately.',
+      }),
+      expect.objectContaining({ newPoints: 1, newState: 'suggested', actorName: 'AI' }),
+    ]);
+    await page.getByRole('link', { name: sl.review.backToQueue }).click();
+
+    await openSubmission('student3');
+    await acceptAll(4);
+    await page.getByRole('link', { name: sl.review.backToQueue }).click();
+
+    // Every record is confirmed: nothing needs review, and "All" shows 4 of 4 for each.
+    await expect(page.getByText(sl.review.empty)).toBeVisible();
+    await page.getByRole('tab', { name: sl.review.filters.all }).click();
+    for (const user of students) {
+      await expect(
+        page.getByRole('row').filter({ has: page.getByRole('link', { name: names[user] }) }),
+      ).toContainText(
+        sl.review.confirmedCount.replace('{{confirmed}}', '4').replace('{{criteria}}', '4'),
+      );
+    }
   });
 
-  test('14. Release', () => {
-    test.fixme(
-      true,
-      'needs the scores confirmed in step 13 and the Release button (review task 6, M3)',
+  test('14. Release', async () => {
+    test.setTimeout(LIMITS.pollIntervalMs + 30_000); // it waits for the students' next poll
+    const page = pages.professor;
+    page.once('dialog', (dialog) => dialog.accept());
+    const response = page.waitForResponse(`${app}/api/exams/${examId}/release`);
+    await page.getByRole('button', { name: sl.review.release }).click();
+    const { releasedAt } = ReleaseResponse.parse(await (await response).json());
+    expect(releasedAt).toBe(iso(T0 + 13 * MIN + 1000));
+    const time = new Date(releasedAt).toLocaleString('sl', { timeZone: 'Europe/Ljubljana' });
+    await expect(page.getByText(sl.review.releasedAt.replace('{{time}}', time))).toBeVisible();
+    await expect(page.getByRole('button', { name: sl.review.release })).not.toBeVisible();
+
+    // Each student's next poll (every LIMITS.pollIntervalMs, all three at once) has results_released.
+    const polls = students.map((user) =>
+      pages[user].waitForResponse(
+        async (r) =>
+          r.url().startsWith(`${app}/api/exams/${examId}/status`) &&
+          ExamStatus.parse(await r.json()).state === 'released',
+        { timeout: LIMITS.pollIntervalMs + 10_000 },
+      ),
     );
+    for (const poll of polls) {
+      const status = ExamStatus.parse(await (await poll).json());
+      expect(status.notices.map((n) => n.kind)).toContain('results_released');
+    }
+    await checkStudentResponses();
   });
 
   test('15. Students see results', () => {

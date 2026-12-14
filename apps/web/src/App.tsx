@@ -15,11 +15,15 @@ import { ApiClientError, api, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
+import { MembersPage } from '@/modules/accounts/MembersPage';
 import { SignInPage } from '@/modules/accounts/SignInPage';
+import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
 import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamLayout } from '@/modules/exams/ExamLayout';
 import { ExamPreviewPage } from '@/modules/exams/ExamPreviewPage';
+import { ReviewLayout, ReviewPage } from '@/modules/review/ReviewPage';
+import { SubmissionReviewPage } from '@/modules/review/SubmissionReviewPage';
 
 /** Screens show only errors.<CODE>; the console gets the rest, so a failed request can be traced (G21). */
 function logError(source: unknown, error: Error) {
@@ -59,6 +63,11 @@ export function App() {
                   <Route index element={<></>} />
                   <Route path="preview" element={<ExamPreviewPage />} />
                 </Route>
+                <Route path="review" element={<ReviewLayout />}>
+                  <Route index element={<ReviewPage />} />
+                  <Route path=":submissionId" element={<SubmissionReviewPage />} />
+                </Route>
+                <Route path="students" element={<MembersPage />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFoundPage />} />
@@ -124,13 +133,9 @@ function PageError({ error }: { error: Error }) {
 }
 
 function HomePage() {
-  const { t } = useTranslation();
   const { me } = useMe();
   if (!me) return null;
-  if (me.role === 'professor') return <ExamsPage />;
-  return (
-    <p>{t('accounts.home.signedInAs', { name: me.name, role: t(`accounts.roles.${me.role}`) })}</p>
-  );
+  return me.role === 'professor' ? <ExamsPage /> : <StudentHomePage me={me} />;
 }
 
 /** Signed in, the interface follows the account's saved language. */

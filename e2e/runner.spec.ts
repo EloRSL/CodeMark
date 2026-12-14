@@ -465,7 +465,31 @@ test('recovers when the worker reports RUNNER_CRASHED', async ({ page }) => {
     ],
   });
 });
+test('gives the crash result when the program breaks the reply', async ({ page }) => {
+  const response = await run(
+    page,
+    'import js\nif input() == "break":\n    js.performance.now = js.Math.sign\nprint("ok")',
+    ['break\n', 'next\n'],
+  );
 
+  expect(response).toMatchObject({
+    type: 'result',
+    results: [
+      {
+        stdout: '',
+        stderr: 'The program crashed the runner.',
+        exitCode: 1,
+        timedOut: false,
+      },
+      {
+        stdout: 'ok\n',
+        stderr: '',
+        exitCode: 0,
+        timedOut: false,
+      },
+    ],
+  });
+});
 test('times out when Pyodide never loads', async ({ page }) => {
   test.setTimeout(30_000);
 

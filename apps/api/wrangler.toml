@@ -27,7 +27,7 @@ APP_ORIGIN = "http://localhost:5173"
 RUNNER_ORIGIN = "http://localhost:5174"
 DEMO_MODE = "true"
 AI_PROVIDER = "fake"
-AI_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
+AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 PROFESSOR_EMAILS = ""
 
 # The OAuth secrets (architecture.md section 5, SEC-12): Cloudflare secrets in the deployment,

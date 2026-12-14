@@ -1,5 +1,6 @@
 import type { AiProvider, GradingAnswer, GradingRequest } from '@codemark/contracts';
 import { floorToHalf } from '@codemark/core';
+import { workersAiProvider } from './workersAi';
 
 function fakeAnswer({ criteria, check, numberedCode }: GradingRequest): GradingAnswer {
   const allPassed = check !== null && check.total > 0 && check.passed === check.total;
@@ -39,6 +40,6 @@ const fakeProvider: AiProvider = {
 
 export function createAiProvider(env: Env): AiProvider {
   if (env.AI_PROVIDER === 'fake') return fakeProvider;
-  // shortcut: workers-ai throws until the M3 provider exists
+  if (env.AI_PROVIDER === 'workers-ai') return workersAiProvider(env);
   throw new Error(`AI_PROVIDER '${env.AI_PROVIDER}' is not available`);
 }

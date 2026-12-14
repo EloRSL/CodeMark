@@ -11,7 +11,7 @@
 | Kind | What |
 | --- | --- |
 | Core | `packages/core/src/hash.ts`; `compare.cases.json` (with timursic2) |
-| API | #20 and #21 in `apps/api/src/modules/submissions/`. bjaksic84 owns the module and its tables, so your pull requests there need bjaksic84's approval (G18) |
+| API | #20 and #21 in `apps/api/src/modules/submissions/`. bjaksic84 owns the module and its tables, so bjaksic84 or butarca approves your pull requests there (G18) |
 | Endpoints | #20, #21 |
 | Cloudflare | second administrator of the Cloudflare account (D23) |
 

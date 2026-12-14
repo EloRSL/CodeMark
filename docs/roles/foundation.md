@@ -47,7 +47,7 @@
 
 Project management (A0) runs alongside every task: the risk register, a short progress report at each milestone from M1 to M5, showing the A22 and A23 work to the course professor at M3, and the final report at M6.
 
-Since 2026-12-09 you do no development tasks. You review the pull requests, plan, and start the frontend with lukaazman and butarca; the frontend's tasks come in a later docs update. Tasks 13, 15 and 17, and the tests of task 14, moved to bjaksic84 and timursic2, and so did the `accounts` module, `packages/core/src/demo/` and `apps/api/seed/`.
+Since 2026-12-09 you do no development tasks. You plan, write the docs, review big features (`conventions.md` section 12, step 4), and start the frontend with lukaazman and butarca; the frontend's tasks come in a later docs update. Tasks 13, 15 and 17, and the tests of task 14, moved to bjaksic84 and timursic2, and so did the `accounts` module, `packages/core/src/demo/` and `apps/api/seed/`.
 
 ### M1, by 2026-11-29
 

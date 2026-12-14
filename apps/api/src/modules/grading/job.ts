@@ -13,7 +13,7 @@ import { getFinalVersion } from '../exams';
 import type { JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getSubmission, isCounted } from '../submissions';
-import { PROMPT_VERSION } from './index';
+import { PROMPT_VERSION } from './prompt';
 import { createAiProvider } from './provider';
 import { aiRequests } from './schema';
 

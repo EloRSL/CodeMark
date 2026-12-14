@@ -545,4 +545,39 @@ describe('gradeSubmissionJob.onFailed', () => {
     ]);
     expect(await aiRows()).toEqual([]);
   });
+
+  it('records the Neurons of each Workers AI call', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    const answer = {
+      criteria: [READS, LOOP, NEGATIVE].map((criterionId, i) => ({
+        criterionId,
+        points: i / 2,
+        reason: `reason ${i}`,
+        quotes: [],
+      })),
+      runs: { smallTypo: false, reason: '' },
+    };
+    const reply = (content: string, prompt_tokens: number, completion_tokens: number) => ({
+      choices: [{ message: { content } }],
+      usage: { prompt_tokens, completion_tokens },
+    });
+    const aiRun = vi
+      .fn()
+      .mockResolvedValueOnce(reply('no JSON', 1000, 200))
+      .mockResolvedValueOnce(reply(JSON.stringify(answer), 1100, 300));
+    const workersAi = { ...env, AI_PROVIDER: 'workers-ai', AI: { run: aiRun } } as Env;
+
+    await gradeSubmissionJob.run({ submissionId }, { ...ctx(T), env: workersAi });
+
+    expect(
+      (await aiRows()).map((r) => [r.status, r.inputTokens, r.outputTokens, r.neurons]),
+    ).toEqual([
+      ['invalid', 1000, 200, 14.5456],
+      ['ok', 1100, 300, 18.182],
+    ]);
+    expect(aiRun.mock.calls[1]![1].messages[1].content).toContain('The answer is not valid JSON.');
+    expect((await recordsOf(submissionId)).map((r) => r.suggestedPoints)).toEqual([0, 0.5, 1, 2]);
+  });
 });

@@ -11,7 +11,7 @@
 | Kind | What |
 | --- | --- |
 | Core | `packages/core/src/grading.ts` and its tests |
-| API | `apps/api/src/modules/grading/` (providers, prompt, job, endpoints); `recheck.submit` (#25) in `apps/api/src/modules/submissions/`. bjaksic84 owns that module and its tables, so your pull requests there need bjaksic84's approval (G18) |
+| API | `apps/api/src/modules/grading/` (providers, prompt, job, endpoints); `recheck.submit` (#25) in `apps/api/src/modules/submissions/`. bjaksic84 owns that module and its tables, so bjaksic84 or butarca approves your pull requests there (G18) |
 | Web | `apps/web/src/modules/grading/`: AI status panel, trial grading result view |
 | Docs | `docs/ai-quality.md` (the quality test results) |
 | Tables | `ai_requests` |

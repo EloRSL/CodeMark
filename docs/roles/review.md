@@ -10,7 +10,7 @@
 
 | Kind | What |
 | --- | --- |
-| API | `apps/api/src/modules/accounts/` (since 2026-12-09); `apps/api/src/modules/review/`; `apps/api/src/modules/submissions/`, where tzuntar writes #20 and #21, timursic2 #24 and lukaazman #25, and you approve their pull requests (G18) |
+| API | `apps/api/src/modules/accounts/` (since 2026-12-09); `apps/api/src/modules/review/`; `apps/api/src/modules/submissions/`, where tzuntar writes #20 and #21, timursic2 #24 and lukaazman #25, and you or butarca approve their pull requests (G18) |
 | Web | `apps/web/src/modules/review/`: the review screen, queue with filters, confirm controls, history, release; the student results page; `apps/web/src/modules/submissions/`: the live submissions list and late decisions (timursic2 writes `HiddenTestCheck` there); `apps/web/src/modules/accounts/` (since 2026-12-09): the sign-in page, the student home page, the members page and the class list form |
 | Tables | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list`, `score_records`, `score_history`, `submissions`, `hidden_results` |
 | Endpoints | #1 to #9, #22, #23, #28 to #33 |
