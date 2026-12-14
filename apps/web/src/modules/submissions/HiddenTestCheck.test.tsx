@@ -48,7 +48,7 @@ describe('HiddenTestCheck', () => {
 
     await screen.findByText('Hidden-test check complete.');
 
-    expect(screen.getByText('0 of 0')).toBeTruthy();
+    expect(screen.queryByText('0 of 0')).toBeNull();
     expect(api).toHaveBeenCalledTimes(1);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -124,6 +124,7 @@ it('shows a warning while a runner request takes too long', async () => {
     });
 
     expect(screen.getByText('Hidden-test check complete.')).toBeTruthy();
+    expect(screen.getByText('1 of 1')).toBeTruthy();
 
     expect(screen.queryByText('Still checking this submission. Keep this page open.')).toBeNull();
   } finally {
