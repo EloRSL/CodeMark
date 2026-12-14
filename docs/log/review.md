@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### The review screen's routes
+- Where: `apps/web/src/modules/review/ReviewPage.tsx` and `SubmissionReviewPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to the first one once the exam is closed.
+- What: `/exams/:examId/review` is the queue with the filters and the Release button, and `/exams/:examId/review/:submissionId` is one submission. Both are children of `ReviewLayout`, which runs `HiddenTestCheck` at the top of both, so opening a submission doesn't stop the check. A link to the second one that passes `{ queue: string[] }` (the queue page's submission IDs) as its location state gets a Next button.
+- Added: 2026-12-07, pull request #79.
+
 ### `MembersPage` at `/exams/:examId/students`
 - Where: `apps/web/src/modules/accounts/MembersPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to it from publishing on, with a Students button (text `accounts.members.open`) that asks and saves like Back.
 - What: the exam's students from `submissions.list`, in its order (enrolment number), each with a form that corrects the number through `members.update` and shows its error next to that field.
