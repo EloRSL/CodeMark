@@ -194,7 +194,6 @@
     "submitConfirm": "Ali ste prepričani, da želite oddati kodo v ocenjevanje?",
     "submitLateConfirm": "Čas je potekel. Vaša oddaja je lahko označena kot pozna. Ali ste prepričani, da želite oddati kodo v ocenjevanje?",
     "unsubmittedChanges": "Neoddane spremembe",
-    "checkingUnsubmittedChanges": "Preverjanje neoddanih sprememb...",
     "codeHashUnavailable": "Neoddanih sprememb ni bilo mogoče preveriti.",
     "submitting": "Oddajanje...",
     "submittedAt": "Oddano ob {{time}}",

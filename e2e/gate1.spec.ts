@@ -364,7 +364,6 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
-      await expect(page.getByText(sl.student.checkingUnsubmittedChanges)).toBeHidden();
       await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
       await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
       await page.locator('.cm-content').fill(`${code[user]}\n# changed`);
@@ -373,7 +372,6 @@ test.describe.serial('Gate 1', () => {
 
       await page.locator('.cm-content').fill(code[user]);
 
-      await expect(page.getByText(sl.student.checkingUnsubmittedChanges)).toBeHidden();
       await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
       await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
       const mine = await api(user, 'GET', `/exams/${examId}/my-submissions`, MySubmissionsResponse);

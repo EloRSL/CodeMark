@@ -218,7 +218,7 @@ describe('SubmissionForm', () => {
 
     expect(screen.queryByText('Unsubmitted changes')).toBeNull();
   });
-  it('shows a message while checking for unsubmitted changes', async () => {
+  it('keeps the previous warning while calculating a new hash', async () => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(props.code));
 
     const latestReceipt = {
@@ -241,13 +241,10 @@ describe('SubmissionForm', () => {
 
     rerender(<SubmitCode {...props} receipt={latestReceipt} />);
 
-    expect(screen.getByText('Checking for unsubmitted changes...')).toBeTruthy();
-
+    expect(screen.getByText('Unsubmitted changes')).toBeTruthy();
     await act(async () => {
       finish(digest);
     });
-
-    expect(screen.queryByText('Checking for unsubmitted changes...')).toBeNull();
 
     expect(screen.queryByText('Unsubmitted changes')).toBeNull();
   });

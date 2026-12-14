@@ -28,7 +28,6 @@ export function SubmitCode({
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
   const [hashCheck, setHashCheck] = useState<{
-    code: string;
     sha256: string | null;
   } | null>(null);
 
@@ -44,13 +43,13 @@ export function SubmitCode({
     void sha256Hex(code).then(
       (sha256) => {
         if (active) {
-          setHashCheck({ code, sha256 });
+          setHashCheck({ sha256 });
         }
       },
       (error: unknown) => {
         console.error(error);
         if (active) {
-          setHashCheck({ code, sha256: null });
+          setHashCheck({ sha256: null });
         }
       },
     );
@@ -103,14 +102,8 @@ export function SubmitCode({
         </p>
       )}
 
-      {receipt && hashCheck?.code !== code && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('student.checkingUnsubmittedChanges')}
-        </p>
-      )}
-
       {receipt &&
-        hashCheck?.code === code &&
+        hashCheck &&
         (hashCheck.sha256 === null ? (
           <p role="alert" className="text-sm text-destructive">
             {t('student.codeHashUnavailable')}
