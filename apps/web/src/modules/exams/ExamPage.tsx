@@ -1,4 +1,4 @@
-import type { ExamContent, Task, UpdateSettingsBody } from '@codemark/contracts';
+import type { ExamContent, ExamDetail, Task, UpdateSettingsBody } from '@codemark/contracts';
 import { endpoints, LIMITS } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -125,11 +125,21 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
+        // An exams.get still running may have read the draft before this save, and after a failed one
+        // the rest of the exam may be old. Start it again before setQueryData clears its error.
+        void client.refetchQueries({
+          queryKey: ['exam', examId],
+          predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
+        });
+        // The page fills its draft from this cache when it opens again.
+        client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
+          cached?.role === 'professor' ? { ...cached, draft: content } : cached,
+        );
       });
       saveQueue.current = operation.catch(() => undefined);
       return operation;
     },
-    [save.mutateAsync],
+    [client, examId, save.mutateAsync],
   );
 
   useEffect(() => {
@@ -224,17 +234,17 @@ export function ExamPage() {
     settingsForm !== null &&
     JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
-  const goBack = () => {
+  const leaveTo = (path: string) => {
     if ((settingsChanged || draftChanged) && !window.confirm(t('exams.unsavedChangesConfirm')))
       return;
     if (draft) {
       void persistDraft(draft).then(
-        () => navigate('/'),
+        () => navigate(path),
         () => undefined,
       );
       return;
     }
-    navigate('/');
+    navigate(path);
   };
 
   const publishDraft = () => {
@@ -265,7 +275,7 @@ export function ExamPage() {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={goBack}>
+          <Button variant="outline" onClick={() => leaveTo('/')}>
             {t('exams.back')}
           </Button>
           <div>
@@ -289,6 +299,25 @@ export function ExamPage() {
           >
             {t('exams.preview')}
           </Button>
+          {professor.exam.state !== 'draft' && (
+            <Button variant="outline" onClick={() => leaveTo('students')}>
+              {t('accounts.members.open')}
+            </Button>
+          )}
+          {(professor.exam.state === 'closed' || professor.exam.state === 'released') && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes,
+                // so the question says the edits will be lost.
+                if ((settingsChanged || draftChanged) && !window.confirm(t('review.openConfirm')))
+                  return;
+                navigate('review');
+              }}
+            >
+              {t('review.open')}
+            </Button>
+          )}
           {professor.exam.state === 'draft' && (
             <Button onClick={publishDraft} disabled={publish.isPending || save.isPending}>
               {t('exams.publish')}
