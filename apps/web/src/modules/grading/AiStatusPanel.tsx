@@ -19,7 +19,7 @@ export function AiStatusPanel({ examId }: { examId: string }) {
       </h2>
       {/* a failed refetch keeps the last status on screen, under the error */}
       {error && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-destructive">
           {t(errorKey(error))}
         </p>
       )}
