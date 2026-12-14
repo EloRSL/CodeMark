@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { ApiErrorBody, DEFAULT_SETTINGS } from '@codemark/contracts';
+import { ApiErrorBody, DEFAULT_SETTINGS, ExamListResponse } from '@codemark/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -70,9 +70,7 @@ describe('exams endpoints', () => {
     ]);
 
     const list = await professor.request('GET', '/exams');
-    const listBody = (await list.json()) as {
-      exams: { id: string; title: string }[];
-    };
+    const listBody = ExamListResponse.parse(await list.json());
     expect(listBody.exams).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: summary.id, title: 'Algebra' }),

@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { DEMO_EXAM_IDS, DEMO_SUBMISSION_IDS } from '@codemark/core/demo';
-import { buildStudentView, sha256Hex, stateOf } from '@codemark/core';
+import { buildStudentView, expectNoHiddenData, sha256Hex, stateOf } from '@codemark/core';
+import { ExamForStudent } from '@codemark/contracts';
+import { signIn } from './client';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '../src/db/client';
@@ -32,7 +34,47 @@ describe('full demo seed', () => {
     expect(await db.select().from(aiRequests)).toHaveLength(1);
     expect(await db.select().from(jobs)).toHaveLength(2);
   });
+  it('creates the documented memberships for every exam', async () => {
+    const members = await db.select().from(examMembers);
 
+    const expected = Object.values(DEMO_EXAM_IDS).flatMap((examId) => [
+      {
+        examId,
+        userId: '00000000-0000-4000-8000-000000000001',
+        role: 'professor',
+        enrolmentNo: null,
+      },
+      {
+        examId,
+        userId: '00000000-0000-4000-8000-000000000002',
+        role: 'student',
+        enrolmentNo: '63240001',
+      },
+      {
+        examId,
+        userId: '00000000-0000-4000-8000-000000000003',
+        role: 'student',
+        enrolmentNo: '63240002',
+      },
+      {
+        examId,
+        userId: '00000000-0000-4000-8000-000000000004',
+        role: 'student',
+        enrolmentNo: '63240003',
+      },
+    ]);
+
+    expect(members).toHaveLength(12);
+
+    expect(
+      members.map(({ examId, userId, role, enrolmentNo }) => ({
+        examId,
+        userId,
+        role,
+        enrolmentNo,
+      })),
+    ).toEqual(expect.arrayContaining(expected));
+  });
   it('creates open, practice and closed exams', async () => {
     const demo = await db.select().from(exams).where(eq(exams.id, DEMO_EXAM_IDS.demo)).get();
 
@@ -91,7 +133,28 @@ describe('full demo seed', () => {
       expect(version.studentView).toEqual(buildStudentView(version.snapshot));
     }
   });
+  it('does not expose hidden test data to students in seeded exams', async () => {
+    const student = await signIn('student1');
+    const versions = await db.select().from(examVersions);
 
+    expect(versions).toHaveLength(3);
+
+    for (const version of versions) {
+      const response = await student.request('GET', `/exams/${version.examId}`);
+
+      expect(response.status).toBe(200);
+
+      const body: unknown = await response.json();
+
+      expectNoHiddenData(body, version.snapshot);
+
+      const detail = ExamForStudent.parse(body);
+
+      expect(detail.view).not.toBeNull();
+
+      expect(() => expectNoHiddenData(version.snapshot, version.snapshot)).toThrow('SEC-1');
+    }
+  });
   it('stores the correct SHA-256 hash for every submission', async () => {
     const rows = await db.select().from(submissions);
 
@@ -168,14 +231,61 @@ describe('full demo seed', () => {
 
     const bor = rows.find((row) => row.submissionId === DEMO_SUBMISSION_IDS.bor);
     const ana = rows.find((row) => row.submissionId === DEMO_SUBMISSION_IDS.ana);
+    expect(
+      ana!.results.map(({ testId, stdout, passed, exitCode }) => ({
+        testId,
+        stdout,
+        passed,
+        exitCode,
+      })),
+    ).toEqual([
+      {
+        testId: '00000000-0000-4000-8000-000000000403',
+        stdout: '36\n',
+        passed: true,
+        exitCode: 0,
+      },
+      {
+        testId: '00000000-0000-4000-8000-000000000404',
+        stdout: '9\n',
+        passed: true,
+        exitCode: 0,
+      },
+      {
+        testId: '00000000-0000-4000-8000-000000000405',
+        stdout: '1\n',
+        passed: true,
+        exitCode: 0,
+      },
+    ]);
 
-    expect(ana!.results.map((result) => result.stdout)).toEqual(['36\n', '9\n', '1\n']);
-
-    expect(ana!.results.map((result) => result.passed)).toEqual([true, true, true]);
-
-    expect(bor!.results.map((result) => result.stdout)).toEqual(['36\n', '', '1\n']);
-
-    expect(bor!.results.map((result) => result.passed)).toEqual([true, false, true]);
+    expect(
+      bor!.results.map(({ testId, stdout, passed, exitCode }) => ({
+        testId,
+        stdout,
+        passed,
+        exitCode,
+      })),
+    ).toEqual([
+      {
+        testId: '00000000-0000-4000-8000-000000000403',
+        stdout: '36\n',
+        passed: true,
+        exitCode: 0,
+      },
+      {
+        testId: '00000000-0000-4000-8000-000000000404',
+        stdout: '',
+        passed: false,
+        exitCode: 1,
+      },
+      {
+        testId: '00000000-0000-4000-8000-000000000405',
+        stdout: '1\n',
+        passed: true,
+        exitCode: 0,
+      },
+    ]);
 
     expect(bor!.results.filter((result) => !result.passed)).toEqual([
       expect.objectContaining({
@@ -207,7 +317,36 @@ describe('full demo seed', () => {
       );
     }
 
-    expect(scores.reduce((total, score) => total + (score.suggestedPoints ?? 0), 0)).toBe(7);
+    expect(
+      scores.map((score) => ({
+        criterionId: score.criterionId,
+        suggestedPoints: score.suggestedPoints,
+        source: score.source,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          criterionId: '00000000-0000-4000-8000-000000000301',
+          suggestedPoints: 1,
+          source: 'ai',
+        },
+        {
+          criterionId: '00000000-0000-4000-8000-000000000302',
+          suggestedPoints: 2,
+          source: 'ai',
+        },
+        {
+          criterionId: '00000000-0000-4000-8000-000000000303',
+          suggestedPoints: 1,
+          source: 'ai',
+        },
+        {
+          criterionId: '00000000-0000-4000-8000-000000000304',
+          suggestedPoints: 3,
+          source: 'tests',
+        },
+      ]),
+    );
   });
 
   it('stores a completed Ana job and a queued Bor job', async () => {
