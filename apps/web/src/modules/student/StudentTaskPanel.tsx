@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
+import { PublicTests } from './PublicTests';
 import { SubmitCode } from './SubmissionForm';
 
 export function StudentTaskPanel({
@@ -67,6 +68,8 @@ export function StudentTaskPanel({
           <p className="text-sm text-muted-foreground">{t('student.nameWarning')}</p>
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
+
+          <PublicTests task={task} code={code} />
 
           <SubmitCode
             examId={examId}
