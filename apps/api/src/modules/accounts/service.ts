@@ -6,6 +6,7 @@ import {
   type Member,
   type Scope,
   type UpdateMeBody,
+  type UpdateMemberBody,
   type UserRole,
 } from '@codemark/contracts';
 import { sha256Hex, stateOf } from '@codemark/core';
@@ -176,13 +177,51 @@ export async function joinExam(
   } catch (error) {
     // Rules 2 and 5 for two joins at once come from the table's unique keys. SQLite may name
     // either key when both fail, so the membership decides which rule applies.
-    if (!(error instanceof Error) || !error.message.includes('UNIQUE constraint failed')) {
-      throw error;
-    }
+    if (!isUniqueError(error)) throw error;
     if (await getMembership(db, examId, user.id)) return { examId };
     throw new ApiError('ENROLMENT_TAKEN', 'Another member of this exam has this number');
   }
   return { examId };
+}
+
+// A batch throws D1's error; a single query wraps it in a DrizzleQueryError as its cause.
+const isUniqueError = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.message.includes('UNIQUE constraint failed') || isUniqueError(error.cause));
+
+/** api.md #9: sets a student member's enrolment number in this exam only, not users.enrolment_no. */
+export async function updateMember(
+  db: Db,
+  examId: string,
+  userId: string,
+  { enrolmentNo }: UpdateMemberBody,
+): Promise<Member> {
+  let updated: { userId: string } | undefined;
+  try {
+    updated = await db
+      .update(examMembers)
+      .set({ enrolmentNo })
+      .where(
+        and(
+          eq(examMembers.examId, examId),
+          eq(examMembers.userId, userId),
+          eq(examMembers.role, 'student'),
+        ),
+      )
+      .returning({ userId: examMembers.userId })
+      .get();
+  } catch (error) {
+    if (!isUniqueError(error)) throw error;
+    throw new ApiError('ENROLMENT_TAKEN', 'Another member of this exam has this number');
+  }
+  if (!updated) throw new ApiError('NOT_FOUND', 'No such student in this exam');
+  const user = await db
+    .select({ name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get();
+  if (!user) throw new Error(`exam_members row of ${userId} has no users row`);
+  return { userId, ...user, role: 'student', enrolmentNo };
 }
 
 /** The exam's student members with their names, by enrolment number. */
