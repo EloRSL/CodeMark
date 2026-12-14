@@ -206,17 +206,17 @@ export function ExamPage() {
     settingsForm !== null &&
     JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
-  const goBack = () => {
+  const leaveTo = (path: string) => {
     if ((settingsChanged || draftChanged) && !window.confirm(t('exams.unsavedChangesConfirm')))
       return;
     if (draft) {
       void persistDraft(draft).then(
-        () => navigate('/'),
+        () => navigate(path),
         () => undefined,
       );
       return;
     }
-    navigate('/');
+    navigate(path);
   };
 
   const publishDraft = () => {
@@ -242,7 +242,7 @@ export function ExamPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={goBack}>
+          <Button variant="outline" onClick={() => leaveTo('/')}>
             {t('exams.back')}
           </Button>
           <div>
@@ -266,6 +266,25 @@ export function ExamPage() {
           >
             {t('exams.preview')}
           </Button>
+          {professor.exam.state !== 'draft' && (
+            <Button variant="outline" onClick={() => leaveTo('students')}>
+              {t('accounts.members.open')}
+            </Button>
+          )}
+          {(professor.exam.state === 'closed' || professor.exam.state === 'released') && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes,
+                // so the question says the edits will be lost.
+                if ((settingsChanged || draftChanged) && !window.confirm(t('review.openConfirm')))
+                  return;
+                navigate('review');
+              }}
+            >
+              {t('review.open')}
+            </Button>
+          )}
           {professor.exam.state === 'draft' && (
             <Button onClick={publishDraft} disabled={publish.isPending || save.isPending}>
               {t('exams.publish')}

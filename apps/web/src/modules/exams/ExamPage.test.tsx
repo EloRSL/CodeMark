@@ -245,4 +245,66 @@ describe('ExamPage', () => {
 
     client.clear();
   });
+
+  it('opens the review of a closed exam without saving the draft, after asking about edits', async () => {
+    apiMock.mockResolvedValue({ ...examDetail, exam: { ...examDetail.exam, state: 'closed' } });
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/exams/00000000-0000-4000-8000-000000000057']}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+            <Route path="/exams/:examId/review" element={<p>review screen</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'exams.addTask' }));
+    fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
+    expect(confirm).toHaveBeenCalledWith('review.openConfirm');
+    expect(screen.queryByText('review screen')).toBeNull(); // the professor kept the edits
+
+    fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
+    expect(await screen.findByText('review screen')).toBeTruthy();
+    // exams.saveDraft answers EXAM_CLOSED once the exam closes, so nothing is saved.
+    expect(apiMock).not.toHaveBeenCalledWith('exams.saveDraft', expect.anything());
+    client.clear();
+  });
+
+  it('opens the students page once the exam is published', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderIn = (state: 'draft' | 'open' | 'closed') => {
+      apiMock.mockResolvedValue({ ...examDetail, exam: { ...examDetail.exam, state } });
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/exams/00000000-0000-4000-8000-000000000057']}>
+            <Routes>
+              <Route path="/exams/:examId" element={<ExamPage />} />
+              <Route path="/exams/:examId/students" element={<p>students page</p>} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    };
+
+    renderIn('draft');
+    await screen.findByRole('button', { name: 'exams.preview' });
+    expect(screen.queryByRole('button', { name: 'accounts.members.open' })).toBeNull();
+    cleanup();
+    client.clear();
+
+    // Also after closing, when late decisions and corrections happen.
+    renderIn('closed');
+    expect(await screen.findByRole('button', { name: 'accounts.members.open' })).toBeTruthy();
+    cleanup();
+    client.clear();
+
+    renderIn('open');
+    fireEvent.click(await screen.findByRole('button', { name: 'accounts.members.open' }));
+    expect(await screen.findByText('students page')).toBeTruthy();
+    client.clear();
+  });
 });
