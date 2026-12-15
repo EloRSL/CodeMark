@@ -208,6 +208,27 @@
     "canSubmitAgain": "Ta naloga se je spremenila. Oddate jo lahko ponovno.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
+  "results": {
+    "title": "Rezultati",
+    "open": "Poglejte rezultate",
+    "backToExam": "Nazaj na izpit",
+    "notReleased": "Vaši rezultati še niso objavljeni.",
+    "label": "Predlagala umetna inteligenca, potrdil vaš profesor",
+    "grade": "Ocena: {{grade}}",
+    "total": "Skupaj: {{total, number}} od {{max, number}} ({{percent, number}} %)",
+    "check": "Skriti preizkusi: uspešnih {{passed}} od {{total}}",
+    "checkMissing": "Skriti preizkusi: ni rezultata",
+    "removed": "Odstranjena iz ocene.",
+    "bonus": "Odstranjena iz ocene; njene točke štejejo kot bonus.",
+    "columns": {
+      "criterion": "Merilo",
+      "points": "Točke",
+      "reason": "Utemeljitev",
+      "comment": "Komentar"
+    },
+    "points": "{{points, number}} od {{max, number}}",
+    "noPoints": "Ni objavljenih točk"
+  },
   "submissions": {
     "hiddenTestCheck": "Preverjanje skritih testov",
     "checkProgress": "{{done}} od {{total}}",

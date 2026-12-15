@@ -4,6 +4,11 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### The results page's route
+- Where: `apps/web/src/modules/review/ResultsPage.tsx`, routed in `apps/web/src/App.tsx`. The student's exam page links to it once the exam is released.
+- What: `/exams/:examId/results` shows the caller's `review.myResults`. It loads them again on each notice, and when the status poll says released but they were read before the release.
+- Added: 2026-12-07, pull request #80.
+
 ### The review screen's routes
 - Where: `apps/web/src/modules/review/ReviewPage.tsx` and `SubmissionReviewPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to the first one once the exam is closed.
 - What: `/exams/:examId/review` is the queue with the filters and the Release button, and `/exams/:examId/review/:submissionId` is one submission. Both are children of `ReviewLayout`, which runs `HiddenTestCheck` at the top of both, so opening a submission doesn't stop the check. A link to the second one that passes `{ queue: string[] }` (the queue page's submission IDs) as its location state gets a Next button.

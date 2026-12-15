@@ -10,7 +10,7 @@ import { StudentExamPage } from './StudentExamPage';
 import { useExamStatus } from '@/lib/status';
 import type { ExamStatus } from '@codemark/contracts';
 import { ME_QUERY_KEY } from '@/lib/me';
-
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { useCountdown } from './useCountdown';
 
 vi.mock('./useCountdown', () => ({
@@ -162,6 +162,46 @@ const openStatus: ExamStatus = {
   latestNoticeId: 0,
 };
 describe('StudentExamPage', () => {
+  it('links to the results once they are released, and not before', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const client = new QueryClient();
+    client.setQueryData(ME_QUERY_KEY, studentA);
+
+    const renderExam = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<StudentExamPage detail={detail} />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, state: 'closed' },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    const page = render(renderExam());
+
+    expect(screen.queryByRole('link', { name: 'See your results' })).toBeNull();
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, state: 'released' },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    page.rerender(renderExam());
+
+    expect(
+      (await screen.findByRole('link', { name: 'See your results' })).getAttribute('href'),
+    ).toBe(`/exams/${examId}/results`);
+  });
   it('displays the latest receipt for each task', async () => {
     submissionsApi.mockResolvedValueOnce({
       receipts: [receiptBNew, receiptA, receiptBOld],

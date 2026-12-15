@@ -7,6 +7,8 @@ import { useCountdown } from './useCountdown';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
 
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.ceil(remainingMs / 1000);
@@ -143,6 +145,11 @@ export function StudentExamPage({
         {' '}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold">{exam.title}</h1>
+          {status?.state === 'released' && (
+            <Button asChild>
+              <Link to="results">{t('results.open')}</Link>
+            </Button>
+          )}
 
           {remainingMs !== null && (
             <div className="rounded-lg border px-4 py-2">
