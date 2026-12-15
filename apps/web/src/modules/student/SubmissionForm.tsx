@@ -11,6 +11,7 @@ export function SubmitCode({
   taskId,
   version,
   timeIsUp,
+  disabled = false,
   code,
   receipt,
   onSubmitted,
@@ -19,6 +20,7 @@ export function SubmitCode({
   taskId: string;
   version: number;
   timeIsUp: boolean;
+  disabled?: boolean;
   code: string;
   receipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
@@ -61,6 +63,7 @@ export function SubmitCode({
 
   async function submit() {
     if (
+      disabled ||
       submitting ||
       !window.confirm(t(timeIsUp ? 'student.submitLateConfirm' : 'student.submitConfirm'))
     ) {
@@ -86,7 +89,7 @@ export function SubmitCode({
 
   return (
     <section className="space-y-3">
-      <Button type="button" disabled={submitting} onClick={() => void submit()}>
+      <Button type="button" disabled={submitting || disabled} onClick={() => void submit()}>
         {t(submitting ? 'student.submitting' : 'student.submit')}
       </Button>
 

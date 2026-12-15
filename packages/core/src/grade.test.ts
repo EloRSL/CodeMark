@@ -11,6 +11,57 @@ const input = (overrides: Partial<GradeInput> = {}): GradeInput => ({
 });
 
 describe('grade', () => {
+  it('uses the default thresholds on a two-task total', () => {
+    const twoTasks: GradeInput = {
+      tasks: [
+        {
+          taskId: 'task-1',
+          criteria: [{ criterionId: 'criterion-1', maxPoints: 4 }],
+        },
+        {
+          taskId: 'task-2',
+          criteria: [{ criterionId: 'criterion-2', maxPoints: 6 }],
+        },
+      ],
+      confirmed: [],
+      adjustments: [],
+      settings: DEFAULT_SETTINGS,
+    };
+    for (const [percent, gradeValue] of [
+      [90, 10],
+      [89.999, 9],
+      [80, 9],
+      [79.999, 8],
+      [70, 8],
+      [69.999, 7],
+      [60, 7],
+      [59.999, 6],
+      [50, 6],
+      [49.999, 5],
+    ] as const) {
+      // Task 1 always gets 2 of 4 points, task 2 the rest of the total (out of 10).
+      const scored = [
+        { taskId: 'task-1', criterionId: 'criterion-1', points: 2 },
+        { taskId: 'task-2', criterionId: 'criterion-2', points: percent / 10 - 2 },
+      ];
+      expect(grade({ ...twoTasks, confirmed: scored }).grade).toBe(gradeValue);
+    }
+  });
+
+  it('keeps a percent that floating point puts just under its threshold', () => {
+    // 57 / 100 * 100 is 56.99999999999999 in JavaScript.
+    const result = grade({
+      tasks: [{ taskId: 'task-1', criteria: [{ criterionId: 'criterion-1', maxPoints: 100 }] }],
+      confirmed: [{ taskId: 'task-1', criterionId: 'criterion-1', points: 57 }],
+      adjustments: [],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        thresholds: { '6': 50, '7': 57, '8': 70, '9': 80, '10': 90 },
+      },
+    });
+    expect(result.grade).toBe(7);
+  });
+
   it('uses points and percent scales', () => {
     expect(grade(input()).grade).toBe(9);
     const points = input({

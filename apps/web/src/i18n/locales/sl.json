@@ -51,6 +51,7 @@
     "back": "Nazaj",
     "backToEditor": "Nazaj v urejevalnik",
     "unsavedChangesConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Spremembe nalog bodo shranjene; neshranjene nastavitve bodo zavržene.",
+    "unsavedChangesClosedConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Izpit je zaprt, zato sprememb nalog ni mogoče shraniti; neshranjene nastavitve bodo zavržene.",
     "addExam": "Dodaj izpit",
     "create": "Ustvari izpit",
     "createSuccess": "Izpit je bil uspešno ustvarjen.",
@@ -136,6 +137,7 @@
       "titleRequired": "Naslov je obvezen.",
       "openingRequired": "Čas odpiranja je obvezen.",
       "closingRequired": "Čas zapiranja je obvezen.",
+      "timeSkipped": "Ta čas v Ljubljani ne obstaja: tisto noč se ura premakne naprej za eno uro. Izberite drug čas.",
       "fieldRequired": "Polje je obvezno.",
       "stringTooLong": "Največ {{maximum}} znakov.",
       "numberMinimum": "Najmanj {{minimum}}.",
@@ -204,6 +206,8 @@
     "timeLeft": "Preostali čas",
     "timeIsUp": "Čas je potekel",
     "opensAt": "Izpit se začne ob {{time}}.",
+    "taskChanged": "Naloge izpita so se spremenile.",
+    "canSubmitAgain": "Ta naloga se je spremenila. Oddate jo lahko ponovno.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
   "grading": {
@@ -263,7 +267,6 @@
   "review": {
     "title": "Pregled",
     "open": "Preglej oddaje",
-    "openConfirm": "Imate neshranjene spremembe. Želite vseeno odpreti pregled? Neshranjene spremembe izpita bodo izgubljene.",
     "backToExam": "Nazaj na izpit",
     "backToQueue": "Nazaj na seznam",
     "notClosed": "Pregled bo na voljo, ko se izpit zapre.",
