@@ -24,8 +24,9 @@ const db = createDb(env.DB);
 
 describe('full demo seed', () => {
   it('applies the demo seed over existing demo users', async () => {
-    const existingUsers = await db.select().from(users);
+    await db.update(users).set({ locale: 'en' });
 
+    const existingUsers = await db.select().from(users);
     await db.delete(jobs);
     await db.delete(scoreHistory);
     await db.delete(scoreRecords);
@@ -42,6 +43,24 @@ describe('full demo seed', () => {
     expect(await db.select().from(exams)).toHaveLength(3);
     expect(await db.select().from(examMembers)).toHaveLength(12);
   });
+  it('rejects a demo email associated with a different user ID', async () => {
+    const existingUser = (await db.select().from(users))[0]!;
+
+    const statements = demoSeedSql(Date.now()).filter((statement) =>
+      statement.startsWith('INSERT INTO users ('),
+    );
+
+    await expect(
+      env.DB.batch([
+        env.DB.prepare('UPDATE users SET id = ? WHERE id = ?').bind(
+          '00000000-0000-4000-8000-000000009999',
+          existingUser.id,
+        ),
+        ...statements.map((statement) => env.DB.prepare(statement)),
+      ]),
+    ).rejects.toThrow('UNIQUE constraint failed: users.email');
+  });
+
   it('creates all documented demo rows', async () => {
     expect(await db.select().from(users)).toHaveLength(4);
     expect(await db.select().from(exams)).toHaveLength(3);

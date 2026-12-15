@@ -28,7 +28,7 @@ const insert = (
   values: (string | number | null)[],
   ignoreConflict = false,
 ) =>
-  `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${values.map(sql).join(', ')})${ignoreConflict ? ' ON CONFLICT DO NOTHING' : ''};`;
+  `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${values.map(sql).join(', ')})${ignoreConflict ? ' ON CONFLICT(id) DO NOTHING' : ''};`;
 
 /** r is the moment the seed is generated; demo times are relative to it. */
 export function demoSeedSql(r: number): string[] {

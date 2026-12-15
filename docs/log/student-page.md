@@ -33,3 +33,10 @@ What the student exam page, editor and runner code adds to the docs, and where i
 - Code: HiddenTestCheck hides the progress counter when total is 0.
 - Why: Avoid showing "0 of 0" when there is nothing to check (#114).
 - Added: 2026-12-14, pull request #119.
+
+### Demo seed initialization
+
+- Docs: architecture.md, section 5; demo-data.md.
+- Code: The demo seed preserves existing users by ID. Unexpected email conflicts and conflicts in other tables still fail.
+- Why: The deployment already contains the four demo accounts. The full seed remains a one-time initialization.
+- Added: 2026-12-15, pull request #98.
