@@ -1,21 +1,18 @@
 // @vitest-environment jsdom
-import {
-  LIMITS,
-  type ExamForStudent,
-  type ExamStatus,
-  type Receipt,
-  type StudentTask,
-} from '@codemark/contracts';
+import { LIMITS, type ExamForStudent, type Receipt, type StudentTask } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
 import '../../i18n';
-import { api, NetworkError } from '@/lib/api';
+import { api, ApiClientError, NetworkError } from '@/lib/api';
 import { StudentExamPage } from './StudentExamPage';
-
+import { useExamStatus } from '@/lib/status';
+import type { ExamStatus } from '@codemark/contracts';
+import { ME_QUERY_KEY } from '@/lib/me';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { useCountdown } from './useCountdown';
+import { ExamPage } from '@/modules/exams/ExamPage';
 
 vi.mock('./useCountdown', () => ({
   useCountdown: vi.fn(),
@@ -23,24 +20,37 @@ vi.mock('./useCountdown', () => ({
 
 vi.mock('@/lib/api', { spy: true });
 
-const { examStatus } = vi.hoisted(() => ({
-  examStatus: { current: null as Partial<ExamStatus> | null },
-}));
-
 vi.mock('@/lib/status', () => ({
-  useExamStatus: () => ({
-    status: examStatus.current,
-    serverOffsetMs: 0,
-    error: null,
-    refresh: vi.fn(),
-  }),
+  useExamStatus: vi.fn(),
 }));
 
 vi.mock('@/lib/editor/CodeEditor', () => ({
-  CodeEditor: () => null,
+  CodeEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea
+      aria-label="Test editor"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
 }));
 
 const examId = crypto.randomUUID();
+const studentA = {
+  id: crypto.randomUUID(),
+  email: 'ana@example.com',
+  name: 'Ana',
+  role: 'student' as const,
+  enrolmentNo: null,
+  locale: 'en' as const,
+  demo: true,
+};
+
+const studentB = {
+  ...studentA,
+  id: crypto.randomUUID(),
+  email: 'bor@example.com',
+  name: 'Bor',
+};
 
 function makeTask(title: string): StudentTask {
   return {
@@ -95,24 +105,45 @@ const receiptBOld = makeReceipt(taskB.id, '2026-12-08T10:00:00.000Z');
 
 const submissionsApi = vi.mocked(api<'submissions.mine'>);
 
-function renderPage() {
+function renderPage(examDetail: ExamForStudent = detail) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
     },
   });
+  client.setQueryData(ME_QUERY_KEY, studentA);
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
 
-  render(
+  const page = render(
     <QueryClientProvider client={client}>
-      <StudentExamPage detail={detail} />
+      <StudentExamPage detail={examDetail} />
     </QueryClientProvider>,
   );
+
+  return {
+    client,
+    invalidate,
+    rerenderPage: (updatedDetail: ExamForStudent = examDetail, detailError: Error | null = null) =>
+      page.rerender(
+        <QueryClientProvider client={client}>
+          <StudentExamPage detail={updatedDetail} detailError={detailError} />{' '}
+        </QueryClientProvider>,
+      ),
+  };
 }
 
 beforeEach(async () => {
   vi.resetAllMocks();
-  examStatus.current = null;
+
+  vi.mocked(useExamStatus).mockReturnValue({
+    status: null,
+    serverOffsetMs: 0,
+    error: null,
+    refresh: vi.fn(),
+  });
+
   vi.mocked(useCountdown).mockReturnValue(null);
+
   vi.stubEnv('TZ', 'UTC');
   await i18n.changeLanguage('en');
 });
@@ -122,34 +153,127 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
-
+const openStatus: ExamStatus = {
+  serverTime: '2026-12-08T10:00:00.000Z',
+  state: 'open',
+  opensAt: detail.exam.opensAt,
+  closesAt: detail.exam.closesAt,
+  version: 3,
+  notices: [],
+  latestNoticeId: 0,
+};
 describe('StudentExamPage', () => {
+  it('reloads failed exam details after status recovery without losing code', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(api<'exams.get'>).mockResolvedValueOnce(detail);
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(ME_QUERY_KEY, studentA);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    const renderExam = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const page = render(renderExam());
+    const editors = await screen.findAllByRole('textbox');
+
+    fireEvent.change(editors[0]!, {
+      target: { value: 'print(123)' },
+    });
+
+    const error = new ApiClientError('UNAUTHENTICATED', 401, 'Session expired');
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error,
+      refresh: vi.fn(),
+    });
+
+    page.rerender(renderExam());
+
+    vi.mocked(api<'exams.get'>).mockRejectedValueOnce(error);
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['exam', examId],
+      });
+    });
+
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+
+    vi.mocked(api<'exams.get'>).mockResolvedValueOnce(detail);
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    page.rerender(renderExam());
+
+    const recovered = await screen.findAllByRole('textbox');
+
+    expect(recovered[0]).toHaveProperty('value', 'print(123)');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('links to the results once they are released, and not before', async () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
-    const renderIn = (state: 'closed' | 'released') => {
-      examStatus.current = { state, closesAt: detail.exam.closesAt };
-      render(
-        <QueryClientProvider client={new QueryClient()}>
-          <MemoryRouter initialEntries={[`/exams/${examId}`]}>
-            <Routes>
-              <Route path="/exams/:examId" element={<StudentExamPage detail={detail} />} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>,
-      );
-    };
 
-    renderIn('closed');
-    expect(await screen.findByText('Task A')).toBeTruthy();
+    const client = new QueryClient();
+    client.setQueryData(ME_QUERY_KEY, studentA);
+
+    const renderExam = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<StudentExamPage detail={detail} />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, state: 'closed' },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    const page = render(renderExam());
+
     expect(screen.queryByRole('link', { name: 'See your results' })).toBeNull();
-    cleanup();
 
-    renderIn('released');
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, state: 'released' },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    page.rerender(renderExam());
+
     expect(
       (await screen.findByRole('link', { name: 'See your results' })).getAttribute('href'),
     ).toBe(`/exams/${examId}/results`);
   });
-
   it('displays the latest receipt for each task', async () => {
     submissionsApi.mockResolvedValueOnce({
       receipts: [receiptBNew, receiptA, receiptBOld],
@@ -220,6 +344,444 @@ describe('StudentExamPage', () => {
       },
     });
   });
+
+  it('reloads the exam when the state changes', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const scheduledDetail: ExamForStudent = {
+      ...detail,
+      exam: { ...detail.exam, state: 'scheduled' },
+      view: null,
+    };
+
+    const { invalidate, rerenderPage } = renderPage(scheduledDetail);
+
+    expect(screen.queryByRole('article')).toBeNull();
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['exam', examId],
+    });
+  });
+
+  it('reloads the exam when the version changes', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, version: 4 },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    const { invalidate } = renderPage();
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['exam', examId],
+    });
+  });
+
+  it('does not reload when the state and version match', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    const { invalidate } = renderPage();
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+  it('shows the task-change banner with the professor note', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+
+    expect(onNotice).toBeDefined();
+
+    act(() => {
+      onNotice!({
+        id: 1,
+        kind: 'task_changed',
+        payload: {
+          version: 4,
+          note: 'Instructions have been updated.',
+        },
+        createdAt: openStatus.serverTime,
+      });
+    });
+
+    expect(screen.getByText('The exam tasks have changed.')).toBeTruthy();
+    expect(screen.getByText('Instructions have been updated.')).toBeTruthy();
+
+    rerenderPage();
+
+    expect(screen.getByText('Instructions have been updated.')).toBeTruthy();
+  });
+  it('warns only students who submitted an older version', async () => {
+    submissionsApi.mockResolvedValue({
+      receipts: [receiptA],
+    });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+
+    expect(onNotice).toBeDefined();
+
+    act(() => {
+      onNotice!({
+        id: 1,
+        kind: 'task_changed',
+        payload: {
+          version: 4,
+          note: 'Updated instructions.',
+        },
+        createdAt: openStatus.serverTime,
+      });
+    });
+    expect(screen.queryByText('This task changed. You can submit again.')).toBeNull();
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+    });
+
+    const [panelA, panelB] = screen.getAllByRole('article');
+
+    expect(within(panelA!).getByText('This task changed. You can submit again.')).toBeTruthy();
+
+    expect(within(panelB!).queryByText('This task changed. You can submit again.')).toBeNull();
+  });
+  it('ignores notices unrelated to task changes', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    renderPage();
+
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+
+    expect(onNotice).toBeDefined();
+
+    act(() => {
+      onNotice!({
+        id: 1,
+        kind: 'results_released',
+        payload: {},
+        createdAt: openStatus.serverTime,
+      });
+    });
+
+    expect(screen.queryByText('The exam tasks have changed.')).toBeNull();
+  });
+  it('preserves student code when the exam version changes', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    const panel = screen.getAllByRole('article')[0]!;
+
+    const editor = within(panel).getByRole('textbox', {
+      name: 'Test editor',
+    });
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
+
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: {
+        schemaVersion: 1,
+        tasks: [{ ...taskA, instructions: 'New instructions.' }, taskB],
+      },
+    });
+
+    const updatedPanel = screen.getAllByRole('article')[0]!;
+
+    expect(within(updatedPanel).getByText('New instructions.')).toBeTruthy();
+
+    const updatedEditor = within(updatedPanel).getByRole('textbox', {
+      name: 'Test editor',
+    }) as HTMLTextAreaElement;
+
+    expect(updatedEditor.value).toBe('print(123)');
+  });
+  it('removes the task-change warning after resubmission', async () => {
+    submissionsApi.mockResolvedValue({
+      receipts: [receiptA],
+    });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+
+    expect(onNotice).toBeDefined();
+
+    act(() => {
+      onNotice!({
+        id: 1,
+        kind: 'task_changed',
+        payload: {
+          version: 4,
+          note: 'Updated instructions.',
+        },
+        createdAt: openStatus.serverTime,
+      });
+    });
+
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+    });
+
+    const panel = screen.getAllByRole('article')[0]!;
+
+    expect(within(panel).getByText('This task changed. You can submit again.')).toBeTruthy();
+
+    const newReceipt: Receipt = {
+      ...receiptA,
+      submissionId: crypto.randomUUID(),
+      version: 4,
+    };
+
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(newReceipt);
+
+    submissionsApi.mockResolvedValue({
+      receipts: [newReceipt],
+    });
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    fireEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Submit for grading',
+      }),
+    );
+
+    await screen.findByText(newReceipt.submissionId);
+    expect(api).toHaveBeenCalledWith('submissions.create', {
+      params: { examId, taskId: taskA.id },
+      body: {
+        code: 'print(42)',
+        version: 4,
+        retryKey: expect.any(String),
+      },
+    });
+    expect(within(panel).queryByText('This task changed. You can submit again.')).toBeNull();
+  });
+  it('preserves each task code when tasks are reordered', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    const [panelA, panelB] = screen.getAllByRole('article');
+
+    fireEvent.change(within(panelA!).getByRole('textbox', { name: 'Test editor' }), {
+      target: { value: 'print(111)' },
+    });
+
+    fireEvent.change(within(panelB!).getByRole('textbox', { name: 'Test editor' }), {
+      target: { value: 'print(222)' },
+    });
+
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: {
+        schemaVersion: 1,
+        tasks: [taskB, taskA],
+      },
+    });
+
+    const [updatedPanelB, updatedPanelA] = screen.getAllByRole('article');
+
+    expect(within(updatedPanelB!).getByText('Task B')).toBeTruthy();
+    expect(within(updatedPanelA!).getByText('Task A')).toBeTruthy();
+
+    expect(within(updatedPanelB!).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+      'value',
+      'print(222)',
+    );
+
+    expect(within(updatedPanelA!).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+      'value',
+      'print(111)',
+    );
+  });
+  it.each([
+    new ApiClientError('UNAUTHENTICATED', 401, 'Session expired'),
+    new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+    new ApiClientError('NOT_FOUND', 404, 'Exam not found'),
+  ])('hides student tasks when status polling fails with %s', async (error) => {
+    submissionsApi.mockResolvedValue({
+      receipts: [receiptA],
+    });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    const editor = screen.getAllByRole('textbox', { name: 'Test editor' })[0]!;
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    const editors = await screen.findAllByRole('textbox', {
+      name: 'Test editor',
+    });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(editors[0]).toHaveProperty('value', 'print(123)');
+  });
+  it.each([
+    new NetworkError('Connection lost'),
+    new ApiClientError('INTERNAL', 500, 'Server error'),
+    new ApiClientError('INTERNAL', 503, 'Service unavailable'),
+  ])('preserves student code when status polling fails with %s', async (error) => {
+    submissionsApi.mockResolvedValue({
+      receipts: [receiptA],
+    });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    const editor = screen.getAllByRole('textbox', {
+      name: 'Test editor',
+    })[0]!;
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    expect(
+      screen.getAllByRole('textbox', {
+        name: 'Test editor',
+      })[0],
+    ).toBe(editor);
+
+    expect(editor).toHaveProperty('value', 'print(123)');
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+    await screen.findAllByRole('textbox', {
+      name: 'Test editor',
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    expect(
+      screen.getAllByRole('textbox', {
+        name: 'Test editor',
+      })[0],
+    ).toBe(editor);
+
+    expect(editor).toHaveProperty('value', 'print(123)');
+  });
+  it('does not repeat a status warning already shown by the parent', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    const client = new QueryClient();
+    client.setQueryData(ME_QUERY_KEY, studentA);
+
+    render(
+      <QueryClientProvider client={client}>
+        <StudentExamPage detail={detail} showStatusError={false} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+  it('updates starter code only in an untouched editor', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+    const [editorA, editorB] = screen.getAllByRole('textbox');
+
+    fireEvent.change(editorB!, {
+      target: { value: 'print(123)' },
+    });
+
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: {
+        schemaVersion: 1,
+        tasks: [
+          { ...taskA, starterCode: 'print(99)' },
+          { ...taskB, starterCode: 'print(99)' },
+        ],
+      },
+    });
+
+    expect(editorA).toHaveProperty('value', 'print(99)');
+    expect(editorB).toHaveProperty('value', 'print(123)');
+  });
+
   it('warns about a late submission when the countdown reaches zero', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
     vi.mocked(useCountdown).mockReturnValue(0);
@@ -237,5 +799,252 @@ describe('StudentExamPage', () => {
     expect(window.confirm).toHaveBeenCalledWith(
       'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
     );
+  });
+  it.each(
+    [
+      new ApiClientError('UNAUTHENTICATED', 401, 'Session expired'),
+      new NetworkError('Connection lost'),
+      new ApiClientError('INTERNAL', 500, 'Server error'),
+      new ApiClientError('INTERNAL', 503, 'Service unavailable'),
+    ].flatMap((error) => [
+      { error, student: studentA, expectedCode: 'print(123)' },
+      { error, student: studentB, expectedCode: 'print(42)' },
+    ]),
+  )(
+    'restores the editor safely for $student.name after $error',
+    async ({ error, student, expectedCode }) => {
+      submissionsApi.mockResolvedValue({ receipts: [] });
+      submissionsApi.mockResolvedValueOnce({ receipts: [receiptA] });
+
+      const { rerenderPage } = renderPage();
+
+      await screen.findByText(receiptA.submissionId);
+
+      fireEvent.change(screen.getAllByRole('textbox')[0]!, {
+        target: { value: 'print(123)' },
+      });
+
+      vi.mocked(useExamStatus).mockReturnValue({
+        status: openStatus,
+        serverOffsetMs: 0,
+        error,
+        refresh: vi.fn(),
+      });
+
+      rerenderPage();
+
+      if (error instanceof ApiClientError && error.status === 401) {
+        expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+      } else {
+        expect(screen.getAllByRole('textbox')[0]).toHaveProperty('value', 'print(123)');
+        expect(screen.getAllByRole('button', { name: 'Submit for grading' })[0]).toHaveProperty(
+          'disabled',
+          true,
+        );
+      }
+      let resolveMe!: (value: typeof studentA) => void;
+
+      vi.mocked(api<'me.get'>).mockReturnValueOnce(
+        new Promise<typeof studentA>((resolve) => {
+          resolveMe = resolve;
+        }),
+      );
+      vi.mocked(useExamStatus).mockReturnValue({
+        status: openStatus,
+        serverOffsetMs: 0,
+        error: null,
+        refresh: vi.fn(),
+      });
+
+      rerenderPage();
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+
+      await act(async () => {
+        resolveMe(student);
+      });
+      const editors = await screen.findAllByRole('textbox');
+
+      expect(api).toHaveBeenCalledWith('me.get', {});
+      expect(editors[0]).toHaveProperty('value', expectedCode);
+      if (student.id !== studentA.id) {
+        expect(screen.queryByText(receiptA.submissionId)).toBeNull();
+      }
+    },
+  );
+  it('verifies identity after an exam detail request fails', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, {
+      target: { value: 'print(123)' },
+    });
+
+    rerenderPage(detail, new NetworkError('Connection lost'));
+
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentB);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    const editors = await screen.findAllByRole('textbox');
+
+    expect(api).toHaveBeenCalledWith('me.get', {});
+    expect(editors[0]).toHaveProperty('value', 'print(42)');
+  });
+  it('keeps the editor hidden when identity verification fails', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    submissionsApi.mockResolvedValueOnce({ receipts: [receiptA] });
+
+    const { rerenderPage } = renderPage();
+
+    await screen.findByText(receiptA.submissionId);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    vi.mocked(api<'me.get'>).mockRejectedValueOnce(new NetworkError('Connection lost'));
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    await screen.findByRole('alert');
+
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(api).toHaveBeenCalledWith('me.get', {});
+
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentB);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    const editors = await screen.findAllByRole('textbox');
+
+    expect(editors[0]).toHaveProperty('value', 'print(42)');
+  });
+  it('keeps the editor hidden until both requests recover after access denial', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, {
+      target: { value: 'print(123)' },
+    });
+
+    const detailError = new ApiClientError('UNAUTHENTICATED', 401, 'Session expired');
+
+    rerenderPage(detail, detailError);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    rerenderPage(detail, detailError);
+    rerenderPage();
+
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentB);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    const editors = await screen.findAllByRole('textbox');
+
+    expect(editors[0]).toHaveProperty('value', 'print(42)');
+  });
+  it('discards outstanding receipt requests during account recovery', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [receiptA] });
+
+    const { client, rerenderPage } = renderPage();
+    const receiptKey = ['my-submissions', examId, studentA.id];
+
+    await screen.findByText(receiptA.submissionId);
+
+    let resolveReceipts!: (value: { receipts: Receipt[] }) => void;
+
+    submissionsApi.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveReceipts = resolve;
+      }),
+    );
+
+    await act(async () => {
+      void client.refetchQueries({ queryKey: receiptKey });
+    });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    await act(async () => {
+      resolveReceipts({ receipts: [receiptBNew] });
+    });
+
+    expect(client.getQueryData(receiptKey)).toEqual({
+      receipts: [receiptA],
+    });
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: receiptKey });
+    });
+
+    expect(vi.mocked(api).mock.calls.filter(([name]) => name === 'submissions.mine')).toHaveLength(
+      2,
+    );
+
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentB);
+    submissionsApi.mockResolvedValue({ receipts: [receiptBNew] });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    await screen.findByText(receiptBNew.submissionId);
+
+    expect(screen.queryByText(receiptA.submissionId)).toBeNull();
   });
 });
