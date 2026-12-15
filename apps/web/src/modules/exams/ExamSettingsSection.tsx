@@ -1,8 +1,8 @@
-import { ExamSettings, type ExamForProfessor } from '@codemark/contracts';
+import { ExamSettings, UpdateSettingsBody, type ExamForProfessor } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
-import { formatLjubljanaDateTime } from './dateTime';
+import { existsInLjubljana, formatLjubljanaDateTime } from './dateTime';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type SettingsForm = {
@@ -49,6 +49,9 @@ export function ExamSettingsSection({
 }) {
   const { t } = useTranslation();
   const set = (patch: Partial<SettingsForm>) => onFormChange({ ...form, ...patch });
+  const opensAtSkipped = form.opensAt !== '' && !existsInLjubljana(form.opensAt);
+  const closesAtSkipped =
+    !exam.practice && form.closesAt !== '' && !existsInLjubljana(form.closesAt);
   const settingsResult = ExamSettings.safeParse({
     scale: form.scale,
     thresholds: form.thresholds,
@@ -71,7 +74,7 @@ export function ExamSettingsSection({
             <span>{t('exams.fields.title')}</span>
             <input
               className="w-full rounded border px-3 py-2"
-              maxLength={200}
+              maxLength={UpdateSettingsBody.shape.title.unwrap().maxLength!}
               value={form.title}
               onChange={(e) => set({ title: e.target.value })}
             />
@@ -106,6 +109,11 @@ export function ExamSettingsSection({
                   {t('exams.validation.openingRequired')}
                 </span>
               )}
+              {opensAtSkipped && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.timeSkipped')}
+                </span>
+              )}
             </label>
           )}
           {(exam.state === 'draft' || exam.state === 'scheduled' || exam.state === 'open') && (
@@ -121,6 +129,11 @@ export function ExamSettingsSection({
               {!exam.practice && !form.closesAt && (
                 <span className="block text-sm text-red-700">
                   {t('exams.validation.closingRequired')}
+                </span>
+              )}
+              {closesAtSkipped && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.timeSkipped')}
                 </span>
               )}
             </label>
@@ -167,7 +180,13 @@ export function ExamSettingsSection({
           <Button
             variant="outline"
             disabled={
-              !changed || !form.title.trim() || !form.opensAt || (!exam.practice && !form.closesAt)
+              !changed ||
+              !settingsResult.success ||
+              !form.title.trim() ||
+              !form.opensAt ||
+              (!exam.practice && !form.closesAt) ||
+              opensAtSkipped ||
+              closesAtSkipped
             }
             onClick={onSave}
           >

@@ -104,6 +104,8 @@ describe('a saved draft', () => {
           <Routes>
             <Route path="/" element={<Link to={`/exams/${examId}`}>Open the exam</Link>} />
             <Route path="/exams/:examId" element={<ExamPage />} />
+            <Route path="/exams/:examId/students" element={<p>students page</p>} />
+            <Route path="/exams/:examId/review" element={<p>review screen</p>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -261,6 +263,120 @@ describe('a saved draft', () => {
       ),
     );
   });
+
+  describe('when the professor leaves', () => {
+    const confirm = vi.fn<(question: string) => boolean>();
+    beforeEach(() => {
+      confirm.mockReset().mockReturnValueOnce(false).mockReturnValue(true);
+      vi.stubGlobal('confirm', confirm);
+    });
+    const setState = (state: ExamForProfessor['exam']['state']) => {
+      server = { ...server, exam: { ...server.exam, state } };
+    };
+    const calls = (endpoint: string) => apiMock.mock.calls.filter(([key]) => key === endpoint);
+    const saves = () => calls('exams.saveDraft');
+
+    it.each([
+      ['draft', 'exams.back', 'Open the exam'],
+      ['open', 'exams.back', 'Open the exam'],
+      ['open', 'accounts.members.open', 'students page'],
+    ] as const)('a %s exam, %s asks, then saves the edited task', async (state, button, target) => {
+      setState(state);
+      await openExam();
+      expect(screen.queryByRole('button', { name: 'review.open' })).toBeNull();
+      type(taskTitle, 'New title');
+
+      click(button);
+      expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesConfirm');
+      expect(saves()).toHaveLength(0);
+      expect(valueOf(taskTitle)).toBe('New title'); // the professor stayed
+
+      const saving = Promise.withResolvers<{ savedAt: string }>();
+      apiMock.mockReturnValueOnce(saving.promise);
+      click(button);
+      await waitFor(() => expect(saves()).toHaveLength(1));
+      expect(saves()[0]?.[1]).toHaveProperty('body.tasks.0.title', 'New title');
+      expect(screen.queryByText(target)).toBeNull(); // the save isn't done yet
+      saving.resolve({ savedAt: '2026-12-01T09:00:00.000Z' });
+      expect(await screen.findByText(target)).toBeTruthy();
+    });
+
+    it.each(
+      (['closed', 'released'] as const).flatMap((state) => [
+        [state, 'exams.back', 'Open the exam'] as const,
+        [state, 'accounts.members.open', 'students page'] as const,
+        [state, 'review.open', 'review screen'] as const,
+      ]),
+    )(
+      'a %s exam, %s says the edited task is lost and saves nothing',
+      async (state, button, target) => {
+        setState(state);
+        await openExam();
+        type(taskTitle, 'New title');
+
+        click(button);
+        expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
+        expect(valueOf(taskTitle)).toBe('New title');
+
+        click(button);
+        expect(await screen.findByText(target)).toBeTruthy();
+        expect(saves()).toHaveLength(0);
+      },
+    );
+
+    it.each([
+      ['open', 'exams.unsavedChangesConfirm'],
+      ['closed', 'exams.unsavedChangesClosedConfirm'],
+    ] as const)('a %s exam, asks about unsaved settings too', async (state, question) => {
+      setState(state);
+      await openExam();
+      type('exams.fields.title', 'Unsaved exam title');
+      click('exams.back');
+      expect(confirm).toHaveBeenLastCalledWith(question);
+      expect(valueOf('exams.fields.title')).toBe('Unsaved exam title'); // the professor stayed
+    });
+
+    it('a closed exam without changes, asks nothing', async () => {
+      setState('closed');
+      await openExam();
+      click('exams.back');
+      expect(await screen.findByText('Open the exam')).toBeTruthy();
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    // A reload that fails hides the editor, so a save that fails starts one only when it tells
+    // something new.
+    it.each([
+      ['open', new ApiClientError('INTERNAL', 500, 'broken')],
+      ['closed', new ApiClientError('EXAM_CLOSED', 409, 'closed')],
+    ] as const)('a failed save on a known %s exam does not reload it', async (state, error) => {
+      setState(state);
+      await openExam();
+      apiMock.mockRejectedValueOnce(error);
+      type(taskTitle, 'New title');
+      click('exams.saveDraft');
+      await screen.findByRole('alert');
+      expect(calls('exams.get')).toHaveLength(1);
+    });
+
+    it('an exam that closed while the page was open, saves nothing the second time', async () => {
+      confirm.mockReset().mockReturnValue(true);
+      setState('open');
+      await openExam();
+      setState('closed');
+      apiMock.mockRejectedValueOnce(new ApiClientError('EXAM_CLOSED', 409, 'closed'));
+      type(taskTitle, 'New title');
+
+      click('exams.back');
+      await screen.findByRole('alert'); // the save failed, so the professor is told and stays
+      await screen.findByRole('button', { name: 'review.open' }); // the page knows it is closed
+
+      click('exams.back');
+      expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
+      expect(await screen.findByText('Open the exam')).toBeTruthy();
+      expect(saves()).toHaveLength(1);
+    });
+  });
 });
 
 describe('ExamPage', () => {
@@ -296,34 +412,6 @@ describe('ExamPage', () => {
       expect.objectContaining({ method: 'PUT', keepalive: true }),
     );
 
-    client.clear();
-  });
-
-  it('opens the review of a closed exam without saving the draft, after asking about edits', async () => {
-    apiMock.mockResolvedValue({ ...examDetail, exam: { ...examDetail.exam, state: 'closed' } });
-    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
-    vi.stubGlobal('confirm', confirm);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/exams/00000000-0000-4000-8000-000000000057']}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-            <Route path="/exams/:examId/review" element={<p>review screen</p>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    fireEvent.click(await screen.findByRole('button', { name: 'exams.addTask' }));
-    fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
-    expect(confirm).toHaveBeenCalledWith('review.openConfirm');
-    expect(screen.queryByText('review screen')).toBeNull(); // the professor kept the edits
-
-    fireEvent.click(screen.getByRole('button', { name: 'review.open' }));
-    expect(await screen.findByText('review screen')).toBeTruthy();
-    // exams.saveDraft answers EXAM_CLOSED once the exam closes, so nothing is saved.
-    expect(apiMock).not.toHaveBeenCalledWith('exams.saveDraft', expect.anything());
     client.clear();
   });
 
