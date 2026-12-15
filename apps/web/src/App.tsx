@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { setLocale } from '@/i18n';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
-import { ME_QUERY_KEY, useMe } from '@/lib/me';
+import { keepOneUserAcrossTabs, ME_QUERY_KEY, useMe } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 import { MembersPage } from '@/modules/accounts/MembersPage';
 import { SignInPage } from '@/modules/accounts/SignInPage';
@@ -49,6 +49,7 @@ export const queryClient = new QueryClient({
 
 /** The app shell: providers, the Demo banner on every page, and the routes. */
 export function App() {
+  useEffect(() => keepOneUserAcrossTabs(queryClient, () => window.location.reload()), []);
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
