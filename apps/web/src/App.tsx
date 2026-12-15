@@ -18,6 +18,7 @@ import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 import { MembersPage } from '@/modules/accounts/MembersPage';
 import { SignInPage } from '@/modules/accounts/SignInPage';
 import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
+import { ResultsPage } from '@/modules/review/ResultsPage';
 import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamLayout } from '@/modules/exams/ExamLayout';
@@ -59,6 +60,7 @@ export function App() {
             <Route element={<SignedInLayout />}>
               <Route index element={<HomePage />} />
               <Route path="exams/:examId" element={<ExamLayout />}>
+                <Route path="results" element={<ResultsPage />} />
                 <Route element={<ExamPage />}>
                   <Route index element={<></>} />
                   <Route path="preview" element={<ExamPreviewPage />} />
