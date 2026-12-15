@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { LIMITS, type Task } from '@codemark/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
-import { TaskEditor } from './TaskEditor';
+import { TaskEditor, type TimeUnit } from './TaskEditor';
 
 afterEach(cleanup);
 
@@ -33,14 +33,18 @@ beforeEach(async () => {
   await i18n.changeLanguage('sl');
 });
 
-function renderTask(patch: Partial<Task>) {
+function renderTask(
+  patch: Partial<Task>,
+  timeUnit: TimeUnit = 'milliseconds',
+  onChange: (task: Task) => void = nothing,
+) {
   render(
     <TaskEditor
       task={{ ...base, ...patch }}
       number={1}
-      timeUnit="milliseconds"
+      timeUnit={timeUnit}
       onTimeUnitChange={nothing}
-      onChange={nothing}
+      onChange={onChange}
       onRemove={nothing}
     />,
   );
@@ -61,10 +65,60 @@ describe('TaskEditor limits', () => {
     ['criterionName', 'maxlength', '200'],
     ['criterionDescription', 'maxlength', '2000'],
     ['criterionPoints', 'max', '100'],
+    ['criterionPoints', 'min', '0.5'],
+    ['starterCode', 'maxlength', String(LIMITS.codeBytes)],
   ] as const)("sets the contract's limit on %s", (field, attribute, limit) => {
     renderTask({});
     const input = screen.getByLabelText(i18n.t(`exams.fields.${field}`));
     expect(input.getAttribute(attribute)).toBe(limit);
+  });
+
+  it.each([
+    ['milliseconds', String(timeLimitMs.min), String(timeLimitMs.max)],
+    ['seconds', String(timeLimitMs.min / 1000), String(timeLimitMs.max / 1000)],
+  ] as const)('sets the solving time limits in %s', (unit, min, max) => {
+    renderTask({}, unit);
+    const input = screen.getByLabelText(i18n.t('exams.fields.solvingTime'));
+    expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([min, max]);
+  });
+});
+
+describe('TaskEditor edits', () => {
+  const criteria: Task['criteria'] = [
+    { id: id(), name: 'Correctness', description: 'Right answers', maxPoints: 2, kind: 'ai' },
+    { id: id(), name: 'Runs', description: 'No crash', maxPoints: 1.5, kind: 'runs' },
+  ];
+  const tests: Task['tests'] = [
+    { id: id(), visibility: 'public', input: '1\n', expectedOutput: '2\n' },
+    { id: id(), visibility: 'hidden', input: '3\n', expectedOutput: '4\n' },
+  ];
+
+  it('changes only the criterion that was edited', () => {
+    const onChange = vi.fn();
+    renderTask({ criteria, tests }, 'milliseconds', onChange);
+    const names = screen.getAllByLabelText<HTMLInputElement>(i18n.t('exams.fields.criterionName'));
+    expect(names.map((input) => input.value)).toEqual(['Correctness', 'Runs']);
+    fireEvent.change(names[1]!, { target: { value: 'Speed' } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...base,
+      criteria: [criteria[0], { ...criteria[1], name: 'Speed' }],
+      tests,
+    });
+  });
+
+  it('changes only the test that was edited', () => {
+    const onChange = vi.fn();
+    renderTask({ criteria, tests }, 'milliseconds', onChange);
+    const outputs = screen.getAllByLabelText<HTMLTextAreaElement>(
+      i18n.t('exams.fields.testOutput'),
+    );
+    expect(outputs.map((input) => input.value)).toEqual(['2\n', '4\n']);
+    fireEvent.change(outputs[1]!, { target: { value: '5\n' } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...base,
+      criteria,
+      tests: [tests[0], { ...tests[1], expectedOutput: '5\n' }],
+    });
   });
 });
 

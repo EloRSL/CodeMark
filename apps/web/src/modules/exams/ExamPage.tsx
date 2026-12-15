@@ -65,6 +65,13 @@ export function ExamPage() {
     }
   }, [detail.data, examId]);
 
+  // Released here or in another tab: the server refuses new settings, and their fields are locked.
+  useEffect(() => {
+    if (detail.data?.role !== 'professor' || detail.data.exam.state !== 'released') return;
+    const { scale, thresholds, autocomplete } = settingsFormOf(detail.data);
+    setSettingsForm((form) => form && { ...form, scale, thresholds, autocomplete });
+  }, [detail.data]);
+
   const state = detail.data?.exam.state;
   const closed = state === 'closed' || state === 'released';
   const save = useMutation({
@@ -93,10 +100,8 @@ export function ExamPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
   const updateSettings = useMutation({
-    mutationFn: () => {
-      if (detail.data?.role !== 'professor' || !settingsForm)
-        throw new Error('Professor exam data is unavailable');
-      const form = settingsForm;
+    mutationFn: (form: SettingsForm) => {
+      if (detail.data?.role !== 'professor') throw new Error('Professor exam data is unavailable');
       const saved = settingsFormOf(detail.data);
       const body: UpdateSettingsBody = {};
       if (form.title !== saved.title) body.title = form.title;
@@ -117,7 +122,15 @@ export function ExamPage() {
       }
       return api('exams.updateSettings', { params: { examId }, body });
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
+    onSuccess: (summary, sent) => {
+      // A past closing time is stored as now: show that, or the form stays "changed" after a save.
+      // Not over a closing time typed while the save ran.
+      const closesAt = summary.closesAt ? formatLjubljanaDateTime(summary.closesAt) : '';
+      setSettingsForm(
+        (form) => form && (form.closesAt === sent.closesAt ? { ...form, closesAt } : form),
+      );
+      return client.invalidateQueries({ queryKey: ['exam', examId] });
+    },
   });
   const closeNow = useMutation({
     mutationFn: (closesAt: string) =>
@@ -307,7 +320,7 @@ export function ExamPage() {
               form={settingsForm}
               onFormChange={setSettingsForm}
               changed={settingsChanged}
-              onSave={() => updateSettings.mutate()}
+              onSave={() => updateSettings.mutate(settingsForm)}
               onCloseNow={() => {
                 const instant = new Date().toISOString();
                 setSettingsForm({ ...settingsForm, closesAt: formatLjubljanaDateTime(instant) });
