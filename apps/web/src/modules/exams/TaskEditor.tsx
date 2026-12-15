@@ -1,5 +1,5 @@
 import type { Criterion, Task, TestCase } from '@codemark/contracts';
-import { LIMITS, Task as TaskSchema } from '@codemark/contracts';
+import { Criterion as CriterionSchema, LIMITS, Task as TaskSchema } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
@@ -54,6 +54,7 @@ export function TaskEditor({
         <span>{t('exams.fields.taskTitle')}</span>
         <input
           className="w-full rounded border px-3 py-2"
+          maxLength={TaskSchema.shape.title.maxLength!}
           value={task.title}
           onChange={(e) => update({ title: e.target.value })}
         />
@@ -65,7 +66,7 @@ export function TaskEditor({
         <span>{t('exams.fields.instructions')}</span>
         <textarea
           className="w-full min-h-32 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-          maxLength={10000}
+          maxLength={TaskSchema.shape.instructions.maxLength!}
           value={task.instructions}
           onChange={(e) => update({ instructions: e.target.value })}
         />
@@ -77,7 +78,7 @@ export function TaskEditor({
         <span>{t('exams.fields.tips')}</span>
         <textarea
           className="w-full min-h-24 max-h-64 resize-y overflow-y-auto rounded border px-3 py-2"
-          maxLength={10000}
+          maxLength={TaskSchema.shape.tips.maxLength!}
           value={task.tips}
           onChange={(e) => update({ tips: e.target.value })}
         />
@@ -137,6 +138,7 @@ export function TaskEditor({
                 <span>{t('exams.fields.criterionName')}</span>
                 <input
                   className="w-full rounded border px-2 py-1"
+                  maxLength={CriterionSchema.shape.name.maxLength!}
                   value={criterion.name}
                   onChange={(e) => updateCriterion(criterionIndex, { name: e.target.value })}
                 />
@@ -166,6 +168,7 @@ export function TaskEditor({
                   type="number"
                   step="0.5"
                   min="0.5"
+                  max={CriterionSchema.shape.maxPoints.maxValue!}
                   value={criterion.maxPoints}
                   onChange={(e) =>
                     updateCriterion(criterionIndex, { maxPoints: Number(e.target.value) })
@@ -181,6 +184,7 @@ export function TaskEditor({
                 <span>{t('exams.fields.criterionDescription')}</span>
                 <input
                   className="w-full rounded border px-2 py-1"
+                  maxLength={CriterionSchema.shape.description.maxLength!}
                   value={criterion.description}
                   onChange={(e) => updateCriterion(criterionIndex, { description: e.target.value })}
                 />

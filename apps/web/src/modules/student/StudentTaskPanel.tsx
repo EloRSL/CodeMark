@@ -11,7 +11,9 @@ export function StudentTaskPanel({
   autocomplete,
   examId,
   version,
+  taskChangedVersion,
   timeIsUp,
+  submissionDisabled = false,
   previousReceipt,
   onSubmitted,
 }: {
@@ -19,13 +21,15 @@ export function StudentTaskPanel({
   autocomplete: boolean;
   examId: string;
   version: number;
+  taskChangedVersion?: number;
   timeIsUp: boolean;
+  submissionDisabled?: boolean;
   previousReceipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
 }) {
   const { t } = useTranslation();
-  const [code, setCode] = useState(task.starterCode);
-
+  const [editedCode, setCode] = useState<string | null>(null);
+  const code = editedCode ?? task.starterCode;
   return (
     <article className="space-y-4 rounded-lg border p-4">
       <h2 className="text-xl font-semibold">{task.title}</h2>
@@ -71,6 +75,15 @@ export function StudentTaskPanel({
 
           <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
 
+          {previousReceipt &&
+            taskChangedVersion !== undefined &&
+            previousReceipt.version < taskChangedVersion &&
+            version >= taskChangedVersion && (
+              <p role="status" className="text-sm text-destructive">
+                {t('student.canSubmitAgain')}
+              </p>
+            )}
+
           <PublicTests task={task} code={code} />
 
           <SubmitCode
@@ -78,6 +91,7 @@ export function StudentTaskPanel({
             taskId={task.id}
             version={version}
             timeIsUp={timeIsUp}
+            disabled={submissionDisabled}
             code={code}
             receipt={previousReceipt}
             onSubmitted={onSubmitted}

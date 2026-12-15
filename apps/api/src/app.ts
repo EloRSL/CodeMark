@@ -8,6 +8,7 @@ import type { ScopeResolvers } from './modules/accounts';
 import { accountRoutes } from './modules/accounts/routes';
 import { platformRoutes, testRoutes } from './modules/platform/routes';
 import { examRoutes } from './modules/exams/routes';
+import { gradingRoutes } from './modules/grading/routes';
 import { scoreRecordExamId } from './modules/review';
 import { reviewRoutes } from './modules/review/routes';
 import { submissionExamId } from './modules/submissions';
@@ -25,6 +26,7 @@ export function createApp(appEnv: string, resolvers: Partial<ScopeResolvers> = {
   examRoutes(app);
   submissionRoutes(app);
   reviewRoutes(app);
+  gradingRoutes(app);
   if (appEnv === 'test') testRoutes(app, jobHandlers); // otherwise /api/test/* is 404 (api.md)
   for (const key of Object.keys(endpoints) as EndpointKey[]) stub(app, key);
   return app;

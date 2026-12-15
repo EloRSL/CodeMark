@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useOutletContext, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ApiClientError, api, errorKey } from '@/lib/api';
+import { AiStatusPanel } from '@/modules/grading';
 import { HiddenTestCheck } from '@/modules/submissions/HiddenTestCheck';
 
 /** The location state a queue link passes on, so "Next" steps through the page it came from. */
@@ -55,10 +56,12 @@ export function ReviewLayout() {
         <div className="mx-auto max-w-7xl">
           <HiddenTestCheck
             examId={examId}
-            // The check stores results, so the queue's checked marks and a submission's check change.
+            // The check stores results and queues grading jobs, so the queue, a submission's check
+            // and the AI status change.
             onDone={() => {
               void client.invalidateQueries({ queryKey: ['review.queue', examId] });
               void client.invalidateQueries({ queryKey: ['review.submission'] });
+              void client.invalidateQueries({ queryKey: ['grading.aiStatus', examId] });
             }}
           />
         </div>
@@ -124,6 +127,8 @@ function ReviewQueue({ examId, exam }: { examId: string; exam: ExamForProfessor 
           </Button>
         )}
       </div>
+
+      <AiStatusPanel examId={examId} />
 
       {release.isSuccess && (
         <p role="status">
