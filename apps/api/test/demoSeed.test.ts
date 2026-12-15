@@ -6,6 +6,7 @@ import { signIn } from './client';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '../src/db/client';
+import { demoSeedSql } from '../seed/sql';
 import {
   users,
   exams,
@@ -22,6 +23,25 @@ import {
 const db = createDb(env.DB);
 
 describe('full demo seed', () => {
+  it('applies the demo seed over existing demo users', async () => {
+    const existingUsers = await db.select().from(users);
+
+    await db.delete(jobs);
+    await db.delete(scoreHistory);
+    await db.delete(scoreRecords);
+    await db.delete(aiRequests);
+    await db.delete(hiddenResults);
+    await db.delete(submissions);
+    await db.delete(examMembers);
+    await db.delete(examVersions);
+    await db.delete(exams);
+
+    await env.DB.batch(demoSeedSql(Date.now()).map((statement) => env.DB.prepare(statement)));
+
+    expect(await db.select().from(users)).toEqual(existingUsers);
+    expect(await db.select().from(exams)).toHaveLength(3);
+    expect(await db.select().from(examMembers)).toHaveLength(12);
+  });
   it('creates all documented demo rows', async () => {
     expect(await db.select().from(users)).toHaveLength(4);
     expect(await db.select().from(exams)).toHaveLength(3);
