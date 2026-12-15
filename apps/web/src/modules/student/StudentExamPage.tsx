@@ -1,5 +1,7 @@
 import type { ExamForStudent, MySubmissionsResponse } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { api, errorKey } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
@@ -38,6 +40,12 @@ export function StudentExamPage({ detail }: { detail: ExamForStudent }) {
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{exam.title}</h1>
+
+        {status?.state === 'released' && (
+          <Button asChild>
+            <Link to="results">{t('results.open')}</Link>
+          </Button>
+        )}
 
         {remainingMs !== null && (
           <div className="rounded-lg border px-4 py-2">
