@@ -105,7 +105,7 @@ export function StudentExamPage({
     return () => {
       cancelled = true;
     };
-  }, [accessDenied, status, recoveryError, queryClient, exam.id]);
+  }, [accessDenied, detailAccessDenied, status, recoveryError, queryClient, exam.id]);
   const submissions = useQuery({
     queryKey: ['my-submissions', exam.id, me?.id],
     queryFn: () =>
