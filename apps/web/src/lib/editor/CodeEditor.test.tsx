@@ -63,9 +63,9 @@ describe('CodeEditor', () => {
       <CodeEditor value="x = 1" onChange={onChange} autocomplete={false} />,
     );
 
-    rerender(<CodeEditor value="x = 2" onChange={onChange} autocomplete={false} />);
+    rerender(<CodeEditor value={'x = 2\rprint(x)'} onChange={onChange} autocomplete={false} />);
 
-    expect(getEditor(container).state.doc.toString()).toBe('x = 2');
+    expect(getEditor(container).state.doc.toString()).toBe('x = 2\nprint(x)');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe('CodeEditor', () => {
         value={'x = 1\nx = 2\nprint(x)'}
         autocomplete={false}
         readOnly={true}
-        highlightLines={[2]}
+        highlightLines={[0, 2.5, 99, 2, 2]}
       />,
     );
 
@@ -125,3 +125,45 @@ it('respects the autocomplete setting', () => {
 
   expect(completionStatus(view.state)).not.toBeNull();
 });
+
+it('uses the latest onChange callback after rerender', () => {
+  const firstOnChange = vi.fn();
+  const secondOnChange = vi.fn();
+
+  const { container, rerender } = render(
+    <CodeEditor value="" onChange={firstOnChange} autocomplete={false} />,
+  );
+
+  rerender(<CodeEditor value="" onChange={secondOnChange} autocomplete={false} />);
+
+  const view = getEditor(container);
+
+  act(() => {
+    view.dispatch({
+      changes: {
+        from: 0,
+        insert: 'print(42)',
+      },
+    });
+  });
+
+  expect(firstOnChange).not.toHaveBeenCalled();
+  expect(secondOnChange).toHaveBeenCalledWith('print(42)');
+});
+
+it.each(['\r', '\r\n'])(
+  'does not replace the document when the value is unchanged (%j)',
+  (lineBreak) => {
+    const { container, rerender } = render(
+      <CodeEditor value={'x = 1\nprint(x)'} autocomplete={false} />,
+    );
+
+    const view = getEditor(container);
+    const dispatch = vi.spyOn(view, 'dispatch');
+
+    rerender(<CodeEditor value={`x = 1${lineBreak}print(x)`} autocomplete={false} />);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe('x = 1\nprint(x)');
+  },
+);
