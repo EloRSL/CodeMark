@@ -5,7 +5,9 @@ import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { useCountdown } from './useCountdown';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ME_QUERY_KEY, useMe } from '@/lib/me';
+
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.ceil(remainingMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
@@ -25,19 +27,14 @@ export function StudentExamPage({
   const { t, i18n } = useTranslation();
   const { exam, view, autocomplete } = detail;
   const queryClient = useQueryClient();
+  const { me, error: identityError } = useMe();
+  const [identityCheck, setIdentityCheck] = useState<'idle' | 'pending' | 'blocked'>('idle');
   const [taskChange, setTaskChange] = useState<{
     examId: string;
     notice: Extract<Notice, { kind: 'task_changed' }>;
   } | null>(null);
 
   const taskChangedNotice = taskChange?.examId === exam.id ? taskChange.notice : null;
-  const submissions = useQuery({
-    queryKey: ['my-submissions', exam.id],
-    queryFn: () =>
-      api('submissions.mine', {
-        params: { examId: exam.id },
-      }),
-  });
 
   const { status, serverOffsetMs, error, refresh } = useExamStatus(exam.id, {
     onNotice: (notice) => {
@@ -60,6 +57,44 @@ export function StudentExamPage({
     refresh,
   );
   const accessDenied = error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+  const needsIdentityCheck = useRef(false);
+
+  useEffect(() => {
+    if (accessDenied) {
+      needsIdentityCheck.current = true;
+      setIdentityCheck('blocked');
+      return;
+    }
+
+    if (!needsIdentityCheck.current || !status || error) return;
+
+    let cancelled = false;
+
+    setIdentityCheck('pending');
+
+    void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY }, { throwOnError: true }).then(
+      () => {
+        if (cancelled) return;
+        needsIdentityCheck.current = false;
+        setIdentityCheck('idle');
+      },
+      () => {
+        if (!cancelled) setIdentityCheck('blocked');
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accessDenied, status, error, queryClient]);
+  const submissions = useQuery({
+    queryKey: ['my-submissions', exam.id, me?.id],
+    queryFn: () =>
+      api('submissions.mine', {
+        params: { examId: exam.id },
+      }),
+    enabled: Boolean(me) && !accessDenied && identityCheck === 'idle',
+  });
 
   return (
     <>
@@ -68,7 +103,19 @@ export function StudentExamPage({
           {t(errorKey(error))}
         </p>
       )}
-      <div hidden={accessDenied} className="mx-auto max-w-7xl space-y-6">
+      {identityError && !accessDenied && (
+        <p role="alert" className="text-destructive">
+          {t(errorKey(identityError))}
+        </p>
+      )}
+
+      {identityCheck === 'pending' && <p>{t('common.loading')}</p>}
+
+      <div
+        hidden={accessDenied || identityCheck !== 'idle' || !me}
+        className="mx-auto max-w-7xl space-y-6"
+      >
+        {' '}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold">{exam.title}</h1>
 
@@ -86,7 +133,6 @@ export function StudentExamPage({
             </div>
           )}
         </header>
-
         {taskChangedNotice && (
           <div role="status" className="space-y-2 rounded-lg border p-4">
             <p className="font-semibold">{t('student.taskChanged')}</p>
@@ -94,23 +140,19 @@ export function StudentExamPage({
             <p className="whitespace-pre-wrap">{taskChangedNotice.payload.note}</p>
           </div>
         )}
-
         {error && showStatusError && (
           <div role="alert" className="text-destructive">
             <p>{t(errorKey(error))}</p>
             <p>{t('student.statusOutdated')}</p>
           </div>
         )}
-
         {!status && !error && <p>{t('common.loading')}</p>}
-
         {submissions.isError && (
           <div role="alert" className="text-destructive">
             <p>{t(errorKey(submissions.error))}</p>
             <p>{t('student.submissionsUnavailable')}</p>
           </div>
         )}
-
         {view === null ? (
           <p>
             {t('student.opensAt', {
@@ -122,7 +164,7 @@ export function StudentExamPage({
         ) : (
           view.tasks.map((task) => (
             <StudentTaskPanel
-              key={`${exam.id}:${task.id}`}
+              key={`${me?.id}:${exam.id}:${task.id}`}
               task={task}
               autocomplete={autocomplete}
               examId={exam.id}
@@ -134,7 +176,7 @@ export function StudentExamPage({
               )}
               onSubmitted={(receipt) => {
                 queryClient.setQueryData<MySubmissionsResponse>(
-                  ['my-submissions', exam.id],
+                  ['my-submissions', exam.id, me?.id],
                   (previous) => ({
                     receipts: [
                       receipt,
@@ -146,7 +188,7 @@ export function StudentExamPage({
                 );
 
                 void queryClient.invalidateQueries({
-                  queryKey: ['my-submissions', exam.id],
+                  queryKey: ['my-submissions', exam.id, me?.id],
                 });
               }}
             />
