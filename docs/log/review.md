@@ -7,7 +7,7 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 ### `keepOneUserAcrossTabs(client, reload)`: one user in every tab
 - Where: `apps/web/src/lib/me.ts`, started once in `App` (`apps/web/src/App.tsx`).
 - What: when a tab's user changes (sign-in, sign-out, or a first load with another user), every other open tab of the browser asks `me.get` again and reloads if the session now belongs to someone else, or if it gets no answer (the reloaded page then shows the error), so nothing cached or typed for the old user stays on screen. A screen needs to do nothing for this. #122 holds the rest: a submission retry already running when the user changes.
-- Added: 2026-12-15, pull request #?.
+- Added: 2026-12-15, pull request #124.
 
 ### The results page's route
 - Where: `apps/web/src/modules/review/ResultsPage.tsx`, routed in `apps/web/src/App.tsx`. The student's exam page links to it once the exam is released.
