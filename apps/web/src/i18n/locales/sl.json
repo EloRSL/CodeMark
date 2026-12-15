@@ -210,6 +210,14 @@
     "canSubmitAgain": "Ta naloga se je spremenila. Oddate jo lahko ponovno.",
     "statusOutdated": "Stanje izpita morda ni posodobljeno."
   },
+  "grading": {
+    "title": "Ocenjevanje z umetno inteligenco",
+    "queued": "Čaka na oceno: {{jobs}}",
+    "failed": "Ocenjevanje ni uspelo: {{jobs}}",
+    "neurons": "Danes porabljenih Neuronov: {{used}} od {{budget}}",
+    "finish": "Predvideni konec: {{time}}",
+    "noEstimate": "Predvidenega konca še ni."
+  },
   "results": {
     "title": "Rezultati",
     "open": "Poglejte rezultate",

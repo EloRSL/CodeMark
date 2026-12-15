@@ -1,0 +1,66 @@
+import { LIMITS, type AiStatus } from '@codemark/contracts';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import type { Db } from '../../db/client';
+import { jobs, submissions } from '../../db/schema';
+import { budgetResumesAt, DAY_MS, neuronSum, startOfDay } from './budget';
+import { aiRequests } from './schema';
+
+const MINUTE_MS = 60_000;
+
+/** api.md #27 rule 2. `average` is null while no grading has succeeded. */
+export function estimatedFinish(input: {
+  now: number;
+  jobsQueued: number;
+  neuronsUsedToday: number;
+  average: number | null;
+}): number | null {
+  const { now, jobsQueued, neuronsUsedToday } = input;
+  if (jobsQueued === 0 || input.average === null) return null;
+  const average = Math.max(1, input.average);
+  const budget = LIMITS.aiDailyGradingBudget;
+  const cronMs = (count: number) => Math.ceil(count / LIMITS.jobsPerCronRun) * MINUTE_MS;
+
+  const today = Math.floor(Math.max(0, budget - neuronsUsedToday) / average);
+  if (jobsQueued <= today) return now + cronMs(jobsQueued);
+  const rest = jobsQueued - today;
+  const perDay = Math.max(1, Math.floor(budget / average));
+  const days = Math.ceil(rest / perDay);
+  return budgetResumesAt(now) + (days - 1) * DAY_MS + cronMs(rest - (days - 1) * perDay);
+}
+
+export async function aiStatus(db: Db, examId: string, now: number): Promise<AiStatus> {
+  // from the exam's submissions to their jobs by dedupe key, so no other exam's job is read
+  const counts = db
+    .select({
+      queued: sql<number>`coalesce(sum(${jobs.status} in ('queued', 'running')), 0)`,
+      failed: sql<number>`coalesce(sum(${jobs.status} = 'failed'), 0)`,
+    })
+    .from(submissions)
+    .innerJoin(jobs, eq(jobs.dedupeKey, sql`'grade:' || ${submissions.id}`))
+    .where(eq(submissions.examId, examId));
+  const used = db
+    .select({ neurons: neuronSum })
+    .from(aiRequests)
+    .where(gte(aiRequests.createdAt, startOfDay(now)));
+  const recent = db
+    .select({ neurons: aiRequests.neurons })
+    .from(aiRequests)
+    .where(and(eq(aiRequests.kind, 'grade'), eq(aiRequests.status, 'ok')))
+    .orderBy(desc(aiRequests.createdAt))
+    .limit(20);
+  const [[jobCounts], [today], last] = await db.batch([counts, used, recent]);
+
+  const finish = estimatedFinish({
+    now,
+    jobsQueued: jobCounts!.queued,
+    neuronsUsedToday: today!.neurons,
+    average: last.length ? last.reduce((sum, r) => sum + r.neurons, 0) / last.length : null,
+  });
+  return {
+    jobsQueued: jobCounts!.queued,
+    jobsFailed: jobCounts!.failed,
+    neuronsUsedToday: today!.neurons,
+    dailyBudget: LIMITS.aiDailyGradingBudget,
+    estimatedFinish: finish === null ? null : new Date(finish).toISOString(),
+  };
+}
