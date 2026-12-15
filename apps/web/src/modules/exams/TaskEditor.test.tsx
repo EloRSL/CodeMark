@@ -53,6 +53,21 @@ function errorsNextTo(label: string) {
     .map((span) => span.parentElement?.querySelector('.text-red-700')?.textContent ?? null);
 }
 
+describe('TaskEditor limits', () => {
+  it.each([
+    ['taskTitle', 'maxlength', '200'],
+    ['instructions', 'maxlength', '10000'],
+    ['tips', 'maxlength', '10000'],
+    ['criterionName', 'maxlength', '200'],
+    ['criterionDescription', 'maxlength', '2000'],
+    ['criterionPoints', 'max', '100'],
+  ] as const)("sets the contract's limit on %s", (field, attribute, limit) => {
+    renderTask({});
+    const input = screen.getByLabelText(i18n.t(`exams.fields.${field}`));
+    expect(input.getAttribute(attribute)).toBe(limit);
+  });
+});
+
 describe('TaskEditor validation messages', () => {
   it('shows each criterion error only next to its own criterion and field', () => {
     renderTask({

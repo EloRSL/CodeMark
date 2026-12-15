@@ -23,7 +23,8 @@ export function formatLjubljanaDateTime(value: string): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-export function parseLjubljanaDateTime(value: string): string {
+/** The UTC instant of a Ljubljana wall-clock time, or undefined when that time never happens. */
+function ljubljanaInstant(value: string): number | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new RangeError('Expected a local date and time');
 
@@ -35,8 +36,6 @@ export function parseLjubljanaDateTime(value: string): string {
     Number(hour),
     Number(minute),
   );
-  const normalized = new Date(localAsUtc).toISOString().slice(0, 16);
-  if (normalized !== value) throw new RangeError('The local date and time is invalid');
 
   const offsets = new Set<number>();
   for (const hours of [-36, -12, 0, 12, 36]) {
@@ -56,7 +55,18 @@ export function parseLjubljanaDateTime(value: string): string {
     .filter((candidate) => formatLjubljanaDateTime(new Date(candidate).toISOString()) === value)
     .sort((a, b) => a - b);
 
-  // Ambiguous fall-back times use the earlier instant; spring-forward gaps move forward.
-  const epochMs = candidates[0] ?? localAsUtc - Math.min(...offsets);
+  // Ambiguous fall-back times use the earlier instant. Spring-forward gaps and impossible dates
+  // (2026-02-30) have no candidate.
+  return candidates[0];
+}
+
+/** Whether a well-formed local date and time happens in Ljubljana (not in a spring-forward gap). */
+export function existsInLjubljana(value: string): boolean {
+  return ljubljanaInstant(value) !== undefined;
+}
+
+export function parseLjubljanaDateTime(value: string): string {
+  const epochMs = ljubljanaInstant(value);
+  if (epochMs === undefined) throw new RangeError('The local date and time is invalid');
   return new Date(epochMs).toISOString();
 }

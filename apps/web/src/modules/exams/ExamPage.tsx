@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { api, errorKey } from '@/lib/api';
+import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
@@ -65,9 +65,16 @@ export function ExamPage() {
     }
   }, [detail.data, examId]);
 
+  const state = detail.data?.exam.state;
+  const closed = state === 'closed' || state === 'released';
   const save = useMutation({
     mutationFn: (content: ExamContent) =>
       api('exams.saveDraft', { params: { examId }, body: content }),
+    // The exam closed while this page was open: reload it, so leaving no longer tries to save.
+    onError: (error) => {
+      if (!closed && error instanceof ApiClientError && error.code === 'EXAM_CLOSED')
+        void client.invalidateQueries({ queryKey: ['exam', examId] });
+    },
   });
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),
@@ -125,12 +132,20 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
+        const refreshError = client.getQueryState(['exam', examId])?.error;
         // An exams.get still running may have read the draft before this save, and after a failed one
         // the rest of the exam may be old. Start it again before setQueryData clears its error.
         void client.refetchQueries({
           queryKey: ['exam', examId],
           predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
         });
+        if (
+          refreshError &&
+          !(refreshError instanceof NetworkError) &&
+          !(refreshError instanceof ApiClientError && refreshError.status >= 500)
+        ) {
+          return;
+        }
         // The page fills its draft from this cache when it opens again.
         client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
           cached?.role === 'professor' ? { ...cached, draft: content } : cached,
@@ -188,28 +203,65 @@ export function ExamPage() {
   }, [draft, examId, settingsForm, detail.data]);
 
   if (detail.isLoading) return <p>{t('common.loading')}</p>;
-  if (detail.isError)
+
+  const transientError =
+    detail.error instanceof NetworkError ||
+    (detail.error instanceof ApiClientError && detail.error.status >= 500);
+
+  if (detail.data?.role === 'student') {
+    const accessDenied = detail.isError && !transientError;
+
+    return (
+      <>
+        {detail.isError && (
+          <div role="alert" className="text-destructive">
+            <p>{t(errorKey(detail.error))}</p>
+            {transientError && <p>{t('student.statusOutdated')}</p>}
+          </div>
+        )}
+
+        <div hidden={accessDenied}>
+          <StudentExamPage
+            detail={detail.data}
+            showStatusError={!detail.isError}
+            detailError={detail.error}
+          />{' '}
+        </div>
+      </>
+    );
+  }
+
+  if (detail.isError && (!detail.data || !transientError))
     return (
       <p role="alert" className="text-destructive">
         {t(errorKey(detail.error))}
       </p>
     );
-  if (!detail.data) return null;
-  if (detail.data.role === 'student') {
-    return <StudentExamPage detail={detail.data} />;
-  }
+
+  if (!detail.data || detail.data.role !== 'professor') return null;
 
   const professor = detail.data;
-  if (isPreviewRoute) return <Outlet context={draft} />;
+  if (isPreviewRoute)
+    return (
+      <>
+        {detail.isError && (
+          <p role="alert" className="text-destructive">
+            {t(errorKey(detail.error))}
+          </p>
+        )}
+        <Outlet context={draft} />
+      </>
+    );
   // The form's key order never changes, so comparing JSON compares every field.
   const settingsChanged =
     settingsForm !== null &&
     JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
   const leaveTo = (path: string) => {
-    if ((settingsChanged || draftChanged) && !window.confirm(t('exams.unsavedChangesConfirm')))
-      return;
-    if (draft) {
+    const question = closed ? 'exams.unsavedChangesClosedConfirm' : 'exams.unsavedChangesConfirm';
+    if ((settingsChanged || draftChanged) && !window.confirm(t(question))) return;
+    // No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
+    if (draft && !closed) {
       void persistDraft(draft).then(
         () => navigate(path),
         () => undefined,
@@ -240,6 +292,11 @@ export function ExamPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {detail.isError && (
+        <p role="alert" className="text-destructive">
+          {t(errorKey(detail.error))}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => leaveTo('/')}>
@@ -271,17 +328,8 @@ export function ExamPage() {
               {t('accounts.members.open')}
             </Button>
           )}
-          {(professor.exam.state === 'closed' || professor.exam.state === 'released') && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes,
-                // so the question says the edits will be lost.
-                if ((settingsChanged || draftChanged) && !window.confirm(t('review.openConfirm')))
-                  return;
-                navigate('review');
-              }}
-            >
+          {closed && (
+            <Button variant="outline" onClick={() => leaveTo('review')}>
               {t('review.open')}
             </Button>
           )}
