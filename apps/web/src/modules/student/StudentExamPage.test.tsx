@@ -12,6 +12,7 @@ import type { ExamStatus } from '@codemark/contracts';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { useCountdown } from './useCountdown';
+import { ExamPage } from '@/modules/exams/ExamPage';
 
 vi.mock('./useCountdown', () => ({
   useCountdown: vi.fn(),
@@ -162,6 +163,77 @@ const openStatus: ExamStatus = {
   latestNoticeId: 0,
 };
 describe('StudentExamPage', () => {
+  it('reloads failed exam details after status recovery without losing code', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(api<'exams.get'>).mockResolvedValueOnce(detail);
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(ME_QUERY_KEY, studentA);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    const renderExam = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const page = render(renderExam());
+    const editors = await screen.findAllByRole('textbox');
+
+    fireEvent.change(editors[0]!, {
+      target: { value: 'print(123)' },
+    });
+
+    const error = new ApiClientError('UNAUTHENTICATED', 401, 'Session expired');
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error,
+      refresh: vi.fn(),
+    });
+
+    page.rerender(renderExam());
+
+    vi.mocked(api<'exams.get'>).mockRejectedValueOnce(error);
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['exam', examId],
+      });
+    });
+
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+
+    vi.mocked(api<'exams.get'>).mockResolvedValueOnce(detail);
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    page.rerender(renderExam());
+
+    const recovered = await screen.findAllByRole('textbox');
+
+    expect(recovered[0]).toHaveProperty('value', 'print(123)');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('links to the results once they are released, and not before', async () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 

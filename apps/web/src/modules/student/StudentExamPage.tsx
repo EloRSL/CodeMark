@@ -49,13 +49,25 @@ export function StudentExamPage({
       }
     },
   });
+  const statusFailed = useRef(false);
+
   useEffect(() => {
-    if (status && (status.state !== exam.state || status.version !== exam.currentVersion)) {
+    if (error) {
+      statusFailed.current = true;
+      return;
+    }
+
+    if (!status) return;
+
+    const recovered = statusFailed.current;
+    statusFailed.current = false;
+
+    if (recovered || status.state !== exam.state || status.version !== exam.currentVersion) {
       void queryClient.invalidateQueries({
         queryKey: ['exam', exam.id],
       });
     }
-  }, [status, exam.state, exam.currentVersion, exam.id, queryClient]);
+  }, [error, status, exam.state, exam.currentVersion, exam.id, queryClient]);
 
   const remainingMs = useCountdown(
     status?.state === 'open' || status?.state === 'closed' ? status.closesAt : null,
@@ -119,7 +131,7 @@ export function StudentExamPage({
 
   return (
     <>
-      {accessDenied && (
+      {accessDenied && showStatusError && (
         <p role="alert" className="text-destructive">
           {t(errorKey(error))}
         </p>
@@ -179,7 +191,7 @@ export function StudentExamPage({
           </div>
         )}
         {!status && !error && <p>{t('common.loading')}</p>}
-        {submissions.isError && (
+        {submissions.isError && !recoveryError && identityCheck === 'idle' && (
           <div role="alert" className="text-destructive">
             <p>{t(errorKey(submissions.error))}</p>
             <p>{t('student.submissionsUnavailable')}</p>
