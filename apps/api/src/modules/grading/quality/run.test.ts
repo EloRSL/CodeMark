@@ -2,7 +2,14 @@ import { LIMITS, type AiProvider, type GradingRequest } from '@codemark/contract
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { createAiProvider } from '../provider';
-import { parseScores, qualityBars, runSamples, type SampleResult, type Used } from './run';
+import {
+  costPerGrading,
+  parseScores,
+  qualityBars,
+  runSamples,
+  type SampleResult,
+  type Used,
+} from './run';
 // @ts-expect-error Vite gives the file as a string; the API has no types for such imports
 import csv from './scores.csv?raw';
 
@@ -346,5 +353,38 @@ describe('qualityBars', () => {
 
   it('throws while a sample has no result', () => {
     expect(() => qualityBars(samples, perfect().slice(1))).toThrow(`No result for`);
+  });
+});
+
+describe('costPerGrading', () => {
+  it('spreads the usage of failed samples over the gradings, field by field', () => {
+    const results = [
+      { ...perfect()[0]!, inputTokens: 100, outputTokens: 10, neurons: 4 },
+      { ...perfect()[1]!, inputTokens: 300, outputTokens: 30, neurons: 8 },
+    ];
+    const lost = { inputTokens: 40, outputTokens: 6, neurons: 2 };
+    expect(costPerGrading(results, lost)).toEqual({
+      inputTokens: 220,
+      outputTokens: 23,
+      neurons: 7,
+    });
+    expect(costPerGrading(results, { inputTokens: 0, outputTokens: 0, neurons: 0 })).toEqual({
+      inputTokens: 200,
+      outputTokens: 20,
+      neurons: 6,
+    });
+  });
+
+  it('is returned with the lost usage by runSamples', async () => {
+    const lost = { inputTokens: 1, outputTokens: 2, neurons: 3 };
+    const result = await runSamples({
+      provider: fake,
+      samples,
+      codes,
+      done: perfect(),
+      lost,
+      save: async () => {},
+    });
+    expect(result.lost).toEqual(lost);
   });
 });

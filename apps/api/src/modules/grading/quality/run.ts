@@ -139,14 +139,14 @@ export async function runSamples(input: {
   lost?: Used; // from earlier runs
   neurons?: number; // used today, by earlier runs and their failed samples
   save: (results: SampleResult[], lost: Used, neurons: number) => Promise<unknown>;
-}): Promise<{ results: SampleResult[]; stopped: boolean }> {
+}): Promise<{ results: SampleResult[]; stopped: boolean; lost: Used }> {
   const { provider, samples, codes, done, save } = input;
   const results = [...done];
   const lost = { ...(input.lost ?? { inputTokens: 0, outputTokens: 0, neurons: 0 }) };
   let neurons = input.neurons ?? 0;
   for (const sample of samples) {
     if (done.some((r) => r.sample === sample.name)) continue;
-    if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true };
+    if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true, lost };
     const code = codes[sample.name];
     if (code === undefined) throw new Error(`No code for ${sample.name}`);
     const used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
@@ -168,7 +168,18 @@ export async function runSamples(input: {
     neurons += used.neurons;
     await save(results, lost, neurons);
   }
-  return { results, stopped: false };
+  return { results, stopped: false, lost };
+}
+
+/** What one grading costs on average, with the usage of the failed samples spread over them. */
+export function costPerGrading(results: SampleResult[], lost: Used): Used {
+  const mean = (key: keyof Used) =>
+    Math.round((results.reduce((n, r) => n + r[key], 0) + lost[key]) / results.length);
+  return {
+    inputTokens: mean('inputTokens'),
+    outputTokens: mean('outputTokens'),
+    neurons: mean('neurons'),
+  };
 }
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`;

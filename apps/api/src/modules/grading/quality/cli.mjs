@@ -9,7 +9,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { PROMPT_VERSION } from '../prompt.ts';
 import { createAiProvider } from '../provider.ts';
 import { MODEL_PRICES } from '../workersAi.ts';
-import { parseScores, qualityBars, runSamples } from './run.ts';
+import { costPerGrading, parseScores, qualityBars, runSamples } from './run.ts';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const [model, out] = process.argv.slice(2);
@@ -26,21 +26,24 @@ if (earlier && (earlier.model !== model || earlier.promptVersion !== PROMPT_VERS
 }
 
 const scores = readFileSync(here('./scores.csv'), 'utf8');
-const scoresHash = createHash('sha256').update(scores).digest('hex');
-if (earlier && earlier.scoresHash !== scoresHash) {
-  throw new Error(`${report} was made with other scores.csv: use a new file`);
-}
-const today = new Date().toISOString().slice(0, 10);
-// shortcut: a run that crosses UTC midnight counts all its Neurons for its first day
-const spentToday = earlier?.day === today ? earlier.neurons : 0;
-
-const samples = parseScores(scores);
 const codes = Object.fromEntries(
   readdirSync(here('./samples')).map((file) => [
     file.slice(0, -'.py'.length),
     readFileSync(here(`./samples/${file}`), 'utf8'),
   ]),
 );
+// the fixtures the report was graded from: scores.csv and the code of every sample
+const scoresHash = createHash('sha256')
+  .update(JSON.stringify([scores, Object.entries(codes).sort()]))
+  .digest('hex');
+if (earlier && earlier.scoresHash !== scoresHash) {
+  throw new Error(`${report} was made with other samples or scores.csv: use a new file`);
+}
+const today = new Date().toISOString().slice(0, 10);
+// shortcut: a run that crosses UTC midnight counts all its Neurons for its first day
+const spentToday = earlier?.day === today ? earlier.neurons : 0;
+
+const samples = parseScores(scores);
 
 let proxy;
 let env = { AI_PROVIDER: 'fake' };
@@ -51,7 +54,7 @@ if (model !== 'fake') {
 }
 
 try {
-  const { results, stopped } = await runSamples({
+  const { results, stopped, lost } = await runSamples({
     provider: createAiProvider(env),
     samples,
     codes,
@@ -75,12 +78,12 @@ try {
   if (stopped) {
     console.log('The daily grading budget is used up. Run the same command on the next UTC day.');
   } else {
-    const mean = (key) => Math.round(results.reduce((n, r) => n + r[key], 0) / results.length);
+    const cost = costPerGrading(results, lost);
     qualityBars(samples, results).forEach((bar, i) =>
       console.log(`Bar ${i + 1}: ${bar.pass ? 'pass' : 'FAIL'} (${bar.value})`),
     );
     console.log(
-      `Per grading: ${mean('inputTokens')} input tokens, ${mean('outputTokens')} output tokens, ${mean('neurons')} Neurons`,
+      `Per grading: ${cost.inputTokens} input tokens, ${cost.outputTokens} output tokens, ${cost.neurons} Neurons (failed samples included: ${lost.neurons} Neurons in all)`,
     );
   }
 } finally {
