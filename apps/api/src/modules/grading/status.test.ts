@@ -3,7 +3,13 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { app } from '../../app';
 import { signIn } from '../../../test/client';
-import { expectRowsGrowth, seedLoadExam, T0, type LoadExam } from '../../../test/rows';
+import {
+  countRowsRead,
+  expectRowsGrowth,
+  seedLoadExam,
+  T0,
+  type LoadExam,
+} from '../../../test/rows';
 import { createDb, type Db } from '../../db/client';
 import { jobs, submissions } from '../../db/schema';
 import { clock } from '../../platform/clock';
@@ -165,8 +171,9 @@ describe('grading.aiStatus', () => {
     await db.delete(jobs);
     clock.set(NOW);
     onTestFinished(() => clock.set(null));
-    // The two reads of ai_requests are global (ADR-006, ADR6-5): they read today's calls and the
-    // last 20, whatever the exam. They are filled once, so a second exam doesn't add to them.
+    // The two reads of ai_requests are global (ADR-006, ADR6-5): today's calls and the last 20,
+    // whatever the exam. The test below shows they don't grow with older calls; they are filled
+    // once here, so a second exam doesn't add to them.
     let filled = false;
     await expectRowsGrowth({
       user: 'professor',
@@ -183,5 +190,28 @@ describe('grading.aiStatus', () => {
         }
       },
     });
+  });
+
+  it('reads no more of ai_requests as older calls pile up (CAP-8)', async () => {
+    const exam = await setup();
+    await addJobs(db, exam, ['queued']);
+    for (let i = 0; i < 25; i++) await addRequest(1, NOW - i * MINUTE);
+    const { cookie } = professor;
+    const rowsRead = async () => {
+      const counted = countRowsRead();
+      const res = await app.request(
+        `/api/exams/${exam.examId}/ai-status`,
+        { headers: { Cookie: cookie, Origin: env.APP_ORIGIN } },
+        counted.env,
+      );
+      expect(res.status).toBe(200);
+      return counted.statements.reduce((sum, s) => sum + s.rows, 0);
+    };
+    const before = await rowsRead();
+
+    // older than today and than the last 20: neither read may reach them
+    for (let i = 0; i < 100; i++) await addRequest(1, NOW - 3 * DAY - i * MINUTE);
+
+    expect(await rowsRead()).toBe(before);
   });
 });

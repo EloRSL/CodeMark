@@ -36,7 +36,7 @@ const status: AiStatus = {
 };
 
 function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   render(
     <QueryClientProvider client={client}>
       <AiStatusPanel examId={examId} />
@@ -86,16 +86,49 @@ describe('AiStatusPanel', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it.each([401, 403, 404])('hides the last status once a reload answers %i', async (code) => {
-    apiMock
-      .mockResolvedValueOnce(status)
-      .mockRejectedValueOnce(new ApiClientError('FORBIDDEN', code, 'no'));
+  it.each([
+    ['UNAUTHENTICATED', 401],
+    ['FORBIDDEN', 403],
+    ['NOT_FOUND', 404],
+  ] as const)('hides the last status once a reload answers %s, at once', async (code, http) => {
+    apiMock.mockResolvedValueOnce(status).mockRejectedValue(new ApiClientError(code, http, 'no'));
     const client = show();
     expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
 
     await client.refetchQueries();
     expect((await screen.findByRole('alert')).textContent).toBe('errors.NOT_FOUND');
     expect(screen.queryByText(/grading\.(queued|neurons)/)).toBeNull();
+    expect(apiMock).toHaveBeenCalledTimes(2); // no retries
+  });
+
+  it('keeps the status hidden after a later failure of another kind, until a new answer', async () => {
+    apiMock
+      .mockResolvedValueOnce(status)
+      .mockRejectedValueOnce(new ApiClientError('FORBIDDEN', 403, 'no'))
+      .mockRejectedValue(new Error('offline'));
+    const client = show();
+    expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
+
+    await client.refetchQueries();
+    await client.refetchQueries();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/grading\.(queued|neurons)/)).toBeNull();
+
+    apiMock.mockReset().mockResolvedValue({ ...status, jobsQueued: 2 });
+    await client.refetchQueries();
+    expect(await screen.findByText('grading.queued {"jobs":2}')).toBeTruthy();
+  });
+
+  it('keeps the last status when a reload fails with a server error', async () => {
+    apiMock
+      .mockResolvedValueOnce(status)
+      .mockRejectedValue(new ApiClientError('INTERNAL', 500, 'down'));
+    const client = show();
+    expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
+
+    await client.refetchQueries();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('grading.queued {"jobs":3}')).toBeTruthy();
   });
 
   it('shows the translated error', async () => {
