@@ -8,6 +8,7 @@ import {
   JoinExamResponse,
   LIMITS,
   Me,
+  MyResults,
   MySubmissionsResponse,
   Receipt,
   RecheckSubmitResponse,
@@ -279,8 +280,32 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
-  test('7. Run public tests', () => {
-    test.fixme(true, 'needs Run public tests (student-page task 9)');
+  test('7. Run public tests', async () => {
+    test.setTimeout(120_000);
+
+    for (const user of students) {
+      const page = pages[user];
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await page.getByRole('button', { name: sl.student.runPublicTests }).click();
+
+      await expect(page.getByText(sl.student.publicTestsNote, { exact: true })).toBeVisible();
+
+      if (user === 'student3') {
+        await expect(page.getByText(sl.student.testFailed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+
+        await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
+      } else {
+        await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
+          timeout: 40_000,
+        });
+      }
+    }
+
+    await checkStudentResponses();
   });
 
   test('8. Submit', async () => {
@@ -340,6 +365,16 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
+      await page.locator('.cm-content').fill(`${code[user]}\n# changed`);
+
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeVisible();
+
+      await page.locator('.cm-content').fill(code[user]);
+
+      await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
+      await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
       const mine = await api(user, 'GET', `/exams/${examId}/my-submissions`, MySubmissionsResponse);
 
       expect(mine.receipts).toHaveLength(1);
@@ -386,6 +421,40 @@ test.describe.serial('Gate 1', () => {
     await expect(pages.student1.getByText('00:00:00', { exact: true })).toBeVisible();
 
     await expect(pages.student1.getByText(sl.student.timeIsUp)).toBeVisible();
+    const page = pages.student1;
+
+    const lateCode = `${code.student1}\nprint("late")`;
+    const taskId = content.tasks[0]!.id;
+
+    await page.locator('.cm-content').fill(lateCode);
+
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toBe(sl.student.submitLateConfirm);
+      await dialog.accept();
+    });
+
+    const response = page.waitForResponse(
+      (r) =>
+        r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
+        r.request().method() === 'POST',
+    );
+
+    await expect(page.getByRole('button', { name: sl.student.submit })).toBeEnabled();
+
+    await page.getByRole('button', { name: sl.student.submit }).click();
+
+    const receipt = Receipt.parse(await (await response).json());
+
+    expect(receipt).toMatchObject({
+      taskId,
+      version: 1,
+      late: true,
+      sha256: await sha256Hex(lateCode),
+      arrivedAt: iso(T0 + 13 * MIN + 1000),
+    });
+
+    await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
+    await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
     await checkStudentResponses();
   });
@@ -558,8 +627,53 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
-  test('15. Students see results', () => {
-    test.fixme(true, 'needs the release in step 14 and the results page (review task 7, M3)');
+  test('15. Students see results', async () => {
+    // docs/gate1.md, "Expected results (step 15)": Bor has 5 after the professor's change in step 13.
+    const expected = {
+      student1: { total: 7, percent: 100, grade: 10 },
+      student2: { total: 5, percent: 71.43, grade: 8 },
+      student3: { total: 3, percent: 42.86, grade: 5 },
+    } as const;
+    const number = (n: number) => new Intl.NumberFormat('sl').format(n);
+
+    for (const user of students) {
+      const page = pages[user];
+      const response = page.waitForResponse(`${app}/api/exams/${examId}/my-results`);
+      await page.getByRole('link', { name: sl.results.open }).click();
+      const text = await (await response).text();
+      const { total, percent, grade } = expected[user];
+      expect(MyResults.parse(JSON.parse(text))).toMatchObject({
+        released: true,
+        total,
+        max: 7,
+        percent,
+        grade,
+      });
+      // Only the released points, reasons and comments: no suggestion and no quote.
+      expect(text).not.toMatch(/"(suggestion|quotes)"/);
+
+      await expect(page.getByText(sl.results.label)).toBeVisible();
+      await expect(
+        page.getByText(sl.results.grade.replace('{{grade}}', String(grade)), { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          sl.results.total
+            .replace('{{total, number}}', number(total))
+            .replace('{{max, number}}', number(7))
+            .replace('{{percent, number}}', number(percent)),
+          { exact: true },
+        ),
+      ).toBeVisible();
+    }
+
+    // Bor sees the professor's 2 of 2 and comment for the loop.
+    const loop = pages.student2.getByRole('row').filter({ hasText: 'Uses a loop over the digits' });
+    await expect(loop).toContainText(
+      sl.results.points.replace('{{points, number}}', '2').replace('{{max, number}}', '2'),
+    );
+    await expect(loop).toContainText('Correct loop; negative numbers are scored separately.');
+    await checkStudentResponses();
   });
 
   test('16. CSV', () => {
