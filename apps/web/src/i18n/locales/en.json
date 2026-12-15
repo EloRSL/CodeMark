@@ -51,6 +51,7 @@
     "back": "Back",
     "backToEditor": "Back to editor",
     "unsavedChangesConfirm": "You have unsaved changes. Leave this page? Exercise changes will be saved; unsaved settings will be discarded.",
+    "unsavedChangesClosedConfirm": "You have unsaved changes. Leave this page? The exam is closed, so exercise changes can't be saved; unsaved settings will be discarded.",
     "addExam": "Add exam",
     "create": "Create exam",
     "createSuccess": "Exam created successfully.",
@@ -255,7 +256,6 @@
   "review": {
     "title": "Review",
     "open": "Review submissions",
-    "openConfirm": "You have unsaved changes. Open the review anyway? Unsaved changes to the exam will be lost.",
     "backToExam": "Back to the exam",
     "backToQueue": "Back to the list",
     "notClosed": "The review opens once the exam has closed.",

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { api, errorKey } from '@/lib/api';
+import { ApiClientError, api, errorKey } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
@@ -65,9 +65,16 @@ export function ExamPage() {
     }
   }, [detail.data, examId]);
 
+  const state = detail.data?.exam.state;
+  const closed = state === 'closed' || state === 'released';
   const save = useMutation({
     mutationFn: (content: ExamContent) =>
       api('exams.saveDraft', { params: { examId }, body: content }),
+    // The exam closed while this page was open: reload it, so leaving no longer tries to save.
+    onError: (error) => {
+      if (!closed && error instanceof ApiClientError && error.code === 'EXAM_CLOSED')
+        void client.invalidateQueries({ queryKey: ['exam', examId] });
+    },
   });
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),
@@ -207,9 +214,10 @@ export function ExamPage() {
     JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
   const leaveTo = (path: string) => {
-    if ((settingsChanged || draftChanged) && !window.confirm(t('exams.unsavedChangesConfirm')))
-      return;
-    if (draft) {
+    const question = closed ? 'exams.unsavedChangesClosedConfirm' : 'exams.unsavedChangesConfirm';
+    if ((settingsChanged || draftChanged) && !window.confirm(t(question))) return;
+    // No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
+    if (draft && !closed) {
       void persistDraft(draft).then(
         () => navigate(path),
         () => undefined,
@@ -271,17 +279,8 @@ export function ExamPage() {
               {t('accounts.members.open')}
             </Button>
           )}
-          {(professor.exam.state === 'closed' || professor.exam.state === 'released') && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                // No draft save first: exams.saveDraft answers EXAM_CLOSED once the exam closes,
-                // so the question says the edits will be lost.
-                if ((settingsChanged || draftChanged) && !window.confirm(t('review.openConfirm')))
-                  return;
-                navigate('review');
-              }}
-            >
+          {closed && (
+            <Button variant="outline" onClick={() => leaveTo('review')}>
               {t('review.open')}
             </Button>
           )}
