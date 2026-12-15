@@ -125,6 +125,44 @@ async function gradeSample(
   };
 }
 
+/** What a run is, and what it was graded from; the report file holds this and the results. */
+export type RunKey = { model: string; promptVersion: string; scoresHash: string };
+
+export type Report = RunKey & {
+  day: string; // the UTC day of `neurons`, as YYYY-MM-DD
+  neurons: number; // used on `day`
+  results: SampleResult[];
+  lost: Used;
+};
+
+const NOTHING: Used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
+
+/**
+ * What to continue from, given the report file of an earlier run (null: none). Throws for a
+ * report of another model, prompt, scores.csv or sample, which would mix two tests. The Neurons
+ * of an earlier day don't count today.
+ * shortcut: a run that crosses UTC midnight counts all its Neurons for the day it started.
+ */
+export function resumeFrom(
+  earlier: Report | null,
+  now: RunKey & { day: string },
+): { done: SampleResult[]; lost: Used; neurons: number } {
+  if (!earlier) return { done: [], lost: NOTHING, neurons: 0 };
+  if (earlier.model !== now.model || earlier.promptVersion !== now.promptVersion) {
+    throw new Error(
+      `The report holds ${earlier.model} with prompt ${earlier.promptVersion}: use a new file`,
+    );
+  }
+  if (earlier.scoresHash !== now.scoresHash) {
+    throw new Error('The report was made with other samples or scores.csv: use a new file');
+  }
+  return {
+    done: earlier.results,
+    lost: earlier.lost,
+    neurons: earlier.day === now.day ? earlier.neurons : 0,
+  };
+}
+
 /**
  * Grades the samples that `done` doesn't have yet, saving after each one. Stops, with `stopped`
  * true, once `neurons` (used today, from earlier runs) and this run's have reached the daily grading
@@ -142,7 +180,7 @@ export async function runSamples(input: {
 }): Promise<{ results: SampleResult[]; stopped: boolean; lost: Used }> {
   const { provider, samples, codes, done, save } = input;
   const results = [...done];
-  const lost = { ...(input.lost ?? { inputTokens: 0, outputTokens: 0, neurons: 0 }) };
+  const lost = { ...(input.lost ?? NOTHING) };
   let neurons = input.neurons ?? 0;
   for (const sample of samples) {
     if (done.some((r) => r.sample === sample.name)) continue;

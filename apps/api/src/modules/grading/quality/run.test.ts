@@ -6,7 +6,9 @@ import {
   costPerGrading,
   parseScores,
   qualityBars,
+  resumeFrom,
   runSamples,
+  type Report,
   type SampleResult,
   type Used,
 } from './run';
@@ -386,5 +388,50 @@ describe('costPerGrading', () => {
       save: async () => {},
     });
     expect(result.lost).toEqual(lost);
+  });
+});
+
+describe('resumeFrom', () => {
+  const now = { model: 'm', promptVersion: 'p1', scoresHash: 'h1', day: '2026-12-15' };
+  const report = (change: Partial<Report> = {}): Report => ({
+    ...now,
+    neurons: 9,
+    results: perfect().slice(0, 2),
+    lost: { inputTokens: 1, outputTokens: 2, neurons: 3 },
+    ...change,
+  });
+
+  it('starts from nothing without a report', () => {
+    expect(resumeFrom(null, now)).toEqual({
+      done: [],
+      lost: { inputTokens: 0, outputTokens: 0, neurons: 0 },
+      neurons: 0,
+    });
+  });
+
+  it('continues with the results, the lost usage and the Neurons of the same day', () => {
+    const earlier = report();
+    expect(resumeFrom(earlier, now)).toEqual({
+      done: earlier.results,
+      lost: earlier.lost,
+      neurons: 9,
+    });
+  });
+
+  it('does not count the Neurons of an earlier day', () => {
+    expect(resumeFrom(report({ day: '2026-12-14' }), now).neurons).toBe(0);
+  });
+
+  it.each([
+    ['another model', { model: 'other' }],
+    ['another prompt version', { promptVersion: 'p2' }],
+  ])('refuses a report of %s', (_, change) => {
+    expect(() => resumeFrom(report(change), now)).toThrow('use a new file');
+  });
+
+  it('refuses a report made with other samples or scores.csv', () => {
+    expect(() => resumeFrom(report({ scoresHash: 'h2' }), now)).toThrow(
+      'other samples or scores.csv: use a new file',
+    );
   });
 });

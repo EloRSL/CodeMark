@@ -9,7 +9,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { PROMPT_VERSION } from '../prompt.ts';
 import { createAiProvider } from '../provider.ts';
 import { MODEL_PRICES } from '../workersAi.ts';
-import { costPerGrading, parseScores, qualityBars, runSamples } from './run.ts';
+import { costPerGrading, parseScores, qualityBars, resumeFrom, runSamples } from './run.ts';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const [model, out] = process.argv.slice(2);
@@ -19,11 +19,6 @@ if (!model || !out || (model !== 'fake' && !MODEL_PRICES[model])) {
 }
 const report = resolve(out);
 const earlier = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : null;
-if (earlier && (earlier.model !== model || earlier.promptVersion !== PROMPT_VERSION)) {
-  throw new Error(
-    `${report} holds ${earlier.model} with prompt ${earlier.promptVersion}: use a new file`,
-  );
-}
 
 const scores = readFileSync(here('./scores.csv'), 'utf8');
 const codes = Object.fromEntries(
@@ -36,12 +31,20 @@ const codes = Object.fromEntries(
 const scoresHash = createHash('sha256')
   .update(JSON.stringify([scores, Object.entries(codes).sort()]))
   .digest('hex');
-if (earlier && earlier.scoresHash !== scoresHash) {
-  throw new Error(`${report} was made with other samples or scores.csv: use a new file`);
-}
-const today = new Date().toISOString().slice(0, 10);
-// shortcut: a run that crosses UTC midnight counts all its Neurons for its first day
-const spentToday = earlier?.day === today ? earlier.neurons : 0;
+const now = {
+  model,
+  promptVersion: PROMPT_VERSION,
+  scoresHash,
+  day: new Date().toISOString().slice(0, 10),
+};
+// throws for a report of another test; the message names the file
+const resumed = (() => {
+  try {
+    return resumeFrom(earlier, now);
+  } catch (error) {
+    throw new Error(`${report}: ${error.message}`, { cause: error });
+  }
+})();
 
 const samples = parseScores(scores);
 
@@ -58,20 +61,9 @@ try {
     provider: createAiProvider(env),
     samples,
     codes,
-    done: earlier?.results ?? [],
-    lost: earlier?.lost,
-    neurons: spentToday,
+    ...resumed,
     save: async (results, lost, neurons) => {
-      const saved = {
-        model,
-        promptVersion: PROMPT_VERSION,
-        scoresHash,
-        day: today,
-        neurons,
-        results,
-        lost,
-      };
-      writeFileSync(report, `${JSON.stringify(saved, null, 2)}\n`);
+      writeFileSync(report, `${JSON.stringify({ ...now, neurons, results, lost }, null, 2)}\n`);
       console.log(`${results.length}/${samples.length} ${results.at(-1)?.sample ?? ''}`);
     },
   });
