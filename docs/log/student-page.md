@@ -7,7 +7,7 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ### Student exam refresh
 - Where: `StudentExamPage.tsx` and `ExamPage.tsx`.
-- What: The student page invalidates the `['exam', examId]` query when the polled state or version differs. ExamPage preserves the student editor on temporary refresh failures.
+- What: The student page reloads exam details when the polled state or version differs. Temporary connection failures preserve edited code. Recovery triggers identity revalidation, with task panels and receipt queries scoped by user ID. New submissions are disabled until recovery and identity verification complete.
 - Added: 2026-12-10, pull request #96.
 
 ### Student exam page

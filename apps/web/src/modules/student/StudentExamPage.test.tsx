@@ -120,6 +120,7 @@ function renderPage(examDetail: ExamForStudent = detail) {
   );
 
   return {
+    client,
     invalidate,
     rerenderPage: (updatedDetail: ExamForStudent = examDetail, detailError: Error | null = null) =>
       page.rerender(
@@ -832,5 +833,106 @@ describe('StudentExamPage', () => {
     const editors = await screen.findAllByRole('textbox');
 
     expect(editors[0]).toHaveProperty('value', 'print(42)');
+  });
+  it('keeps the editor hidden until both requests recover after access denial', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, {
+      target: { value: 'print(123)' },
+    });
+
+    const detailError = new ApiClientError('UNAUTHENTICATED', 401, 'Session expired');
+
+    rerenderPage(detail, detailError);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    rerenderPage(detail, detailError);
+    rerenderPage();
+
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentB);
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    const editors = await screen.findAllByRole('textbox');
+
+    expect(editors[0]).toHaveProperty('value', 'print(42)');
+  });
+  it('discards outstanding receipt requests during account recovery', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [receiptA] });
+
+    const { client, rerenderPage } = renderPage();
+    const receiptKey = ['my-submissions', examId, studentA.id];
+
+    await screen.findByText(receiptA.submissionId);
+
+    let resolveReceipts!: (value: { receipts: Receipt[] }) => void;
+
+    submissionsApi.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveReceipts = resolve;
+      }),
+    );
+
+    await act(async () => {
+      void client.refetchQueries({ queryKey: receiptKey });
+    });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new NetworkError('Connection lost'),
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    await act(async () => {
+      resolveReceipts({ receipts: [receiptBNew] });
+    });
+
+    expect(client.getQueryData(receiptKey)).toEqual({
+      receipts: [receiptA],
+    });
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: receiptKey });
+    });
+
+    expect(vi.mocked(api).mock.calls.filter(([name]) => name === 'submissions.mine')).toHaveLength(
+      2,
+    );
+
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentB);
+    submissionsApi.mockResolvedValue({ receipts: [receiptBNew] });
+
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+
+    rerenderPage();
+
+    await screen.findByText(receiptBNew.submissionId);
+
+    expect(screen.queryByText(receiptA.submissionId)).toBeNull();
   });
 });

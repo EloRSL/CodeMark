@@ -1,6 +1,6 @@
 import type { ExamForStudent, MySubmissionsResponse, Notice } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
-import { api, ApiClientError, errorKey } from '@/lib/api';
+import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { useCountdown } from './useCountdown';
@@ -61,6 +61,11 @@ export function StudentExamPage({
     refresh,
   );
   const accessDenied = error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+
+  const detailAccessDenied =
+    detailError !== null &&
+    !(detailError instanceof NetworkError) &&
+    !(detailError instanceof ApiClientError && detailError.status >= 500);
   const needsIdentityCheck = useRef(false);
   const recoveryError = error ?? detailError;
 
@@ -72,7 +77,9 @@ export function StudentExamPage({
       });
 
       setIdentityCheck((previous) =>
-        accessDenied || previous === 'blocked' || previous === 'pending' ? 'blocked' : 'offline',
+        accessDenied || detailAccessDenied || previous === 'blocked' || previous === 'pending'
+          ? 'blocked'
+          : 'offline',
       );
 
       return;
