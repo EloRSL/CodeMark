@@ -13,6 +13,7 @@ export function StudentTaskPanel({
   version,
   taskChangedVersion,
   timeIsUp,
+  submissionDisabled = false,
   previousReceipt,
   onSubmitted,
 }: {
@@ -22,6 +23,7 @@ export function StudentTaskPanel({
   version: number;
   taskChangedVersion?: number;
   timeIsUp: boolean;
+  submissionDisabled?: boolean;
   previousReceipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
 }) {
@@ -89,6 +91,7 @@ export function StudentTaskPanel({
             taskId={task.id}
             version={version}
             timeIsUp={timeIsUp}
+            disabled={submissionDisabled}
             code={code}
             receipt={previousReceipt}
             onSubmitted={onSubmitted}

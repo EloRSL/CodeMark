@@ -20,15 +20,19 @@ function formatCountdown(remainingMs: number): string {
 export function StudentExamPage({
   detail,
   showStatusError = true,
+  detailError = null,
 }: {
   detail: ExamForStudent;
   showStatusError?: boolean;
+  detailError?: Error | null;
 }) {
   const { t, i18n } = useTranslation();
   const { exam, view, autocomplete } = detail;
   const queryClient = useQueryClient();
   const { me, error: identityError } = useMe();
-  const [identityCheck, setIdentityCheck] = useState<'idle' | 'pending' | 'blocked'>('idle');
+  const [identityCheck, setIdentityCheck] = useState<'idle' | 'offline' | 'pending' | 'blocked'>(
+    'idle',
+  );
   const [taskChange, setTaskChange] = useState<{
     examId: string;
     notice: Extract<Notice, { kind: 'task_changed' }>;
@@ -58,15 +62,23 @@ export function StudentExamPage({
   );
   const accessDenied = error instanceof ApiClientError && [401, 403, 404].includes(error.status);
   const needsIdentityCheck = useRef(false);
+  const recoveryError = error ?? detailError;
 
   useEffect(() => {
-    if (accessDenied) {
+    if (recoveryError) {
       needsIdentityCheck.current = true;
-      setIdentityCheck('blocked');
+      void queryClient.cancelQueries({
+        queryKey: ['my-submissions', exam.id],
+      });
+
+      setIdentityCheck((previous) =>
+        accessDenied || previous === 'blocked' || previous === 'pending' ? 'blocked' : 'offline',
+      );
+
       return;
     }
 
-    if (!needsIdentityCheck.current || !status || error) return;
+    if (!needsIdentityCheck.current || !status) return;
 
     let cancelled = false;
 
@@ -86,14 +98,14 @@ export function StudentExamPage({
     return () => {
       cancelled = true;
     };
-  }, [accessDenied, status, error, queryClient]);
+  }, [accessDenied, status, recoveryError, queryClient, exam.id]);
   const submissions = useQuery({
     queryKey: ['my-submissions', exam.id, me?.id],
     queryFn: () =>
       api('submissions.mine', {
         params: { examId: exam.id },
       }),
-    enabled: Boolean(me) && !accessDenied && identityCheck === 'idle',
+    enabled: Boolean(me) && !recoveryError && identityCheck === 'idle',
   });
 
   return (
@@ -112,7 +124,13 @@ export function StudentExamPage({
       {identityCheck === 'pending' && <p>{t('common.loading')}</p>}
 
       <div
-        hidden={accessDenied || identityCheck !== 'idle' || !me}
+        hidden={
+          accessDenied ||
+          identityCheck === 'blocked' ||
+          identityCheck === 'pending' ||
+          (identityCheck === 'offline' && !recoveryError) ||
+          !me
+        }
         className="mx-auto max-w-7xl space-y-6"
       >
         {' '}
@@ -171,6 +189,7 @@ export function StudentExamPage({
               version={exam.currentVersion}
               taskChangedVersion={taskChangedNotice?.payload.version}
               timeIsUp={remainingMs === 0}
+              submissionDisabled={Boolean(recoveryError) || identityCheck !== 'idle' || !me}
               previousReceipt={submissions.data?.receipts.find(
                 (receipt) => receipt.taskId === task.id,
               )}

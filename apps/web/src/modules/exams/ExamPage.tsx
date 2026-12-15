@@ -214,7 +214,11 @@ export function ExamPage() {
         )}
 
         <div hidden={accessDenied}>
-          <StudentExamPage detail={detail.data} showStatusError={!detail.isError} />{' '}
+          <StudentExamPage
+            detail={detail.data}
+            showStatusError={!detail.isError}
+            detailError={detail.error}
+          />{' '}
         </div>
       </>
     );
