@@ -1,11 +1,14 @@
 import { LIMITS } from '@codemark/contracts';
-import { useQuery } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 
 const isDenied = (e: unknown) =>
   e instanceof ApiClientError && ['UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND'].includes(e.code);
+
+// When each exam's status was last denied. Per client, so it outlives the panel: the cached status
+// does too, and a panel that mounts again must not show it.
+const deniedAt = new WeakMap<QueryClient, Map<string, number>>();
 
 /** The exam's grading queue and today's AI budget (grading.aiStatus), for its professor. */
 export function AiStatusPanel({ examId }: { examId: string }) {
@@ -25,9 +28,10 @@ export function AiStatusPanel({ examId }: { examId: string }) {
 
   // A failed reload keeps the last status, but not once access is gone (an account switched in
   // another tab), and not after a later failure of another kind either: only a new answer shows it again.
-  const deniedAt = useRef(0);
-  if (isDenied(error)) deniedAt.current = errorUpdatedAt;
-  const data = dataUpdatedAt > deniedAt.current ? cached : undefined;
+  const client = useQueryClient();
+  const denials = deniedAt.get(client) ?? deniedAt.set(client, new Map()).get(client)!;
+  if (isDenied(error)) denials.set(examId, errorUpdatedAt);
+  const data = dataUpdatedAt > (denials.get(examId) ?? 0) ? cached : undefined;
 
   return (
     <section aria-labelledby="ai-status-title" className="rounded border p-4">

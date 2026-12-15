@@ -35,8 +35,7 @@ const status: AiStatus = {
   estimatedFinish: '2026-12-02T15:03:00.000Z',
 };
 
-function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+function show(client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })) {
   render(
     <QueryClientProvider client={client}>
       <AiStatusPanel examId={examId} />
@@ -117,6 +116,24 @@ describe('AiStatusPanel', () => {
     apiMock.mockReset().mockResolvedValue({ ...status, jobsQueued: 2 });
     await client.refetchQueries();
     expect(await screen.findByText('grading.queued {"jobs":2}')).toBeTruthy();
+  });
+
+  it('keeps the status hidden when the panel mounts again on the same client', async () => {
+    apiMock
+      .mockResolvedValueOnce(status)
+      .mockRejectedValueOnce(new ApiClientError('FORBIDDEN', 403, 'no'))
+      .mockRejectedValue(new Error('offline'));
+    const client = show();
+    expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
+    await client.refetchQueries();
+    await client.refetchQueries();
+    expect(screen.queryByText(/grading\.(queued|neurons)/)).toBeNull();
+
+    // the professor opens a submission and comes back to the queue
+    cleanup();
+    show(client);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/grading\.(queued|neurons)/)).toBeNull();
   });
 
   it('keeps the last status when a reload fails with a server error', async () => {
