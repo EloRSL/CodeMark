@@ -8,6 +8,12 @@ import '../../i18n';
 import { api, NetworkError } from '@/lib/api';
 import { StudentExamPage } from './StudentExamPage';
 
+import { useCountdown } from './useCountdown';
+
+vi.mock('./useCountdown', () => ({
+  useCountdown: vi.fn(),
+}));
+
 vi.mock('@/lib/api', { spy: true });
 
 vi.mock('@/lib/status', () => ({
@@ -94,6 +100,7 @@ function renderPage() {
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  vi.mocked(useCountdown).mockReturnValue(null);
   vi.stubEnv('TZ', 'UTC');
   await i18n.changeLanguage('en');
 });
@@ -174,5 +181,23 @@ describe('StudentExamPage', () => {
         retryKey: expect.any(String),
       },
     });
+  });
+  it('warns about a late submission when the countdown reaches zero', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(useCountdown).mockReturnValue(0);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    renderPage();
+
+    expect(screen.getByText('00:00:00')).toBeTruthy();
+    expect(screen.getByText('Time is up')).toBeTruthy();
+
+    const panel = screen.getAllByRole('article')[0]!;
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Submit for grading' }));
+
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
+    );
   });
 });
