@@ -127,7 +127,8 @@ async function gradeSample(
 
 /**
  * Grades the samples that `done` doesn't have yet, saving after each one. Stops, with `stopped`
- * true, once this run has used the daily grading budget (ADR-006). When a call fails, the usage
+ * true, once `neurons` (used today, from earlier runs) and this run's have reached the daily grading
+ * budget (ADR-006). `save` gets the Neurons used today. When a call fails, the usage
  * of the calls before it in that sample is added to `lost` and saved, then the error is thrown.
  */
 export async function runSamples(input: {
@@ -136,12 +137,13 @@ export async function runSamples(input: {
   codes: Record<string, string>; // by sample name
   done: SampleResult[];
   lost?: Used; // from earlier runs
-  save: (results: SampleResult[], lost: Used) => Promise<unknown>;
+  neurons?: number; // used today, by earlier runs and their failed samples
+  save: (results: SampleResult[], lost: Used, neurons: number) => Promise<unknown>;
 }): Promise<{ results: SampleResult[]; stopped: boolean }> {
   const { provider, samples, codes, done, save } = input;
   const results = [...done];
   const lost = { ...(input.lost ?? { inputTokens: 0, outputTokens: 0, neurons: 0 }) };
-  let neurons = 0;
+  let neurons = input.neurons ?? 0;
   for (const sample of samples) {
     if (done.some((r) => r.sample === sample.name)) continue;
     if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true };
@@ -154,8 +156,9 @@ export async function runSamples(input: {
       lost.inputTokens += used.inputTokens;
       lost.outputTokens += used.outputTokens;
       lost.neurons += used.neurons;
+      neurons += used.neurons;
       // a save that fails too must not hide why the call failed
-      await save(results, lost).catch((saveError: unknown) => {
+      await save(results, lost, neurons).catch((saveError: unknown) => {
         throw new Error(`${sample.name} failed and the report was not saved`, {
           cause: new AggregateError([error, saveError]),
         });
@@ -163,7 +166,7 @@ export async function runSamples(input: {
       throw error;
     }
     neurons += used.neurons;
-    await save(results, lost);
+    await save(results, lost, neurons);
   }
   return { results, stopped: false };
 }

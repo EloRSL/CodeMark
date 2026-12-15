@@ -1,6 +1,7 @@
 // Runs the quality test for one candidate model; README.md says how. A thin shell around run.ts,
 // in plain JavaScript because the API's type check has no Node types.
 import console from 'node:console';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
@@ -24,7 +25,16 @@ if (earlier && (earlier.model !== model || earlier.promptVersion !== PROMPT_VERS
   );
 }
 
-const samples = parseScores(readFileSync(here('./scores.csv'), 'utf8'));
+const scores = readFileSync(here('./scores.csv'), 'utf8');
+const scoresHash = createHash('sha256').update(scores).digest('hex');
+if (earlier && earlier.scoresHash !== scoresHash) {
+  throw new Error(`${report} was made with other scores.csv: use a new file`);
+}
+const today = new Date().toISOString().slice(0, 10);
+// shortcut: a run that crosses UTC midnight counts all its Neurons for its first day
+const spentToday = earlier?.day === today ? earlier.neurons : 0;
+
+const samples = parseScores(scores);
 const codes = Object.fromEntries(
   readdirSync(here('./samples')).map((file) => [
     file.slice(0, -'.py'.length),
@@ -47,11 +57,18 @@ try {
     codes,
     done: earlier?.results ?? [],
     lost: earlier?.lost,
-    save: async (results, lost) => {
-      writeFileSync(
-        report,
-        `${JSON.stringify({ model, promptVersion: PROMPT_VERSION, results, lost }, null, 2)}\n`,
-      );
+    neurons: spentToday,
+    save: async (results, lost, neurons) => {
+      const saved = {
+        model,
+        promptVersion: PROMPT_VERSION,
+        scoresHash,
+        day: today,
+        neurons,
+        results,
+        lost,
+      };
+      writeFileSync(report, `${JSON.stringify(saved, null, 2)}\n`);
       console.log(`${results.length}/${samples.length} ${results.at(-1)?.sample ?? ''}`);
     },
   });

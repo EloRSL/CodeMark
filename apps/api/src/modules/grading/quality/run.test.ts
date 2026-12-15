@@ -2,7 +2,7 @@ import { LIMITS, type AiProvider, type GradingRequest } from '@codemark/contract
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import { createAiProvider } from '../provider';
-import { parseScores, qualityBars, runSamples, type SampleResult } from './run';
+import { parseScores, qualityBars, runSamples, type SampleResult, type Used } from './run';
 // @ts-expect-error Vite gives the file as a string; the API has no types for such imports
 import csv from './scores.csv?raw';
 
@@ -18,9 +18,14 @@ const codes = Object.fromEntries(
 const samples = parseScores(csv);
 const fake = createAiProvider(env);
 
-const run = (provider: AiProvider, done: SampleResult[] = []) => {
-  const save = vi.fn(async () => {});
-  return runSamples({ provider, samples, codes, done, save }).then((r) => ({ ...r, save }));
+const run = (provider: AiProvider, done: SampleResult[] = [], neurons = 0) => {
+  const save = vi.fn<(results: SampleResult[], lost: Used, neurons: number) => Promise<void>>(
+    async () => {},
+  );
+  return runSamples({ provider, samples, codes, done, neurons, save }).then((r) => ({
+    ...r,
+    save,
+  }));
 };
 
 /** Every sample graded exactly as the reference says. */
@@ -146,6 +151,33 @@ describe('runSamples', () => {
     expect(results).toHaveLength(2);
   });
 
+  it('counts the Neurons used earlier today toward the daily grading budget', async () => {
+    const spy = vi.fn(fake.suggestScores);
+    const { results, stopped } = await run(
+      { name: 'workers-ai', suggestScores: spy },
+      perfect().slice(0, 5),
+      LIMITS.aiDailyGradingBudget,
+    );
+    expect(stopped).toBe(true);
+    expect(results).toHaveLength(5);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('saves the Neurons used today, earlier ones included', async () => {
+    const usage = { model: 'm', inputTokens: 1, outputTokens: 1, neurons: 4 };
+    const { save } = await run(
+      {
+        name: 'workers-ai',
+        async suggestScores(request) {
+          return { ...(await fake.suggestScores(request)), usage };
+        },
+      },
+      perfect().slice(2),
+      100,
+    );
+    expect(save.mock.calls.map((c) => c[2])).toEqual([104, 108]);
+  });
+
   it('throws when the call fails, keeping the saved samples', async () => {
     let calls = 0;
     const save = vi.fn(async () => {});
@@ -174,11 +206,12 @@ describe('runSamples', () => {
       },
     };
     const lost = { inputTokens: 1, outputTokens: 1, neurons: 1 };
-    await expect(runSamples({ provider, samples, codes, done: [], lost, save })).rejects.toThrow(
-      'capacity',
-    );
+    await expect(
+      runSamples({ provider, samples, codes, done: [], lost, neurons: 10, save }),
+    ).rejects.toThrow('capacity');
     expect(save).toHaveBeenCalledOnce();
-    expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 3 });
+    // the Neurons used today count the failed sample's too
+    expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 3 }, 12);
   });
 
   it('keeps lost as it was when only other samples used Neurons', async () => {

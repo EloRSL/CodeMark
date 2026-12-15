@@ -33,7 +33,7 @@ pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs @cf/ope
 
 The other three: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 
-The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. The budget counts only the Neurons of one run, not those of the samples already stored. The Neurons of a sample whose later call failed are in `lost` in the report, not in a sample. After a failed call, add up `neurons` and `lost.neurons` in the report before you run again the same day, and keep the day's total under `LIMITS.aiDailyGradingBudget`. Send lukaazman the report files and the printed lines.
+The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. The report keeps the Neurons used on its UTC day (`neurons`, with the samples' and the failed ones' in `lost`), so a run the same day starts from them and a run on a later day from 0. A report made with another `scores.csv` is refused: use a new file. Send lukaazman the report files and the printed lines.
 
 ## The bars
 
