@@ -1,23 +1,27 @@
 import { LIMITS } from '@codemark/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { api, errorKey } from '@/lib/api';
+import { ApiClientError, api, errorKey } from '@/lib/api';
 
 /** The exam's grading queue and today's AI budget (grading.aiStatus), for its professor. */
 export function AiStatusPanel({ examId }: { examId: string }) {
   const { t, i18n } = useTranslation();
-  const { data, error } = useQuery({
+  const { data: cached, error } = useQuery({
     queryKey: ['grading.aiStatus', examId],
     queryFn: () => api('grading.aiStatus', { params: { examId } }),
     refetchInterval: LIMITS.pollIntervalMs,
   });
+
+  // a failed reload keeps the last status, but not once access is gone (an account switched in another tab)
+  const denied = error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+  const data = denied ? undefined : cached;
 
   return (
     <section aria-labelledby="ai-status-title" className="rounded border p-4">
       <h2 id="ai-status-title" className="font-medium">
         {t('grading.title')}
       </h2>
-      {/* a failed refetch keeps the last status on screen, under the error */}
+      {/* a failed refetch keeps the last status on screen, under the error, unless access was denied */}
       {error && (
         <p role="alert" className="text-destructive">
           {t(errorKey(error))}

@@ -3,6 +3,7 @@ import type { AiStatus } from '@codemark/contracts';
 import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '@/lib/api';
 import { AiStatusPanel } from './AiStatusPanel';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
@@ -14,7 +15,11 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-vi.mock('@/lib/api', () => ({ api: apiMock, errorKey: () => 'errors.NOT_FOUND' }));
+vi.mock('@/lib/api', async (original) => ({
+  ...(await original<typeof import('@/lib/api')>()),
+  api: apiMock,
+  errorKey: () => 'errors.NOT_FOUND',
+}));
 
 afterEach(() => {
   cleanup();
@@ -79,6 +84,18 @@ describe('AiStatusPanel', () => {
     await client.refetchQueries();
     expect(await screen.findByText('grading.queued {"jobs":2}')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([401, 403, 404])('hides the last status once a reload answers %i', async (code) => {
+    apiMock
+      .mockResolvedValueOnce(status)
+      .mockRejectedValueOnce(new ApiClientError('FORBIDDEN', code, 'no'));
+    const client = show();
+    expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
+
+    await client.refetchQueries();
+    expect((await screen.findByRole('alert')).textContent).toBe('errors.NOT_FOUND');
+    expect(screen.queryByText(/grading\.(queued|neurons)/)).toBeNull();
   });
 
   it('shows the translated error', async () => {

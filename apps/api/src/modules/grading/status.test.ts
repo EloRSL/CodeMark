@@ -165,12 +165,23 @@ describe('grading.aiStatus', () => {
     await db.delete(jobs);
     clock.set(NOW);
     onTestFinished(() => clock.set(null));
+    // The two reads of ai_requests are global (ADR-006, ADR6-5): they read today's calls and the
+    // last 20, whatever the exam. They are filled once, so a second exam doesn't add to them.
+    let filled = false;
     await expectRowsGrowth({
       user: 'professor',
       growth: 'linear',
       closed: true,
       path: (exam) => `/exams/${exam.examId}/ai-status`,
-      setup: (base, exam) => addJobs(base, exam, Array<JobStatus>(40).fill('queued')),
+      setup: async (base, exam) => {
+        await addJobs(base, exam, Array<JobStatus>(40).fill('queued'));
+        if (filled) return;
+        filled = true;
+        for (let i = 0; i < 30; i++) {
+          await addRequest(1, NOW - i * MINUTE);
+          await addRequest(1, NOW - 2 * DAY - i * MINUTE);
+        }
+      },
     });
   });
 });
