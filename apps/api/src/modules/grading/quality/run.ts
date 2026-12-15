@@ -44,14 +44,14 @@ export type Sample = {
   }[];
 };
 
+/** What the calls of a sample used; for a sample that has no result, the calls before it failed. */
+export type Used = { inputTokens: number; outputTokens: number; neurons: number };
+
 export type SampleResult = {
   sample: string;
   points: Record<string, number | null>; // by criterion ID; null after two bad answers
   failedTwice: boolean;
-  inputTokens: number;
-  outputTokens: number;
-  neurons: number;
-};
+} & Used;
 
 /** "2/3 error ValueError": passed, total, and how the first failing test failed. */
 function parseCheck(text: string): CheckSummary {
@@ -95,6 +95,7 @@ async function gradeSample(
   provider: AiProvider,
   sample: Sample,
   code: string,
+  used: Used,
 ): Promise<SampleResult> {
   const request: GradingRequest = {
     task: sample.task,
@@ -104,7 +105,6 @@ async function gradeSample(
     numberedCode: numberLines(code),
     check: sample.check,
   };
-  const used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
   const graded = await askAi(provider, request, code, async (call) => {
     if (call.status === 'error') return;
     used.inputTokens += call.usage.inputTokens;
@@ -127,27 +127,43 @@ async function gradeSample(
 
 /**
  * Grades the samples that `done` doesn't have yet, saving after each one. Stops, with `stopped`
- * true, once this run has used the daily grading budget (ADR-006).
+ * true, once this run has used the daily grading budget (ADR-006). When a call fails, the usage
+ * of the calls before it in that sample is added to `lost` and saved, then the error is thrown.
  */
 export async function runSamples(input: {
   provider: AiProvider;
   samples: Sample[];
   codes: Record<string, string>; // by sample name
   done: SampleResult[];
-  save: (results: SampleResult[]) => Promise<unknown>;
+  lost?: Used; // from earlier runs
+  save: (results: SampleResult[], lost: Used) => Promise<unknown>;
 }): Promise<{ results: SampleResult[]; stopped: boolean }> {
   const { provider, samples, codes, done, save } = input;
   const results = [...done];
+  const lost = { ...(input.lost ?? { inputTokens: 0, outputTokens: 0, neurons: 0 }) };
   let neurons = 0;
   for (const sample of samples) {
     if (done.some((r) => r.sample === sample.name)) continue;
     if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true };
     const code = codes[sample.name];
     if (code === undefined) throw new Error(`No code for ${sample.name}`);
-    const result = await gradeSample(provider, sample, code);
-    neurons += result.neurons;
-    results.push(result);
-    await save(results);
+    const used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
+    try {
+      results.push(await gradeSample(provider, sample, code, used));
+    } catch (error) {
+      lost.inputTokens += used.inputTokens;
+      lost.outputTokens += used.outputTokens;
+      lost.neurons += used.neurons;
+      // a save that fails too must not hide why the call failed
+      await save(results, lost).catch((saveError: unknown) => {
+        throw new Error(`${sample.name} failed and the report was not saved`, {
+          cause: new AggregateError([error, saveError]),
+        });
+      });
+      throw error;
+    }
+    neurons += used.neurons;
+    await save(results, lost);
   }
   return { results, stopped: false };
 }

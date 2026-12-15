@@ -159,7 +159,60 @@ describe('runSamples', () => {
     await expect(runSamples({ provider, samples, codes, done: [], save })).rejects.toThrow(
       'capacity',
     );
-    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledTimes(3); // two samples, then the failure
+  });
+
+  it('keeps the usage of a bad first answer when the retry fails', async () => {
+    const usage = { model: 'm', inputTokens: 10, outputTokens: 5, neurons: 2 };
+    let calls = 0;
+    const save = vi.fn(async () => {});
+    const provider: AiProvider = {
+      name: 'workers-ai',
+      async suggestScores() {
+        if (++calls === 2) throw new Error('capacity');
+        return { raw: 'no', usage };
+      },
+    };
+    const lost = { inputTokens: 1, outputTokens: 1, neurons: 1 };
+    await expect(runSamples({ provider, samples, codes, done: [], lost, save })).rejects.toThrow(
+      'capacity',
+    );
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 3 });
+  });
+
+  it('keeps lost as it was when only other samples used Neurons', async () => {
+    let calls = 0;
+    const saved: unknown[] = [];
+    const provider: AiProvider = {
+      name: 'workers-ai',
+      async suggestScores(request) {
+        if (++calls === 3) throw new Error('capacity');
+        const reply = await fake.suggestScores(request);
+        return { ...reply, usage: { ...reply.usage, neurons: 3 } };
+      },
+    };
+    const lost = { inputTokens: 1, outputTokens: 1, neurons: 1 };
+    const save = async (_: unknown, l: unknown) => void saved.push({ ...(l as object) });
+    await expect(runSamples({ provider, samples, codes, done: [], lost, save })).rejects.toThrow(
+      'capacity',
+    );
+    expect(saved).toEqual([lost, lost, lost]);
+  });
+
+  it('names the failed sample, with both errors, when the report cannot be saved either', async () => {
+    const provider: AiProvider = {
+      name: 'workers-ai',
+      suggestScores: async () => {
+        throw new Error('capacity');
+      },
+    };
+    const save = async () => {
+      throw new Error('disk full');
+    };
+    const error = await runSamples({ provider, samples, codes, done: [], save }).catch((e) => e);
+    expect(error.message).toBe(`${samples[0]!.name} failed and the report was not saved`);
+    expect(error.cause.errors.map((e: Error) => e.message)).toEqual(['capacity', 'disk full']);
   });
 
   it('throws for a sample without a code file', async () => {

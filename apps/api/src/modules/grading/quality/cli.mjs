@@ -46,12 +46,13 @@ try {
     samples,
     codes,
     done: earlier?.results ?? [],
-    save: async (results) => {
+    lost: earlier?.lost,
+    save: async (results, lost) => {
       writeFileSync(
         report,
-        `${JSON.stringify({ model, promptVersion: PROMPT_VERSION, results }, null, 2)}\n`,
+        `${JSON.stringify({ model, promptVersion: PROMPT_VERSION, results, lost }, null, 2)}\n`,
       );
-      console.log(`${results.length}/${samples.length} ${results.at(-1).sample}`);
+      console.log(`${results.length}/${samples.length} ${results.at(-1)?.sample ?? ''}`);
     },
   });
   if (stopped) {
