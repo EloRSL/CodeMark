@@ -1,11 +1,11 @@
-import type { ExamContent, Task, UpdateSettingsBody } from '@codemark/contracts';
+import type { ExamContent, ExamDetail, Task, UpdateSettingsBody } from '@codemark/contracts';
 import { endpoints, LIMITS } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { api, errorKey } from '@/lib/api';
+import { ApiClientError, api, errorKey } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
@@ -65,9 +65,16 @@ export function ExamPage() {
     }
   }, [detail.data, examId]);
 
+  const state = detail.data?.exam.state;
+  const closed = state === 'closed' || state === 'released';
   const save = useMutation({
     mutationFn: (content: ExamContent) =>
       api('exams.saveDraft', { params: { examId }, body: content }),
+    // The exam closed while this page was open: reload it, so leaving no longer tries to save.
+    onError: (error) => {
+      if (!closed && error instanceof ApiClientError && error.code === 'EXAM_CLOSED')
+        void client.invalidateQueries({ queryKey: ['exam', examId] });
+    },
   });
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),
@@ -125,11 +132,21 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
+        // An exams.get still running may have read the draft before this save, and after a failed one
+        // the rest of the exam may be old. Start it again before setQueryData clears its error.
+        void client.refetchQueries({
+          queryKey: ['exam', examId],
+          predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
+        });
+        // The page fills its draft from this cache when it opens again.
+        client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
+          cached?.role === 'professor' ? { ...cached, draft: content } : cached,
+        );
       });
       saveQueue.current = operation.catch(() => undefined);
       return operation;
     },
-    [save.mutateAsync],
+    [client, examId, save.mutateAsync],
   );
 
   useEffect(() => {
@@ -196,17 +213,18 @@ export function ExamPage() {
     settingsForm !== null &&
     JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
-  const goBack = () => {
-    if ((settingsChanged || draftChanged) && !window.confirm(t('exams.unsavedChangesConfirm')))
-      return;
-    if (draft) {
+  const leaveTo = (path: string) => {
+    const question = closed ? 'exams.unsavedChangesClosedConfirm' : 'exams.unsavedChangesConfirm';
+    if ((settingsChanged || draftChanged) && !window.confirm(t(question))) return;
+    // No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
+    if (draft && !closed) {
       void persistDraft(draft).then(
-        () => navigate('/'),
+        () => navigate(path),
         () => undefined,
       );
       return;
     }
-    navigate('/');
+    navigate(path);
   };
 
   const publishDraft = () => {
@@ -232,7 +250,7 @@ export function ExamPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={goBack}>
+          <Button variant="outline" onClick={() => leaveTo('/')}>
             {t('exams.back')}
           </Button>
           <div>
@@ -256,6 +274,16 @@ export function ExamPage() {
           >
             {t('exams.preview')}
           </Button>
+          {professor.exam.state !== 'draft' && (
+            <Button variant="outline" onClick={() => leaveTo('students')}>
+              {t('accounts.members.open')}
+            </Button>
+          )}
+          {closed && (
+            <Button variant="outline" onClick={() => leaveTo('review')}>
+              {t('review.open')}
+            </Button>
+          )}
           {professor.exam.state === 'draft' && (
             <Button onClick={publishDraft} disabled={publish.isPending || save.isPending}>
               {t('exams.publish')}

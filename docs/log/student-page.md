@@ -17,4 +17,14 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Changed
 
-Nothing yet.
+### Gate 1 step 10
+- Docs: gate1.md, step 10.
+- Code: The test also verifies late submission confirmation and receipt.
+- Why: Regression coverage for the late submission warning (S17, S18).
+- Added: 2026-12-14, pull request #95.
+
+### Hidden-test check progress
+- Docs: internal-interfaces.md, section 5.
+- Code: HiddenTestCheck hides the progress counter when total is 0.
+- Why: Avoid showing "0 of 0" when there is nothing to check (#114).
+- Added: 2026-12-14, pull request #119.

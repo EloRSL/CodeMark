@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import type { ExamSummary, Me } from '@codemark/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '@/i18n';
+import sl from '@/i18n/locales/sl.json';
+import { api, ApiClientError } from '@/lib/api';
+import { ME_QUERY_KEY } from '@/lib/me';
+import { StudentHomePage } from './StudentHomePage';
+
+vi.mock('@/lib/api', { spy: true });
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+const examId = crypto.randomUUID();
+const exam: ExamSummary = {
+  id: examId,
+  title: 'Gate exam',
+  state: 'scheduled',
+  opensAt: '2026-12-01T10:10:00.000Z',
+  closesAt: '2026-12-01T11:10:00.000Z',
+  currentVersion: 1,
+  role: 'student',
+  practice: false,
+};
+// Differs from `exam` in every field.
+const otherExam: ExamSummary = {
+  id: crypto.randomUUID(),
+  title: 'Practice round',
+  state: 'open',
+  opensAt: '2026-12-03T08:00:00.000Z',
+  closesAt: '2026-12-03T09:00:00.000Z',
+  currentVersion: 2,
+  role: 'student',
+  practice: true,
+};
+const ana: Me = {
+  id: crypto.randomUUID(),
+  email: 'ana@example.com',
+  name: 'Ana',
+  role: 'student',
+  enrolmentNo: '63240001',
+  locale: 'sl',
+  demo: true,
+};
+
+/** Answers exams.list with `exams` (or its error) and exams.join with `join`. */
+function renderPage(me: Me, exams: ExamSummary[] | Error, join: () => Promise<unknown>) {
+  vi.mocked(api).mockImplementation(((key: string) =>
+    key !== 'exams.list'
+      ? join()
+      : exams instanceof Error
+        ? Promise.reject(exams)
+        : Promise.resolve({ exams })) as typeof api);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<StudentHomePage me={me} />} />
+          <Route path="/exams/:examId" element={<p>exam page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+const field = (name: string) => screen.queryByRole('textbox', { name });
+const type = (name: string, value: string) => fireEvent.change(field(name)!, { target: { value } });
+const submit = () => fireEvent.click(screen.getByRole('button', { name: sl.accounts.home.join }));
+
+describe('StudentHomePage', () => {
+  it("lists the student's exams with links to them", async () => {
+    renderPage(ana, [exam, otherExam], () => Promise.reject(new Error('no join')));
+    const links = await screen.findAllByRole('link');
+    // 10:10 and 08:00 UTC are 11:10 and 9:00 in Ljubljana.
+    expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
+      [`/exams/${examId}`, `Gate exam${sl.exams.states.scheduled}1. 12. 2026, 11:10:00`],
+      [`/exams/${otherExam.id}`, `Practice round${sl.exams.states.open}3. 12. 2026, 09:00:00`],
+    ]);
+  });
+
+  it('says so when the list fails to load', async () => {
+    renderPage(ana, new ApiClientError('INTERNAL', 500, 'down'), () => Promise.resolve({ examId }));
+    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
+    expect(screen.queryByText(sl.accounts.home.noExams)).toBeNull();
+  });
+
+  it('says so when the student has no exams', async () => {
+    renderPage(ana, [], () => Promise.reject(new Error('no join')));
+    expect(await screen.findByText(sl.accounts.home.noExams)).toBeTruthy();
+  });
+
+  it("joins with the account's number and opens the exam", async () => {
+    renderPage(ana, [], () => Promise.resolve({ examId }));
+    expect(field(sl.accounts.home.enrolmentNo)).toBeNull();
+    type(sl.accounts.home.joinCode, 'ab12cd');
+    submit();
+    expect(await screen.findByText('exam page')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('exams.join', {
+      body: { joinCode: 'ab12cd', enrolmentNo: '63240001' },
+    });
+  });
+
+  it("holds the join code to the contract's 4 to 32 characters", async () => {
+    renderPage(ana, [], () => Promise.resolve({ examId }));
+    // jsdom doesn't check minLength (only typing makes a value too short), so the test reads the limits.
+    const code = field(sl.accounts.home.joinCode)!;
+    expect([
+      code.hasAttribute('required'),
+      code.getAttribute('minLength'),
+      code.getAttribute('maxLength'),
+    ]).toEqual([true, '4', '32']);
+  });
+
+  it('asks for the number while the account has none, and waits for 8 digits', async () => {
+    const client = renderPage({ ...ana, enrolmentNo: null }, [], () => Promise.resolve({ examId }));
+    client.setQueryData(ME_QUERY_KEY, { ...ana, enrolmentNo: null });
+    const join = screen.getByRole<HTMLButtonElement>('button', { name: sl.accounts.home.join });
+    type(sl.accounts.home.joinCode, 'AB12CD');
+    for (const short of ['', '6324999', '6324 001']) {
+      type(sl.accounts.home.enrolmentNo, short);
+      expect(join.disabled).toBe(true);
+    }
+    type(sl.accounts.home.enrolmentNo, '63249999');
+    submit();
+    expect(await screen.findByText('exam page')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('exams.join', {
+      body: { joinCode: 'AB12CD', enrolmentNo: '63249999' },
+    });
+    // The join set the account's number, so the next form must not ask for it again.
+    expect(client.getQueryState(ME_QUERY_KEY)?.isInvalidated).toBe(true);
+  });
+
+  it("shows each try's error and stays on the page, naming the code when it's unknown", async () => {
+    const errors = [
+      new ApiClientError('ENROLMENT_TAKEN', 409, 'taken'),
+      new ApiClientError('NOT_FOUND', 404, 'no exam'),
+    ];
+    renderPage(ana, [], () => Promise.reject(errors.shift()));
+    type(sl.accounts.home.joinCode, 'AB12CD');
+    submit();
+    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.ENROLMENT_TAKEN);
+
+    submit();
+    await screen.findByText(sl.accounts.home.codeNotFound);
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      sl.accounts.home.codeNotFound,
+    ]);
+    expect(screen.queryByText('exam page')).toBeNull();
+  });
+});

@@ -4,6 +4,31 @@ What the review, results, submissions and accounts code adds to the docs (the `a
 
 ## Added
 
+### The results page's route
+- Where: `apps/web/src/modules/review/ResultsPage.tsx`, routed in `apps/web/src/App.tsx`. The student's exam page links to it once the exam is released.
+- What: `/exams/:examId/results` shows the caller's `review.myResults`. It loads them again on each notice, and when the status poll says released but they were read before the release.
+- Added: 2026-12-07, pull request #80.
+
+### The review screen's routes
+- Where: `apps/web/src/modules/review/ReviewPage.tsx` and `SubmissionReviewPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to the first one once the exam is closed.
+- What: `/exams/:examId/review` is the queue with the filters and the Release button, and `/exams/:examId/review/:submissionId` is one submission. Both are children of `ReviewLayout`, which runs `HiddenTestCheck` at the top of both, so opening a submission doesn't stop the check. A link to the second one that passes `{ queue: string[] }` (the queue page's submission IDs) as its location state gets a Next button.
+- Added: 2026-12-07, pull request #79.
+
+### `MembersPage` at `/exams/:examId/students`
+- Where: `apps/web/src/modules/accounts/MembersPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to it from publishing on, with a Students button (text `accounts.members.open`) that asks and saves like Back.
+- What: the exam's students from `submissions.list`, in its order (enrolment number), each with a form that corrects the number through `members.update` and shows its error next to that field.
+- Added: 2026-12-11, pull request #100.
+
+### `StudentHomePage({ me })`
+- Where: `apps/web/src/modules/accounts/StudentHomePage.tsx`; `HomePage` in `App.tsx` shows it at `/` to a student.
+- What: the join form, then the student's exams from `exams.list`. The form asks for the enrolment number only while `me.enrolmentNo` is null, and opens `/exams/:examId` after `exams.join`. Gate 1 step 5 joins through it.
+- Added: 2026-12-10, pull request #94.
+
+### The access tests and `NOT_BUILT`
+- Where: `apps/api/src/modules/accounts/access.test.ts`.
+- What: every endpoint of the registry answers 401 signed out, 404 to a non-member (a student and a professor), and 403 to the other role, also to a professor who is a student of the exam. The endpoints in `NOT_BUILT` must still answer 501. The pull request that builds one removes it from `NOT_BUILT` (bjaksic84 approves, G18), and its cases then run. `API_MD_ACCESS` in the same file is a copy of api.md's access column, so a pull request that changes an endpoint's access or scope in api.md changes it there too.
+- Added: 2026-12-10, pull request #93.
+
 ### `review.release`: the `RELEASE_NOT_READY` counts
 - Where: `apps/api/src/modules/review/release.ts`.
 - What: every case of the error has the counts: a practice exam has no counted submissions, so both are 0, and an exam that isn't closed yet has the counts so far. The `results_released` notice goes out with `notifyOnceQuery`, so a second release at the same time adds none.

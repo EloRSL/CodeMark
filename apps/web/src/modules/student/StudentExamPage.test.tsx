@@ -1,18 +1,35 @@
 // @vitest-environment jsdom
-import { LIMITS, type ExamForStudent, type Receipt, type StudentTask } from '@codemark/contracts';
+import {
+  LIMITS,
+  type ExamForStudent,
+  type ExamStatus,
+  type Receipt,
+  type StudentTask,
+} from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
 import '../../i18n';
 import { api, NetworkError } from '@/lib/api';
 import { StudentExamPage } from './StudentExamPage';
 
+import { useCountdown } from './useCountdown';
+
+vi.mock('./useCountdown', () => ({
+  useCountdown: vi.fn(),
+}));
+
 vi.mock('@/lib/api', { spy: true });
+
+const { examStatus } = vi.hoisted(() => ({
+  examStatus: { current: null as Partial<ExamStatus> | null },
+}));
 
 vi.mock('@/lib/status', () => ({
   useExamStatus: () => ({
-    status: null,
+    status: examStatus.current,
     serverOffsetMs: 0,
     error: null,
     refresh: vi.fn(),
@@ -94,6 +111,8 @@ function renderPage() {
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  examStatus.current = null;
+  vi.mocked(useCountdown).mockReturnValue(null);
   vi.stubEnv('TZ', 'UTC');
   await i18n.changeLanguage('en');
 });
@@ -105,6 +124,32 @@ afterEach(() => {
 });
 
 describe('StudentExamPage', () => {
+  it('links to the results once they are released, and not before', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    const renderIn = (state: 'closed' | 'released') => {
+      examStatus.current = { state, closesAt: detail.exam.closesAt };
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[`/exams/${examId}`]}>
+            <Routes>
+              <Route path="/exams/:examId" element={<StudentExamPage detail={detail} />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    };
+
+    renderIn('closed');
+    expect(await screen.findByText('Task A')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'See your results' })).toBeNull();
+    cleanup();
+
+    renderIn('released');
+    expect(
+      (await screen.findByRole('link', { name: 'See your results' })).getAttribute('href'),
+    ).toBe(`/exams/${examId}/results`);
+  });
+
   it('displays the latest receipt for each task', async () => {
     submissionsApi.mockResolvedValueOnce({
       receipts: [receiptBNew, receiptA, receiptBOld],
@@ -174,5 +219,23 @@ describe('StudentExamPage', () => {
         retryKey: expect.any(String),
       },
     });
+  });
+  it('warns about a late submission when the countdown reaches zero', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(useCountdown).mockReturnValue(0);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    renderPage();
+
+    expect(screen.getByText('00:00:00')).toBeTruthy();
+    expect(screen.getByText('Time is up')).toBeTruthy();
+
+    const panel = screen.getAllByRole('article')[0]!;
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Submit for grading' }));
+
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
+    );
   });
 });
