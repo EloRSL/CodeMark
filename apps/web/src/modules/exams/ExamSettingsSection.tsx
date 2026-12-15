@@ -1,4 +1,4 @@
-import { ExamSettings, type ExamForProfessor } from '@codemark/contracts';
+import { ExamSettings, UpdateSettingsBody, type ExamForProfessor } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
@@ -71,7 +71,7 @@ export function ExamSettingsSection({
             <span>{t('exams.fields.title')}</span>
             <input
               className="w-full rounded border px-3 py-2"
-              maxLength={200}
+              maxLength={UpdateSettingsBody.shape.title.unwrap().maxLength!}
               value={form.title}
               onChange={(e) => set({ title: e.target.value })}
             />
@@ -167,7 +167,11 @@ export function ExamSettingsSection({
           <Button
             variant="outline"
             disabled={
-              !changed || !form.title.trim() || !form.opensAt || (!exam.practice && !form.closesAt)
+              !changed ||
+              !settingsResult.success ||
+              !form.title.trim() ||
+              !form.opensAt ||
+              (!exam.practice && !form.closesAt)
             }
             onClick={onSave}
           >
