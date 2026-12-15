@@ -20,7 +20,7 @@ export function ExamPreviewPage() {
   const content = draft ?? (detail.data?.role === 'professor' ? detail.data.draft : null);
 
   if (draft === null && detail.isLoading) return <p>{t('common.loading')}</p>;
-  if (detail.isError)
+  if (draft === null && detail.isError)
     return (
       <p role="alert" className="text-destructive">
         {t(errorKey(detail.error))}

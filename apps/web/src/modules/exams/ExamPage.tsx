@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { ApiClientError, api, errorKey } from '@/lib/api';
+import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { ExamSettingsSection, settingsFormOf, type SettingsForm } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
@@ -132,12 +132,20 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
+        const refreshError = client.getQueryState(['exam', examId])?.error;
         // An exams.get still running may have read the draft before this save, and after a failed one
         // the rest of the exam may be old. Start it again before setQueryData clears its error.
         void client.refetchQueries({
           queryKey: ['exam', examId],
           predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
         });
+        if (
+          refreshError &&
+          !(refreshError instanceof NetworkError) &&
+          !(refreshError instanceof ApiClientError && refreshError.status >= 500)
+        ) {
+          return;
+        }
         // The page fills its draft from this cache when it opens again.
         client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
           cached?.role === 'professor' ? { ...cached, draft: content } : cached,
@@ -195,19 +203,55 @@ export function ExamPage() {
   }, [draft, examId, settingsForm, detail.data]);
 
   if (detail.isLoading) return <p>{t('common.loading')}</p>;
-  if (detail.isError)
+
+  const transientError =
+    detail.error instanceof NetworkError ||
+    (detail.error instanceof ApiClientError && detail.error.status >= 500);
+
+  if (detail.data?.role === 'student') {
+    const accessDenied = detail.isError && !transientError;
+
+    return (
+      <>
+        {detail.isError && (
+          <div role="alert" className="text-destructive">
+            <p>{t(errorKey(detail.error))}</p>
+            {transientError && <p>{t('student.statusOutdated')}</p>}
+          </div>
+        )}
+
+        <div hidden={accessDenied}>
+          <StudentExamPage
+            detail={detail.data}
+            showStatusError={!detail.isError}
+            detailError={detail.error}
+          />{' '}
+        </div>
+      </>
+    );
+  }
+
+  if (detail.isError && (!detail.data || !transientError))
     return (
       <p role="alert" className="text-destructive">
         {t(errorKey(detail.error))}
       </p>
     );
-  if (!detail.data) return null;
-  if (detail.data.role === 'student') {
-    return <StudentExamPage detail={detail.data} />;
-  }
+
+  if (!detail.data || detail.data.role !== 'professor') return null;
 
   const professor = detail.data;
-  if (isPreviewRoute) return <Outlet context={draft} />;
+  if (isPreviewRoute)
+    return (
+      <>
+        {detail.isError && (
+          <p role="alert" className="text-destructive">
+            {t(errorKey(detail.error))}
+          </p>
+        )}
+        <Outlet context={draft} />
+      </>
+    );
   // The form's key order never changes, so comparing JSON compares every field.
   const settingsChanged =
     settingsForm !== null &&
@@ -248,6 +292,11 @@ export function ExamPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {detail.isError && (
+        <p role="alert" className="text-destructive">
+          {t(errorKey(detail.error))}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => leaveTo('/')}>

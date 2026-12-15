@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
+import { DEFAULT_SETTINGS, type ExamForProfessor, type ExamForStudent } from '@codemark/contracts';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
-import { ApiClientError } from '@/lib/api';
 import { ExamPage } from './ExamPage';
+import { ExamPreviewPage } from './ExamPreviewPage';
+import { ApiClientError, NetworkError } from '@/lib/api';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 
@@ -13,12 +14,23 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('@/lib/api', async (original) => ({
-  ...(await original<typeof import('@/lib/api')>()),
-  api: apiMock,
-  errorKey: () => 'errors.INTERNAL',
-}));
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
 
+  return {
+    ...actual,
+    api: apiMock,
+  };
+});
+vi.mock('@/modules/student/StudentExamPage', () => ({
+  StudentExamPage: ({ showStatusError }: { showStatusError: boolean }) => (
+    <textarea
+      aria-label="Test student editor"
+      defaultValue="print(42)"
+      data-show-status-error={showStatusError}
+    />
+  ),
+}));
 const examDetail = {
   role: 'professor',
   exam: {
@@ -173,7 +185,46 @@ describe('a saved draft', () => {
     await screen.findByRole('heading', { name: 'New exam title' });
     expect(screen.queryByRole('alert')).toBeNull();
   });
+  it('keeps the editor hidden when a pending save finishes after access is denied', async () => {
+    const client = await openExam();
 
+    const saving = Promise.withResolvers<{ savedAt: string }>();
+    apiMock.mockReturnValueOnce(saving.promise);
+
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledTimes(2);
+    });
+
+    apiMock.mockRejectedValueOnce(new ApiClientError('FORBIDDEN', 403, 'Access denied'));
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examId],
+    });
+
+    await screen.findByText('errors.FORBIDDEN');
+
+    expect(screen.queryByLabelText(taskTitle)).toBeNull();
+
+    const reload = Promise.withResolvers<ExamForProfessor>();
+    apiMock.mockReturnValueOnce(reload.promise);
+
+    saving.resolve({ savedAt: '2026-12-01T09:00:00.000Z' });
+
+    try {
+      await waitFor(() => {
+        expect(apiMock).toHaveBeenCalledTimes(4);
+      });
+
+      expect(screen.queryByLabelText(taskTitle)).toBeNull();
+      expect(screen.getByText('errors.FORBIDDEN')).toBeTruthy();
+    } finally {
+      reload.reject(new ApiClientError('FORBIDDEN', 403, 'Access denied'));
+      client.clear();
+    }
+  });
   it('does not reach the cache when the save fails', async () => {
     const client = await openExam();
     apiMock.mockRejectedValueOnce(new Error('No answer'));
@@ -395,6 +446,336 @@ describe('ExamPage', () => {
     renderIn('open');
     fireEvent.click(await screen.findByRole('button', { name: 'accounts.members.open' }));
     expect(await screen.findByText('students page')).toBeTruthy();
+    client.clear();
+  });
+  it('preserves the preview when refreshing the exam fails', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}/preview`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />}>
+              <Route path="preview" element={<ExamPreviewPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole('heading', { name: 'exams.preview' });
+
+    apiMock.mockRejectedValueOnce(new NetworkError('Connection lost'));
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await screen.findAllByRole('alert');
+
+    expect(screen.getByRole('heading', { name: 'exams.preview' })).toBeTruthy();
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    apiMock.mockResolvedValue(examDetail);
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    expect(screen.getByRole('heading', { name: 'exams.preview' })).toBeTruthy();
+
+    apiMock.mockRejectedValueOnce(new ApiClientError('FORBIDDEN', 403, 'Access denied'));
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await screen.findByText('errors.FORBIDDEN');
+
+    expect(screen.queryByRole('heading', { name: 'exams.preview' })).toBeNull();
+    client.clear();
+  });
+  it.each([
+    new NetworkError('Connection lost'),
+    new ApiClientError('INTERNAL', 500, 'Server error'),
+    new ApiClientError('INTERNAL', 503, 'Service unavailable'),
+  ])('preserves the professor editor during %s', async (error) => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+      },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const title = await screen.findByLabelText('exams.fields.title');
+    expect(title).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
+
+    const editor = await screen.findByLabelText('exams.fields.instructions');
+
+    fireEvent.change(editor, {
+      target: { value: 'Unsaved task instructions' },
+    });
+
+    apiMock.mockRejectedValueOnce(error);
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await screen.findByText(
+      error instanceof NetworkError ? 'common.networkError' : 'errors.INTERNAL',
+    );
+    const preservedEditor = screen.getByLabelText('exams.fields.instructions');
+
+    expect(preservedEditor).toBe(editor);
+    expect(preservedEditor).toHaveProperty('value', 'Unsaved task instructions');
+
+    expect(screen.getByRole('button', { name: 'exams.saveDraft' })).toBeTruthy();
+    apiMock.mockResolvedValue(examDetail);
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    expect(screen.getByLabelText('exams.fields.instructions')).toBe(editor);
+    expect(editor).toHaveProperty('value', 'Unsaved task instructions');
+    client.clear();
+  });
+  it.each([
+    new ApiClientError('UNAUTHENTICATED', 401, 'Session expired'),
+    new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+    new ApiClientError('NOT_FOUND', 404, 'Exam not found'),
+  ])('hides the professor editor during %s', async (error) => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+      },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByLabelText('exams.fields.title');
+
+    fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
+
+    await screen.findByLabelText('exams.fields.instructions');
+
+    apiMock.mockRejectedValueOnce(error);
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await screen.findByText(`errors.${error.code}`);
+    expect(screen.queryByLabelText('exams.fields.instructions')).toBeNull();
+
+    expect(screen.queryByRole('button', { name: 'exams.saveDraft' })).toBeNull();
+
+    client.clear();
+  });
+  it.each([
+    new NetworkError('Connection lost'),
+    new ApiClientError('INTERNAL', 500, 'Server error'),
+    new ApiClientError('INTERNAL', 503, 'Service unavailable'),
+  ])('preserves the student editor during %s', async (error) => {
+    const studentDetail: ExamForStudent = {
+      role: 'student',
+      exam: {
+        ...examDetail.exam,
+        role: 'student',
+        state: 'open',
+        currentVersion: 1,
+      },
+      autocomplete: true,
+      view: {
+        schemaVersion: 1,
+        tasks: [],
+      },
+    };
+
+    apiMock.mockResolvedValue(studentDetail);
+
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+      },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const editor = await screen.findByRole('textbox', {
+      name: 'Test student editor',
+    });
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
+
+    apiMock.mockRejectedValueOnce(error);
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await screen.findByText('student.statusOutdated');
+    expect(
+      screen.getByText(error instanceof NetworkError ? 'common.networkError' : 'errors.INTERNAL'),
+    ).toBeTruthy();
+    const preservedEditor = screen.getByRole('textbox', {
+      name: 'Test student editor',
+    });
+
+    expect(preservedEditor).toBe(editor);
+    expect(preservedEditor).toHaveProperty('value', 'print(123)');
+    expect(preservedEditor.getAttribute('data-show-status-error')).toBe('false');
+    apiMock.mockResolvedValue(studentDetail);
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText('student.statusOutdated')).toBeNull();
+    });
+
+    expect(screen.getByRole('textbox', { name: 'Test student editor' })).toBe(editor);
+
+    expect(editor).toHaveProperty('value', 'print(123)');
+    client.clear();
+  });
+  it.each([
+    new ApiClientError('UNAUTHENTICATED', 401, 'Session expired'),
+    new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+    new ApiClientError('NOT_FOUND', 404, 'Exam not found'),
+  ])('hides the student editor during %s', async (error) => {
+    const studentDetail: ExamForStudent = {
+      role: 'student',
+      exam: {
+        ...examDetail.exam,
+        role: 'student',
+        state: 'open',
+        currentVersion: 1,
+      },
+      autocomplete: true,
+      view: {
+        schemaVersion: 1,
+        tasks: [],
+      },
+    };
+
+    apiMock.mockResolvedValue(studentDetail);
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const editor = await screen.findByRole('textbox', {
+      name: 'Test student editor',
+    });
+
+    fireEvent.change(editor, {
+      target: { value: 'print(123)' },
+    });
+
+    apiMock.mockRejectedValueOnce(error);
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    await screen.findByText(`errors.${error.code}`);
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Test student editor',
+      }),
+    ).toBeNull();
+    apiMock.mockResolvedValue(studentDetail);
+
+    await client.invalidateQueries({
+      queryKey: ['exam', examDetail.exam.id],
+    });
+
+    const restoredEditor = await screen.findByRole('textbox', {
+      name: 'Test student editor',
+    });
+
+    expect(restoredEditor).toHaveProperty('value', 'print(123)');
+    expect(screen.queryByRole('alert')).toBeNull();
+    client.clear();
+  });
+  it.each([
+    new NetworkError('Connection lost'),
+    new ApiClientError('INTERNAL', 500, 'Server error'),
+    new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+  ])('shows an error without an editor when initial loading fails: %s', async (error) => {
+    apiMock.mockRejectedValue(error);
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
+          <Routes>
+            <Route path="/exams/:examId" element={<ExamPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText(
+      error instanceof NetworkError ? 'common.networkError' : `errors.${error.code}`,
+    );
+
+    expect(screen.queryByLabelText('exams.fields.title')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
     client.clear();
   });
 });
