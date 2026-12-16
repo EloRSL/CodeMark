@@ -232,7 +232,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | CAP-5 | Frequent requests (status, submit, student exam view) MUST NOT read `exams.draft` or `exam_versions.snapshot`. The student exam view reads `exam_versions.student_view`. |
 | CAP-6 | Run at most one large exam per day. Check request and D1 usage in the Cloudflare dashboard before a real exam. |
 | CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is timursic2's quality-test runs (ADR-006). |
-| CAP-8 | D1 reads at most 5 million rows a day on the free plan. A request about one exam reads rows that grow at most linearly with the exam (its students and their submissions) and never reads another exam's rows; a request about one student or one submission reads no more rows as the class grows. The API tests check each such endpoint with `expectRowsGrowth` (`apps/api/test/rows.ts`) at 150 and 300 students. |
+| CAP-8 | D1 reads at most 5 million rows a day on the free plan. A request about one exam reads rows that grow at most linearly with the exam (its students and their submissions) and never reads another exam's rows; a request about one student or one submission reads no more rows as the class grows. The one exception is the AI budget, which is one for the whole app (ADR6-5): `grading.aiStatus` and `grading.trial` also read today's `ai_requests` of every exam, and `grading.aiStatus` the last 20 gradings. The API tests check each such endpoint with `expectRowsGrowth` (`apps/api/test/rows.ts`) at 150 and 300 students. |
 
 ## 8. Failure handling
 
