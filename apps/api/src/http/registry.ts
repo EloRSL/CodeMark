@@ -32,6 +32,7 @@ const owners: Record<ModuleName, string> = {
 
 // Endpoints written by someone other than their module's owner (docs/api.md index).
 const endpointOwners: Partial<Record<EndpointKey, string>> = {
+  'submissions.lateDecision': 'bjaksic84',
   'grading.trial': 'timursic2',
 };
 

@@ -45,7 +45,7 @@ Index:
 | 20 | `submissions.create` | POST `/api/exams/{examId}/tasks/{taskId}/submissions` | student, exam | submissions | timursic2 |
 | 21 | `submissions.mine` | GET `/api/exams/{examId}/my-submissions` | student, exam | submissions | timursic2 |
 | 22 | `submissions.list` | GET `/api/exams/{examId}/submissions` | professor, exam | submissions | timursic2 |
-| 23 | `submissions.lateDecision` | POST `/api/submissions/{submissionId}/late-decision` | professor, submission | submissions | timursic2 |
+| 23 | `submissions.lateDecision` | POST `/api/submissions/{submissionId}/late-decision` | professor, submission | submissions | bjaksic84 |
 | 24 | `recheck.next` | GET `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
 | 25 | `recheck.submit` | POST `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
 | 26 | `grading.trial` | POST `/api/exams/{examId}/tasks/{taskId}/trial-grade` | professor, exam | grading | timursic2 |
@@ -215,7 +215,7 @@ Index:
 
 ---
 
-## submissions (timursic2)
+## submissions (timursic2; #23 bjaksic84)
 
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 

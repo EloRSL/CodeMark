@@ -17,7 +17,7 @@ You may both change all of it. The owner of a module answers its questions, gets
 | bjaksic84 | the modules `accounts`, `exams`, `grading` and `review` in `apps/api/src/modules/`; `lifecycle.ts`, `grade.ts`, `studentView.ts` and `grading.ts` in `packages/core/src/` |
 | timursic2 | the modules `platform` and `submissions`; the rest of `apps/api/src/` (`http/`, `db/`, `platform/`, `app.ts`, `scheduled.ts`); `apps/runner/`, `apps/sandbox/` (from S44 on) and `apps/web/src/lib/runner/`; `checkSubmission.ts` and `runHiddenTestCheck.ts` in `apps/web/src/modules/submissions/`; the rest of `packages/core/src/` with the demo data, and `apps/api/seed/`; `docs/ai-quality.md` |
 
-Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint registry and dependencies (`.github/CODEOWNERS`).
+Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint registry, `hiddenData.ts`, dependencies, config files and the test helpers in `apps/api/test/` (`.github/CODEOWNERS`).
 
 ## Tasks of timursic2, in order
 
@@ -31,13 +31,13 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 ### By 2026-12-23 (M5)
 
 5. The switch to Workers AI (issue #91): the `AI` binding, with `remoteBindings: false` in `apps/api/vitest.config.ts`, so the tests, CI and `pnpm dev` still need no Cloudflare login. Rok sets `AI_PROVIDER` and `AI_MODEL`. It has to be live before the Gate 1 run.
-6. The sandbox program (S44) in a new workspace, `apps/sandbox/`. It implements the `Runner` contract that already exists (`types.md`, ADR-004), so it needs no new contract: code, inputs and a time limit in, one `RunResult` per input out. First propose its container tool and its language to Rok in a `question` issue, because both go in the stack table (G16). It follows every rule of SEC-14 and passes the shared cases and the runner site's tests (`e2e/runner.spec.ts`: standard input, time limit, crash, exit codes, no network, nothing left for the next request, non-English output) on your computer, then on butarca's server.
+6. The sandbox program (S44) in a new workspace, `apps/sandbox/`. It implements the `Runner` contract that already exists (`types.md`, ADR-004), which doesn't change: code, inputs and a time limit in, one `RunResult` per input out. How it gets its work from the API is task 7, so don't build a server that listens for requests: the sandbox opens no port (SEC-14). First propose its container tool and its language to Rok in a `question` issue, because both go in the stack table (G16). It follows every rule of SEC-14 and passes the shared cases and the runner site's tests (`e2e/runner.spec.ts`: standard input, time limit, crash, exit codes, no network, nothing left for the next request, non-English output) on your computer, then on the sandbox's server, which butarca gives you access to.
 
 ### By 2026-12-30 (M6)
 
-7. The sandbox runs the hidden-test check (S44), once Rok has written how it gets its work and returns the outputs. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. If this isn't in `main` by 2026-12-30, the sandbox leaves the hand-in (`scope.md`); tell Rok as soon as you see it coming.
+7. The sandbox runs the hidden-test check (S44), once Rok has written how it gets its work and returns the outputs. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. If this isn't in `main` by 2026-12-30, the sandbox leaves the hand-in (`scope.md`); tell Rok as soon as you see it coming.
 
-### By 2027-01-02 (M6), if the sandbox is done
+### Also by 2026-12-30 (M6), if the sandbox is done
 
 8. A later deadline for one student (S51), then re-check requests (S52).
 
@@ -45,23 +45,25 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 
 ### By 2026-12-18 (M4)
 
-1. `exams.classList` (S3, `api.md` #8). Remove it from `NOT_BUILT` in `access.test.ts`.
-2. The Gate 1 script on the deployment (`gate1.md`, "On the deployment"): `GATE1_TARGET=deployed` runs `e2e/gate1.spec.ts` against the deployed app, on the real clock and the real AI, with the waits and the checks that section names. Nothing in `e2e/` supports it yet, and Gate 1 needs it on 2026-12-21. Turn step 16 (the CSV) on as well.
-3. A test that an accepted late submission is checked and graded, before and after the release (ADR-002).
+1. `submissions.lateDecision` (S18, `api.md` #23). It is the last part of a Core item, and task 4 and S31's screen wait for it. Remove it from `NOT_BUILT` in `access.test.ts`, like `exams.classList` in the next task.
+2. `exams.classList` (S3, `api.md` #8).
+3. The Gate 1 script on the deployment (`gate1.md`, "On the deployment"): `GATE1_TARGET=deployed` runs `e2e/gate1.spec.ts` against the deployed app, on the real clock and the real AI, with the waits and the checks that section names. Nothing in `e2e/` supports it yet, and Gate 1 needs it on 2026-12-21. Turn step 16 (the CSV) on as well.
+4. A test that an accepted late submission is checked and graded, before and after the release (ADR-002).
 
 ### By 2026-12-23 (M5)
 
-4. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft.
+5. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft.
+6. Repeated grading with its warning (S46). The suggestions of one submission never spend more than the daily budget allows (ADR6-5), a confirmed score never changes (ADR-003), and the AI fake can be told to disagree, so CI tests the warning. If it won't be in `main` by 2026-12-23, tell Rok before the break, and he decides who finishes it.
 
-### By 2027-01-02 (M6)
+### By 2026-12-30 (M6), if S46 is done
 
-5. Repeated grading with its warning (S46). The suggestions of one submission never spend more than the daily budget allows (ADR6-5), a confirmed score never changes (ADR-003), and the AI fake can be told to disagree, so CI tests the warning. Start it before the break if S45 is done.
-6. If S46 is done: S47, S48, S49 and S50, in that order.
+7. S47, S48, S49 and S50, in that order.
 
 ## Both
 
 - A fix that Gate 1 or Gate 2 needs comes before every task above.
-- Your partner's pull request gets its review within one working day. From 27 to 30 December bjaksic84 has less time: nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
+- Review each other's pull requests within one working day. From 28 to 30 December bjaksic84 has less time: nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
+- Whoever finishes early takes the next open Part 2 item of the other one, after telling them.
 - A server bug the frontend team reports is yours, and so is a frontend pull request that changes your files (`review.md` section 6).
 - When you run out of tasks: the tests the nightly Mutation run finds missing on the server (`conventions.md` section 7), then the open server issues. Ask Rok before you start anything that isn't in `scope.md`.
 
@@ -84,7 +86,7 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 - Call Workers AI in CI or local work. The only exception is timursic2's quality-test runs (ADR-006).
 - Load Pyodide from a CDN, relax the runner site's CSP (SEC-7), or use `"*"` as a `postMessage` target (SEC-6).
 - Make the test endpoints reachable when `APP_ENV` isn't `test`.
-- Commit a secret, `.dev.vars`, the Cloudflare account's email, or anything about butarca's server (SEC-14).
+- Commit a secret, `.dev.vars`, the Cloudflare account's email, or anything about the sandbox's server (SEC-14).
 
 ## Done when
 

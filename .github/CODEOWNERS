@@ -44,7 +44,8 @@ package.json                                      @EloRSL
 schema.ts                                         @EloRSL
 
 # Rok: what other checks rely on (which tests Playwright runs; every endpoint's Origin and access
-# check), and the privacy page Google's sign-in needs
+# check; the check for hidden test data), and the privacy page Google's sign-in needs
 /e2e/playwright.config.ts                         @EloRSL
 /apps/api/src/http/registry.ts                    @EloRSL
+/packages/core/src/hiddenData.ts                  @EloRSL
 /apps/web/public/privacy.html                     @EloRSL

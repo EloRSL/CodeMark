@@ -33,7 +33,7 @@ CodeMark is one frontend and one backend on one database, split into modules. Ea
 
 - Building in parallel against stand-ins works, and each change has a clear reviewer.
 - A screen that needs data from several modules (the review screen) calls several functions instead of one query.
-- Part 2's server sandbox runs as a separate process on butarca's own server, behind the runner contract (ADR-004, SEC-14).
+- Part 2's server sandbox runs as a separate process on a server of the team, behind the runner contract (ADR-004, SEC-14).
 
 ## Action items
 

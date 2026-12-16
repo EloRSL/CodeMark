@@ -263,8 +263,8 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 
 ### State on 2026-12-16
 
-- M1, M2 and M3 are done. Every Core item works in the app, and the Gate 1 script runs in CI with the AI fake, up to step 16 (the CSV).
-- 31 of the 33 endpoints work. `exams.classList` (S3) and `grading.trial` (S10) answer `501 NOT_IMPLEMENTED` until bjaksic84 and timursic2 build them. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
+- M1 and M2 are done, and M3 but for one part of S18: the professor can't accept or reject late work yet. Every other Core item works in the app, and the Gate 1 script runs in CI with the AI fake, up to step 16 (the CSV).
+- 30 of the 33 endpoints work. `submissions.lateDecision` (S18), `exams.classList` (S3) and `grading.trial` (S10) answer `501 NOT_IMPLEMENTED` until bjaksic84 (the first two) and timursic2 build them. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
 - Missing in the app: the live submissions list with late decisions (S31), the class list form (S3), trial grading in the preview (S10), the practice exam's page (S11), the `.txt` upload (S13), saving code in the browser (S14), and the source and history of a score (S35).
 - The screens have no common design yet. lukaazman's design is about 80% done.
 - The deployment still grades with the AI fake. The Workers AI provider and the quality-test script are in `main`; the quality test (issue #128) and the switch (issue #91) come next. Its database has the migrations `0000` to `0004`, and the full demo seed goes on with issue #123. `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).

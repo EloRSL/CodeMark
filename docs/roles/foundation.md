@@ -25,8 +25,8 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 1. The contracts of Part 2's Core items in `api.md`, `types.md`, `data-model.md` and `packages/contracts`, because their server side can't start without them (SC-6). In this order:
    - AI drafts (S45), which bjaksic84 starts first;
-   - how the sandbox gets its work and returns the outputs (S44): which endpoints, how the sandbox proves who it is, and when the browser takes over;
-   - repeated grading (S46): where the suggestions are kept, how often each submission is graded, and when two suggestions disagree.
+   - repeated grading (S46): where the suggestions are kept, how often each submission is graded, and when two suggestions disagree;
+   - how the sandbox gets its work and returns the outputs (S44): which endpoints, how the sandbox proves who it is, and when the browser takes over.
 2. Review the six ADRs (ADR-R3) against those contracts.
 3. The README (S41): setup, the demo accounts, a walk-through of one exam, the three Part 1 statements, and the database export to run after every release (`wrangler d1 export codemark-db --remote`). The export stays in a private folder that only the Cloudflare administrators can open (D23).
 
@@ -38,7 +38,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ### By 2027-01-05 (M6)
 
-7. From 27 to 30 December, approve timursic2's pull requests, because bjaksic84 has less time.
+7. From 28 to 30 December, approve timursic2's pull requests, because bjaksic84 has less time.
 8. On 2026-12-30, decide whether the sandbox stays in the hand-in, and at the end of 2027-01-03 freeze `main`: from then on only fixes are merged (SC-6).
 9. Run Gate 2 (`scope.md`) on 2027-01-04. Then the hand-in (A34): the full test run, the final docs and guides, the presentation and demo with the team, and the final report.
 

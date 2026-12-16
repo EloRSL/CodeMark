@@ -12,7 +12,7 @@ import { enqueueQuery } from '../platform';
 import { getCountedSubmissions } from './queries';
 import { hiddenResults, submissions } from './schema';
 
-/** recheck.submit (api.md #25), written by lukaazman. */
+/** recheck.submit (api.md #25). */
 export async function submitRecheck(
   db: Db,
   input: { examId: string; professorId: string; body: RecheckSubmitBody; now: number },

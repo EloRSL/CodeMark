@@ -45,6 +45,8 @@ describe('stub', () => {
     ],
     ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/status', 'timursic2'],
     ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/submissions', 'timursic2'],
+    ['POST', '/api/submissions/00000000-0000-4000-8000-000000000001/late-decision', 'bjaksic84'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/review', 'bjaksic84'],
     ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/ai-status', 'bjaksic84'],
     [
       'POST',

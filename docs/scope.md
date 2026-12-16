@@ -45,11 +45,11 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 
 After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S52 are A33, each with its screen.
 
-If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2026-12-30, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item.
+If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2026-12-30, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-23, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
 
 ## Part 1 items
 
-"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; only the items with an M6 in that column, S40's data on the deployment and S41 are still open. Whose code it is today is in `conventions.md` section 6, not here.
+"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; only the items with an M6 in that column, the late decisions of S18, S40's data on the deployment and S41 are still open. Whose code it is today is in `conventions.md` section 6, not here.
 
 ### Accounts and language
 
@@ -82,7 +82,7 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 | S15 | Core | **Run public tests** runs the public tests in the runner. The page says these results don't decide the grade. | timursic2 | | M3 |
 | S16 | Core | **Submit for grading** asks for confirmation, then shows "Submitted at HH:MM" and the receipt: submission ID and SHA-256 of the code. | timursic2 | tzuntar (endpoint) | M3 |
 | S17 | Core | A countdown based on the server's time shows the time left. The page warns when the editor's code differs from the last submission. | timursic2 | | M3 |
-| S18 | Core | The server records each submission's arrival time by its own clock, with a 60-second grace period the page doesn't show. Later work is stored, marked late, and the professor accepts or rejects it. | tzuntar | bjaksic84 (late decisions) | M3 |
+| S18 | Core | The server records each submission's arrival time by its own clock, with a 60-second grace period the page doesn't show. Later work is stored, marked late, and the professor accepts or rejects it. | tzuntar | bjaksic84 (late decisions) | M3, M4 (late decisions) |
 | S19 | Core | Only submitted code counts. The counted submission is the latest accepted late one, otherwise the latest on-time one. | bjaksic84 | | M3 |
 
 ### Hidden tests
@@ -115,7 +115,7 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S31 | | During and after the exam, the professor sees who has submitted, including late work, and accepts or rejects late submissions. | bjaksic84 (endpoints) | lukaazman (screen) | M6 (screen) |
+| S31 | | During and after the exam, the professor sees who has submitted, including late work, and accepts or rejects late submissions. | bjaksic84 (endpoints) | lukaazman (screen) | M4 (endpoints), M6 (screen) |
 | S32 | Core | When the review screen opens after the exam, the hidden-test check starts on its own and shows progress. Submissions not checked yet are marked. | timursic2 | bjaksic84 (screen) | M3 |
 | S33 | Core | The review screen shows the student's code with the AI's quoted lines highlighted, next to the suggested points and reasons. | bjaksic84 | | M3 |
 | S34 | Core | The professor confirms or changes each score, or accepts all of one submission's scores, then jumps to the next submission. A filter shows what still needs review. | bjaksic84 | | M3 |
@@ -135,25 +135,25 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
 | S40 | Core | Demo accounts and demo data (`docs/demo-data.md`). The demo professor creates an exam, the demo students submit, and setting the closing time to now closes the exam; opening the review screen then starts the hidden-test check and the grading. | timursic2 | everyone (fixtures) | M1 (accounts), M3 (data) |
-| S41 | Core | A README with setup steps, the demo accounts and a walk-through of one whole exam. It says that hidden tests run in the professor's browser until Part 2, that the platform assumes a supervised exam, and that Part 1 is for demo and test users only. Each person writes their own section. | EloRSL | everyone | M4 |
+| S41 | Core | A README with setup steps, the demo accounts and a walk-through of one whole exam. It says that hidden tests run in the professor's browser until Part 2, that the platform assumes a supervised exam, and that Part 1 is for demo and test users only. | EloRSL | | M4 |
 | S42 | | For the hidden tests, Part 2 changes only where they run. Submissions, arrival times, comparison and grading MUST work unchanged when a server runner replaces the browser runner. | everyone | | always |
 | S43 | Core | The Gate 1 script runs as an automated Playwright test with the AI fake and the fake clock (`docs/gate1.md`). | EloRSL | everyone | M2 (stand-ins), M3 (real parts) |
 
 ## Part 2 items
 
-"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is when the server half is in `main`, so the screen can follow by 2027-01-03. The non-Core items are in the order they are built.
+"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is when the server half is in `main`, so the screen can follow by 2027-01-03. The non-Core items are in the order they are built, and one whose server half isn't in `main` by 2026-12-30 is out of the hand-in, because its screen would have no time left.
 
 | ID | Core | Item | Server | Screen | By |
 | --- | --- | --- | --- | --- | --- |
-| S44 | Core | **Server sandbox.** After the exam closes, a sandbox on butarca's own server runs the hidden tests through the runner contract (ADR-004, SEC-14), with the same results as the browser runner on the shared cases. Nothing else changes (S42). While the sandbox is off or doesn't answer, the professor's browser runs the tests as in Part 1. | timursic2 | lukaazman | 2026-12-30 |
+| S44 | Core | **Server sandbox.** After the exam closes, a sandbox on a server of the team runs the hidden tests through the runner contract (ADR-004, SEC-14), with the same results as the browser runner on the shared cases. Nothing else changes (S42). While the sandbox is off or doesn't answer, the professor's browser runs the tests as in Part 1. | timursic2 | lukaazman | 2026-12-30 |
 | S45 | Core | **AI drafts.** The AI drafts a task's rubric and its tests from the instructions. The professor changes and accepts each draft; nothing reaches the exam without that. | bjaksic84 | lukaazman | 2026-12-23 |
-| S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | 2027-01-02 |
-| S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | 2027-01-02 |
-| S48 | | The professor sees how often they kept the AI's points. | bjaksic84 | lukaazman | 2027-01-02 |
-| S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | 2027-01-02 |
-| S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | 2027-01-02 |
-| S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | 2027-01-02 |
-| S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | 2027-01-02 |
+| S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | 2026-12-23 |
+| S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | 2026-12-30 |
+| S48 | | The professor sees how often they kept the AI's points. | bjaksic84 | lukaazman | 2026-12-30 |
+| S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | 2026-12-30 |
+| S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | 2026-12-30 |
+| S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | 2026-12-30 |
+| S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | 2026-12-30 |
 
 ## Gate 2
 

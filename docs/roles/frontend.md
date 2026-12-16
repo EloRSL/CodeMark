@@ -21,6 +21,7 @@ The screens and the server always disagree somewhere. When they do:
 
 - **The server does something other than `api.md` says:** open an issue that says which endpoint, what you sent and what came back, and assign it to the module's owner (`conventions.md` section 6).
 - **A small server change is all your screen needs** (a missing sort, a wrong error code): make it in the same pull request. timursic2 or bjaksic84 then approves the server files (`review.md` section 6).
+- **A backend pull request changes a file in `apps/web/`** (a translation, for example): butarca approves it, as `review.md` section 6 says.
 - **A response doesn't have what the screen needs:** that is a contract change. Ask Rok in a `question` issue, and build the rest of the screen meanwhile.
 
 ## Tasks of lukaazman, in order
@@ -31,13 +32,13 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2026-12-23 (M5)
 
-2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them.
+2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. While you wait, build the parts of the next screen that don't need them.
 3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings, the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API, because the screens can't do them yet (`// stand-in` in `e2e/gate1.spec.ts`): the editor, the exam page and the status poll replace them.
 
 ### By 2026-12-30 (M6)
 
 4. The Part 1 screens that don't exist yet, one pull request each:
-   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app;
+   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app; bjaksic84's endpoint comes by 2026-12-18;
    - saving the editor's code in the browser every 5 seconds, under the key `exam:{examId}:task:{taskId}` (S14);
    - uploading or dropping a `.txt` file, which asks before it replaces code (S13);
    - where each score came from (the AI, the tests or the professor), and its history (S35);
@@ -54,7 +55,7 @@ The screens and the server always disagree somewhere. When they do:
 1. Every pull request of lukaazman, within one working day, as `review.md` section 5 says. This comes before every other task.
 2. The open bugs of the exam pages (issues #110, #117, #120 and #127) and the submission retry that outlives a change of user (issue #122), before lukaazman starts on those screens. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
 3. Try the whole app after each merge that changes a screen: one exam from the create form to the results, as the professor and as a student, in both languages. What breaks becomes an issue: yours when it is in `apps/web/`, the module owner's when it is on the server.
-4. Give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
+4. By 2026-12-18, give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
 5. After 2027-01-03: only fixes.
 
 ## A redesign changes how a screen looks, never what it does

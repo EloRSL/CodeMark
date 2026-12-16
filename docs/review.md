@@ -6,8 +6,9 @@ How a pull request is reviewed before it reaches `main`. Whoever runs the review
 | --- | --- |
 | A screen or another frontend feature by lukaazman | section 5: lukaazman opens it, butarca reviews it, fixes it and merges it |
 | A fix by butarca | butarca: sections 1 and 3. lukaazman: only steps 1, 4 and 5 of section 2, because lukaazman's time goes into the screens |
-| Anything by timursic2, bjaksic84, EloRSL or tzuntar | the author: sections 1 and 3. The reviewer: section 2 |
-| One by the other team that changed your files | section 6 |
+| Anything by timursic2 or bjaksic84 | the author: sections 1 and 3. The other one: section 2 |
+| Anything by EloRSL or tzuntar | the author: sections 1 and 3 |
+| One by someone outside your team that changed your team's files | section 6 |
 
 ## 1. Before you open a pull request (the author)
 
@@ -115,11 +116,11 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 5. Fix everything you found, on the same branch. A finding counts only with a concrete case. If the fix is a decision about the design, ask lukaazman on the pull request instead of deciding it. If the server is wrong, see "Working with the backend team" in `roles/frontend.md`.
 6. Nobody else checks your fixes, so a new session does: it runs `/code-review high` on only the commits after lukaazman's last one. Then try again what the fixes changed.
 7. You decide when it's ready. Write the result in the `Reviews:` line (the reviews you ran, and any finding you didn't fix, with why), and approve with the report as the review's text: each finding, where it was and what you did about it.
-8. Once the files of other teams have their approvals too, do section 3 and merge.
+8. If it changes the server code of more than one module, ask Rok for a review too, as in section 1, step 6. Once every approval GitHub asks for is there, do section 3 and merge.
 
-## 6. The other team changed your files
+## 6. Someone outside your team changed your files
 
-GitHub asks for your review because the pull request changes files `.github/CODEOWNERS` gives your team. Its own team already reviews it, so you answer only one question: does this break something on your side? Do it within one working day; it should take minutes.
+GitHub asks for your review because a pull request of the other team or of Rok changes files `.github/CODEOWNERS` gives your team. It is already reviewed on their side, so you answer only one question: does this break something on your side? Do it within one working day; it should take minutes.
 
 1. Read only the changes in your team's files, and look for what uses them: callers, tests, other screens or endpoints, and what the role logs and the docs promise about them.
 2. Don't run the reviews of section 1 or the checklist, and don't try the app, unless that is the only way to tell whether something of yours breaks.

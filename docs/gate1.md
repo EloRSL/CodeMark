@@ -1,6 +1,6 @@
 # Gate 1 script
 
-Part 1 is done when this script runs without help on the deployed platform with the real AI (M5). From M2 on, the same script runs in CI as `e2e/gate1.spec.ts` (EloRSL) with the AI fake and the fake clock.
+Part 1 is done when this script runs without help on the deployed platform with the real AI (M5). From M2 on, the same script runs in CI as `e2e/gate1.spec.ts` with the AI fake and the fake clock.
 
 Rules:
 
