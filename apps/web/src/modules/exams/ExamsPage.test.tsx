@@ -45,6 +45,11 @@ function fillCreateForm(opensAt: string, closesAt: string) {
 }
 
 describe('ExamsPage create form', () => {
+  it("sets the contract's limit on the title", () => {
+    fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
+    expect(screen.getByLabelText('Naslov').getAttribute('maxlength')).toBe('200');
+  });
+
   it('says under the right field that a spring-forward time does not exist', () => {
     const first = fillCreateForm('2027-03-28T02:30', '2027-03-28T10:00');
     expect(first).toMatchObject({ opens: skipped, closes: null });

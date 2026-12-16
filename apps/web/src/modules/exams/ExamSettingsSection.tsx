@@ -2,7 +2,7 @@ import { ExamSettings, UpdateSettingsBody, type ExamForProfessor } from '@codema
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
-import { existsInLjubljana, formatLjubljanaDateTime } from './dateTime';
+import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type SettingsForm = {
@@ -52,6 +52,21 @@ export function ExamSettingsSection({
   const opensAtSkipped = form.opensAt !== '' && !existsInLjubljana(form.opensAt);
   const closesAtSkipped =
     !exam.practice && form.closesAt !== '' && !existsInLjubljana(form.closesAt);
+  // As the server decides (api.md #15 rules 4 and 5): a past closing time it is sent (only a changed
+  // one) is stored as now. Not from exam.state, which stays as the page loaded it after the opening.
+  // shortcut: uses this computer's clock at the last render, so a wrong clock or an opening that passes
+  // while the form is open gives the old answer until the next edit; use the server's time once the page has it.
+  const closesBeforeOpening =
+    !exam.practice &&
+    form.opensAt !== '' &&
+    form.closesAt !== '' &&
+    !opensAtSkipped &&
+    !closesAtSkipped &&
+    (exam.closesAt && form.closesAt === formatLjubljanaDateTime(exam.closesAt)
+      ? Date.parse(exam.closesAt)
+      : Math.max(Date.parse(parseLjubljanaDateTime(form.closesAt)), Date.now())) <=
+      Date.parse(parseLjubljanaDateTime(form.opensAt));
+  const released = exam.state === 'released'; // the server refuses new settings (api.md #15 rule 2)
   const settingsResult = ExamSettings.safeParse({
     scale: form.scale,
     thresholds: form.thresholds,
@@ -89,6 +104,7 @@ export function ExamSettingsSection({
             <select
               className="w-full rounded border px-3 py-2"
               value={form.scale}
+              disabled={released}
               onChange={(e) => set({ scale: e.target.value as SettingsForm['scale'] })}
             >
               <option value="percent">{t('exams.percent')}</option>
@@ -136,12 +152,18 @@ export function ExamSettingsSection({
                   {t('exams.validation.timeSkipped')}
                 </span>
               )}
+              {closesBeforeOpening && (
+                <span className="block text-sm text-red-700">
+                  {t('exams.validation.closingAfterOpening')}
+                </span>
+              )}
             </label>
           )}
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
               checked={form.autocomplete}
+              disabled={released}
               onChange={(e) => set({ autocomplete: e.target.checked })}
             />
             {t('exams.autocomplete')}
@@ -157,6 +179,7 @@ export function ExamSettingsSection({
                 type="number"
                 step="0.5"
                 value={form.thresholds[grade]}
+                disabled={released}
                 onChange={(e) =>
                   set({ thresholds: { ...form.thresholds, [grade]: Number(e.target.value) } })
                 }
@@ -186,7 +209,8 @@ export function ExamSettingsSection({
               !form.opensAt ||
               (!exam.practice && !form.closesAt) ||
               opensAtSkipped ||
-              closesAtSkipped
+              closesAtSkipped ||
+              closesBeforeOpening
             }
             onClick={onSave}
           >

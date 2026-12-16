@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
 import { ExamSettingsSection, type SettingsForm } from './ExamSettingsSection';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const exam: ExamForProfessor['exam'] = {
   id: '00000000-0000-4000-8000-000000000057',
@@ -30,15 +33,23 @@ const nothing = () => undefined;
 const feedback = { error: null, isSuccess: false };
 
 beforeEach(async () => {
+  // Before the form's opening, so a closing time is compared with it as it is.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime('2026-11-01T00:00:00.000Z');
   await i18n.changeLanguage('sl');
 });
 
-function renderSettings(patch: Partial<SettingsForm>, changed = false) {
+function renderSettings(
+  patch: Partial<SettingsForm>,
+  changed = false,
+  examPatch: Partial<ExamForProfessor['exam']> = {},
+  onFormChange: (form: SettingsForm) => void = nothing,
+) {
   const { container } = render(
     <ExamSettingsSection
-      exam={exam}
+      exam={{ ...exam, ...examPatch }}
       form={{ ...form, ...patch }}
-      onFormChange={nothing}
+      onFormChange={onFormChange}
       changed={changed}
       onSave={nothing}
       onCloseNow={nothing}
@@ -68,10 +79,59 @@ describe('ExamSettingsSection save button', () => {
     ['a blank title', { title: ' ' }, true, true],
     ['no opening time', { opensAt: '' }, true, true],
     ['no closing time', { closesAt: '' }, true, true],
+    ['a closing time before the opening', { closesAt: '2026-12-01T10:59' }, true, true],
+    ['a closing time equal to the opening', { closesAt: '2026-12-01T11:00' }, true, true],
+    ['a closing time a minute after the opening', { closesAt: '2026-12-01T11:01' }, true, false],
   ])('with %s', (_, patch, changed, disabled) => {
     renderSettings(patch, changed);
     const save = screen.getByRole('button', { name: i18n.t('exams.saveSettings') });
     expect(save).toHaveProperty('disabled', disabled);
+  });
+
+  it('saves a practice exam without a closing time', () => {
+    renderSettings({ closesAt: '' }, true, { practice: true, closesAt: null });
+    const save = screen.getByRole('button', { name: i18n.t('exams.saveSettings') });
+    expect(save).toHaveProperty('disabled', false);
+  });
+});
+
+describe('ExamSettingsSection fields', () => {
+  it("sets the contract's limit on the title", () => {
+    renderSettings({});
+    expect(screen.getByLabelText(i18n.t('exams.fields.title')).getAttribute('maxlength')).toBe(
+      '200',
+    );
+  });
+
+  it('changes only the grade that was edited', () => {
+    const onFormChange = vi.fn();
+    const thresholds = { '6': 51, '7': 62, '8': 73, '9': 84, '10': 95 };
+    renderSettings({ thresholds }, false, {}, onFormChange);
+    const grades = screen.getAllByRole<HTMLInputElement>('spinbutton');
+    expect(grades.map((input) => input.value)).toEqual(['51', '62', '73', '84', '95']);
+    fireEvent.change(grades[2]!, { target: { value: '75.5' } });
+    expect(onFormChange).toHaveBeenCalledExactlyOnceWith({
+      ...form,
+      thresholds: { ...thresholds, '8': 75.5 },
+    });
+  });
+
+  it.each([
+    ['closed', false],
+    ['released', true],
+  ] as const)('on a %s exam, locks the settings the server refuses', (state, locked) => {
+    renderSettings({ title: 'New title' }, true, { state });
+    const settings = [
+      screen.getByLabelText(i18n.t('exams.fields.scale')),
+      screen.getByLabelText(i18n.t('exams.autocomplete')),
+      ...screen.getAllByRole('spinbutton'),
+    ];
+    expect(settings.map((input) => (input as HTMLInputElement).disabled)).toEqual(
+      settings.map(() => locked),
+    );
+    expect(screen.getByLabelText(i18n.t('exams.fields.title'))).toHaveProperty('disabled', false);
+    const save = screen.getByRole('button', { name: i18n.t('exams.saveSettings') });
+    expect(save).toHaveProperty('disabled', false);
   });
 });
 
@@ -105,10 +165,14 @@ describe('ExamSettingsSection validation messages', () => {
 });
 
 describe('ExamSettingsSection times', () => {
-  function renderTimes(opensAt: string, closesAt: string) {
+  function renderTimes(
+    opensAt: string,
+    closesAt: string,
+    state: ExamForProfessor['exam']['state'] = 'draft',
+  ) {
     const { container } = render(
       <ExamSettingsSection
-        exam={exam}
+        exam={{ ...exam, state }}
         form={{ ...form, opensAt, closesAt }}
         onFormChange={nothing}
         changed
@@ -118,8 +182,11 @@ describe('ExamSettingsSection times', () => {
         closeNowFeedback={feedback}
       />,
     );
-    const [opens, closes] = [...container.querySelectorAll('input[type="datetime-local"]')].map(
-      (input) => input.parentElement?.querySelector('.text-red-700')?.textContent ?? null,
+    const [opens, closes] = (['exams.fields.opensAt', 'exams.fields.closesAt'] as const).map(
+      (label) =>
+        [...container.querySelectorAll('label')]
+          .find((node) => node.querySelector('span')?.textContent === i18n.t(label))
+          ?.querySelector('.text-red-700')?.textContent ?? null,
     );
     const save = screen.getByRole('button', { name: 'Shrani nastavitve' });
     return { opens, closes, save };
@@ -145,5 +212,40 @@ describe('ExamSettingsSection times', () => {
       'disabled',
       false,
     );
+  });
+
+  const closingError = 'Čas zapiranja mora biti po času odpiranja.';
+
+  it.each([
+    ['a closing time before the opening', '2027-01-10T11:00'],
+    ['a closing time equal to the opening', '2027-01-10T12:00'],
+    ['a past closing time, stored as now, before the opening', '2026-10-01T10:00'],
+  ])('says under the closing time when it is not after the opening: %s', (_, closesAt) => {
+    const times = renderTimes('2027-01-10T12:00', closesAt, 'scheduled');
+    expect(times).toMatchObject({ opens: null, closes: closingError });
+    expect(times.save).toHaveProperty('disabled', true);
+  });
+
+  // A page loaded before the opening still says scheduled; the server stores a past time as now.
+  it.each(['scheduled', 'open'] as const)(
+    'lets the exam close at a past time once the opening has passed (%s page)',
+    (state) => {
+      vi.setSystemTime('2027-01-10T11:00:01.000Z'); // 12:00:01 in Ljubljana
+      const times = renderTimes('2027-01-10T12:00', '2027-01-10T11:00', state);
+      expect(times).toMatchObject({ opens: null, closes: null });
+      expect(times.save).toHaveProperty('disabled', false);
+    },
+  );
+
+  it('compares an unchanged closing time as stored: the server gets no new one to move', () => {
+    vi.setSystemTime('2026-12-15T12:00:00.000Z'); // a draft whose times have passed
+    const times = renderTimes('2026-12-15T12:30', form.closesAt, 'draft');
+    expect(times.closes).toBe(closingError);
+    expect(times.save).toHaveProperty('disabled', true);
+  });
+
+  it('counts a past closing time as now, which must be after the opening', () => {
+    vi.setSystemTime('2027-01-10T11:00:00.000Z'); // exactly the opening
+    expect(renderTimes('2027-01-10T12:00', '2027-01-10T11:00', 'open').closes).toBe(closingError);
   });
 });
