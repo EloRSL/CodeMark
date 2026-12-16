@@ -40,17 +40,25 @@ The reviewer does what the author can't do for themselves: compares the change w
    - Write a short list of what to try, from the task and the docs rather than only from the report, so they don't just repeat what the author tried. For each step: which demo account to sign in with, where to click, what to type and what they should see. Include at least one thing that should fail and the message they should see then. Plain words, no code.
    - Ask them to tell you what they saw at each step. What doesn't match is a finding.
    - If there's nothing to see in the app yet (a server change whose screen comes later), say so, and that the approval then rests on the report and the tests.
-5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" only for what must not reach `main`: a wrong result, lost data, a broken rule, a missing part of the task, or a fix without its test. With anything smaller, approve and list it: the author fixes it or opens an issue for it before merging (section 3), and you don't have to look again. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
+5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" only for what must not reach `main`: a wrong result, lost data, a broken rule, a missing part of the task, or a fix without its test. With anything smaller, approve and list it: whoever merges deals with it in section 3, and you don't have to look again. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
 6. When the author pushes again, check only what changed, and whether each thing you asked for is done.
 
 ## 3. Before you merge (whoever merges)
 
-butarca does this for lukaazman's pull requests, everyone else for their own, on the day it is approved. If the author isn't there, whoever approved it may do this section and merge. Do it when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
+butarca does this for lukaazman's pull requests, everyone else for their own, on the day it is approved. If the author isn't there, whoever approved it may do this section and merge. Do it when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging". The agent does all of it, the issues included, so nobody has to think of an issue at any other time.
 
-1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api --paginate repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered and everything someone agreed to do later, whoever wrote it.
-2. Open an issue for each one, unless an issue that links this pull request already holds it (open, or closed with its answer) or it's settled on the pull request in writing: the question has an answer there, the work is done in this pull request, or the person it was promised to wrote there that it isn't needed. A talk in chat or in person doesn't count until one of them writes it on the pull request. Assign the issue to whoever has to act and whoever they agreed it with (for a question, whoever asked and whoever should answer, with the label `question`), also when that isn't the person you work for. It says what to do, where (file and line), when ("now", unless it can't work without something that isn't there yet; then what exactly it needs, and from which pull request) and the activity for its branch (a follow-up uses the activity of the feature it fixes), and links the pull request. Tell the person you work for what you opened.
-3. Tell them which open issues are assigned to them (`gh issue list --assignee "@me"`).
-4. Comment `Checked before merging:` and one short sentence for each item: the issue that holds it, or where on the pull request it was settled. With no items, write `Checked before merging: nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.
+1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api --paginate repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered, everything someone agreed to do later, and every point of a review that nobody fixed, whoever wrote it.
+2. Deal with each one, in the first way that fits:
+   - **It's settled.** The question has an answer on the pull request, the work is done in it, the person it was promised to wrote there that it isn't needed, or an issue that links this pull request already holds it (open, or closed with its answer). A talk in chat or in person doesn't count until one of them writes it on the pull request.
+   - **Fix it now,** with its test, when it takes a few lines in files this pull request already changes. The push needs no new approval.
+   - **Drop it** when nobody who uses the app would ever notice it. Never drop a wrong result, lost data, a security problem or something a person asked for.
+   - **Add it to an open issue** about the same screen or module, as one more checkbox in its description (`gh issue list --limit 100 --json number,title,body`, then `gh issue edit <N> --body-file <file>`). It says what goes wrong, where (file and function), and links this pull request.
+   - **Open a new issue** only when no open one fits. Name it after the screen or module, so the next point has a place to go. Its description says who does it, by when, what it needs first if it can't start now, when it closes, and the activity for its branch (a follow-up uses the activity of the feature it fixes). Assign it to whoever has to act, also when that isn't the person you work for.
+
+   A question nobody answered is the exception: it always gets an issue of its own, labelled `question` and assigned to whoever asked and whoever should answer. When something about an issue changes, change its description. Never write its status in a comment.
+3. Bring the issues up to date: those the description names, and every open one about the screens or modules this pull request changes. Tick the boxes it finishes. When no box stays open, the description says `Closes #<N>.`, and GitHub closes the issue at the merge. Otherwise it says `Part of #<N>.`, because `Closes` would close the open points too.
+4. Tell the person you work for what you fixed, dropped and added, and which open issues are assigned to them (`gh issue list --assignee "@me"`). Close those whose boxes are all ticked and that no open pull request closes.
+5. Comment `Checked before merging:` and one short sentence for each item: that it's fixed, dropped and why, the issue that holds it, or where on the pull request it was settled. With no items, write `Checked before merging: nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.
 
 ## 4. The checklist
 
@@ -99,7 +107,7 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 - A stand-in or workaround has a `shortcut:` comment naming its limit and what replaces it.
 - A pull request that replaces a stand-in removes it with every comment about it, and each Gate 1 check it adds fails on a wrong value (a time, a name), not only on missing text.
 - The role log has entries only for what others use or a real difference from the docs (G20).
-- The description closes the issue the pull request does ("Closes #N.").
+- The description closes the issue the pull request finishes ("Closes #N."), and only that one: with a box still open it says "Part of #N."
 - No code the docs and the task don't ask for: dead code, unused options, a helper the repository already has.
 
 ## 5. A screen or another frontend feature (lukaazman, then butarca)
@@ -114,7 +122,7 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 
 1. Check the branch out in a separate worktree (`gh pr checkout <N>` there), in a new session.
 2. Run the reviews of section 1, step 2, and go through the checklist (section 4).
-3. Compare the screen with its task in `roles/frontend.md`, its item in `scope.md`, the `api.md` rows it calls, and the design: every state the design shows, and everything `roles/frontend.md` says a redesign must keep.
+3. Compare the screen with its task in `roles/frontend.md`, every point of its open issues, its item in `scope.md`, the `api.md` rows it calls, and the design: every state the design shows, and everything `roles/frontend.md` says a redesign must keep.
 4. Try it, as in section 2, step 4.
 5. Fix everything you found, on the same branch. A finding counts only with a concrete case. If the fix is a decision about the design, ask lukaazman on the pull request instead of deciding it. If the server is wrong, see "Working with the backend team" in `roles/frontend.md`.
 6. Nobody else checks your fixes, so a new session does: it runs `/code-review high` on only the commits after lukaazman's last one. Then try again what the fixes changed.

@@ -51,10 +51,10 @@ The milestones M4 to M6 now only group the work. The role files have the details
 
 | Target | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
 | --- | --- | --- | --- | --- | --- |
-| Sun 2026-12-20 | the design of every screen, with help from tzuntar; the shared parts and the app's frame | issues #110 and #117; access to the sandbox's server for timursic2 | the `AI` binding (issue #91), issue #122 | `submissions.lateDecision` with issue #132 | the design approved |
-| Wed 2026-12-23 | sign-in, the home pages, the exam list and the exam editor, issues #127 and #139 included | each screen reviewed, fixed and merged, here and in every row below; the Gate 1 script for the deployment, tried once (issue #137) | `docs/ai-quality.md`, the CPU measurements | `exams.classList`, the late-submission test, the contracts of S45 and S46 | Workers AI switched on; both contracts approved; the checkpoint on the screens ("What can go wrong") |
+| Sun 2026-12-20 | the design of every screen, with help from tzuntar; the shared parts and the app's frame | issue #110; access to the sandbox's server for timursic2 | the `AI` binding (issue #91), issue #122 | `submissions.lateDecision` with issue #132 | the design approved |
+| Wed 2026-12-23 | sign-in, the home pages, the exam list and the exam editor, with the checklist in issue #127 | each screen reviewed, fixed and merged, here and in every row below; the Gate 1 script for the deployment, tried once (issue #137) | `docs/ai-quality.md`, the CPU measurements | `exams.classList`, the late-submission test, the contracts of S45 and S46 | Workers AI switched on; both contracts approved; the checkpoint on the screens ("What can go wrong") |
 | Sat 2026-12-26 | the student exam page with issue #133, the review screen, the results and the members page | the screens | the sandbox program on its server, the contract of S44 | S45, and S46 begun | the contract of S44 approved |
-| **Wed 2026-12-30** | the missing Part 1 screens, issues #134 and #135 | the screens; `grading.trial` (issue #138) | S44, the demo seed (issue #123), issue #136 | nothing due | **the Gate 1 run**, in the morning, recorded |
+| **Wed 2026-12-30** | the missing Part 1 screens, with the checklist in issue #133 | the screens; `grading.trial` (issue #138) | S44, the demo seed (issue #91) | nothing due | **the Gate 1 run**, in the morning, recorded |
 | Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
 | **Sun 2027-01-03** | the screens of S44, S45 and S46 | the screens | the clean-up of the live demo (`gate1.md`), fixes | S46 | **the last new work in `main`**; the decision on the sandbox, the user guide, the draft of the presentation |
 | Mon 2027-01-04 | everyone: fixes, one rehearsal of the presentation | | | | Gate 2 |
@@ -80,7 +80,7 @@ Rok owns the list and everything in it that has no other name.
 
 ### The team test
 
-On 2027-01-02 everyone takes one whole exam on the live site, in about an hour: one person is the professor, the others are students, on their own computers and one on a phone. Each person writes every problem in an issue: what they did, what they saw and what they expected. The same day Rok marks which ones must be fixed before the hand-in. The others stay open and go in the final report as known limits.
+On 2027-01-02 everyone takes one whole exam on the live site, in about an hour: one person is the professor, the others are students, on their own computers and one on a phone. Rok opens one issue for the whole test, and each person writes all their problems there in one comment: what they did, what they saw and what they expected. The same day Rok turns them into one list in the issue's description, each problem once: what must be fixed before the hand-in and by whom, and below it the rest, which goes in the final report as known limits.
 
 ### What can go wrong
 
