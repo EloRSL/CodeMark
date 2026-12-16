@@ -45,7 +45,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 When nobody on a `.github/CODEOWNERS` line can review within a working day, you approve and merge that pull request yourself, after CI and the author's reviews, or ask tzuntar to review it (`roles/frontend.md`, "Where tzuntar helps"; `conventions.md` section 12, step 4).
 
-When you are away yourself, say so beforehand and answer every open contract and question first.
+When you are away yourself, say so beforehand and answer every open contract and question first. timursic2 then decides for the backend and lukaazman for the frontend (`conventions.md` section 2).
 
 ## MUST NOT
 

@@ -14,6 +14,8 @@ How the team builds CodeMark, the AI-Assisted Programming Exam Platform: how to 
 
 Rok is the PM and architect. He makes every scope and technical decision, and only he changes an ADR or these docs. Two exceptions: a pull request adds its entries to the role logs in `docs/log/` (G20), and the backend team writes the contract changes its tasks need, with Rok's approval. Anyone MAY suggest a change to Rok, but nothing changes just because the team agrees to it.
 
+When Rok is away, he says so beforehand. Until he is back, timursic2 decides for the backend and lukaazman for the frontend, and they write each decision in its issue or pull request. Files that only Rok approves wait for him, and work goes on on the branch meanwhile (section 12, "Nobody waits").
+
 **How a contract changes.** A contract is what two sides rely on: an endpoint, a type or a field, a table or a column, an error code, a job type, a notice kind, a limit.
 
 1. Open the feature's pull request as a draft that changes only the contract: `types.md`, `api.md`, `data-model.md` and `internal-interfaces.md` where they apply, and the same in `packages/contracts`. The description says when the feature is done: three to five things a person can try in the app, with what they should see. Ask Rok to review it (`gh pr edit <N> --add-reviewer EloRSL`).
