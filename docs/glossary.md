@@ -91,6 +91,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Gate 1 | The test that ends Part 1: the Gate 1 script runs without help on the deployed platform with the real AI (`docs/gate1.md`). |
 | Part 2 | The work of S44 to S52 (`docs/scope.md`): the server sandbox, AI drafts of rubrics and tests, and more reliable grading. |
 | Gate 2 | The test that ends Part 2 at M6. Its steps are in `docs/scope.md`. |
+| Team test | The whole team takes one exam together on the live site on 2027-01-02 (`docs/scope.md`). |
 | Frontend team, backend team | lukaazman and butarca; timursic2 and bjaksic84 (`docs/conventions.md` section 4). |
 | Stand-in | A temporary implementation that returns fixed, valid data so others can build before the real part exists. The AI fake, the fake clock and the fake runner are stand-ins. |
 | Fake clock | `POST /api/test/clock`, which exists only when `APP_ENV=test`. It moves the server's time. |

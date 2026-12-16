@@ -16,7 +16,7 @@ Rok is the PM and architect. He makes every scope and technical decision, and on
 
 **How a contract changes.** A contract is what two sides rely on: an endpoint, a type or a field, a table or a column, an error code, a job type, a notice kind, a limit.
 
-1. Open the feature's pull request as a draft that changes only the contract: `types.md`, `api.md`, `data-model.md` and `internal-interfaces.md` where they apply, and the same in `packages/contracts`. Ask Rok to review it (`gh pr edit <N> --add-reviewer EloRSL`).
+1. Open the feature's pull request as a draft that changes only the contract: `types.md`, `api.md`, `data-model.md` and `internal-interfaces.md` where they apply, and the same in `packages/contracts`. The description says when the feature is done: three to five things a person can try in the app, with what they should see. Ask Rok to review it (`gh pr edit <N> --add-reviewer EloRSL`).
 2. Rok answers within one working day. You may build on it meanwhile, but he can still change or refuse it.
 3. Build the feature on the same branch. If the contract changes again after Rok approved it, ask him again: GitHub keeps the old approval.
 4. If other code already uses what you change, name it in the description. The people who own that code check it (`review.md` section 6).
@@ -159,7 +159,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 | File | Answers |
 | --- | --- |
 | `docs/glossary.md` | what each term means |
-| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S52) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, and Gate 2 |
+| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S52) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, who finishes what by when, what we hand in, what can go wrong, and Gate 2 |
 | `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
 | `docs/data-model.md` | every table, column, constraint and owner |
 | `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |
@@ -283,11 +283,18 @@ Waiting costs us more than a conflict or a second look. So waiting is the except
 4. **A contract is enough to start.** Once it is written (section 2), the server and the screen are built at the same time. The screen's tests fake the answers from `packages/contracts`. It is reviewed as usual and merged after its endpoint.
 5. **Take the next task.** When your task can't go on without someone else, take the next one on your list that can start. Keep at most three of your pull requests open at once: with more than that, reviewing gets us further than another one.
 6. **Small and early.** A pull request holds about a day of work at most. The part others need comes first, in a pull request of its own.
-7. **Split the file everyone changes.** When two open pull requests change the same big file, the next one that touches it moves its part into a file of its own.
+7. **Push every evening.** Push your branch when you stop for the day, finished or not, so someone else can go on with it.
+8. **Split the file everyone changes.** When two open pull requests change the same big file, the next one that touches it moves its part into a file of its own.
 
 ### What a merge does
 
 Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md` section 5). About a minute later the change is live at `https://codemark.elorsl.workers.dev`, which is also the demo (D24). One deploy runs at a time; the deploy of a second merge waits until the first one finishes. A failed deploy shows red in the Actions tab and names the step that failed. When a step before the Worker's deploy fails, the version before it stays live; when a later one fails (the runner site's deploy or the check of the deployment), the new version is already live and Rok fixes it with a new pull request.
+
+### When not to merge, and how to undo a merge
+
+- **During a gate run nobody merges.** Every merge changes the site Rok is testing. He writes in the team chat when he starts and when he is done (Gate 1 in the morning of 2026-12-23, Gate 2 on 2027-01-04).
+- **Before a break, the last merge is at 18:00** on the last working day (2026-12-23 and 2026-12-30), and whoever merges stays for half an hour to see the site work.
+- **After a merge, open the live site** and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
 
 ### State on 2026-12-16
 

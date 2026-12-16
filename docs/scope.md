@@ -36,12 +36,12 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 | A21 Connected system with stand-ins | 2026-11-30 to 2026-12-04 | `e2e/gate1.spec.ts` |
 | A22 Exam setup and taking the exam | 2026-12-07 to 2026-12-15 | the working exam setup and exam page |
 | A23 Grading, review and results | 2026-12-07 to 2026-12-15 | the working grading, review and results |
-| A24 Finishing Part 1 | 2026-12-16 to 2026-12-30, without the break | by M4, Part 1's server side, the README and the finished design; by 2026-12-21, `docs/ai-quality.md`; by 2026-12-30, every Part 1 screen in the new design |
+| A24 Finishing Part 1 | 2026-12-16 to 2026-12-30, without the break | by M4, Part 1's server side and the finished design; by 2026-12-21, `docs/ai-quality.md`; by 2026-12-30, every Part 1 screen in the new design |
 | A25 Gate 1 | 2026-12-21 to 2026-12-23 | the Gate 1 run on the deployment |
 | A31 Server sandbox | 2026-12-16 to 2027-01-03, without the break | the sandbox for the hidden tests |
 | A32 AI help with exam setup | 2026-12-16 to 2027-01-03, without the break | AI drafts of rubrics and tests |
 | A33 More reliable grading and the other Part 2 features | 2026-12-16 to 2027-01-03, without the break | repeated grading and the Part 2 features |
-| A34 Gate 2 and hand-in | 2027-01-04 to 2027-01-05 | the final docs and guides, the presentation and demo |
+| A34 Gate 2 and hand-in | 2027-01-04 to 2027-01-05 | everything in "What we hand in" |
 
 ### Who finishes what by when
 
@@ -49,14 +49,49 @@ The role files have the details. A date means merged into `main`, or done when t
 
 | By | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
 | --- | --- | --- | --- | --- | --- |
-| Fri 2026-12-18 | the design of every screen, with help from tzuntar | access to the sandbox's server for timursic2 | the CPU measurements, `grading.trial`, issue #122 | `submissions.lateDecision`, `exams.classList`, the Gate 1 script for the deployment, the late-submission test | the README |
+| Fri 2026-12-18 | the design of every screen, with help from tzuntar | access to the sandbox's server for timursic2 | the CPU measurements, `grading.trial`, issue #122 | `submissions.lateDecision`, `exams.classList`, the Gate 1 script for the deployment, the late-submission test | the design approved; what to hand in, asked and written below |
 | Sun 2026-12-20 | the shared parts and the app's frame | issues #110 and #117 | | the contracts of S45 and S46, opened for approval | |
-| Mon 2026-12-21 | | | `docs/ai-quality.md`, the `AI` binding | | the contracts of S45 and S46 approved |
+| Mon 2026-12-21 | the exam editor, opened | | `docs/ai-quality.md`, the `AI` binding | a trial run of the Gate 1 script on the deployment, still with the AI fake | the contracts of S45 and S46 approved; the checkpoint on the screens ("What can go wrong") |
 | Tue 2026-12-22 | | | the contract of S44, opened for approval | | Workers AI switched on |
-| Wed 2026-12-23 | the screens of the Core items, issue #127 included | each of them reviewed, fixed and merged | the demo seed on the deployment, the sandbox program on its server | S45 and S46 | the contract of S44 approved, the Gate 1 run |
-| Wed 2026-12-30 | the missing Part 1 screens | each of them reviewed, fixed and merged | S44; then S51, S52 | S47 to S50 | the decision on the sandbox |
-| Sun 2027-01-03 | the screens of Part 2 | each of them reviewed, fixed and merged | fixes | fixes | the freeze of `main` |
-| Tue 2027-01-05 | everyone: fixes, the presentation and demo | | | | Gate 2 (on 2027-01-04), the final report, the hand-in |
+| Wed 2026-12-23 | the screens of the Core items, issue #127 included | each of them reviewed, fixed and merged | the demo seed on the deployment, the sandbox program on its server | S45 and S46 | in the morning the Gate 1 run, recorded; the contract of S44 approved |
+| Wed 2026-12-30 | the missing Part 1 screens | each of them reviewed, fixed and merged | S44; then S51, S52 | S47 to S50 | the decision on the sandbox; the draft of the final report |
+| Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
+| Sun 2027-01-03 | the screens of Part 2 | each of them reviewed, fixed and merged | fixes | fixes | the user guide, the draft of the presentation; in the evening the freeze of `main` |
+| Mon 2027-01-04 | everyone: fixes, one rehearsal of the presentation | | | | Gate 2 |
+| Tue 2027-01-05 | everyone: the presentation and demo | | | | the final report, the hand-in |
+
+### What we hand in
+
+Rok owns the list and everything in it that has no other name.
+
+| What | Who | Draft | Ready |
+| --- | --- | --- | --- |
+| The platform, live, with the demo accounts | both teams | 2027-01-02 | 2027-01-05 |
+| The public repository with its licence, README and docs | EloRSL | | 2027-01-05 |
+| A user guide for professors and students (`docs/guide.md`), with pictures of the new screens | EloRSL, with pictures from butarca | 2027-01-03 | 2027-01-05 |
+| The report on the AI's quality (`docs/ai-quality.md`) | whoever runs the test | | 2026-12-21 |
+| The recording of the Gate 1 run | EloRSL | | 2026-12-23 |
+| The presentation and a live demo. Each team prepares the part on its own work | EloRSL, with one person from each team | 2027-01-03 | 2027-01-04 |
+| The final report | EloRSL | 2026-12-30 | 2027-01-05 |
+
+### The team test
+
+On 2027-01-02 everyone takes one whole exam on the live site, in about an hour: one person is the professor, the others are students, on their own computers and one on a phone. Each person writes every problem in an issue: what they did, what they saw and what they expected. The same day Rok marks which ones must be fixed before the hand-in. The others stay open and go in the final report as known limits.
+
+### What can go wrong
+
+Rok looks at this table on every date above. The sign decides, not the hope that it will still work out.
+
+| Sign | What we do |
+| --- | --- |
+| On 2026-12-21 the shared parts aren't in `main` or the exam editor isn't open yet | Rok decides the same day which screens keep their old look, and whether butarca also writes the small missing ones (S11, S13, S14), which lukaazman then approves |
+| No AI model passes all five quality bars by 2026-12-21 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
+| `recheck.submit` or the grading job goes over 10 ms of CPU | A lower limit in `LIMITS`, approved by Rok, before Gate 1 |
+| The Gate 1 trial run fails on 2026-12-21 | Its fixes come before S45 and S46 |
+| The sandbox program doesn't run on its server by 2026-12-23, or doesn't run the hidden-test check by 2026-12-30 | It leaves the hand-in. The professor's browser keeps doing the check |
+| S45 or S46 isn't in `main` by 2026-12-23 | Rok decides before the break who finishes it, and S47 to S52 wait |
+| Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
+| The live site, the AI or the sandbox is down during the presentation | We show the recording, or the app on our own computer with the demo data (`pnpm dev`) |
 
 After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S52 are A33, each with its screen.
 

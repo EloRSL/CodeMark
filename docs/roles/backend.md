@@ -47,7 +47,7 @@ You write the contracts your tasks need, before the code, and Rok approves them 
 
 1. `submissions.lateDecision` (S18, `api.md` #23). It is the last part of a Core item, and task 4 and S31's screen need it. Remove it from `NOT_BUILT` in `access.test.ts`, like `exams.classList` in the next task.
 2. `exams.classList` (S3, `api.md` #8).
-3. The Gate 1 script on the deployment (`gate1.md`, "On the deployment"): `GATE1_TARGET=deployed` runs `e2e/gate1.spec.ts` against the deployed app, on the real clock and the real AI, with the waits and the checks that section names. Nothing in `e2e/` supports it yet, and Gate 1 needs it on 2026-12-21. Turn step 16 (the CSV) on as well.
+3. The Gate 1 script on the deployment (`gate1.md`, "On the deployment"): `GATE1_TARGET=deployed` runs `e2e/gate1.spec.ts` against the deployed app, on the real clock and the real AI, with the waits and the checks that section names. Nothing in `e2e/` supports it yet, and Gate 1 needs it on 2026-12-21. Turn step 16 (the CSV) on as well. On 2026-12-21, run it once on the deployment, still with the AI fake, so that the real run on 2026-12-23 has no surprises.
 4. A test that an accepted late submission is checked and graded, before and after the release (ADR-002).
 
 ### By 2026-12-23 (M5)

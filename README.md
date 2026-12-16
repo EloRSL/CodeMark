@@ -106,7 +106,7 @@ gantt
 | M5 Gate 1                | 2026-12-23 | The Gate 1 script runs on the deployed platform with the real AI.                                                                                                                                                                                                                            |
 | M6 Gate 2 and hand-in    | 2027-01-05 | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. |
 
-From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, and each role file in [`docs/roles/`](docs/roles/) the details and the order.
+From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, what we hand in and what can go wrong, and each role file in [`docs/roles/`](docs/roles/) the details and the order.
 
 <details>
 <summary><b>M1 Start</b>, by 2026-11-29: A11, A12, A13</summary>
@@ -159,7 +159,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | butarca   | The open bugs of the exam pages; reviewing, fixing and merging the screens from here on                                                                                                                                              |
 | timursic2 | Starting the AI quality test against Workers AI; measuring the heaviest requests on the deployed Worker; trial grading (`grading.trial`)                                                                                             |
 | bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); the Gate 1 script against the deployment; a test that an accepted late submission is graded before and after the release |
-| EloRSL    | Approving the contracts of Part 2; the README with a walk-through of one exam                                                                                                                                                        |
+| EloRSL    | Approving the design and the contracts of Part 2; finding out what exactly has to be handed in                                                                                                                                       |
 
 </details>
 
@@ -184,8 +184,8 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | lukaazman, then butarca | By 30 December, the Part 1 screens that don't exist yet: the live submissions list with decisions on late work, saving code in the browser, the `.txt` upload, the history of a score, the class list, trial grading and practice exams. Then the screens of Part 2 |
 | timursic2               | The sandbox runs the hidden-test check, by 30 December; then later deadlines for one student and re-check requests                                                                                                                                                  |
 | bjaksic84               | The smaller Part 2 features, by 30 December                                                                                                                                                                                                                         |
-| EloRSL                  | Gate 2 on 4 January, the final docs and guides, and the final report                                                                                                                                                                                                |
-| Everyone                | After 3 January only fixes, then the presentation and demo                                                                                                                                                                                                          |
+| EloRSL                  | Gate 2 on 4 January, the user guide and the final report                                                                                                                                                                                                            |
+| Everyone                | The team test on 2 January, after 3 January only fixes, then the presentation and demo                                                                                                                                                                              |
 
 </details>
 

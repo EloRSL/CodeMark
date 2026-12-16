@@ -28,7 +28,14 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2026-12-18 (M4)
 
-1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. Add its link to `docs/log/foundation.md`, so butarca and both agents can compare each screen with it.
+1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. Add its link to `docs/log/foundation.md`, so butarca and both agents can compare each screen with it. The design is finished when:
+   - every screen has its normal state, its empty state, loading, an error, and the longest text in both languages;
+   - every screen is drawn for a computer and for a phone (375 pixels wide);
+   - one page shows the shared parts with their exact values: colours, type, spacing, buttons, fields, tables, messages and dialogs;
+   - the link opens for the whole team without asking for access;
+   - Rok has seen it and said yes. He answers the same day. After that the look changes only for a problem found while building.
+
+   Don't wait for the last screen before you write code: start task 2 as soon as the page with the shared parts is done, and give tzuntar screens to draw meanwhile.
 
 ### By 2026-12-23 (M5)
 
