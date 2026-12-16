@@ -45,7 +45,7 @@ You write the contracts your tasks need, before the code, and Rok approves them 
 
 ### By 2026-12-18 (M4)
 
-1. `submissions.lateDecision` (S18, `api.md` #23). It is the last part of a Core item, and task 4 and S31's screen wait for it. Remove it from `NOT_BUILT` in `access.test.ts`, like `exams.classList` in the next task.
+1. `submissions.lateDecision` (S18, `api.md` #23). It is the last part of a Core item, and task 4 and S31's screen need it. Remove it from `NOT_BUILT` in `access.test.ts`, like `exams.classList` in the next task.
 2. `exams.classList` (S3, `api.md` #8).
 3. The Gate 1 script on the deployment (`gate1.md`, "On the deployment"): `GATE1_TARGET=deployed` runs `e2e/gate1.spec.ts` against the deployed app, on the real clock and the real AI, with the waits and the checks that section names. Nothing in `e2e/` supports it yet, and Gate 1 needs it on 2026-12-21. Turn step 16 (the CSV) on as well.
 4. A test that an accepted late submission is checked and graded, before and after the release (ADR-002).
@@ -62,7 +62,7 @@ You write the contracts your tasks need, before the code, and Rok approves them 
 ## Both
 
 - A fix that Gate 1 or Gate 2 needs comes before every task above.
-- Review each other's pull requests within one working day. From 28 to 30 December bjaksic84 has less time: nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
+- Review each other's pull requests before your own tasks, within one working day at the latest. From 28 to 30 December bjaksic84 has less time: nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
 - Whoever finishes early takes the next open Part 2 item of the other one, after telling them.
 - A server bug the frontend team reports is yours, and so is a frontend pull request that changes your files (`review.md` section 6).
 - When you run out of tasks: the tests the nightly Mutation run finds missing on the server (`conventions.md` section 7), then the open server issues. Ask Rok before you start anything that isn't in `scope.md`.

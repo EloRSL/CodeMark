@@ -8,11 +8,12 @@ Instructions for AI coding agents working on CodeMark, the AI-Assisted Programmi
 2. Find the person you work for in `docs/conventions.md` section 4 (`gh api user --jq .login` gives their name), and read their role file in `docs/roles/`, then every section it lists under "Read first". Since 2026-12-16 the team works as a frontend team and a backend team.
 3. Read `docs/glossary.md` and use its terms exactly.
 4. Read the role log in `docs/log/` of every module your task uses (G20).
-5. Run `gh issue list --assignee "@me" --label question` and tell the person you work for about each open question: one someone asked them, which they answer in the issue, or one they asked that has an answer, which they close once they have read it.
+5. Tell the person you work for what others wait for, and offer to do it before anything else: the pull requests that ask for their review (`gh pr list --search "review-requested:@me"`), and their own that are approved but not merged (`gh pr list --author "@me" --json number,title,reviewDecision`).
+6. Run `gh issue list --assignee "@me" --label question` and tell them about each open question: one someone asked them, which they answer in the issue, or one they asked that has an answer, which they close once they have read it.
 
 ## While working
 
-- Do that person's tasks from the role file, in its order, Core items first (`docs/scope.md`), and every issue assigned to them. When they were given work that a doc names someone else for, do it: a name in the docs is a default, not a lock (`docs/conventions.md` section 4).
+- Do that person's tasks from the role file, Core items first (`docs/scope.md`), and every issue assigned to them. Follow the order of the list, but never sit and wait: when a task can't go on without someone else, take the next one that can start. Before you tell them that something has to wait, read "Nobody waits" in `docs/conventions.md` section 12: the same file, or a branch that isn't merged yet, is no reason. When they were given work that a doc names someone else for, do it: a name in the docs is a default, not a lock (`docs/conventions.md` section 4).
 - Every shape (body, response, job payload, notice payload, runner message, AI message) comes from `packages/contracts`, which matches `docs/types.md` and `docs/api.md`. Never define one anywhere else and never change one to make your code work.
 - If the docs don't say how to do something, STOP. Don't invent an endpoint, field, table, column, error code, job type, notice kind or library in the code. When a backend task needs a new contract, propose it first, as `docs/conventions.md` section 2 says; for a screen, ask the module's owner in an issue. For a library and everything else, leave that part undone, ask Rok in a `question` issue, and tell the person you work for.
 - Ask every question as `docs/conventions.md` section 2 says: in an issue labelled `question`, not in a comment or with an @mention, which nobody is reminded of.

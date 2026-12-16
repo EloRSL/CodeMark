@@ -27,7 +27,7 @@ One exception: a draft that holds only a contract change (`conventions.md` secti
 
 ## 2. Reviewing someone's pull request (the reviewer)
 
-Do it within one working day.
+Do it before your own tasks, and within one working day at the latest: until you do, nobody else can let this pull request in.
 
 The reviewer does what the author can't do for themselves: compares the change with the task, looks at it with fresh eyes, and tries it. timursic2 and bjaksic84 review each other's pull requests whole. Rok does each step below only for the files `.github/CODEOWNERS` gives him.
 
@@ -39,15 +39,15 @@ The reviewer does what the author can't do for themselves: compares the change w
    - Write a short list of what to try, from the task and the docs rather than only from the report, so they don't just repeat what the author tried. For each step: which demo account to sign in with, where to click, what to type and what they should see. Include at least one thing that should fail and the message they should see then. Plain words, no code.
    - Ask them to tell you what they saw at each step. What doesn't match is a finding.
    - If there's nothing to see in the app yet (a server change whose screen comes later), say so, and that the approval then rests on the report and the tests.
-5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" while anything is still to be done in this pull request. Approve only when everything is fixed, or has an issue assigned to whoever does it, linked in the review. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
+5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" only for what must not reach `main`: a wrong result, lost data, a broken rule, a missing part of the task, or a fix without its test. With anything smaller, approve and list it: the author fixes it or opens an issue for it before merging (section 3), and you don't have to look again. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
 6. When the author pushes again, check only what changed, and whether each thing you asked for is done.
 
 ## 3. Before you merge (whoever merges)
 
-butarca does this for lukaazman's pull requests, everyone else for their own. Do it when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
+butarca does this for lukaazman's pull requests, everyone else for their own, on the day it is approved. If the author isn't there, whoever approved it may do this section and merge. Do it when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
 
 1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api --paginate repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered and everything someone agreed to do later, whoever wrote it.
-2. Open an issue for each one, unless an issue that links this pull request already holds it (open, or closed with its answer) or it's settled on the pull request in writing: the question has an answer there, the work is done in this pull request, or the person it was promised to wrote there that it isn't needed. A talk in chat or in person doesn't count until one of them writes it on the pull request. Assign the issue to whoever has to act and whoever they agreed it with (for a question, whoever asked and whoever should answer, with the label `question`), also when that isn't the person you work for. It says what to do, where (file and line), when (the trigger, such as "once #48 is in `main`") and the activity for its branch (a follow-up uses the activity of the feature it fixes), and links the pull request. Tell the person you work for what you opened.
+2. Open an issue for each one, unless an issue that links this pull request already holds it (open, or closed with its answer) or it's settled on the pull request in writing: the question has an answer there, the work is done in this pull request, or the person it was promised to wrote there that it isn't needed. A talk in chat or in person doesn't count until one of them writes it on the pull request. Assign the issue to whoever has to act and whoever they agreed it with (for a question, whoever asked and whoever should answer, with the label `question`), also when that isn't the person you work for. It says what to do, where (file and line), when ("now", unless it can't work without something that isn't there yet; then what exactly it needs, and from which pull request) and the activity for its branch (a follow-up uses the activity of the feature it fixes), and links the pull request. Tell the person you work for what you opened.
 3. Tell them which open issues are assigned to them (`gh issue list --assignee "@me"`).
 4. Comment `Checked before merging:` and one short sentence for each item: the issue that holds it, or where on the pull request it was settled. With no items, write `Checked before merging: nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.
 
@@ -107,7 +107,7 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 
 1. Build one screen or one feature on its own branch, with its tests, and see it work once in the app in both languages. Your agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`. You don't run the reviews of section 1.
 2. Open the pull request. The `Reviews:` line says `butarca, after opening`. Below the description, in a comment, say which screen of the design it builds and anything you left out on purpose.
-3. From then on the branch is butarca's: don't push to it. Start the next screen on a new branch from `main`, one that doesn't need this pull request, and answer butarca's questions about the design the same day.
+3. From then on the branch is butarca's: don't push to it. Start the next screen at once, on a new branch from `main`, or from this one if it needs its code (`conventions.md` section 12, "Nobody waits"), and answer butarca's questions about the design the same day.
 
 ### butarca takes it over, within one working day
 

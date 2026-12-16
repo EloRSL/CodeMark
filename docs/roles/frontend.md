@@ -32,28 +32,28 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2026-12-23 (M5)
 
-2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. While you wait, build the parts of the next screen that don't need them.
-3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 lists what it must do once an exam has closed), the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
+2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. Don't wait for the merge: start the next screen from this branch.
+3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 lists what it must do once an exam has closed; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
 
 ### By 2026-12-30 (M6)
 
-4. The Part 1 screens that don't exist yet, one pull request each:
-   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app; bjaksic84's endpoint comes by 2026-12-18;
+4. The Part 1 screens that don't exist yet, one pull request each. Their contracts are all in `api.md`, so build them without waiting for the endpoints of S3, S10 and S31:
+   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app; its endpoint comes by 2026-12-18;
    - saving the editor's code in the browser every 5 seconds, under the key `exam:{examId}:task:{taskId}` (S14);
    - uploading or dropping a `.txt` file, which asks before it replaces code (S13);
    - where each score came from (the AI, the tests or the professor), and its history (S35);
-   - the class list's upload form (S3), once bjaksic84's endpoint is in `main`;
-   - trying the AI grading on sample code from the preview (S10), once timursic2's endpoint is in `main`;
+   - the class list's upload form (S3);
+   - trying the AI grading on sample code from the preview (S10);
    - the exam page of a practice exam: no countdown, never late, never graded (S11).
 
 ### By 2027-01-03 (M6)
 
-5. The screens of the Part 2 items (`scope.md`), Core items first: which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). The others follow as their server half reaches `main`.
+5. The screens of the Part 2 items (`scope.md`), Core items first: which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). The others follow as their contracts are approved.
 
 ## Tasks of butarca, in order
 
 1. Every pull request of lukaazman, within one working day, as `review.md` section 5 says. This comes before every other task.
-2. While lukaazman finishes the design: issue #120, then #110 with #117 in one pull request, because all of them change the same file. What isn't finished when lukaazman starts the new exam editor goes into that screen's pull request. From then on you fix a screen's older bugs when you take its pull request over, not in pull requests of their own: issue #127 is the list for the exam editor. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
+2. While lukaazman finishes the design: issue #120, then #110 with #117 in one pull request, which can start from the branch of #120. What isn't finished when lukaazman starts the new exam editor goes into that screen's pull request. From then on you fix a screen's older bugs when you take its pull request over, not in pull requests of their own: issue #127 is the list for the exam editor. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
 3. Try the whole app after each merge that changes a screen: one exam from the create form to the results, as the professor and as a student, in both languages. What breaks becomes an issue: yours when it is in `apps/web/`, the module owner's when it is on the server.
 4. By 2026-12-18, give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
 5. After 2027-01-03: only fixes.

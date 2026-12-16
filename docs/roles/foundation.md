@@ -23,7 +23,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ### By 2026-12-18 (M4)
 
-1. From now to the hand-in: answer every contract change within one working day, before your other tasks, because the backend team builds on it. Check that it does what the scope item says and nothing more, that the docs and `packages/contracts` say the same, and that it keeps the security and capacity rules (`architecture.md` sections 6 and 7). The first ones are the AI drafts (S45), repeated grading (S46) and how the sandbox gets its work (S44).
+1. From now to the hand-in: answer every contract change within one working day, before your other tasks, and look once a day for what waits (pull requests without a review, issues that wait for another one), because the backend team builds on it. Check that it does what the scope item says and nothing more, that the docs and `packages/contracts` say the same, and that it keeps the security and capacity rules (`architecture.md` sections 6 and 7). The first ones are the AI drafts (S45), repeated grading (S46) and how the sandbox gets its work (S44).
 2. Review the six ADRs (ADR-R3) against those contracts.
 3. The README (S41): setup, the demo accounts, a walk-through of one exam, the three Part 1 statements, and the database export to run after every release (`wrangler d1 export codemark-db --remote`). The export stays in a private folder that only the Cloudflare administrators can open (D23).
 
