@@ -29,7 +29,7 @@ You write the contracts your tasks need, before the code, and Rok approves them 
 
 ### By 2026-12-23 (M5)
 
-4. The switch to Workers AI (issue #91): the `AI` binding, with `remoteBindings: false` in `apps/api/vitest.config.ts`, so the tests, CI and `pnpm dev` still need no Cloudflare login. The binding can go in at once; Rok sets `AI_PROVIDER` and `AI_MODEL` when the quality test has picked a model. It has to be live before the Gate 1 run.
+4. The switch to Workers AI (issue #91): the `AI` binding, with `remoteBindings: false` in `apps/api/vitest.config.ts`, so the tests, CI and `pnpm dev` still need no Cloudflare login. The binding can go in at once; Rok sets `AI_PROVIDER` and `AI_MODEL` when the quality test has picked a model, by 2026-12-22, so that it is live for the Gate 1 run on 2026-12-23.
 5. The full demo seed on the deployment (issue #123), with a backup of the database first. It comes after the switch, so that the real AI grades the seeded submissions. Within two hours, move the Demo exam's closing time to after the hand-in, because it closes two hours after the seed and can't be opened again.
 6. The sandbox program (S44) in a new workspace, `apps/sandbox/`. It implements the `Runner` contract that already exists (`types.md`, ADR-004), which doesn't change: code, inputs and a time limit in, one `RunResult` per input out. How it gets its work from the API is task 7, so don't build a server that listens for requests: the sandbox opens no port (SEC-14). First propose its container tool and its language to Rok in a `question` issue, because both go in the stack table (G16). It follows every rule of SEC-14 and passes the shared cases and the runner site's tests (`e2e/runner.spec.ts`: standard input, time limit, crash, exit codes, no network, nothing left for the next request, non-English output) on your computer, then on the sandbox's server, which butarca gives you access to.
 
@@ -52,8 +52,8 @@ You write the contracts your tasks need, before the code, and Rok approves them 
 
 ### By 2026-12-23 (M5)
 
-5. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft. Start with its contract.
-6. Repeated grading with its warning (S46). Its contract says where the suggestions are kept, how often each submission is graded, and when two suggestions disagree. The suggestions of one submission never spend more than the daily budget allows (ADR6-5), a confirmed score never changes (ADR-003), and the AI fake can be told to disagree, so CI tests the warning. If it won't be in `main` by 2026-12-23, tell Rok before the break, and he decides who finishes it.
+5. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft. Open its contract by 2026-12-20.
+6. Repeated grading with its warning (S46). Its contract says where the suggestions are kept, how often each submission is graded, and when two suggestions disagree; open it by 2026-12-20 too. The suggestions of one submission never spend more than the daily budget allows (ADR6-5), a confirmed score never changes (ADR-003), and the AI fake can be told to disagree, so CI tests the warning. If it won't be in `main` by 2026-12-23, tell Rok before the break, and he decides who finishes it.
 
 ### By 2026-12-30 (M6), if S46 is done
 

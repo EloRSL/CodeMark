@@ -29,7 +29,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ### By 2026-12-23 (M5)
 
-4. Set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
+4. By 2026-12-22, set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
 5. Run the Gate 1 script on the deployment (`gate1.md`) and record the run for the course professor. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
 
 ### By 2027-01-05 (M6)
@@ -40,7 +40,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ## When someone is away
 
-When nobody on a `.github/CODEOWNERS` line can review within a working day, you approve and merge that pull request yourself, after CI and the author's reviews, or ask tzuntar (`conventions.md` section 12, step 4).
+When nobody on a `.github/CODEOWNERS` line can review within a working day, you approve and merge that pull request yourself, after CI and the author's reviews, or ask tzuntar to review it (`roles/frontend.md`, "Where tzuntar helps"; `conventions.md` section 12, step 4).
 
 ## MUST NOT
 

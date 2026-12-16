@@ -43,6 +43,21 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 | A33 More reliable grading and the other Part 2 features | 2026-12-16 to 2027-01-03, without the break | repeated grading and the Part 2 features |
 | A34 Gate 2 and hand-in | 2027-01-04 to 2027-01-05 | the final docs and guides, the presentation and demo |
 
+### Who finishes what by when
+
+The role files have the details. A date means merged into `main`, or done when there is nothing to merge. If you see that you won't make one, tell Rok before that day, not on it.
+
+| By | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
+| --- | --- | --- | --- | --- | --- |
+| Fri 2026-12-18 | the design of every screen, with help from tzuntar | access to the sandbox's server for timursic2 | the CPU measurements, `grading.trial`, issue #122 | `submissions.lateDecision`, `exams.classList`, the Gate 1 script for the deployment, the late-submission test | the README |
+| Sun 2026-12-20 | the shared parts and the app's frame | issues #110 and #117 | | the contracts of S45 and S46, opened for approval | |
+| Mon 2026-12-21 | | | `docs/ai-quality.md`, the `AI` binding | | the contracts of S45 and S46 approved |
+| Tue 2026-12-22 | | | the contract of S44, opened for approval | | Workers AI switched on |
+| Wed 2026-12-23 | the screens of the Core items, issue #127 included | each of them reviewed, fixed and merged | the demo seed on the deployment, the sandbox program on its server | S45 and S46 | the contract of S44 approved, the Gate 1 run |
+| Wed 2026-12-30 | the missing Part 1 screens | each of them reviewed, fixed and merged | S44; then S51, S52 | S47 to S50 | the decision on the sandbox |
+| Sun 2027-01-03 | the screens of Part 2 | each of them reviewed, fixed and merged | fixes | fixes | the freeze of `main` |
+| Tue 2027-01-05 | everyone: fixes, the presentation and demo | | | | Gate 2 (on 2027-01-04), the final report, the hand-in |
+
 After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S52 are A33, each with its screen.
 
 If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2026-12-30, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-23, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.

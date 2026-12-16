@@ -47,7 +47,7 @@ Since 2026-12-16 the team works as two teams:
 | `timursic2` | Backend | submissions, jobs, the runner, the server sandbox, the demo data, and what needs the Cloudflare account | `roles/backend.md` |
 | `bjaksic84` | Backend | accounts, exams, grading and review, the AI drafts and repeated grading | `roles/backend.md` |
 | `EloRSL` (Rok, lead) | | plans, writes the docs, approves the contracts and the other files `.github/CODEOWNERS` gives him, runs Gate 1 and Gate 2 | `roles/foundation.md` |
-| `tzuntar` | | backup reviewer (section 12, step 4) and one of the Cloudflare administrators; no fixed tasks | none |
+| `tzuntar` | helps both | helps lukaazman with the design, reviews when a team needs it (section 12, step 4), and is one of the Cloudflare administrators | `roles/frontend.md`, "Where tzuntar helps" |
 
 The frontend is `apps/web/`, except the few files around student code that `roles/backend.md` lists. Everything else is the backend. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names. Who built what until then is in the README's roadmap.
 

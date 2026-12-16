@@ -106,7 +106,7 @@ gantt
 | M5 Gate 1                | 2026-12-23 | The Gate 1 script runs on the deployed platform with the real AI.                                                                                                                                                                                                                            |
 | M6 Gate 2 and hand-in    | 2027-01-05 | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. |
 
-From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; each role file in [`docs/roles/`](docs/roles/) has the details and the order.
+From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, and each role file in [`docs/roles/`](docs/roles/) the details and the order.
 
 <details>
 <summary><b>M1 Start</b>, by 2026-11-29: A11, A12, A13</summary>
@@ -155,7 +155,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 
 | Who       | Tasks                                                                                                                                                                                                                                |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| lukaazman | The finished design of every screen                                                                                                                                                                                                  |
+| lukaazman | The finished design of every screen, with help from tzuntar                                                                                                                                                                          |
 | butarca   | The open bugs of the exam pages; reviewing, fixing and merging the screens from here on                                                                                                                                              |
 | timursic2 | Starting the AI quality test against Workers AI; measuring the heaviest requests on the deployed Worker; trial grading (`grading.trial`)                                                                                             |
 | bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); the Gate 1 script against the deployment; a test that an accepted late submission is graded before and after the release |
@@ -191,14 +191,14 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 
 ## Team
 
-| GitHub                                     | Team     | Area                                                                                        | Role file                                   |
-| ------------------------------------------ | -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| [lukaazman](https://github.com/lukaazman)  | Frontend | The design and the code of every screen                                                     | [`frontend.md`](docs/roles/frontend.md)     |
-| [butarca](https://github.com/butarca)      | Frontend | Reviewing, fixing and merging the screens; their bugs                                       | [`frontend.md`](docs/roles/frontend.md)     |
-| [timursic2](https://github.com/timursic2)  | Backend  | Submissions, jobs, the code runner, the server sandbox, the deployment, the AI quality test | [`backend.md`](docs/roles/backend.md)       |
-| [bjaksic84](https://github.com/bjaksic84)  | Backend  | Accounts, exams, AI grading and drafts, review and results                                  | [`backend.md`](docs/roles/backend.md)       |
-| [EloRSL](https://github.com/EloRSL) (lead) |          | Planning, the docs, approving contracts, the gates                                          | [`foundation.md`](docs/roles/foundation.md) |
-| [tzuntar](https://github.com/tzuntar)      |          | Backup reviewer; built submitting and the hidden-data check                                 |                                             |
+| GitHub                                     | Team       | Area                                                                                        | Role file                                   |
+| ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen                                                     | [`frontend.md`](docs/roles/frontend.md)     |
+| [butarca](https://github.com/butarca)      | Frontend   | Reviewing, fixing and merging the screens; their bugs                                       | [`frontend.md`](docs/roles/frontend.md)     |
+| [timursic2](https://github.com/timursic2)  | Backend    | Submissions, jobs, the code runner, the server sandbox, the deployment, the AI quality test | [`backend.md`](docs/roles/backend.md)       |
+| [bjaksic84](https://github.com/bjaksic84)  | Backend    | Accounts, exams, AI grading and drafts, review and results                                  | [`backend.md`](docs/roles/backend.md)       |
+| [EloRSL](https://github.com/EloRSL) (lead) |            | Planning, the docs, approving contracts, the gates                                          | [`foundation.md`](docs/roles/foundation.md) |
+| [tzuntar](https://github.com/tzuntar)      | Helps both | UI design with lukaazman, reviews when a team needs them                                    | [`frontend.md`](docs/roles/frontend.md)     |
 
 ## Getting started
 

@@ -1,4 +1,4 @@
-# Frontend: lukaazman and butarca
+# Frontend: lukaazman and butarca, with tzuntar's help
 
 **Goal:** one clear, consistent design on every screen, with every feature of the server reachable from it.
 
@@ -32,7 +32,7 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2026-12-23 (M5)
 
-2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. Don't wait for the merge: start the next screen from this branch.
+2. The shared parts first, by 2026-12-20: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. Don't wait for the merge: start the next screen from this branch.
 3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 lists what it must do once an exam has closed; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
 
 ### By 2026-12-30 (M6)
@@ -53,10 +53,17 @@ The screens and the server always disagree somewhere. When they do:
 ## Tasks of butarca, in order
 
 1. Every pull request of lukaazman, within one working day, as `review.md` section 5 says. This comes before every other task.
-2. While lukaazman finishes the design: issue #120, then #110 with #117 in one pull request, which can start from the branch of #120. What isn't finished when lukaazman starts the new exam editor goes into that screen's pull request. From then on you fix a screen's older bugs when you take its pull request over, not in pull requests of their own: issue #127 is the list for the exam editor. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
+2. By 2026-12-20, while lukaazman finishes the design: issue #120, then #110 with #117 in one pull request, which can start from the branch of #120. What isn't finished when lukaazman starts the new exam editor goes into that screen's pull request. From then on you fix a screen's older bugs when you take its pull request over, not in pull requests of their own: issue #127 is the list for the exam editor. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
 3. Try the whole app after each merge that changes a screen: one exam from the create form to the results, as the professor and as a student, in both languages. What breaks becomes an issue: yours when it is in `apps/web/`, the module owner's when it is on the server.
 4. By 2026-12-18, give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
 5. After 2027-01-03: only fixes.
+
+## Where tzuntar helps
+
+tzuntar has no tasks of their own with a date. They help where it is needed:
+
+- **Design.** Until 2026-12-18, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
+- **Reviews.** When nobody on a `.github/CODEOWNERS` line can review within a working day, or when butarca has more than two screens waiting. Rok, or the one who can't keep up, asks tzuntar. The review follows the same section of `review.md` as the person they step in for. GitHub doesn't count this approval on files with another name on their line, so Rok merges those (`conventions.md` section 12, step 5).
 
 ## A redesign changes how a screen looks, never what it does
 
