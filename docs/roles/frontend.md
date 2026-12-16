@@ -33,7 +33,7 @@ The screens and the server always disagree somewhere. When they do:
 ### By 2026-12-23 (M5)
 
 2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. While you wait, build the parts of the next screen that don't need them.
-3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings, the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API, because the screens can't do them yet (`// stand-in` in `e2e/gate1.spec.ts`): the editor, the exam page and the status poll replace them.
+3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings, the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
 
 ### By 2026-12-30 (M6)
 
