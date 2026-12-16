@@ -1,6 +1,6 @@
 # ADR-002: Exam lifecycle states and transitions
 
-**Status:** Accepted · **Owner:** butarca · **Affects:** timursic2, tzuntar, lukaazman, bjaksic84
+**Status:** Accepted · **Owner:** bjaksic84 · **Affects:** everyone
 
 ## Decision
 
@@ -29,7 +29,7 @@ Every exam is in one of five states: `draft`, `scheduled`, `open`, `closed`, `re
 ## Consequences
 
 - Deadline edge cases are tested in one place, and the Gate 1 script moves time with the fake clock in CI.
-- timursic2, tzuntar, lukaazman and bjaksic84 depend on `stateOf` from week 1, so butarca delivers it first.
+- Every module depends on `stateOf`, so it was built first.
 - Part 2's per-student extensions change only the inside of `stateOf` and `isOnTime`, which already take `studentId`.
 
 ## Action items
@@ -38,6 +38,6 @@ Every exam is in one of five states: `draft`, `scheduled`, `open`, `closed`, `re
 | --- | --- | --- |
 | `stateOf` and `isOnTime` with their edge-case tests | butarca | M1 |
 | The fake clock used by the Gate 1 script | EloRSL | M1 |
-| Call `stateOf` instead of comparing times | timursic2, tzuntar, lukaazman, bjaksic84 | always |
-| Test that an accepted late submission is graded before and after release | bjaksic84, lukaazman | M4 |
+| Call `stateOf` instead of comparing times | everyone | always |
+| Test that an accepted late submission is graded before and after release | bjaksic84 | M4 |
 | Tests at 1 s before closing, inside the grace period, at exactly `closes_at + 60 s`, and 1 s after | butarca | M1 |

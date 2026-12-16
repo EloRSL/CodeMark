@@ -1,5 +1,6 @@
-// Sets the merge-check status: it passes only while the author's "Checked before merging:"
-// comment is the last thing anyone wrote on the pull request (docs/review.md section 3).
+// Sets the merge-check status: it passes only while a teammate's "Checked before merging:" comment
+// is the last thing anyone wrote on the pull request (docs/review.md section 3). Whoever merges
+// writes it, and that isn't always the author: butarca merges lukaazman's pull requests.
 // The merge-check workflow runs it after every push, comment and review.
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
@@ -7,21 +8,23 @@ import { fileURLToPath } from 'node:url';
 
 const CHECK = /^[\s*_#]*checked before merging\W+\w/i;
 const ASK = 'Ask your AI to check this pull request before merging.';
+// The repository is public, so anyone can comment; only these can merge.
+const TEAM = ['OWNER', 'COLLABORATOR'];
 
 /**
- * The status for a pull request by `author`. `written` is every issue comment, review and inline
- * review comment, as the API returns them. A review without text and a bot's comment aren't
- * writing. An edited comment is, since it changes `updated_at`; an edited review keeps its
- * `submitted_at`, so it isn't.
+ * The status of a pull request. `written` is every issue comment, review and inline review
+ * comment, as the API returns them. A review without text and a bot's comment aren't writing. An
+ * edited comment is, since it changes `updated_at`; an edited review keeps its `submitted_at`, so
+ * it isn't.
  */
-export function mergeCheck(author, written) {
+export function mergeCheck(written) {
   const texts = written.filter(({ user, body }) => user?.type !== 'Bot' && body?.trim());
   const at = (text) => text.updated_at ?? text.submitted_at;
   const last = texts.reduce(
     (newest, text) => (newest && at(newest) >= at(text) ? newest : text),
     undefined,
   );
-  const isCheck = (text) => text.user?.login === author && CHECK.test(text.body);
+  const isCheck = (text) => TEAM.includes(text.author_association) && CHECK.test(text.body);
   if (last && isCheck(last)) return { state: 'success', description: 'Checked before merging.' };
   if (!texts.some(isCheck)) return { state: 'pending', description: ASK };
   return {
@@ -57,7 +60,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     `pulls/${number}/reviews`,
     `pulls/${number}/comments`,
   ].flatMap(list);
-  const result = mergeCheck(pr.user.login, written);
+  const result = mergeCheck(written);
   post(result);
   process.stdout.write(`${result.state}: ${result.description}\n`);
 }

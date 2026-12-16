@@ -1,6 +1,6 @@
-# Role log: exams (butarca)
+# Role log: exams
 
-What the exams code adds to the docs, and where it differs from them. Read it before you use anything from this module. Only butarca edits this file. Rules and format: `conventions.md` G20 and section 11.
+What the exams code adds to the docs, and where it differs from them. Read it before you use anything from this module. Add the entries of any pull request that changes this code. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
 

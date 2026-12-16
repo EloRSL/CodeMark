@@ -1,53 +1,41 @@
 # Who has to approve what (docs/conventions.md section 12, step 4). One name on a matching line
 # is enough, and nobody can approve their own pull request. Who writes what is in the role files.
-# GitHub uses the LAST matching line, so general lines come first.
+# When the other team changed your files, check only that nothing of yours breaks (docs/review.md
+# section 6). GitHub uses the LAST matching line, so general lines come first.
 
 # Rok: CI, root config, docs, contracts, AGENTS.md, and anything new that has no line below
 *                                                 @EloRSL
 
-# No name: any teammate approves (the shared code nearly every change touches)
-/apps/api/src/app.ts
-/apps/api/src/scheduled.ts
-/apps/api/src/http/
-/apps/api/src/db/
-/apps/api/src/platform/
-/apps/api/src/modules/platform/
-/packages/core/src/index.ts
-/apps/web/src/
-# (a new screen module is Rok's until it gets its pair's line below)
-/apps/web/src/modules/                            @EloRSL
+# Backend team: timursic2 and bjaksic84
+/apps/api/src/                                    @bjaksic84 @timursic2
+# (a new API module is Rok's until it gets its line below)
+/apps/api/src/modules/                            @EloRSL
+/apps/api/src/modules/accounts/                   @bjaksic84 @timursic2
+/apps/api/src/modules/exams/                      @bjaksic84 @timursic2
+/apps/api/src/modules/grading/                    @bjaksic84 @timursic2
+/apps/api/src/modules/platform/                   @bjaksic84 @timursic2
+/apps/api/src/modules/review/                     @bjaksic84 @timursic2
+/apps/api/src/modules/submissions/                @bjaksic84 @timursic2
+/apps/api/seed/                                   @bjaksic84 @timursic2
+/apps/runner/                                     @bjaksic84 @timursic2
+/apps/sandbox/                                    @bjaksic84 @timursic2
+/packages/core/src/                               @bjaksic84 @timursic2
+/docs/ai-quality.md                               @bjaksic84 @timursic2
+
+# Frontend team: butarca and lukaazman
+/apps/web/src/                                    @butarca @lukaazman
+/apps/web/index.html                              @butarca @lukaazman
+/apps/web/components.json                         @butarca @lukaazman
+/apps/web/public/                                 @butarca @lukaazman
+
+# Backend team again: the code in the app that runs students' programs and the hidden-test check
+/apps/web/src/lib/runner/                         @bjaksic84 @timursic2
+/apps/web/src/modules/submissions/checkSubmission.ts      @bjaksic84 @timursic2
+/apps/web/src/modules/submissions/runHiddenTestCheck.ts   @bjaksic84 @timursic2
+
+# No name: any teammate approves (tests, wherever they are, and the role logs)
 /e2e/
 /docs/log/
-
-# bjaksic84 and butarca: exams, submissions, review, accounts
-/apps/api/src/modules/exams/                      @bjaksic84 @butarca
-/apps/api/src/modules/submissions/                @bjaksic84 @butarca
-/apps/api/src/modules/review/                     @bjaksic84 @butarca
-/apps/api/src/modules/accounts/                   @bjaksic84 @butarca
-/apps/web/src/modules/exams/                      @bjaksic84 @butarca
-/apps/web/src/modules/submissions/                @bjaksic84 @butarca
-/apps/web/src/modules/review/                     @bjaksic84 @butarca
-/apps/web/src/modules/accounts/                   @bjaksic84 @butarca
-/packages/core/src/lifecycle.ts                   @bjaksic84 @butarca
-/packages/core/src/grade.ts                       @bjaksic84 @butarca
-/packages/core/src/studentView.ts                 @bjaksic84 @butarca
-/packages/core/src/hash.ts                        @bjaksic84 @butarca
-
-# timursic2 and lukaazman: the student page, runner, editor, demo data and AI grading
-/apps/runner/                                     @timursic2 @lukaazman
-/apps/web/src/lib/runner/                         @timursic2 @lukaazman
-/apps/web/src/lib/editor/                         @timursic2 @lukaazman
-/apps/web/src/modules/student/                    @timursic2 @lukaazman
-/apps/api/src/modules/grading/                    @timursic2 @lukaazman
-/apps/web/src/modules/grading/                    @timursic2 @lukaazman
-/packages/core/src/compare.ts                     @timursic2 @lukaazman
-/packages/core/src/compare.cases.json             @timursic2 @lukaazman
-/packages/core/src/grading.ts                     @timursic2 @lukaazman
-/packages/core/src/demo/                          @timursic2 @lukaazman
-/apps/api/seed/                                   @timursic2 @lukaazman
-/docs/ai-quality.md                               @timursic2 @lukaazman
-
-# No name: tests, wherever they are
 *.test.ts
 *.test.tsx
 
@@ -55,6 +43,8 @@
 package.json                                      @EloRSL
 schema.ts                                         @EloRSL
 
-# Rok: what other checks rely on (which tests Playwright runs; every endpoint's Origin and access check)
+# Rok: what other checks rely on (which tests Playwright runs; every endpoint's Origin and access
+# check), and the privacy page Google's sign-in needs
 /e2e/playwright.config.ts                         @EloRSL
 /apps/api/src/http/registry.ts                    @EloRSL
+/apps/web/public/privacy.html                     @EloRSL

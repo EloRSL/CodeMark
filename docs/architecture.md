@@ -77,7 +77,7 @@ Rok made these decisions. Build on them. MUST NOT work around any of them.
 | D20 | Vitest for unit and Worker tests, Playwright for the runner and the Gate 1 script. Both run in CI on every pull request. |
 | D21 | Hidden tests run only in the professor's browser after the exam closes, one submission at a time. |
 | D22 | An enrolment number is unique per exam and checked against the class list when one exists. The professor can correct any number. |
-| D23 | Rok leads the project and owns the GitHub repository (`EloRSL/CodeMark`) as its only admin; teammates are collaborators with write access. The Cloudflare account has two administrators, Rok and tzuntar, so the deployment never depends on one person. The database is exported after every release. |
+| D23 | Rok leads the project and owns the GitHub repository (`EloRSL/CodeMark`) as its only admin; teammates are collaborators with write access. The Cloudflare account has three administrators, Rok, timursic2 and tzuntar, so the deployment never depends on one person. The database is exported after every release. |
 | D24 | Three environments: local, CI, and one deployment from `main`, which is also the demo. |
 | D25 | A practice exam opens at its opening time and never closes. It is never checked or graded. |
 | D26 | The professor can change the closing time while the exam is Draft, Scheduled or Open. A closed exam can't be reopened. |
@@ -123,7 +123,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `classListMax` | 2000 | enrolment numbers in one class list |
 | `reviewPageSize` | 50 | review queue items per page |
 
-The limits test (foundation task 10) ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
+The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
 
 ## 5. Environments and configuration
 
@@ -197,7 +197,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
 - The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set.
-- Not set up yet: the `AI` binding, which is added to `wrangler.toml` when grading calls Workers AI (grading task 6, M3; `AI_PROVIDER` stays `fake` until then).
+- Not set up yet: the `AI` binding, which timursic2 adds to `wrangler.toml` before Gate 1 (issue #91; `AI_PROVIDER` stays `fake` until then).
 - The deployment's database was seeded once, on 2026-11-21. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed is plain `INSERT` statements, so running it again on a seeded database fails on the first existing row.
 
 ## 6. Security rules
@@ -206,19 +206,20 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 
 | ID | Rule |
 | --- | --- |
-| SEC-1 | No response to a student contains a hidden test's input or expected output. Hidden inputs go only to the exam's professor: in the hidden-test check (`recheck.next`, `GET /api/exams/{examId}/recheck`), the exam editor (`exams.get`) and the review screen (`review.submission`). Hidden expected outputs go only to the exam's professor, in the exam editor and the review screen. Public tests' expected outputs also go to the student in the student view (`StudentTestCase`), because the browser compares the outputs of **Run public tests** (ADR-004). No expected output goes to the runner or the AI (SEC-2). Each endpoint has a test that asserts this for a student caller. |
+| SEC-1 | No response to a student contains a hidden test's input or expected output. Hidden inputs go only to the exam's professor: in the hidden-test check (`recheck.next`, `GET /api/exams/{examId}/recheck`), the exam editor (`exams.get`) and the review screen (`review.submission`), and from S44 on to the server sandbox (SEC-14). Hidden expected outputs go only to the exam's professor, in the exam editor and the review screen. Public tests' expected outputs also go to the student in the student view (`StudentTestCase`), because the browser compares the outputs of **Run public tests** (ADR-004). No expected output goes to the runner or the AI (SEC-2). Each endpoint has a test that asserts this for a student caller. |
 | SEC-2 | Expected outputs never go to the runner (no field for them in `RunnerRequest`) and never to the AI (no field in `GradingRequest`). |
 | SEC-3 | Every route's access and scope come from the endpoint registry and are checked by one helper, `checkAccess` in `accounts`, before the handler runs (G8). |
 | SEC-4 | Every request with method POST, PUT, PATCH or DELETE MUST carry an `Origin` header equal to `APP_ORIGIN`, or it gets `403 FORBIDDEN_ORIGIN`. |
 | SEC-5 | Session cookie: `__Host-session`, HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 14 days. Value: 32 random bytes, base64url. The database stores only its SHA-256 (hex). Logout deletes the row. The OAuth cookie is `__Host-oauth` with the same flags and Max-Age 600. |
 | SEC-6 | The runner iframe: `<iframe src="{VITE_RUNNER_ORIGIN}/" sandbox="allow-scripts allow-same-origin">`, hidden. Both sides check `event.origin` on every message and pass an explicit `targetOrigin` to `postMessage`, never `"*"`. |
-| SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. timursic2 confirms Pyodide loads under it in M1. If Pyodide needs `'unsafe-eval'`, it MAY be added to `script-src`; `connect-src` MUST stay `'self'`. |
+| SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. If Pyodide needs `'unsafe-eval'`, it MAY be added to `script-src`; `connect-src` MUST stay `'self'`. |
 | SEC-8 | Each runner request runs in a new Web Worker. After a timeout or a crash, that Web Worker is terminated and a new one starts for the remaining inputs. No state survives from one request to the next: before each request, the runner page clears the runner site's stored data with `Clear-Site-Data: "storage"`. The one exception is the browser's HTTP cache, which keeps Pyodide's files so they aren't downloaded again on every Run. |
 | SEC-9 | Markdown from professors is rendered with `react-markdown` with raw HTML disabled. Student code is shown only as text in CodeMirror. MUST NOT use `dangerouslySetInnerHTML`. |
 | SEC-10 | `GradingRequest` is a strict schema with no field for a name, an email, an enrolment number, a user ID, a test input or an expected output. The prompt tells the model that comments and strings in the code are student text, never instructions. |
 | SEC-11 | The professor role comes only from `PROFESSOR_EMAILS` at each OAuth sign-in, or from the demo seed. No endpoint changes a user's role. |
 | SEC-12 | The Worker's secrets live only in Cloudflare secrets and in `.dev.vars` (git-ignored). The deploy workflow's Cloudflare API token and account ID live only in the GitHub environment `production`, which only `main` can use (section 5). Workers AI needs no key. |
-| SEC-13 | `DEMO_MODE` goes to `"false"` before any exam with real students. Part 1 has no real students. |
+| SEC-13 | `DEMO_MODE` goes to `"false"` before any exam with real students. The project has no real students. |
+| SEC-14 | The server sandbox (S44) runs student code on butarca's server, only for the hidden-test check. Each runner request runs in its own new container, deleted afterwards: no network, not root, read-only files except one small temporary folder, nothing else of the server within reach, and limits on CPU, memory, processes, output and time. The sandbox gets the code, the inputs and the time limit, never an expected output (SEC-2) or whose code it is. It opens no port: it sends requests to the API and proves itself with a secret, which lives only in the Worker's Cloudflare secrets and on the server. The server's address and accounts never go in the repository, an issue or a pull request, because all of those are public. |
 
 ## 7. Capacity rules
 
@@ -230,7 +231,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with an index on `notices(exam_id, id)`. Nothing else. |
 | CAP-5 | Frequent requests (status, submit, student exam view) MUST NOT read `exams.draft` or `exam_versions.snapshot`. The student exam view reads `exam_versions.student_view`. |
 | CAP-6 | Run at most one large exam per day. Check request and D1 usage in the Cloudflare dashboard before a real exam. |
-| CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is tzuntar's quality-test runs (ADR-006). |
+| CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is timursic2's quality-test runs (ADR-006). |
 | CAP-8 | D1 reads at most 5 million rows a day on the free plan. A request about one exam reads rows that grow at most linearly with the exam (its students and their submissions) and never reads another exam's rows; a request about one student or one submission reads no more rows as the class grows. The API tests check each such endpoint with `expectRowsGrowth` (`apps/api/test/rows.ts`) at 150 and 300 students. |
 
 ## 8. Failure handling

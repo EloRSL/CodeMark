@@ -1,0 +1,88 @@
+# Frontend: lukaazman and butarca
+
+**Goal:** one clear, consistent design on every screen, with every feature of the server reachable from it.
+
+Since 2026-12-16 you do only frontend work. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
+
+**Read first:** `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
+
+**AI agents:** if you work with an AI agent, it MUST read `AGENTS.md` in the repository root before it starts any task (`conventions.md` section 10).
+
+## You own
+
+| Kind | What |
+| --- | --- |
+| Web | `apps/web/src/` with its tests, the translations (`src/i18n/`) and the shared components (`src/components/ui/`) included; `apps/web/index.html` and `apps/web/public/` (Rok approves `privacy.html`, because Google's sign-in depends on it) |
+| Not yours | `apps/web/src/lib/runner/`, and `checkSubmission.ts` and `runHiddenTestCheck.ts` in `apps/web/src/modules/submissions/`: the code around student programs and the hidden-test check is the backend team's |
+
+## Working with the backend team
+
+The screens and the server always disagree somewhere. When they do:
+
+- **The server does something other than `api.md` says:** open an issue that says which endpoint, what you sent and what came back, and assign it to the module's owner (`conventions.md` section 6).
+- **A small server change is all your screen needs** (a missing sort, a wrong error code): make it in the same pull request. timursic2 or bjaksic84 then approves the server files (`review.md` section 6).
+- **A response doesn't have what the screen needs:** that is a contract change. Ask Rok in a `question` issue, and build the rest of the screen meanwhile.
+
+## Tasks of lukaazman, in order
+
+### By 2026-12-18 (M4)
+
+1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. Add its link to `docs/log/foundation.md`, so butarca and both agents can compare each screen with it.
+
+### By 2026-12-23 (M5)
+
+2. The shared parts first: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them.
+3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings, the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API, because the screens can't do them yet (`// stand-in` in `e2e/gate1.spec.ts`): the editor, the exam page and the status poll replace them.
+
+### By 2026-12-30 (M6)
+
+4. The Part 1 screens that don't exist yet, one pull request each:
+   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app;
+   - saving the editor's code in the browser every 5 seconds, under the key `exam:{examId}:task:{taskId}` (S14);
+   - uploading or dropping a `.txt` file, which asks before it replaces code (S13);
+   - where each score came from (the AI, the tests or the professor), and its history (S35);
+   - the class list's upload form (S3), once bjaksic84's endpoint is in `main`;
+   - trying the AI grading on sample code from the preview (S10), once timursic2's endpoint is in `main`;
+   - the exam page of a practice exam: no countdown, never late, never graded (S11).
+
+### By 2027-01-03 (M6)
+
+5. The screens of the Part 2 items (`scope.md`), Core items first: which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). The others follow as their server half reaches `main`.
+
+## Tasks of butarca, in order
+
+1. Every pull request of lukaazman, within one working day, as `review.md` section 5 says. This comes before every other task.
+2. The open bugs of the exam pages (issues #110, #117, #120 and #127) and the submission retry that outlives a change of user (issue #122), before lukaazman starts on those screens. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
+3. Try the whole app after each merge that changes a screen: one exam from the create form to the results, as the professor and as a student, in both languages. What breaks becomes an issue: yours when it is in `apps/web/`, the module owner's when it is on the server.
+4. Give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
+5. After 2027-01-03: only fixes.
+
+## A redesign changes how a screen looks, never what it does
+
+- Every test of the screen still passes. When one fails because a text or a role moved, change how the test finds it, never what it checks. The Gate 1 script (`e2e/gate1.spec.ts`) changes in the same pull request as the screen it uses.
+- These stay on their screens, because a rule needs them:
+  - the student exam page: "Don't write your name in your code", the note that public tests don't decide the grade, the confirmation before **Submit for grading**, the receipt (ID, time, SHA-256, late or not), the warnings for unsubmitted code and for a late submit, and the banner of a changed task;
+  - the review screen: the hidden-test check at the top of both pages, which runs on while the professor moves between submissions, the AI status panel, the quoted lines, every flag of a score, and the not-ready counts of the Release button;
+  - the results page: "Suggested by AI, confirmed by your professor";
+  - everywhere: the Demo banner, the language switch and the link to the privacy page on the sign-in page.
+- Every screen works with the keyboard alone, at 375 pixels wide, and with the longer of the two languages.
+
+## Tests you write
+
+- Each new screen: its normal case, an empty list, a failed request, and every error code its endpoint can return, as text next to the field or the button it belongs to.
+- A list shows at least two items that differ in every field (`review.md` section 4, Tests).
+- S13 and S14: the question before code is replaced; saved code comes back after a reload and only for its own exam and task; a full or blocked `localStorage` says so and never stops the typing.
+- S31: accepting and rejecting, a decision someone else already took, and a released exam.
+
+## MUST NOT
+
+- Define a shape or a path by hand: both come from `packages/contracts` (G2).
+- Show a student a suggestion, a quote, the output of a hidden test or a score before the release (SEC-1).
+- Decide in the browser whether a submission is late. The server decides; the page only warns.
+- Run student code anywhere but through `useRunner` (G13), or show it other than as text in CodeMirror (SEC-9).
+- Use `dangerouslySetInnerHTML`, or load a font, a script or a picture from another site.
+- Add a dependency without Rok's approval (G16). shadcn/ui components are fine.
+
+## Done when
+
+A professor and a student get through the Gate 1 script in the new design, in both languages, every item of `scope.md` with a screen can be reached from the app, and no open issue about `apps/web/` breaks an exam.

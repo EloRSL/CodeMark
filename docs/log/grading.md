@@ -1,6 +1,6 @@
-# Role log: AI grading (lukaazman)
+# Role log: AI grading
 
-What the AI grading code adds to the docs, and where it differs from them. Read it before you use anything from this module. Only lukaazman edits this file. Rules and format: `conventions.md` G20 and section 11.
+What the AI grading code adds to the docs, and where it differs from them. Read it before you use anything from this module. Add the entries of any pull request that changes this code. Rules and format: `conventions.md` G20 and section 11.
 
 ## Added
 
