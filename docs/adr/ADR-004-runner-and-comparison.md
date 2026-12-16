@@ -1,10 +1,10 @@
 # ADR-004: Runner contract and the output comparison rule
 
-**Status:** Accepted · **Owner:** timursic2 · **Affects:** tzuntar, lukaazman, bjaksic84
+**Status:** Accepted · **Owner:** timursic2 · **Affects:** bjaksic84, butarca
 
 ## Decision
 
-**Runner contract.** `run(code, inputs, timeLimitMs)` runs the Python code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a faculty VM implements the same contract.
+**Runner contract.** `run(code, inputs, timeLimitMs)` runs the Python code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a server of the team implements the same contract for the hidden-test check (S44, SEC-14). The runner site stays: it runs the public tests, and the hidden tests while the sandbox is off.
 
 **Isolation.** The runner site treats student code as if it were arbitrary JavaScript:
 
@@ -14,7 +14,7 @@
 
 **Comparison rule.** Expected and actual output are equal after: (1) line endings become `\n`, (2) spaces and tabs at the end of each line are removed, (3) empty lines at the end are removed. Everything else counts, including inner spaces and letter case. Numbers are compared as text. There is one implementation, `outputsMatch` in `packages/core/src/compare.ts`, and both the browser and the Worker use it.
 
-**Versions and trust.** Hidden tests run only in the professor's browser, after the exam closes, against the final version. The runner gets only the inputs, and the Worker compares the outputs. A test passes when the program finishes with exit code 0, doesn't time out, and its output matches (`testPassed`). Each result stores the version it ran against.
+**Versions and trust.** Hidden tests run only in the professor's browser or, from S44 on, in the server sandbox, after the exam closes, against the final version. The runner gets only the inputs, and the Worker compares the outputs. A test passes when the program finishes with exit code 0, doesn't time out, and its output matches (`testPassed`). Each result stores the version it ran against.
 
 ## Rules
 
@@ -33,7 +33,7 @@
 
 ## Consequences
 
-- The Part 2 sandbox can replace the runner site directly once it passes the same cases.
+- The Part 2 sandbox can take over the hidden-test check once it passes the same cases.
 - Tasks must state their output format exactly.
 - A fresh interpreter adds about 1.8 seconds per submission (timursic2's median in M1, pull request #20).
 - A tolerance for decimal outputs and tasks with several correct outputs come after Part 2.
@@ -48,4 +48,4 @@
 | CI runs both sides against the cases | EloRSL | M1 |
 | Test that one program can't change the next one's result | tzuntar | M3 |
 | Store each result with its version; `checked` flag for review | lukaazman | M2 |
-| Part 2: the VM sandbox passes the same cases before it takes over | chosen when Part 2 is planned (M3) | M6 |
+| Part 2: the server sandbox passes the same cases before it takes over | timursic2 | M6 |

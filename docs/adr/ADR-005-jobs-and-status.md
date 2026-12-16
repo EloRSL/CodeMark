@@ -1,6 +1,6 @@
 # ADR-005: Background jobs and the polled exam status endpoint
 
-**Status:** Accepted · **Owner:** EloRSL · **Affects:** butarca, timursic2, lukaazman, bjaksic84
+**Status:** Accepted · **Owner:** timursic2 · **Affects:** everyone
 
 ## Decision
 
@@ -14,7 +14,7 @@
 - **ADR5-2.** Every job handler is safe to run twice with the same payload.
 - **ADR5-3.** Retries: up to 5 attempts, waiting 1, 5, 15 and 60 minutes between them. A budget wait (`{ kind: 'wait' }`) moves the job to 00:05 UTC the next day without spending an attempt. A run that the platform stops before it finishes (for example at the CPU limit) counts as a failure. After the fifth failure the job is `failed` and its `onFailed` runs.
 - **ADR5-4.** Bulk writes go in one `db.batch()` or one `INSERT ... SELECT`.
-- **ADR5-5.** The countdown and the change banner get their data only from the status endpoint (timursic2 builds them).
+- **ADR5-5.** The countdown and the change banner get their data only from the status endpoint.
 - **ADR5-6.** A late cron run breaks nothing: the state comes from the clock, and the next run catches up.
 - **ADR5-7.** There are five notice kinds, with their payloads in `types.md`. A new kind needs Rok's approval.
 

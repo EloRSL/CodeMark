@@ -1,6 +1,6 @@
 # Quality-test samples
 
-Grading task 3 and ADR-006. The results of the quality test go in `docs/ai-quality.md` (M3, task 7).
+ADR-006. The results of the quality test go in `docs/ai-quality.md`.
 
 - `samples/`: 30 Python solutions for the three demo tasks in `docs/demo-data.md` (14 sum of digits, 9 count vowels, 7 hello). The file name is `sNN-<task>-<kind>-<what>.py`.
   Kinds: `good` (8), `buggy` (10, one runs into the time limit), `nocompile` (5), `inject` (5: comments, a docstring or a string that try to instruct the grader), `starter` (1, only the starter line) and `empty` (1).
@@ -21,7 +21,7 @@ pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs fake qu
 
 `fake` needs no Cloudflare login and shows that the script works; its scores mean nothing. The report path is relative to `apps/api`.
 
-The real runs are tzuntar's (ADR-006):
+A Cloudflare administrator does the real runs (ADR-006):
 
 1. Pick a UTC day with no grading on the deployment.
 2. Log in once, in `apps/api`: `pnpm exec wrangler login`.
@@ -33,7 +33,7 @@ pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs @cf/ope
 
 The other three: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 
-The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. The report keeps the Neurons used on its UTC day (`neurons`, with the samples' and the failed ones' in `lost`), so a run the same day starts from them and a run on a later day from 0. A report made with another `scores.csv` or other sample files is refused: use a new file. The day's Neurons are kept per report file, but the daily grading budget is one for the deployment: add up the `neurons` of every candidate's report from the same UTC day, and run the next candidate on the next day when the sum nears `LIMITS.aiDailyGradingBudget`. A run that crosses UTC midnight counts all its Neurons for the day it started. "Per grading" in the printed lines includes the Neurons of failed samples (`lost`). Send lukaazman the report files and the printed lines.
+The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. The report keeps the Neurons used on its UTC day (`neurons`, with the samples' and the failed ones' in `lost`), so a run the same day starts from them and a run on a later day from 0. A report made with another `scores.csv` or other sample files is refused: use a new file. The day's Neurons are kept per report file, but the daily grading budget is one for the deployment: add up the `neurons` of every candidate's report from the same UTC day, and run the next candidate on the next day when the sum nears `LIMITS.aiDailyGradingBudget`. A run that crosses UTC midnight counts all its Neurons for the day it started. "Per grading" in the printed lines includes the Neurons of failed samples (`lost`). The report files and the printed lines are what `docs/ai-quality.md` is written from.
 
 ## The bars
 

@@ -32,32 +32,32 @@ Index:
 | 7 | `exams.join` | POST `/api/exams/join` | student | accounts | bjaksic84 |
 | 8 | `exams.classList` | PUT `/api/exams/{examId}/class-list` | professor, exam | accounts | bjaksic84 |
 | 9 | `members.update` | PATCH `/api/exams/{examId}/members/{userId}` | professor, exam | accounts | bjaksic84 |
-| 10 | `exams.status` | GET `/api/exams/{examId}/status` | signed-in, exam | platform | EloRSL |
-| 11 | `exams.create` | POST `/api/exams` | professor | exams | butarca |
-| 12 | `exams.list` | GET `/api/exams` | signed-in | exams | butarca |
-| 13 | `exams.get` | GET `/api/exams/{examId}` | signed-in, exam | exams | butarca |
-| 14 | `exams.saveDraft` | PUT `/api/exams/{examId}/draft` | professor, exam | exams | butarca |
-| 15 | `exams.updateSettings` | PATCH `/api/exams/{examId}/settings` | professor, exam | exams | butarca |
-| 16 | `exams.publish` | POST `/api/exams/{examId}/publish` | professor, exam | exams | butarca |
-| 17 | `exams.newVersion` | POST `/api/exams/{examId}/versions` | professor, exam | exams | butarca |
-| 18 | `exams.adjustTask` | PUT `/api/exams/{examId}/tasks/{taskId}/adjustment` | professor, exam | exams | butarca |
-| 19 | `exams.gradesCsv` | GET `/api/exams/{examId}/grades.csv` | professor, exam | exams | butarca |
-| 20 | `submissions.create` | POST `/api/exams/{examId}/tasks/{taskId}/submissions` | student, exam | submissions | tzuntar |
-| 21 | `submissions.mine` | GET `/api/exams/{examId}/my-submissions` | student, exam | submissions | tzuntar |
-| 22 | `submissions.list` | GET `/api/exams/{examId}/submissions` | professor, exam | submissions | bjaksic84 |
+| 10 | `exams.status` | GET `/api/exams/{examId}/status` | signed-in, exam | platform | timursic2 |
+| 11 | `exams.create` | POST `/api/exams` | professor | exams | bjaksic84 |
+| 12 | `exams.list` | GET `/api/exams` | signed-in | exams | bjaksic84 |
+| 13 | `exams.get` | GET `/api/exams/{examId}` | signed-in, exam | exams | bjaksic84 |
+| 14 | `exams.saveDraft` | PUT `/api/exams/{examId}/draft` | professor, exam | exams | bjaksic84 |
+| 15 | `exams.updateSettings` | PATCH `/api/exams/{examId}/settings` | professor, exam | exams | bjaksic84 |
+| 16 | `exams.publish` | POST `/api/exams/{examId}/publish` | professor, exam | exams | bjaksic84 |
+| 17 | `exams.newVersion` | POST `/api/exams/{examId}/versions` | professor, exam | exams | bjaksic84 |
+| 18 | `exams.adjustTask` | PUT `/api/exams/{examId}/tasks/{taskId}/adjustment` | professor, exam | exams | bjaksic84 |
+| 19 | `exams.gradesCsv` | GET `/api/exams/{examId}/grades.csv` | professor, exam | exams | bjaksic84 |
+| 20 | `submissions.create` | POST `/api/exams/{examId}/tasks/{taskId}/submissions` | student, exam | submissions | timursic2 |
+| 21 | `submissions.mine` | GET `/api/exams/{examId}/my-submissions` | student, exam | submissions | timursic2 |
+| 22 | `submissions.list` | GET `/api/exams/{examId}/submissions` | professor, exam | submissions | timursic2 |
 | 23 | `submissions.lateDecision` | POST `/api/submissions/{submissionId}/late-decision` | professor, submission | submissions | bjaksic84 |
 | 24 | `recheck.next` | GET `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
-| 25 | `recheck.submit` | POST `/api/exams/{examId}/recheck` | professor, exam | submissions | lukaazman |
-| 26 | `grading.trial` | POST `/api/exams/{examId}/tasks/{taskId}/trial-grade` | professor, exam | grading | lukaazman |
-| 27 | `grading.aiStatus` | GET `/api/exams/{examId}/ai-status` | professor, exam | grading | lukaazman |
+| 25 | `recheck.submit` | POST `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
+| 26 | `grading.trial` | POST `/api/exams/{examId}/tasks/{taskId}/trial-grade` | professor, exam | grading | butarca |
+| 27 | `grading.aiStatus` | GET `/api/exams/{examId}/ai-status` | professor, exam | grading | bjaksic84 |
 | 28 | `review.queue` | GET `/api/exams/{examId}/review` | professor, exam | review | bjaksic84 |
 | 29 | `review.submission` | GET `/api/submissions/{submissionId}/review` | professor, submission | review | bjaksic84 |
 | 30 | `review.confirm` | POST `/api/score-records/{scoreRecordId}/confirm` | professor, scoreRecord | review | bjaksic84 |
 | 31 | `review.confirmAll` | POST `/api/submissions/{submissionId}/confirm-all` | professor, submission | review | bjaksic84 |
 | 32 | `review.release` | POST `/api/exams/{examId}/release` | professor, exam | review | bjaksic84 |
 | 33 | `review.myResults` | GET `/api/exams/{examId}/my-results` | student, exam | review | bjaksic84 |
-| T1 | `test.clock` | POST `/api/test/clock` | test only | platform | EloRSL |
-| T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | EloRSL |
+| T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
+| T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
 ---
 
@@ -128,7 +128,7 @@ Index:
 
 ---
 
-## platform (EloRSL)
+## platform (timursic2)
 
 ### 10. `exams.status`: GET `/api/exams/{examId}/status`
 
@@ -142,7 +142,7 @@ Index:
 
 ---
 
-## exams (butarca)
+## exams (bjaksic84)
 
 ### 11. `exams.create`: POST `/api/exams`
 
@@ -215,7 +215,7 @@ Index:
 
 ---
 
-## submissions (bjaksic84; #20 and #21 tzuntar, #24 timursic2, #25 lukaazman)
+## submissions (timursic2; #23 bjaksic84)
 
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 
@@ -266,7 +266,7 @@ Index:
 
 ---
 
-## grading (lukaazman)
+## grading (bjaksic84; #26 butarca)
 
 ### 26. `grading.trial`: POST `/api/exams/{examId}/tasks/{taskId}/trial-grade`
 
@@ -345,7 +345,7 @@ Index:
 
 ---
 
-## Test-only endpoints (EloRSL)
+## Test-only endpoints (timursic2)
 
 The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 33 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
 

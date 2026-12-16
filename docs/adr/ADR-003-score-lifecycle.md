@@ -1,6 +1,6 @@
 # ADR-003: Score lifecycle and grade calculation
 
-**Status:** Accepted · **Owner:** bjaksic84, with butarca for `grade` · **Affects:** butarca, lukaazman
+**Status:** Accepted · **Owner:** bjaksic84 · **Affects:** everyone
 
 ## Decision
 
@@ -30,7 +30,7 @@ The review module owns one score record per criterion per counted submission (`s
 ## Consequences
 
 - The score history and Part 2's measure of "how often the professor keeps the AI's points" both come from one table.
-- Grading (lukaazman) and review (bjaksic84) can't change the suggestion shape without Rok changing `types.md`.
+- Grading and review can't change the suggestion shape without Rok changing `types.md`.
 - Part 3 class statistics may add a stored summary later, filled from these records.
 
 ## Action items

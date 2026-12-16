@@ -1,10 +1,10 @@
 # ADR-006: The AI provider interface and its fake
 
-**Status:** Accepted · **Owner:** lukaazman · **Affects:** EloRSL, bjaksic84, tzuntar
+**Status:** Accepted · **Owner:** bjaksic84 · **Affects:** EloRSL, timursic2
 
 ## Decision
 
-The grading module calls the AI only through `AiProvider.suggestScores(request)` (`types.md`). `AI_PROVIDER` picks the implementation: `fake` everywhere except the deployment and tzuntar's quality-test runs, which use `workers-ai`. Every answer from any implementation goes through `checkGradingAnswer` (`internal-interfaces.md`).
+The grading module calls the AI only through `AiProvider.suggestScores(request)` (`types.md`). `AI_PROVIDER` picks the implementation: `fake` everywhere except the deployment and the quality-test runs, which use `workers-ai`. Every answer from any implementation goes through `checkGradingAnswer` (`internal-interfaces.md`).
 
 | Implementation | Used in | Behaviour |
 | --- | --- | --- |
@@ -31,9 +31,9 @@ The quality test uses 20 to 30 sample solutions: good ones, buggy ones and ones 
 
 The samples and the scores are in `apps/api/src/modules/grading/quality/`. The two raters are lukaazman and bjaksic84. A sample's "Runs" score counts in its total (bar 3) but not in bars 1 and 2. In bars 1 and 2, a score fixed by `runsPoints` would make every model look better.
 
-lukaazman writes the script that runs every sample through the Workers AI provider and `checkGradingAnswer`, for one candidate at a time, and tests the script with the fake. tzuntar runs the script against Workers AI with their own Cloudflare login, once per candidate, on a UTC day with no grading on the deployment. The reason: the script's Neurons come from the same daily quota (`LIMITS.aiDailyNeuronQuota`), but they aren't recorded in `ai_requests`, so the budget wait (ADR6-5) can't see them. The script stops once a run has used `LIMITS.aiDailyGradingBudget` Neurons, and tzuntar continues on the next UTC day. tzuntar gives the output to lukaazman.
+A script runs every sample through the Workers AI provider and `checkGradingAnswer`, for one candidate at a time. A Cloudflare administrator runs it against Workers AI with their own login, once per candidate, on a UTC day with no grading on the deployment. The reason: the script's Neurons come from the same daily quota (`LIMITS.aiDailyNeuronQuota`), but they aren't recorded in `ai_requests`, so the budget wait (ADR6-5) can't see them. The script stops once a run has used `LIMITS.aiDailyGradingBudget` Neurons, and the run continues on the next UTC day.
 
-The results, including the real token count per grading, go in `docs/ai-quality.md`. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after lukaazman checks its data terms and Rok approves.
+Whoever ran it writes the results, including the real token count per grading, in `docs/ai-quality.md`. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
 
 ## Do not build
 
@@ -42,7 +42,7 @@ The results, including the real token count per grading, go in `docs/ai-quality.
 
 ## Consequences
 
-- EloRSL and bjaksic84 build and test against the fake from week 1.
+- Everyone builds and tests against the fake.
 - The fake's scores mean nothing; any demo to the professor uses Workers AI.
 - Part 2 adds `draftRubric` and `draftTests` to the same interface and calls `suggestScores` several times per submission.
 
@@ -51,8 +51,9 @@ The results, including the real token count per grading, go in `docs/ai-quality.
 | Item | Who | By |
 | --- | --- | --- |
 | The fake provider, `checkGradingAnswer`, `runsPoints`, `buildCheckSummary` | lukaazman | M1 |
-| The quality-test samples, script and `docs/ai-quality.md` | lukaazman | M3 |
+| The quality-test samples and script | lukaazman | M3 |
 | Rater B's scores and the agreed reference scores | bjaksic84, with lukaazman | M3 |
-| The quality-test runs against Workers AI | tzuntar | M3 |
-| Fake as default in local and CI (M1); `AI_PROVIDER=workers-ai` and the `AI` binding in the deployment's config once the Workers AI provider is merged (grading task 6) | EloRSL | M3 |
+| The quality-test runs against Workers AI and `docs/ai-quality.md` | timursic2 | M5 |
+| Fake as default in local and CI | EloRSL | M1 |
+| The `AI` binding in the deployment's config, then `AI_PROVIDER=workers-ai` (issue #91) | timursic2, then EloRSL | M5 |
 | Score records built against `ScoreSuggestion` | bjaksic84 | M2 |

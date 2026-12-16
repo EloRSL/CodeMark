@@ -1,15 +1,26 @@
 # Reviews
 
-How a pull request is reviewed before it reaches `main`. The author reviews their own work, because they are the one who fixes it. The reviewer does what the author can't do for themselves: compare the change with the task, look at it with fresh eyes, and try it. Who reviews what is in `conventions.md` section 12, step 4. `AGENTS.md` sends every agent here.
+How a pull request is reviewed before it reaches `main`. Whoever runs the reviews also fixes what they find: the author of a backend pull request, and butarca for lukaazman's screens. `AGENTS.md` sends every agent here. Follow only the sections of your pull request:
+
+| Pull request | Follow |
+| --- | --- |
+| A screen or another frontend feature by lukaazman | section 5: lukaazman opens it, butarca reviews it, fixes it and merges it |
+| A fix by butarca | butarca: sections 1 and 3. lukaazman: only steps 1, 4 and 5 of section 2, because lukaazman's time goes into the screens |
+| A server task by butarca (`grading.trial`) | butarca: sections 1 and 3. timursic2 or bjaksic84: section 2 |
+| Anything by timursic2 or bjaksic84 | the author: sections 1 and 3. The other one: section 2 |
+| Anything by EloRSL or tzuntar | the author: sections 1 and 3 |
+| One by someone outside your team that changed your team's files | section 6 |
 
 ## 1. Before you open a pull request (the author)
 
+One exception: a draft that holds only a contract change (`conventions.md` section 2) is opened before any of this. Its `Reviews:` line says `contract only, the rest before it is ready`. Do this section before you mark it ready, and then correct the line.
+
 1. Start a new session for the review, not the one that wrote the code. A session that wrote the code believes in its own choices.
-2. Run the reviews the changed files call for. A pull request with only `docs/` or `README.md` changes gets no agents: search the whole repository for every name, number and path it renames or moves. One with only `package.json` files and `pnpm-lock.yaml` gets no agents either: read the changelog between the two versions, check that each package is the real one, that the lockfile changes only those packages and adds no install script, and that a new package is named in the docs. Every other pull request:
+2. Run the reviews the changed files call for. A pull request with only `docs/`, `README.md` or `AGENTS.md` changes gets no agents: search the whole repository for every name, number and path it renames or moves. One with only `package.json` files and `pnpm-lock.yaml` gets no agents either: read the changelog between the two versions, check that each package is the real one, that the lockfile changes only those packages and adds no install script, and that a new package is named in the docs. Every other pull request:
    - `/code-review high`, `/ponytail:ponytail-review` and `/pr-review-toolkit:review-pr tests` (only `tests` when it changes only test files);
    - `/pr-review-toolkit:review-pr errors` when the diff adds or removes error handling: `catch`, `try`, `throw`, `fetch`, `useQuery`, `useMutation`, a time limit or `AbortSignal`, a `??` or `||` fallback, or a retry;
    - `/security-review` when it changes anything outside `apps/web/src/modules/`, `apps/web/src/components/`, `apps/web/src/i18n/`, `docs/log/` and test files, or when this prints a file name: `git diff origin/main... --name-only -i -G "innerHTML|eval\(|new Function|window\.open|href=\{|postMessage|localStorage|sessionStorage|fetch\(|markdown"`;
-   - `/differential-review:differential-review` too when it touches sign-in, sessions, access rules, secrets, the hidden-test check (`HiddenTestCheck` included) or the runner site.
+   - `/differential-review:differential-review` too when it touches sign-in, sessions, access rules, secrets, the hidden-test check (`HiddenTestCheck` included), the runner site or the server sandbox.
 3. Go through the checklist (section 4) on your diff.
 4. Fix what the reviews find. A finding counts only with a concrete case: this input or this order of events gives this wrong result. Drop what you can't confirm.
 5. Try the change once: your agent starts the app and gives you the steps, as in section 2, step 4.
@@ -17,27 +28,27 @@ How a pull request is reviewed before it reaches `main`. The author reviews thei
 
 ## 2. Reviewing someone's pull request (the reviewer)
 
-Do it within one working day.
+Do it before your own tasks, and within one working day at the latest: until you do, nobody else can let this pull request in.
 
-The author's partner reviews the whole pull request. A reviewer from the other pair, asked because the change touches their module (`conventions.md` section 12, step 4), does each step below only for the files `.github/CODEOWNERS` gives their pair, and has their person try only what those files change in the app.
+The reviewer does what the author can't do for themselves: compares the change with the task, looks at it with fresh eyes, and tries it. timursic2 and bjaksic84 review each other's pull requests whole. Rok does each step below only for the files `.github/CODEOWNERS` gives him.
 
 1. Check first: CI passes on the pull request's newest commit, the Mutation workflow's `changed-lines` job included (it may say skipped), and the author's report comment is there. If not, ask for that in a review with "Request changes" and stop.
-2. In a new session, compare the change with its task: read the task in the author's role file and the `api.md` rows and `flows.md` steps it names. Is every part there? Is anything there the task doesn't ask for? Is every stand-in that names the task gone (search for `task <N>` in `e2e/gate1.spec.ts` and the code)?
+2. In a new session, compare the change with its task: read the task in the author's role file and the `api.md` rows and `flows.md` steps it names. Is every part there? Is anything there the task doesn't ask for? Is every stand-in it replaces gone (search for `stand-in` in `e2e/gate1.spec.ts` and `shortcut:` in the code)?
 3. Go through the checklist (section 4) on the diff once. This is a quick read against a list of mistakes we kept making, and it's worth a second look because those mistakes kept getting past their authors. Don't run the review commands from section 1, step 2 (`/code-review`, ponytail, `/pr-review-toolkit`, `/security-review`, `differential-review`) again: they are slow and costly, and run a second time they mostly find what the author already fixed. Then read the author's report and point out any finding that was dropped without a good reason.
 4. Let the person you work for try it:
    - Open the branch in a separate worktree, so their own work stays as it is. Ask them to stop their own `pnpm dev`, then run `pnpm install`, `pnpm db:reset` and `pnpm dev`, and tell them when the app is open at `http://localhost:5173`.
    - Write a short list of what to try, from the task and the docs rather than only from the report, so they don't just repeat what the author tried. For each step: which demo account to sign in with, where to click, what to type and what they should see. Include at least one thing that should fail and the message they should see then. Plain words, no code.
    - Ask them to tell you what they saw at each step. What doesn't match is a finding.
    - If there's nothing to see in the app yet (a server change whose screen comes later), say so, and that the approval then rests on the report and the tests.
-5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" while anything is still to be done in this pull request. Approve only when everything is fixed, or has an issue assigned to whoever does it, linked in the review. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
+5. Post the review. Each finding says where it is, what goes wrong in a concrete case, and the fix. Choose "Request changes" only for what must not reach `main`: a wrong result, lost data, a broken rule, a missing part of the task, or a fix without its test. With anything smaller, approve and list it: the author fixes it or opens an issue for it before merging (section 3), and you don't have to look again. To add something later, write a new comment or review instead of editing this one: an edited review keeps its old time, so the check before merging (section 3) doesn't see the edit.
 6. When the author pushes again, check only what changed, and whether each thing you asked for is done.
 
-## 3. Before you merge (the author)
+## 3. Before you merge (whoever merges)
 
-Do this when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
+butarca does this for lukaazman's pull requests, everyone else for their own, on the day it is approved. If the author isn't there, whoever approved it may do this section and merge. Do it when the person you work for wants to merge, or when GitHub shows "Ask your AI to check this pull request before merging".
 
 1. Read all of the pull request: the description, every review with the files attached to it, every comment and every inline comment (`gh pr view <N> --comments` leaves the inline ones out; read them with `gh api --paginate repos/EloRSL/CodeMark/pulls/<N>/comments`). List every question nobody answered and everything someone agreed to do later, whoever wrote it.
-2. Open an issue for each one, unless an issue that links this pull request already holds it (open, or closed with its answer) or it's settled on the pull request in writing: the question has an answer there, the work is done in this pull request, or the person it was promised to wrote there that it isn't needed. A talk in chat or in person doesn't count until one of them writes it on the pull request. Assign the issue to whoever has to act and whoever they agreed it with (for a question, whoever asked and whoever should answer, with the label `question`). It says what to do, where (file and line), when (the trigger, such as "once #48 is in `main`") and the activity for its branch (a follow-up uses the activity of the feature it fixes), and links the pull request. Tell the person you work for what you opened.
+2. Open an issue for each one, unless an issue that links this pull request already holds it (open, or closed with its answer) or it's settled on the pull request in writing: the question has an answer there, the work is done in this pull request, or the person it was promised to wrote there that it isn't needed. A talk in chat or in person doesn't count until one of them writes it on the pull request. Assign the issue to whoever has to act and whoever they agreed it with (for a question, whoever asked and whoever should answer, with the label `question`), also when that isn't the person you work for. It says what to do, where (file and line), when ("now", unless it can't work without something that isn't there yet; then what exactly it needs, and from which pull request) and the activity for its branch (a follow-up uses the activity of the feature it fixes), and links the pull request. Tell the person you work for what you opened.
 3. Tell them which open issues are assigned to them (`gh issue list --assignee "@me"`).
 4. Comment `Checked before merging:` and one short sentence for each item: the issue that holds it, or where on the pull request it was settled. With no items, write `Checked before merging: nothing was open`. GitHub allows the merge only while this comment is the last thing anyone wrote on the pull request, so write it last, and start again from step 1 if someone writes after it.
 
@@ -86,7 +97,34 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 **Stand-ins, logs and size**
 
 - A stand-in or workaround has a `shortcut:` comment naming its limit and what replaces it.
-- A pull request that finishes a task removes or corrects every stand-in that names it, and each Gate 1 check it adds fails on a wrong value (a time, a name), not only on missing text.
+- A pull request that replaces a stand-in removes it with every comment about it, and each Gate 1 check it adds fails on a wrong value (a time, a name), not only on missing text.
 - The role log has entries only for what others use or a real difference from the docs (G20).
 - The description closes the issue the pull request does ("Closes #N.").
 - No code the docs and the task don't ask for: dead code, unused options, a helper the repository already has.
+
+## 5. A screen or another frontend feature (lukaazman, then butarca)
+
+### lukaazman opens it
+
+1. Build one screen or one feature on its own branch, with its tests, and see it work once in the app in both languages. Your agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`. You don't run the reviews of section 1.
+2. Open the pull request. The `Reviews:` line says `butarca, after opening`. Below the description, in a comment, say which screen of the design it builds and anything you left out on purpose.
+3. From then on the branch is butarca's: don't push to it. Start the next screen at once, on a new branch from `main`, or from this one if it needs its code (`conventions.md` section 12, "Nobody waits"), and answer butarca's questions about the design the same day.
+
+### butarca takes it over, within one working day
+
+1. Check the branch out in a separate worktree (`gh pr checkout <N>` there), in a new session.
+2. Run the reviews of section 1, step 2, and go through the checklist (section 4).
+3. Compare the screen with its task in `roles/frontend.md`, its item in `scope.md`, the `api.md` rows it calls, and the design: every state the design shows, and everything `roles/frontend.md` says a redesign must keep.
+4. Try it, as in section 2, step 4.
+5. Fix everything you found, on the same branch. A finding counts only with a concrete case. If the fix is a decision about the design, ask lukaazman on the pull request instead of deciding it. If the server is wrong, see "Working with the backend team" in `roles/frontend.md`.
+6. Nobody else checks your fixes, so a new session does: it runs `/code-review high` on only the commits after lukaazman's last one. Then try again what the fixes changed.
+7. You decide when it's ready. Write the result in the `Reviews:` line (the reviews you ran, and any finding you didn't fix, with why), and approve with the report as the review's text: each finding, where it was and what you did about it.
+8. If it changes the server code of more than one module, ask Rok for a review too, as in section 1, step 6. Once every approval GitHub asks for is there, do section 3 and merge.
+
+## 6. Someone outside your team changed your files
+
+GitHub asks for your review because a pull request of the other team or of Rok changes files `.github/CODEOWNERS` gives your team. It is already reviewed on their side, so you answer only one question: does this break something on your side? Do it within one working day; it should take minutes.
+
+1. Read only the changes in your team's files, and look for what uses them: callers, tests, other screens or endpoints, and what the role logs and the docs promise about them.
+2. Don't run the reviews of section 1 or the checklist, and don't try the app, unless that is the only way to tell whether something of yours breaks.
+3. Approve, or choose "Request changes" with the concrete case: what your side does, what the change makes of it, and the fix. How the rest is built, or how you would have written it, isn't yours to review here. A bug you happen to see outside your files goes in a comment and doesn't hold the approval.

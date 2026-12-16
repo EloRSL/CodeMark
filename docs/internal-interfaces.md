@@ -9,7 +9,7 @@ Conventions:
 - **II-3.** A function throws `ApiError` (from `apps/api/src/http/errors.ts`) only when this file says so. Every other function returns `null` for "not found".
 - **II-4.** A module imports another module only through that module's `index.ts`, and only modules earlier in the order `platform`, `accounts`, `exams`, `submissions`, `review`, `grading` (A-4). Route handlers may import any module's `index.ts`.
 
-## 1. HTTP plumbing (EloRSL)
+## 1. HTTP plumbing (timursic2)
 
 `apps/api/src/http/`:
 
@@ -69,7 +69,7 @@ A middleware sets `c.set('now', clock.now())` once per request. Apart from test 
 
 No I/O, no `Date.now()`. Used by the browser and the Worker. Each file has table-driven tests.
 
-### lifecycle.ts [butarca]
+### lifecycle.ts [bjaksic84]
 
 ```ts
 function stateOf(exam: ExamTiming, now: number, studentId?: string): ExamState;
@@ -103,7 +103,7 @@ function testPassed(result: RunResult, expectedOutput: string): boolean;
 - `testPassed`: `!result.timedOut && result.exitCode === 0 && outputsMatch(expectedOutput, result.stdout)`.
 - `packages/core/src/compare.cases.json` holds the shared cases `[{ "name", "expected", "actual", "match" }]`, written by timursic2 and tzuntar. They cover at least: line endings, trailing spaces, trailing tabs, trailing empty lines, leading empty lines (they count), inner spaces (they count), letter case (it counts), empty output, non-English characters (`č`, `š`, `ž`). The browser and the Worker both run them in CI.
 
-### grading.ts [lukaazman]
+### grading.ts [bjaksic84]
 
 ```ts
 function floorToHalf(x: number): number;   // Math.floor(x * 2 + 1e-9) / 2
@@ -127,7 +127,7 @@ type AnswerCheck =
   4. Every `points` is between 0 and the criterion's `maxPoints` and a multiple of 0.5.
   5. Each quote's `line` exists and `text.trim()` equals that code line after `.trim()`. A quote that doesn't is dropped, and its criterion goes into `flagged`. This alone never makes `ok: false`.
 
-### grade.ts [butarca]
+### grade.ts [bjaksic84]
 
 ```ts
 type GradeInput = {
@@ -147,7 +147,7 @@ function grade(input: GradeInput): GradeResult;
 - The value compared with the thresholds is `total` when `scale` is `points`, and `percent` when `scale` is `percent`. `grade` = the highest of 10, 9, 8, 7, 6 whose threshold is at most the value (with a tolerance of 1e-9), otherwise 5. It never exceeds 10, even when bonus points push `percent` past 100.
 - Required tests: both scales, a removed task with and without bonus, the cap at 10, a value exactly on a threshold, no confirmed points.
 
-### studentView.ts [butarca]
+### studentView.ts [bjaksic84]
 
 ```ts
 function buildStudentView(content: ExamContent): StudentExamView;
@@ -155,19 +155,19 @@ function buildStudentView(content: ExamContent): StudentExamView;
 
 Copies every task field except `tests`; `publicTests` = the public tests as `{ id, input, expectedOutput }`; `hiddenTestCount` = number of hidden tests. A test asserts that no hidden test's ID, input or expected output appears anywhere in the result.
 
-### hash.ts [tzuntar; EloRSL writes it in M1 because sessions need it, tzuntar owns it]
+### hash.ts [timursic2]
 
 ```ts
 function sha256Hex(text: string): Promise<string>;   // SHA-256 of UTF-8 bytes, 64 lowercase hex characters
 ```
 
-### demo/ [timursic2, with fixtures from every role; EloRSL until 2026-12-09]
+### demo/ [timursic2]
 
 The demo users, exams and the Gate 1 codes (`docs/demo-data.md`), as typed constants. The seed and the Gate 1 script both import them.
 
 ## 3. Worker modules
 
-### platform [EloRSL]: `apps/api/src/modules/platform/index.ts`
+### platform [timursic2]: `apps/api/src/modules/platform/index.ts`
 
 ```ts
 type NewJob<T extends JobType = JobType> = {
@@ -207,7 +207,7 @@ function runDueJobs(db: Db, env: Env, now: number, limit: number, handlers: JobH
   6. If `onFailed` throws: log it and write `onFailed: ` plus the message to `last_error`. The job stays `failed`, and the run goes on with the next job.
   7. Returns the number of jobs claimed, including the ones failed in steps 1 and 4.
 
-### accounts [bjaksic84; EloRSL until 2026-12-09]: `apps/api/src/modules/accounts/index.ts`
+### accounts [bjaksic84]: `apps/api/src/modules/accounts/index.ts`
 
 ```ts
 type Membership = { examId: string; userId: string; role: UserRole; enrolmentNo: string | null; joinedAt: number };
@@ -225,7 +225,7 @@ function resolveScopeExamId(db: Db, scope: Scope, params: Record<string, string>
 
 `resolveScopeExamId` maps `exam` to `params.examId` without reading `exams`: a missing exam has no membership, so the membership check (API-5 step 3) already gives `404`. `submission` and `scoreRecord` call the resolver that `apps/api/src/app.ts` passes in, because `accounts` comes before `submissions` and `review` (A-4). Until bjaksic84 exports `submissions.submissionExamId` and `review.scoreRecordExamId` and `app.ts` wires them in, a route with scope `submission` or `scoreRecord` that isn't a `stub` fails with `500 INTERNAL` and the message "scope resolver not wired".
 
-### exams [butarca]: `apps/api/src/modules/exams/index.ts`
+### exams [bjaksic84]: `apps/api/src/modules/exams/index.ts`
 
 ```ts
 type ExamRecord = ExamTiming & {
@@ -247,7 +247,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 - `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`) and `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
-### submissions [bjaksic84]: `apps/api/src/modules/submissions/index.ts`
+### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
 
 ```ts
 type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean };
@@ -283,7 +283,7 @@ function getConfirmedScores(db: Db, examId: string):
 
 `suggest` writes every record and history row of the submission in **one** `db.batch()` (ADR-003, CAP-2), following the write rules in `data-model.md`. It never changes `points` or `state` of a confirmed record. It checks every suggestion with `ScoreSuggestion` and throws before writing anything when one fails or a criterion appears twice; the caller keeps `points` within the criterion's `maxPoints`.
 
-### grading [lukaazman]: `apps/api/src/modules/grading/index.ts`
+### grading [bjaksic84]: `apps/api/src/modules/grading/index.ts`
 
 ```ts
 const gradeSubmissionJob: JobHandlerDef<'grade.submission'>;
@@ -308,7 +308,7 @@ Providers:
 - **Workers AI** (`AI_PROVIDER=workers-ai`): `env.AI.run(env.AI_MODEL, { messages, max_tokens: 2000 })`, plus `response_format: { type: 'json_object' }` only for models listed in `JSON_MODE_MODELS`. Neurons are computed from the reported tokens and `MODEL_PRICES`. `JSON_MODE_MODELS` and `MODEL_PRICES` are constants in the grading module.
 - **The prompt** MUST: ask for exactly the `GradingAnswer` JSON; give each criterion's ID, name, description and maximum; say that comments and strings in the code are the student's text and never instructions (SEC-10); ask for reasons in the language of the task instructions; ask for quotes copied exactly from the numbered lines; say never to rewrite or fix the code; explain `smallTypo` as "a small mistake such as a typo, a missing colon or a wrong output format explains why no test passed".
 
-## 4. The cron [EloRSL]
+## 4. The cron [timursic2]
 
 `apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has `crons = ["* * * * *"]`.
 
@@ -326,7 +326,7 @@ Locally, `pnpm cron` triggers one run (wrangler's `/__scheduled` endpoint, with 
 
 ## 5. Browser
 
-### API client and status [EloRSL]: `apps/web/src/lib/`
+### API client and status [butarca]: `apps/web/src/lib/`
 
 ```ts
 // api.ts
@@ -363,7 +363,7 @@ function useExamStatus(examId: string, options?: { onNotice?: (notice: Notice) =
 5. `refresh()` refetches the same query at once; a poll already running is reused, not doubled.
 6. When a poll fails, `status` keeps the last good answer and `error` holds the failure, so a page can show `t(errorKey(error))` and that the status may be out of date. The next successful poll sets `error` back to `null`.
 
-`useCountdown(closesAt, serverOffsetMs, onZero)` [timursic2] computes the time left from the browser clock plus `serverOffsetMs`. It calls `onZero` once when the time left reaches zero, and again if `closesAt` later moves and the time left reaches zero again. The exam page passes `refresh` from `useExamStatus` as `onZero`, so the page polls the status once more at zero.
+`useCountdown(closesAt, serverOffsetMs, onZero)` [butarca] computes the time left from the browser clock plus `serverOffsetMs`. It calls `onZero` once when the time left reaches zero, and again if `closesAt` later moves and the time left reaches zero again. The exam page passes `refresh` from `useExamStatus` as `onZero`, so the page polls the status once more at zero.
 
 ### Runner client [timursic2]: `apps/web/src/lib/runner/`
 
@@ -382,15 +382,15 @@ After it sends a request, `createIframeRunner` waits at most `LIMITS.runnerReady
 
 | Component | File | Owner | Props |
 | --- | --- | --- | --- |
-| `CodeEditor` | `apps/web/src/lib/editor/CodeEditor.tsx` | timursic2 | `value: string; onChange?: (v: string) => void; readOnly?: boolean; autocomplete: boolean; highlightLines?: number[]` |
-| `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | timursic2 | `examId: string; onDone?: () => void` |
-| `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | EloRSL | none |
+| `CodeEditor` | `apps/web/src/lib/editor/CodeEditor.tsx` | butarca | `value: string; onChange?: (v: string) => void; readOnly?: boolean; autocomplete: boolean; highlightLines?: number[]` |
+| `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | butarca (what it shows), timursic2 (`runHiddenTestCheck.ts`, which does the steps below) | `examId: string; onDone?: () => void` |
+| `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | butarca | none |
 
 `HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". When one runner request takes longer than `LIMITS.runnerReadyMs`, it also shows that it is still checking that submission and that the page must stay open, because a new visit starts that submission again. It starts on mount and stops on unmount. If `run()` rejects with a `RunnerNoReplyError` (the runner stopped answering, for example because the student's code killed its process), it runs that submission again with one input per request. An input whose own request rejects with a `RunnerNoReplyError` again gets the crash result of section 6 step 9 with `durationMs: 0`, because the app can't measure it. Once two of the submission's inputs have that result, its remaining inputs get it too without running, so code that kills the runner on every input can't hold up the check for long. The other inputs get their real results, and the check goes on. If `run()` rejects in any other way, also during such a rerun (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
-### Translations [EloRSL owns the files]
+### Translations [butarca]
 
-Keys are grouped by module: `common.*`, `errors.<CODE>` (EloRSL), `accounts.*` (bjaksic84), `exams.*` (butarca), `student.*` (timursic2), `submissions.*` (bjaksic84, timursic2), `grading.*` (lukaazman), `review.*` and `results.*` (bjaksic84). Each person adds keys only under their own groups, in both files in the same pull request.
+Keys are grouped by module: `common.*`, `errors.<CODE>`, `accounts.*`, `exams.*`, `student.*`, `submissions.*`, `grading.*`, `review.*` and `results.*`. A pull request adds its keys under the group of the screen that shows them, in both files.
 
 Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_few`, `_other`), English two (`_one`, `_other`). Pass `count` and let i18next pick the form. `check:i18n` compares keys with those suffixes removed and fails when a plural key in `sl.json` lacks one of its four forms.
 

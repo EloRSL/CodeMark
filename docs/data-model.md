@@ -17,10 +17,10 @@ Conventions:
 | Owner | Module | Tables |
 | --- | --- | --- |
 | bjaksic84 | accounts | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` |
-| EloRSL | platform | `jobs`, `notices` |
-| butarca | exams | `exams`, `exam_versions`, `task_adjustments` |
-| bjaksic84 | submissions | `submissions`, `hidden_results` |
-| lukaazman | grading | `ai_requests` |
+| timursic2 | platform | `jobs`, `notices` |
+| bjaksic84 | exams | `exams`, `exam_versions`, `task_adjustments` |
+| timursic2 | submissions | `submissions`, `hidden_results` |
+| bjaksic84 | grading | `ai_requests` |
 | bjaksic84 | review | `score_records`, `score_history` |
 
 ## accounts (bjaksic84)
@@ -85,7 +85,7 @@ Readers: every module, through `accounts` functions or joins.
 
 Primary key `(exam_id, enrolment_no)`. No rows for an exam means there is no class list.
 
-## platform (EloRSL)
+## platform (timursic2)
 
 ### jobs
 
@@ -118,7 +118,7 @@ Index `(status, run_after)`. Readers: grading (the job counts for `ai-status`).
 
 Index `(exam_id, id)`.
 
-## exams (butarca)
+## exams (bjaksic84)
 
 ### exams
 
@@ -170,7 +170,7 @@ Primary key `(exam_id, version)`. Rows are never updated or deleted. Once the ex
 
 Primary key `(exam_id, task_id)`. No row means the task counts normally.
 
-## submissions (bjaksic84)
+## submissions (timursic2)
 
 ### submissions
 
@@ -208,7 +208,7 @@ Unique `(student_id, retry_key)`. Index `(exam_id, task_id, student_id, arrived_
 
 Written only by `POST /api/exams/{examId}/recheck` (S22). Readers: review (check results) and grading (check summary).
 
-## grading (lukaazman)
+## grading (bjaksic84)
 
 ### ai_requests
 

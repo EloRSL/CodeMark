@@ -22,20 +22,18 @@ const allEndpoints: Record<Key, EndpointDef> = { ...endpoints, ...testEndpoints 
 
 // The owner of each module's endpoints (docs/api.md index).
 const owners: Record<ModuleName, string> = {
-  platform: 'EloRSL',
+  platform: 'timursic2',
   accounts: 'bjaksic84',
-  exams: 'butarca',
-  submissions: 'bjaksic84',
-  grading: 'lukaazman',
+  exams: 'bjaksic84',
+  submissions: 'timursic2',
+  grading: 'bjaksic84',
   review: 'bjaksic84',
 };
 
 // Endpoints written by someone other than their module's owner (docs/api.md index).
 const endpointOwners: Partial<Record<EndpointKey, string>> = {
-  'submissions.create': 'tzuntar',
-  'submissions.mine': 'tzuntar',
-  'recheck.next': 'timursic2',
-  'recheck.submit': 'lukaazman',
+  'submissions.lateDecision': 'bjaksic84',
+  'grading.trial': 'butarca',
 };
 
 /** internal-interfaces.md section 1, with user, examId and membership narrowed by the registry. */

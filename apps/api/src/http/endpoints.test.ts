@@ -37,15 +37,22 @@ describe('stub', () => {
   });
 
   it.each([
-    ['GET', '/api/exams', 'butarca'],
+    ['GET', '/api/exams', 'bjaksic84'],
     [
       'PATCH',
       '/api/exams/00000000-0000-4000-8000-000000000001/members/00000000-0000-4000-8000-000000000002',
       'bjaksic84',
     ],
-    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/submissions', 'bjaksic84'],
-    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/recheck', 'timursic2'],
-    ['POST', '/api/exams/00000000-0000-4000-8000-000000000001/recheck', 'lukaazman'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/status', 'timursic2'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/submissions', 'timursic2'],
+    ['POST', '/api/submissions/00000000-0000-4000-8000-000000000001/late-decision', 'bjaksic84'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/review', 'bjaksic84'],
+    ['GET', '/api/exams/00000000-0000-4000-8000-000000000001/ai-status', 'bjaksic84'],
+    [
+      'POST',
+      '/api/exams/00000000-0000-4000-8000-000000000001/tasks/00000000-0000-4000-8000-000000000003/trial-grade',
+      'butarca',
+    ],
   ])(
     'names the owner of %s %s by GitHub name, as docs/api.md does',
     async (method, path, owner) => {
