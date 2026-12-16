@@ -19,7 +19,7 @@ When Rok is away, he says so beforehand. Until he is back, timursic2 decides for
 **How a contract changes.** A contract is what two sides rely on: an endpoint, a type or a field, a table or a column, an error code, a job type, a notice kind, a limit.
 
 1. Open the feature's pull request as a draft that changes only the contract: `types.md`, `api.md`, `data-model.md` and `internal-interfaces.md` where they apply, and the same in `packages/contracts`. The description says when the feature is done: three to five things a person can try in the app, with what they should see. Ask Rok to review it (`gh pr edit <N> --add-reviewer EloRSL`).
-2. Rok answers within one working day, usually the same day. If he can't, he lets timursic2 and bjaksic84 approve each other's. You may build on it meanwhile, but he can still change or refuse it.
+2. Only Rok approves it. He answers within one working day, usually the same day. Don't wait for him: build on it meanwhile, but he can still change or refuse it.
 3. Build the feature on the same branch. If the contract changes again after Rok approved it, ask him again: GitHub keeps the old approval.
 4. If other code already uses what you change, name it in the description. The people who own that code check it (`review.md` section 6).
 
