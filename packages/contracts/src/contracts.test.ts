@@ -5,7 +5,9 @@ import {
   CheckSummary,
   CreateExamBody,
   ExamSettings,
+  LIMITS,
   safeReturnTo,
+  type StoredTestResult,
   Task,
   UpdateMeBody,
   UpdateSettingsBody,
@@ -107,6 +109,26 @@ describe('contracts', () => {
     expect(ok(UpdateSettingsBody, { title: 'a'.repeat(201) })).toBe(false);
     expect(ok(UpdateSettingsBody, { title: '' })).toBe(false);
     expect(ok(UpdateSettingsBody, { opensAt: '2026-12-01T09:00:00Z' })).toBe(true);
+  });
+
+  // D1 refuses a row over 2,000,000 bytes. The insert would then fail with its whole batch, and one
+  // student's program would keep everyone's results from being released.
+  it('keeps the largest hidden_results row under what D1 allows', () => {
+    const output = '\u0001'.repeat(LIMITS.storedOutputBytes); // 1 byte of output, 6 bytes in JSON
+    const result: StoredTestResult = {
+      testId: id(1),
+      passed: false,
+      timedOut: false,
+      exitCode: -2147483648,
+      stdout: output,
+      stderr: output,
+      durationMs: 10000.123456789,
+    };
+    const results = Array.from({ length: LIMITS.hiddenTestsPerTask }, () => result);
+    const otherColumns = 1000;
+    expect(new TextEncoder().encode(JSON.stringify(results)).length + otherColumns).toBeLessThan(
+      2_000_000,
+    );
   });
 
   it('needs at least one field in UpdateMeBody', () => {

@@ -94,7 +94,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `tasksPerExam` | 10 | |
 | `criteriaPerTask` | 20 | |
 | `publicTestsPerTask` | 20 | |
-| `hiddenTestsPerTask` | 20 | |
+| `hiddenTestsPerTask` | 16 | one submission's results are one D1 row of at most 2,000,000 bytes, and with 17 tests a program that prints only control characters can pass that |
 | `testIoBytes` | 8192 | each test's input and expected output |
 | `versionBytes` | 524288 | a whole exam content document as JSON |
 | `timeLimitMs` | `{ min: 1000, max: 10000, default: 2000 }` | per test |
