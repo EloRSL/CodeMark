@@ -57,7 +57,7 @@ The full design is in [`docs/architecture.md`](docs/architecture.md) and the six
 
 ## Roadmap
 
-Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. The work goes on through the holidays; only bjaksic84 is away from 24 to 27 December and from 31 December to 1 January.
+Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. Only 31 December and 1 January are off.
 
 ```mermaid
 %%{init: {"gantt": {"useWidth": 800}}}%%
@@ -92,9 +92,8 @@ gantt
     A34 Gate 2 and hand-in                  :a34, 2027-01-04, 2027-01-05
     M6 Gate 2 and hand-in                   :milestone, m6, 2027-01-05, 0d
 
-    section Away
-    bjaksic84                               :brk1, 2026-12-24, 2026-12-27
-    bjaksic84                               :brk2, 2026-12-31, 2027-01-01
+    section Days off
+    Everyone                                :off, 2026-12-31, 2027-01-01
 ```
 
 | Milestone                | Due        | Done when                                                                                                                                                                                                                                                                                    |
@@ -155,7 +154,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 
 | Who       | Tasks                                                                                                                                                                                      |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| lukaazman | The finished design of every screen, with help from tzuntar; the shared parts and the screens of the Core items                                                                            |
+| lukaazman | The finished design of every screen, with help from tzuntar; the shared parts and the first screens of the Core items                                                                      |
 | butarca   | Reviewing, fixing and merging the screens; the open bugs of the exam pages; the Gate 1 script against the deployment                                                                       |
 | timursic2 | The setup for Workers AI; the AI quality test and its report; measuring the heaviest requests on the deployed Worker                                                                       |
 | bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); a test that an accepted late submission is graded before and after the release |
@@ -166,14 +165,14 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 <details>
 <summary><b>M5 Gate 1</b>, by 2026-12-30: A24, A25, A31, A32</summary>
 
-| Who                     | Tasks                                                                                                                                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| lukaazman, then butarca | The Part 1 screens that don't exist yet: the live submissions list with decisions on late work, saving code in the browser, the `.txt` upload, the history of a score, the class list, trial grading and practice exams |
-| timursic2               | The sandbox program, with the same results as the browser runner; the demo data on the deployment                                                                                                                       |
-| bjaksic84               | The AI drafts of a rubric and tests                                                                                                                                                                                     |
-| butarca                 | Trial grading (`grading.trial`)                                                                                                                                                                                         |
-| EloRSL                  | Run the Gate 1 script on the deployment with Workers AI, record the run for the course professor, and check that the usage stays within Cloudflare's free plan                                                          |
-| Everyone                | The fixes that Gate 1 needs, before anything else                                                                                                                                                                       |
+| Who                     | Tasks                                                                                                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| lukaazman, then butarca | The other screens of the Core items; the Part 1 screens that don't exist yet: the live submissions list with decisions on late work, saving code in the browser, the `.txt` upload, the history of a score, the class list, trial grading and practice exams |
+| timursic2               | The sandbox, which runs the hidden-test check with the same results as the browser runner; the demo data on the deployment                                                                                                                                   |
+| bjaksic84               | The AI drafts of a rubric and tests                                                                                                                                                                                                                          |
+| butarca                 | Trial grading (`grading.trial`)                                                                                                                                                                                                                              |
+| EloRSL                  | Run the Gate 1 script on the deployment with Workers AI, record the run for the course professor, and check that the usage stays within Cloudflare's free plan                                                                                               |
+| Everyone                | The fixes that Gate 1 needs, before anything else                                                                                                                                                                                                            |
 
 </details>
 
@@ -183,7 +182,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | Who                     | Tasks                                                                                  |
 | ----------------------- | -------------------------------------------------------------------------------------- |
 | lukaazman, then butarca | The screens of the sandbox, the AI drafts and repeated grading                         |
-| timursic2               | The sandbox runs the hidden-test check                                                 |
+| timursic2               | Fixes, the clean-up of the live demo                                                   |
 | bjaksic84               | Repeated grading with its warning                                                      |
 | Whoever is done first   | The smaller Part 2 features, as far as there is time                                   |
 | EloRSL                  | Gate 2 on 4 January, the user guide and the final report                               |
