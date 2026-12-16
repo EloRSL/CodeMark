@@ -23,14 +23,14 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 
 ### By 2026-12-18 (M4)
 
-1. The full demo seed on the deployment (issue #123), with a backup of the database first.
-2. The quality test against Workers AI (ADR-006, issue #128): once per candidate model, on UTC days with no grading on the deployment. Then write `docs/ai-quality.md`: the five quality bars and the real tokens per grading for each model, and the `AI_MODEL` you recommend to Rok. Start it on the first day, because a run stops at the day's budget and continues on the next. The report may take until 2026-12-21, never longer: task 5 waits for it.
-3. While its runs wait: measure the CPU time of `recheck.submit` with a full batch (`LIMITS.recheckBatchSize` submissions, 20 hidden tests each, outputs near `LIMITS.storedOutputBytes`) and of `gradeSubmissionJob` on the deployed Worker, as in the limits test (`architecture.md` section 4). Tell Rok when one goes over 10 ms.
-4. `grading.trial` (S10, `api.md` #26).
+1. The quality test against Workers AI (ADR-006, issue #128): once per candidate model, on UTC days with no grading on the deployment. Then write `docs/ai-quality.md`: the five quality bars and the real tokens per grading for each model, and the `AI_MODEL` you recommend to Rok. Start it on the first day, because a run stops at the day's budget and continues on the next. The report may take until 2026-12-21, never longer: task 4 waits for it.
+2. While its runs wait: measure the CPU time of `recheck.submit` with a full batch (`LIMITS.recheckBatchSize` submissions, 20 hidden tests each, outputs near `LIMITS.storedOutputBytes`) and of `gradeSubmissionJob` on the deployed Worker, as in the limits test (`architecture.md` section 4). Tell Rok when one goes over 10 ms.
+3. `grading.trial` (S10, `api.md` #26).
 
 ### By 2026-12-23 (M5)
 
-5. The switch to Workers AI (issue #91): the `AI` binding, with `remoteBindings: false` in `apps/api/vitest.config.ts`, so the tests, CI and `pnpm dev` still need no Cloudflare login. Rok sets `AI_PROVIDER` and `AI_MODEL`. It has to be live before the Gate 1 run.
+4. The switch to Workers AI (issue #91): the `AI` binding, with `remoteBindings: false` in `apps/api/vitest.config.ts`, so the tests, CI and `pnpm dev` still need no Cloudflare login. The binding can go in at once; Rok sets `AI_PROVIDER` and `AI_MODEL` when the quality test has picked a model. It has to be live before the Gate 1 run.
+5. The full demo seed on the deployment (issue #123), with a backup of the database first. It comes after the switch, so that the real AI grades the seeded submissions. Within two hours, move the Demo exam's closing time to after the hand-in, because it closes two hours after the seed and can't be opened again.
 6. The sandbox program (S44) in a new workspace, `apps/sandbox/`. It implements the `Runner` contract that already exists (`types.md`, ADR-004), which doesn't change: code, inputs and a time limit in, one `RunResult` per input out. How it gets its work from the API is task 7, so don't build a server that listens for requests: the sandbox opens no port (SEC-14). First propose its container tool and its language to Rok in a `question` issue, because both go in the stack table (G16). It follows every rule of SEC-14 and passes the shared cases and the runner site's tests (`e2e/runner.spec.ts`: standard input, time limit, crash, exit codes, no network, nothing left for the next request, non-English output) on your computer, then on the sandbox's server, which butarca gives you access to.
 
 ### By 2026-12-30 (M6)

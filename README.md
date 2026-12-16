@@ -157,7 +157,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | lukaazman | The finished design of every screen                                                                                                                                                                                                  |
 | butarca   | The open bugs of the exam pages; reviewing, fixing and merging the screens from here on                                                                                                                                              |
-| timursic2 | The demo data on the deployment; starting the AI quality test against Workers AI; measuring the heaviest requests on the deployed Worker; trial grading (`grading.trial`)                                                            |
+| timursic2 | Starting the AI quality test against Workers AI; measuring the heaviest requests on the deployed Worker; trial grading (`grading.trial`)                                                                                             |
 | bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); the Gate 1 script against the deployment; a test that an accepted late submission is graded before and after the release |
 | EloRSL    | The contracts of the sandbox, the AI drafts and repeated grading; the README with a walk-through of one exam                                                                                                                         |
 
@@ -169,7 +169,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | Who                     | Tasks                                                                                                                                                          |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | lukaazman, then butarca | The shared parts and the screens of the Core items in the new design                                                                                           |
-| timursic2               | The AI quality test's report and the switch to Workers AI; the sandbox program, with the same results as the browser runner                                    |
+| timursic2               | The AI quality test's report and the switch to Workers AI; the demo data on the deployment; the sandbox program, with the same results as the browser runner   |
 | bjaksic84               | The AI drafts of a rubric and tests; repeated grading with its warning                                                                                         |
 | EloRSL                  | Run the Gate 1 script on the deployment with Workers AI, record the run for the course professor, and check that the usage stays within Cloudflare's free plan |
 | Everyone                | The fixes that Gate 1 needs, before anything else                                                                                                              |

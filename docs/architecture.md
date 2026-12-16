@@ -198,7 +198,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
 - The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set.
 - Not set up yet: the `AI` binding, which timursic2 adds to `wrangler.toml` before Gate 1 (issue #91; `AI_PROVIDER` stays `fake` until then).
-- The deployment's database was seeded once, on 2026-11-21. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed is plain `INSERT` statements, so running it again on a seeded database fails on the first existing row.
+- The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #123. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed keeps demo users that are already there, but its other rows can be added only once: running it again fails on the first exam.
 
 ## 6. Security rules
 

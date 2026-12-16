@@ -53,7 +53,7 @@ The screens and the server always disagree somewhere. When they do:
 ## Tasks of butarca, in order
 
 1. Every pull request of lukaazman, within one working day, as `review.md` section 5 says. This comes before every other task.
-2. The open bugs of the exam pages (issues #110, #117, #120 and #127) and the submission retry that outlives a change of user (issue #122), before lukaazman starts on those screens. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
+2. The open bugs of the exam pages, before lukaazman starts on those screens: the submission retry that outlives a change of user (issue #122), then #120, then #110 with #117, then #127. The last four change the same file, so each waits for the one before it. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
 3. Try the whole app after each merge that changes a screen: one exam from the create form to the results, as the professor and as a student, in both languages. What breaks becomes an issue: yours when it is in `apps/web/`, the module owner's when it is on the server.
 4. By 2026-12-18, give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
 5. After 2027-01-03: only fixes.
