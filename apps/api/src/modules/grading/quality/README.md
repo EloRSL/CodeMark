@@ -21,7 +21,7 @@ pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs fake qu
 
 `fake` needs no Cloudflare login and shows that the script works; its scores mean nothing. The report path is relative to `apps/api`.
 
-The real runs are timursic2's (ADR-006):
+A Cloudflare administrator does the real runs (ADR-006):
 
 1. Pick a UTC day with no grading on the deployment.
 2. Log in once, in `apps/api`: `pnpm exec wrangler login`.

@@ -35,12 +35,14 @@ Since 2026-12-16 the team works as two teams:
 | --- | --- | --- | --- |
 | `lukaazman` | Frontend | finishes the design, writes the code of every screen and opens its pull requests | `roles/frontend.md` |
 | `butarca` | Frontend | takes those pull requests over: reviews them, fixes what the reviews find, tries them and merges them; fixes the bugs of the screens | `roles/frontend.md` |
-| `timursic2` | Backend | submissions, jobs, the runner, the server sandbox, the demo data, and everything that needs the Cloudflare account | `roles/backend.md` |
+| `timursic2` | Backend | submissions, jobs, the runner, the server sandbox, the demo data, and what needs the Cloudflare account | `roles/backend.md` |
 | `bjaksic84` | Backend | accounts, exams, grading and review, the AI drafts and repeated grading | `roles/backend.md` |
 | `EloRSL` (Rok, lead) | | plans, writes the docs and the contracts, approves the files `.github/CODEOWNERS` gives him, runs Gate 1 and Gate 2 | `roles/foundation.md` |
-| `tzuntar` | | backup reviewer (section 12, step 4) and one of the Cloudflare administrators; no tasks | none |
+| `tzuntar` | | backup reviewer (section 12, step 4) and one of the Cloudflare administrators; no fixed tasks | none |
 
 The frontend is `apps/web/`, except the few files around student code that `roles/backend.md` lists. Everything else is the backend. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names. Who built what until then is in the README's roadmap.
+
+**A name in the docs is a default, not a lock.** It says who does something when nobody has decided otherwise. An issue assigned to you, or Rok telling you, is enough to do work that a doc gives to someone else, and no doc has to change first. Two people who want to swap tasks reassign the issue or tell each other. What a swap never changes: who approves which files (`.github/CODEOWNERS`), what only Rok decides (section 2), who has access to what (section 12), and the global rules.
 
 ## 5. Global rules
 
@@ -61,11 +63,11 @@ These apply to every change, in every module.
 | G11 | Writes that belong together go in one `db.batch()`. Every job handler MUST be safe to run twice with the same payload. |
 | G12 | Every size or count limit comes from `packages/contracts`: from `LIMITS`, or, for a limit `types.md` writes on a field, from that field's schema (its `maxLength`, `minValue` and `maxValue`). MUST NOT hard-code a limit. |
 | G13 | Student code runs only inside the runner site (`apps/runner`) and, for the hidden-test check, inside the server sandbox (`apps/sandbox`, S44, SEC-14). MUST NOT run or `eval` student code in the app page or the Worker. |
-| G14 | The AI is called only through the `AiProvider` interface. A `GradingRequest` MUST NOT contain a name, an email, an enrolment number, a user ID, a test input or an expected output. Local work and CI use the AI fake; the only exception is timursic2's quality-test runs (ADR-006). |
+| G14 | The AI is called only through the `AiProvider` interface. A `GradingRequest` MUST NOT contain a name, an email, an enrolment number, a user ID, a test input or an expected output. Local work and CI use the AI fake; the only exception is the quality-test runs, which any Cloudflare administrator may do (ADR-006). |
 | G15 | Each endpoint has tests for: the normal case, each error code it can return, a signed-out caller, a non-member and a member with the wrong role. Tests use the fake clock and the AI fake. |
 | G16 | MUST NOT add a runtime dependency (code that ships to the browser, the Worker, the runner site or the server sandbox) that isn't in the stack table (`docs/architecture.md` section 2) without Rok's approval. Dev-only tools that serve the stack (`@types/*`, `typescript-eslint`, ESLint and Prettier plugins, test helpers, a script runner for `pnpm dev`) MAY be added as dev dependencies; list them in the pull request. |
 | G17 | Secrets go only in `.dev.vars` (local, never committed), Cloudflare secrets (the deployed Worker) and the GitHub environment `production` (for the deploy workflow's Cloudflare credentials, section 12). MUST NOT commit a secret or a real student's data. MUST NOT put either in a GitHub repository variable, an issue or a pull request: the repository is public, and its Actions logs show every repository variable. |
-| G18 | Change only your team's files (section 4 and your role file), and the role log of each module you change (G20). When your work needs a change in the other team's files, make it in the same pull request and keep it as small as you can: someone from that team then checks that it breaks nothing of theirs (`review.md` section 6). A pull request is merged only after the people `.github/CODEOWNERS` names for its files approve it (section 12). Rok's changes to the files only he approves need no approval; his changes in a team's files need that team's, like anyone's. |
+| G18 | Change only the files your task needs, and the role log of each module you change (G20). When that includes files of the other team (sections 4 and 6), make the change in the same pull request and keep it as small as you can: someone from that team then checks that it breaks nothing of theirs (`review.md` section 6). A pull request is merged only after the people `.github/CODEOWNERS` names for its files approve it (section 12). Rok's changes to the files only he approves need no approval; his changes in a team's files need that team's, like anyone's. |
 | G19 | Commits look like a person wrote them. MUST NOT spam commits: one commit per finished, working step, usually 1 to 5 per pull request, and a fix to your own unpushed commit is amended into it instead of added as a new one. Titles are short, plain sentences in the imperative, at most 60 characters, with no prefix (`feat:`, `fix(api):`, `chore:`), no tags in brackets, no emoji and no full stop at the end. A description is optional: only when the title isn't enough, one to three plain sentences on what changed and why, with no headings, no list of every file and no "This commit...". Pull request titles follow the same rule, but start with their activity and ` - `, like `A22 - Add the submit endpoint`; that prefix is the only one allowed. A squash merge turns the pull request's title and description into the commit on `main` (section 12), so `main`'s history shows the activity and what each pull request did. Good commit titles: `Add the submit endpoint`, `Fix the countdown after a tab switch`. Good pull request title: `A22 - Add the submit endpoint`. Bad: `feat(submissions): implement submission endpoint with retry key support`. |
 | G20 | Every pull request that adds something other code or people can use, or makes the code differ from a doc, MUST record it in the role log (`docs/log/`) of the module it changes, in the same pull request (section 11). Before using another module's functions, hooks or components, read that module's role log. |
 | G21 | Code fails loudly. A `catch` handles the error or throws it again; MUST NOT catch an error only to make it go away. Code that can't do its job throws (in the API an `ApiError`, which the app shows as `errors.<CODE>`); it MUST NOT return an empty or made-up value that looks like a real result. A wait that could last forever (a message that may never come, a download that may stall) has a time limit from `LIMITS` and fails with an error when it runs out. The one exception is a stand-in (`glossary.md`): every stand-in in `main` is listed in the state at the end of section 12, with what it can't do and what replaces it. |
@@ -130,7 +132,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 
 ## 8. Definition of done for every pull request
 
-- [ ] It implements items from its role file. Its title starts with their activity (`A22 - `, `docs/scope.md`), and its description names the milestone (`M3`), the scope IDs (`S12`) and the rule IDs.
+- [ ] It does a task from a role file or an issue. Its title starts with their activity (`A22 - `, `docs/scope.md`), and its description names the milestone (`M3`), the scope IDs (`S12`) and the rule IDs.
 - [ ] Typecheck, lint, formatting, tests with their coverage thresholds, the migration check and the translation check pass.
 - [ ] Every new text is in both `sl.json` and `en.json`.
 - [ ] A changed `schema.ts` comes with its generated migration. Applied migrations are never edited. If `main` gains a migration after you generated yours, delete your migration (its `.sql`, its snapshot and its journal entry), rebase on `main` and run `pnpm db:generate` again; never renumber or merge migrations by hand.
@@ -193,7 +195,7 @@ The role logs in `docs/log/` tell the other people and their agents what the cod
 | `grading.md` | `grading`: API and web, and `grading.ts` |
 | `student-page.md` | the student exam page, the editor, the runner, the server sandbox and the demo data |
 
-Add your entry to the log of the module you changed. The role logs are the only files in `docs/` that anyone MAY change, with one more: `docs/ai-quality.md` is timursic2's. An entry is approved together with the pull request that adds it. From time to time, Rok moves entries into the main docs and deletes them from the log.
+Add your entry to the log of the module you changed. The role logs are the only files in `docs/` that anyone MAY change, with one more: `docs/ai-quality.md`, which whoever runs the quality test writes. An entry is approved together with the pull request that adds it. From time to time, Rok moves entries into the main docs and deletes them from the log.
 
 **What needs an entry**
 
@@ -230,7 +232,7 @@ Newest entry first in its section, one entry per item, at most five lines per en
 ### Access
 
 - The repository `EloRSL/CodeMark` is public: anyone can read the code, the pull requests and the Actions logs. Rok is its only admin. Teammates are collaborators with write access (D23): they push branches and open pull requests, but can't change settings, secrets or variables.
-- The Cloudflare account has three administrators: Rok, timursic2 and tzuntar (D23). timursic2 does the work that needs it. Only the three run commands against the deployment (`--remote`), read the deployed Worker's logs (`pnpm exec wrangler tail codemark` in `apps/api`, or the Cloudflare dashboard), and set the Worker's Cloudflare secrets. Only Rok changes the GitHub variables and the deploy credentials. Everyone else works locally and asks timursic2.
+- The Cloudflare account has three administrators: Rok, timursic2 and tzuntar (D23). Any of them may do any work that needs it; timursic2 does it unless they agree otherwise. Only the three run commands against the deployment (`--remote`), read the deployed Worker's logs (`pnpm exec wrangler tail codemark` in `apps/api`, or the Cloudflare dashboard), and set the Worker's Cloudflare secrets. Only Rok changes the GitHub variables and the deploy credentials. Everyone else works locally and asks one of the three.
 
 ### First-time setup
 

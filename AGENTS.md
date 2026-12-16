@@ -12,14 +12,14 @@ Instructions for AI coding agents working on CodeMark, the AI-Assisted Programmi
 
 ## While working
 
-- Do only that person's tasks from the role file, in its order, Core items first (`docs/scope.md`), and issues assigned to them.
+- Do that person's tasks from the role file, in its order, Core items first (`docs/scope.md`), and every issue assigned to them. When they were given work that a doc names someone else for, do it: a name in the docs is a default, not a lock (`docs/conventions.md` section 4).
 - Every shape (body, response, job payload, notice payload, runner message, AI message) comes from `packages/contracts`, which matches `docs/types.md` and `docs/api.md`. Never define one yourself and never change one to make your code work.
 - If the docs don't say how to do something, STOP. Don't invent an endpoint, field, table, column, error code, job type, notice kind or library. Leave that part undone, ask Rok in a `question` issue, and tell the person you work for.
 - Ask every question as `docs/conventions.md` section 2 says: in an issue labelled `question`, not in a comment or with an @mention, which nobody is reminded of.
 - If you add something other code or people can use, or your code can't follow a doc as written, record it in the role log of the module you changed (`docs/log/`) in the same pull request: what and where, and for a difference, one or two sentences on why (G20, `docs/conventions.md` section 11).
 - Make every failure loud (G21). Don't catch an error only to make it go away, don't return an empty or made-up value when the code can't do its job, and give every wait that could last forever a time limit from `LIMITS`. If you find code that fails silently in the other team's files, don't change it: name the place in the pull request and tell the person you work for.
 - When two docs disagree, follow the order in `docs/conventions.md` section 3 and report the conflict.
-- Change only files your team owns, plus the role logs. What your task needs in the other team's files goes in the same pull request, as small as you can (G18).
+- Change only the files the task needs, plus the role logs. What it needs in the other team's files goes in the same pull request, as small as you can (G18).
 - You MUST follow G19 for every commit and pull request: few commits, short plain titles like a person would write, no `feat:`-style prefixes, no long generated descriptions. The branch is named after the activity (`A22-runner-timeouts`) and the pull request title starts with it (`A22 - Add runner timeouts`), as in `docs/conventions.md` section 12.
 
 ## Pull requests

@@ -32,7 +32,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ### By 2026-12-23 (M5)
 
-4. Set `AI_MODEL` from timursic2's recommendation, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
+4. Set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
 5. The contracts of S47 to S52, in that order, as far as there is time left to build them.
 6. Run the Gate 1 script on the deployment (`gate1.md`) and record the run for the course professor. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
 

@@ -3,7 +3,7 @@
 The full demo seed gives every role data at each stage of an exam, for testing. The constants live in `packages/core/src/demo/` (owned by timursic2). `apps/api/seed/generate.ts` turns them into `apps/api/seed/demo.sql`. All times are relative to the moment `generate.ts` runs, called R below.
 
 - `pnpm db:reset` (local): drop the local database, apply the migrations, generate the seed with R = now, and apply the seed.
-- Deployment: timursic2 applies the generated seed once, by hand, with `wrangler d1 execute codemark-db --remote --file=seed/demo.sql`.
+- Deployment: a Cloudflare administrator applies the generated seed once, by hand, with `wrangler d1 execute codemark-db --remote --file=seed/demo.sql`.
 - Tests: the Vitest and Playwright setups apply the same seed to a fresh database.
 
 All IDs below are fixed, so tests can use them. They are valid UUID version 4 strings.

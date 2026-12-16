@@ -4,7 +4,7 @@
 
 ## Decision
 
-The grading module calls the AI only through `AiProvider.suggestScores(request)` (`types.md`). `AI_PROVIDER` picks the implementation: `fake` everywhere except the deployment and timursic2's quality-test runs, which use `workers-ai`. Every answer from any implementation goes through `checkGradingAnswer` (`internal-interfaces.md`).
+The grading module calls the AI only through `AiProvider.suggestScores(request)` (`types.md`). `AI_PROVIDER` picks the implementation: `fake` everywhere except the deployment and the quality-test runs, which use `workers-ai`. Every answer from any implementation goes through `checkGradingAnswer` (`internal-interfaces.md`).
 
 | Implementation | Used in | Behaviour |
 | --- | --- | --- |
@@ -31,9 +31,9 @@ The quality test uses 20 to 30 sample solutions: good ones, buggy ones and ones 
 
 The samples and the scores are in `apps/api/src/modules/grading/quality/`. The two raters are lukaazman and bjaksic84. A sample's "Runs" score counts in its total (bar 3) but not in bars 1 and 2. In bars 1 and 2, a score fixed by `runsPoints` would make every model look better.
 
-A script runs every sample through the Workers AI provider and `checkGradingAnswer`, for one candidate at a time. timursic2 runs it against Workers AI with their own Cloudflare login, once per candidate, on a UTC day with no grading on the deployment. The reason: the script's Neurons come from the same daily quota (`LIMITS.aiDailyNeuronQuota`), but they aren't recorded in `ai_requests`, so the budget wait (ADR6-5) can't see them. The script stops once a run has used `LIMITS.aiDailyGradingBudget` Neurons, and timursic2 continues on the next UTC day.
+A script runs every sample through the Workers AI provider and `checkGradingAnswer`, for one candidate at a time. A Cloudflare administrator runs it against Workers AI with their own login, once per candidate, on a UTC day with no grading on the deployment. The reason: the script's Neurons come from the same daily quota (`LIMITS.aiDailyNeuronQuota`), but they aren't recorded in `ai_requests`, so the budget wait (ADR6-5) can't see them. The script stops once a run has used `LIMITS.aiDailyGradingBudget` Neurons, and the run continues on the next UTC day.
 
-timursic2 writes the results, including the real token count per grading, in `docs/ai-quality.md`. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
+Whoever ran it writes the results, including the real token count per grading, in `docs/ai-quality.md`. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
 
 ## Do not build
 

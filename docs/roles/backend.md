@@ -2,7 +2,7 @@
 
 **Goal:** finish the server side of Part 1, pass Gate 1, and build Part 2's server side: the sandbox, the AI drafts and repeated grading.
 
-Since 2026-12-16 you build everything on the server that isn't done yet, split about evenly. timursic2 takes everything that needs the Cloudflare account. The screens are the frontend team's (`roles/frontend.md`): you deliver the endpoint, they build the page. You approve each other's pull requests, and the author runs the reviews, fixes what they find and merges (`review.md` sections 1 to 3).
+Since 2026-12-16 you build everything on the server that isn't done yet, split about evenly. timursic2 takes what needs the Cloudflare account, but EloRSL and tzuntar have access too and can take any of it over (`conventions.md` section 4). The screens are the frontend team's (`roles/frontend.md`): you deliver the endpoint, they build the page. You approve each other's pull requests, and the author runs the reviews, fixes what they find and merges (`review.md` sections 1 to 3).
 
 **Read first:** `conventions.md`, `glossary.md`, `review.md`, `architecture.md` (sections 4 to 7), `data-model.md`, the `api.md` rows and `types.md` shapes of your task, `internal-interfaces.md` (sections 1 to 4, and 6 for the runner), `flows.md`, every ADR, and the role log of every module your task touches.
 
@@ -83,7 +83,7 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 - Let `closesAt` change once the exam is Closed or Released, let a practice exam close, or store a check result against any version but the final one.
 - Return anything but the receipt from `submissions.create`.
 - Put a name, an enrolment number, a user ID, a test input or an expected output in a `GradingRequest` (SEC-10), or send an expected output to the runner or the sandbox (SEC-2).
-- Call Workers AI in CI or local work. The only exception is timursic2's quality-test runs (ADR-006).
+- Call Workers AI in CI or local work. The only exception is the quality-test runs (ADR-006).
 - Load Pyodide from a CDN, relax the runner site's CSP (SEC-7), or use `"*"` as a `postMessage` target (SEC-6).
 - Make the test endpoints reachable when `APP_ENV` isn't `test`.
 - Commit a secret, `.dev.vars`, the Cloudflare account's email, or anything about the sandbox's server (SEC-14).

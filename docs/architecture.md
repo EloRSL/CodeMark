@@ -197,7 +197,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
 - The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set.
-- Not set up yet: the `AI` binding, which timursic2 adds to `wrangler.toml` before Gate 1 (issue #91; `AI_PROVIDER` stays `fake` until then).
+- Not set up yet: the `AI` binding, which goes into `wrangler.toml` before Gate 1 (issue #91; `AI_PROVIDER` stays `fake` until then).
 - The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #123. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed keeps demo users that are already there, but its other rows can be added only once: running it again fails on the first exam.
 
 ## 6. Security rules
@@ -231,7 +231,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with an index on `notices(exam_id, id)`. Nothing else. |
 | CAP-5 | Frequent requests (status, submit, student exam view) MUST NOT read `exams.draft` or `exam_versions.snapshot`. The student exam view reads `exam_versions.student_view`. |
 | CAP-6 | Run at most one large exam per day. Check request and D1 usage in the Cloudflare dashboard before a real exam. |
-| CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is timursic2's quality-test runs (ADR-006). |
+| CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is the quality-test runs, which any Cloudflare administrator may do (ADR-006). |
 | CAP-8 | D1 reads at most 5 million rows a day on the free plan. A request about one exam reads rows that grow at most linearly with the exam (its students and their submissions) and never reads another exam's rows; a request about one student or one submission reads no more rows as the class grows. The one exception is the AI budget, which is one for the whole app (ADR6-5): `grading.aiStatus` and `grading.trial` also read today's `ai_requests` of every exam, and `grading.aiStatus` the last 20 gradings. The API tests check each such endpoint with `expectRowsGrowth` (`apps/api/test/rows.ts`) at 150 and 300 students. |
 
 ## 8. Failure handling
