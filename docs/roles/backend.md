@@ -17,7 +17,7 @@ You may both change all of it. The owner of a module answers its questions, gets
 | bjaksic84 | the modules `accounts`, `exams`, `grading` and `review` in `apps/api/src/modules/`; `lifecycle.ts`, `grade.ts`, `studentView.ts` and `grading.ts` in `packages/core/src/` |
 | timursic2 | the modules `platform` and `submissions`; the rest of `apps/api/src/` (`http/`, `db/`, `platform/`, `app.ts`, `scheduled.ts`); `apps/runner/`, `apps/sandbox/` (from S44 on) and `apps/web/src/lib/runner/`; `checkSubmission.ts` and `runHiddenTestCheck.ts` in `apps/web/src/modules/submissions/`; the rest of `packages/core/src/` with the demo data, and `apps/api/seed/`; `docs/ai-quality.md` |
 
-Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint registry, `hiddenData.ts`, dependencies, config files and the test helpers in `apps/api/test/` (`.github/CODEOWNERS`).
+You write the contracts your tasks need, before the code, and Rok approves them (`conventions.md` section 2). He also approves `schema.ts`, migrations, new modules, the endpoint registry, `hiddenData.ts`, dependencies, config files and the test helpers in `apps/api/test/` (`.github/CODEOWNERS`).
 
 ## Tasks of timursic2, in order
 
@@ -35,7 +35,7 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 
 ### By 2026-12-30 (M6)
 
-7. The sandbox runs the hidden-test check (S44), once Rok has written how it gets its work and returns the outputs. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. If this isn't in `main` by 2026-12-30, the sandbox leaves the hand-in (`scope.md`); tell Rok as soon as you see it coming.
+7. The sandbox runs the hidden-test check (S44). Its contract says which endpoints give the sandbox its work and take the outputs, how the sandbox proves who it is, and when the professor's browser takes over. Open that contract by 2026-12-22, so Rok can approve it before the break. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. If this isn't in `main` by 2026-12-30, the sandbox leaves the hand-in (`scope.md`); tell Rok as soon as you see it coming.
 
 ### Also by 2026-12-30 (M6), if the sandbox is done
 
@@ -52,8 +52,8 @@ Rok still approves contracts, `schema.ts`, migrations, new modules, the endpoint
 
 ### By 2026-12-23 (M5)
 
-5. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft.
-6. Repeated grading with its warning (S46). The suggestions of one submission never spend more than the daily budget allows (ADR6-5), a confirmed score never changes (ADR-003), and the AI fake can be told to disagree, so CI tests the warning. If it won't be in `main` by 2026-12-23, tell Rok before the break, and he decides who finishes it.
+5. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft. Start with its contract.
+6. Repeated grading with its warning (S46). Its contract says where the suggestions are kept, how often each submission is graded, and when two suggestions disagree. The suggestions of one submission never spend more than the daily budget allows (ADR6-5), a confirmed score never changes (ADR-003), and the AI fake can be told to disagree, so CI tests the warning. If it won't be in `main` by 2026-12-23, tell Rok before the break, and he decides who finishes it.
 
 ### By 2026-12-30 (M6), if S46 is done
 

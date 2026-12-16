@@ -4,7 +4,7 @@ Each ADR fixes one boundary where the work of two modules meets. Rok decides eve
 
 - **ADR-R1.** Only Rok changes an accepted ADR, by editing it or writing a new one that supersedes it. Anyone MAY point out a problem to Rok. Nothing changes because the team agrees to it.
 - **ADR-R2.** An ADR's rules are hard rules (MUST and MUST NOT). The "Do not build" list names options Rok rejected: MUST NOT build them, even partly.
-- **ADR-R3.** Rok reviews all six ADRs when he writes the contracts of Part 2's Core items (`roles/foundation.md`).
+- **ADR-R3.** Rok reviews all six ADRs when he approves the contracts of Part 2's Core items (`roles/foundation.md`).
 
 | ADR | Decides | Owner | Affects |
 | --- | --- | --- | --- |

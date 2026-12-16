@@ -8,11 +8,20 @@ How the team builds CodeMark, the AI-Assisted Programming Exam Platform: how to 
 - Every rule has an ID, such as `G4` or `SEC-2`. Pull request descriptions name the IDs they implement or rely on.
 - Terms have one meaning each, defined in `glossary.md`. Use the exact term and never a synonym: write "hidden-test check", never "re-run" or "verification".
 - There are no diagrams. Every flow is written out as numbered steps in `flows.md`.
-- If the docs don't say how to do something a task needs, stop. Don't invent an endpoint, a field, a table, a column, an error code, a job type, a notice kind or a library. Ask Rok (section 2), and leave that part undone until Rok answers. Anything else that is new or different inside your own module goes into your role log (G20).
+- If the docs don't say how to do something a task needs, stop. Don't invent an endpoint, a field, a table, a column, an error code, a job type or a notice kind in the code: a new one starts as a contract change (section 2). For a library and everything else, ask Rok (section 2), and leave that part undone until Rok answers. Anything else that is new or different inside your own module goes into your role log (G20).
 
 ## 2. Who decides
 
-Rok is the PM and architect. He makes every scope and technical decision, and only he changes a contract, an ADR or these docs. The one exception: a pull request adds its entries to the role logs in `docs/log/` (G20). Anyone MAY suggest a change to Rok, but nothing changes just because the team agrees to it.
+Rok is the PM and architect. He makes every scope and technical decision, and only he changes an ADR or these docs. Two exceptions: a pull request adds its entries to the role logs in `docs/log/` (G20), and the backend team writes the contract changes its tasks need, with Rok's approval. Anyone MAY suggest a change to Rok, but nothing changes just because the team agrees to it.
+
+**How a contract changes.** A contract is what two sides rely on: an endpoint, a type or a field, a table or a column, an error code, a job type, a notice kind, a limit.
+
+1. Open the feature's pull request as a draft that changes only the contract: `types.md`, `api.md`, `data-model.md` and `internal-interfaces.md` where they apply, and the same in `packages/contracts`. Ask Rok to review it (`gh pr edit <N> --add-reviewer EloRSL`).
+2. Rok answers within one working day. You may build on it meanwhile, but he can still change or refuse it.
+3. Build the feature on the same branch. If the contract changes again after Rok approved it, ask him again: GitHub keeps the old approval.
+4. If other code already uses what you change, name it in the description. The people who own that code check it (`review.md` section 6).
+
+The frontend team asks the module's owner (section 6) in an issue for what a screen needs. Nobody changes a contract only to make finished code pass.
 
 Every question, to Rok or to a teammate, goes in an issue labelled `question`: assigned to whoever should answer and to you, saying what you need to know and where (file, task or pull request), and linked from the pull request it is for once that exists. Never ask only in a comment or with an @mention: a comment scrolls away, and nobody is reminded of it. The one exception is a question between the author and a reviewer about the pull request under review: it stays in the review, where the other one answers it, and `review.md` section 3 turns one still unanswered at merge into an issue. Whoever is asked answers in the issue within one working day, and the asker closes it once they have read the answer. Before any task, every agent tells its person about their open questions (`AGENTS.md`).
 
@@ -37,7 +46,7 @@ Since 2026-12-16 the team works as two teams:
 | `butarca` | Frontend | takes those pull requests over: reviews them, fixes what the reviews find, tries them and merges them; fixes the bugs of the screens | `roles/frontend.md` |
 | `timursic2` | Backend | submissions, jobs, the runner, the server sandbox, the demo data, and what needs the Cloudflare account | `roles/backend.md` |
 | `bjaksic84` | Backend | accounts, exams, grading and review, the AI drafts and repeated grading | `roles/backend.md` |
-| `EloRSL` (Rok, lead) | | plans, writes the docs and the contracts, approves the files `.github/CODEOWNERS` gives him, runs Gate 1 and Gate 2 | `roles/foundation.md` |
+| `EloRSL` (Rok, lead) | | plans, writes the docs, approves the contracts and the other files `.github/CODEOWNERS` gives him, runs Gate 1 and Gate 2 | `roles/foundation.md` |
 | `tzuntar` | | backup reviewer (section 12, step 4) and one of the Cloudflare administrators; no fixed tasks | none |
 
 The frontend is `apps/web/`, except the few files around student code that `roles/backend.md` lists. Everything else is the backend. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names. Who built what until then is in the README's roadmap.
@@ -51,7 +60,7 @@ These apply to every change, in every module.
 | ID | Rule |
 | --- | --- |
 | G1 | TypeScript in strict mode everywhere. Exported functions and types MUST NOT use `any`. |
-| G2 | Every request body, response, job payload, notice payload, runner message and AI message MUST use the types in `packages/contracts`, which match `docs/types.md` exactly. MUST NOT define these shapes anywhere else. MUST NOT change a contract to make your code work: stop and tell Rok. |
+| G2 | Every request body, response, job payload, notice payload, runner message and AI message MUST use the types in `packages/contracts`, which match `docs/types.md` exactly. MUST NOT define these shapes anywhere else. MUST NOT change a contract to make your code work; a contract a task needs changes as section 2 says. |
 | G3 | A module writes only its own tables (see `docs/data-model.md`). Other modules use its public functions from its `index.ts`. A query MAY read another module's table in a join by importing the table from `apps/api/src/db/schema.ts`. MUST NOT write another module's table. |
 | G4 | Only `stateOf` and `isOnTime` in `packages/core` decide an exam's state or whether a submission is on time. No other code compares the current time with exam times to decide those things. Comparing two given times (for example `closesAt` after `opensAt` in a schema) and the time checks written into the docs (session expiry, a job's `run_after`, storing a past closing time as now in `exams.updateSettings`, and the query in `closeDueExams` that finds exams due to close with the same rule as `stateOf`) are allowed. API code MUST take the current time from the request context (`c.get('now')`) or the job context (`ctx.now`), never from `Date.now()` or `new Date()`, so tests can move the clock. ESLint enforces this in `apps/api/src`: `Date.now()`, `Date()` and `new Date()` without arguments are errors outside `clock.ts` and test files. `new Date(ms)` to format a stored time stays allowed. |
 | G5 | Times are stored as UTC milliseconds (integers), sent as ISO 8601 UTC strings, and shown in the Europe/Ljubljana time zone. |
@@ -136,7 +145,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 - [ ] Typecheck, lint, formatting, tests with their coverage thresholds, the migration check and the translation check pass.
 - [ ] Every new text is in both `sl.json` and `en.json`.
 - [ ] A changed `schema.ts` comes with its generated migration. Applied migrations are never edited. If `main` gains a migration after you generated yours, delete your migration (its `.sql`, its snapshot and its journal entry), rebase on `main` and run `pnpm db:generate` again; never renumber or merge migrations by hand.
-- [ ] No contract changed unless Rok changed it first in `docs/types.md` or `docs/api.md`.
+- [ ] Rok approved every contract change after its last edit (section 2), and `types.md`, `api.md` and `packages/contracts` say the same.
 - [ ] The tests your task lists exist and pass (G15). A new or changed endpoint that reads an exam's rows also has a rows-read test (`expectRowsGrowth`, CAP-8).
 - [ ] The Gate 1 script still passes.
 - [ ] The Mutation workflow's `changed-lines` job passes: the tests catch at least 80% of the mutants on the code lines you added or changed. It skips a draft, and a pull request that changes only docs, comments or blank lines. A mutant that behaves exactly like the code (an equivalent mutant) gets a `// Stryker disable next-line <mutator>: <why it behaves the same>` comment above its line.
@@ -195,7 +204,7 @@ The role logs in `docs/log/` tell the other people and their agents what the cod
 | `grading.md` | `grading`: API and web, and `grading.ts` |
 | `student-page.md` | the student exam page, the editor, the runner, the server sandbox and the demo data |
 
-Add your entry to the log of the module you changed. The role logs are the only files in `docs/` that anyone MAY change, with one more: `docs/ai-quality.md`, which whoever runs the quality test writes. An entry is approved together with the pull request that adds it. From time to time, Rok moves entries into the main docs and deletes them from the log.
+Add your entry to the log of the module you changed. Anyone MAY change the role logs, and whoever runs the quality test writes `docs/ai-quality.md`; section 2 says who changes the other docs. An entry is approved together with the pull request that adds it. From time to time, Rok moves entries into the main docs and deletes them from the log.
 
 **What needs an entry**
 
@@ -204,7 +213,7 @@ Add your entry to the log of the module you changed. The role logs are the only 
 
 **What an entry can't do**
 
-An entry never replaces Rok's approval for what section 1 and G2 reserve to him: a contract, endpoint, field, table, column, error code, job type, notice kind or library. For those, stop and ask.
+An entry never replaces Rok's approval for what section 1 and G2 reserve to him: a contract, endpoint, field, table, column, error code, job type, notice kind or library. Those change as section 2 says.
 
 **Format**
 

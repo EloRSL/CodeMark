@@ -22,7 +22,7 @@ The screens and the server always disagree somewhere. When they do:
 - **The server does something other than `api.md` says:** open an issue that says which endpoint, what you sent and what came back, and assign it to the module's owner (`conventions.md` section 6).
 - **A small server change is all your screen needs** (a missing sort, a wrong error code): make it in the same pull request. timursic2 or bjaksic84 then approves the server files (`review.md` section 6).
 - **A backend pull request changes a file in `apps/web/`** (a translation, for example): butarca approves it, as `review.md` section 6 says.
-- **A response doesn't have what the screen needs:** that is a contract change. Ask Rok in a `question` issue, and build the rest of the screen meanwhile.
+- **A response doesn't have what the screen needs:** that is a contract change. Open an issue for the module's owner that says what the screen needs and why, and build the rest of the screen meanwhile.
 
 ## Tasks of lukaazman, in order
 

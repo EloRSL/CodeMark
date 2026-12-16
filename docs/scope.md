@@ -11,7 +11,7 @@ Rules for this file:
 - **SC-3.** MUST NOT build anything from the "Not in the hand-in" list, not even partly or behind a flag. If a task seems to need one, stop and ask Rok.
 - **SC-4.** A new idea goes to Rok, who adds it to "Part 2 items" or leaves it for Part 3.
 - **SC-5.** After M1, a change the course professor asks for goes in only if the course professor takes out something of a similar size; otherwise it goes to Part 3. Rok writes each change down with its effect on the dates.
-- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts once Rok has written it in `api.md`, `types.md` and `data-model.md`. What isn't in `main` by 2027-01-03 isn't in the hand-in; after that day only fixes are merged.
+- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). What isn't in `main` by 2027-01-03 isn't in the hand-in; after that day only fixes are merged.
 
 ## Milestones
 

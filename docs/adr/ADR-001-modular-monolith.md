@@ -21,7 +21,7 @@ CodeMark is one frontend and one backend on one database, split into modules. Ea
 - **ADR1-1.** A module's tables are written only by that module's code (G3).
 - **ADR1-2.** Other modules call only what a module's `index.ts` exports (`internal-interfaces.md`). ESLint fails an import that reaches past another module's `index.ts`.
 - **ADR1-3.** Dependency order: `platform`, `accounts`, `exams`, `submissions`, `review`, `grading`. A module's service code calls only modules earlier in this list. Route handlers may call any module. The cron and the job handlers are wired in `apps/api/src/app.ts` (`architecture.md` A-4).
-- **ADR1-4.** The API between the browser and the Worker is defined once, in `packages/contracts` (`types.md`, `api.md`). Only Rok changes it.
+- **ADR1-4.** The API between the browser and the Worker is defined once, in `packages/contracts` (`types.md`, `api.md`). It changes only with Rok's approval.
 - **ADR1-5.** `.github/CODEOWNERS` names who approves each change (`conventions.md` section 12).
 
 ## Do not build

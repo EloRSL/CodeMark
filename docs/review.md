@@ -12,6 +12,8 @@ How a pull request is reviewed before it reaches `main`. Whoever runs the review
 
 ## 1. Before you open a pull request (the author)
 
+One exception: a draft that holds only a contract change (`conventions.md` section 2) is opened before any of this. Its `Reviews:` line says `contract only, the rest before it is ready`. Do this section before you mark it ready, and then correct the line.
+
 1. Start a new session for the review, not the one that wrote the code. A session that wrote the code believes in its own choices.
 2. Run the reviews the changed files call for. A pull request with only `docs/`, `README.md` or `AGENTS.md` changes gets no agents: search the whole repository for every name, number and path it renames or moves. One with only `package.json` files and `pnpm-lock.yaml` gets no agents either: read the changelog between the two versions, check that each package is the real one, that the lockfile changes only those packages and adds no install script, and that a new package is named in the docs. Every other pull request:
    - `/code-review high`, `/ponytail:ponytail-review` and `/pr-review-toolkit:review-pr tests` (only `tests` when it changes only test files);
