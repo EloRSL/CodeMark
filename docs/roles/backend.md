@@ -25,7 +25,7 @@ You write the contracts your tasks need, before the code, and Rok approves them 
 
 1. The quality test against Workers AI (ADR-006, issue #128): once per candidate model, on UTC days with no grading on the deployment. Then write `docs/ai-quality.md`: the five quality bars and the real tokens per grading for each model, and the `AI_MODEL` you recommend to Rok. Start it on the first day, because a run stops at the day's budget and continues on the next. The report may take until 2026-12-21, never longer: task 4 waits for it.
 2. While its runs wait: measure the CPU time of `recheck.submit` with a full batch (`LIMITS.recheckBatchSize` submissions, 20 hidden tests each, outputs near `LIMITS.storedOutputBytes`) and of `gradeSubmissionJob` on the deployed Worker, as in the limits test (`architecture.md` section 4). Tell Rok when one goes over 10 ms.
-3. `grading.trial` (S10, `api.md` #26).
+3. `grading.trial` (S10, `api.md` #26), and the submission retry that outlives a sign-out (issue #122).
 
 ### By 2026-12-23 (M5)
 
