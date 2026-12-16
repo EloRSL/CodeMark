@@ -54,7 +54,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 
 ### By 2026-12-30
 
-4. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft. Start with its contract, before the break if you can.
+4. The AI drafts of a rubric and tests (S45), behind the `AiProvider` interface, with a fake for local work and CI. An answer that breaks the task's schema is never shown as a draft. Start with its contract, before 24 December if you can.
 5. A time limit for Google and GitHub sign-in (issue #136).
 
 ### By 2027-01-03
@@ -64,7 +64,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 ## Both
 
 - A fix that Gate 1 or Gate 2 needs comes before every task above.
-- Review each other's pull requests before your own tasks, within one working day at the latest. From 28 to 30 December bjaksic84 has less time: nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
+- Review each other's pull requests before your own tasks, within one working day at the latest. From 24 December to 1 January bjaksic84 is away or has less time (`scope.md`): nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
 - Whoever finishes early takes the next open task of the other one, after telling them. S47 to S52 come only when S44, S45 and S46 are done.
 - butarca helps with single server tasks while no screen is waiting (`roles/frontend.md`). You review that work like each other's (`review.md` section 2).
 - A server bug the frontend team reports is yours, and so is a frontend pull request that changes your files (`review.md` section 6).

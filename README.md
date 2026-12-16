@@ -57,7 +57,7 @@ The full design is in [`docs/architecture.md`](docs/architecture.md) and the six
 
 ## Roadmap
 
-Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. The team takes a break from 24 to 27 December and from 31 December to 1 January.
+Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. The work goes on through the holidays; only bjaksic84 is away from 24 to 27 December and from 31 December to 1 January.
 
 ```mermaid
 %%{init: {"gantt": {"useWidth": 800}}}%%
@@ -92,9 +92,9 @@ gantt
     A34 Gate 2 and hand-in                  :a34, 2027-01-04, 2027-01-05
     M6 Gate 2 and hand-in                   :milestone, m6, 2027-01-05, 0d
 
-    section Break
-    Team break                              :brk1, 2026-12-24, 2026-12-27
-    New Year                                :brk2, 2026-12-31, 2027-01-01
+    section Away
+    bjaksic84                               :brk1, 2026-12-24, 2026-12-27
+    bjaksic84                               :brk2, 2026-12-31, 2027-01-01
 ```
 
 | Milestone                | Due        | Done when                                                                                                                                                                                                                                                                                    |

@@ -295,7 +295,7 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 ### When not to merge, and how to undo a merge
 
 - **During a gate run nobody merges.** Every merge changes the site Rok is testing. He writes in the team chat when he starts and when he is done (Gate 1 in the morning of 2026-12-30, Gate 2 on 2027-01-04).
-- **Before a break, the last merge is at 18:00** on the last working day (2026-12-23 and 2026-12-30), and whoever merges stays for half an hour to see the site work.
+- **Merge only when you can stay** for half an hour after it, to see the site work.
 - **After a merge, open the live site** and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
 
 ### State on 2026-12-16

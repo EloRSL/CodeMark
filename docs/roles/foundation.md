@@ -31,11 +31,11 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 ### By 2026-12-30
 
 5. By 2026-12-23, set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
-6. In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The same day, send the recording and the live address to the course professor and the assistant, and ask for their remarks by 2027-01-03. Send them the live address before the break already, so that they can look whenever they have time. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
+6. In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The same day, send the recording and the live address to the course professor and the assistant, and ask for their remarks by 2027-01-03. Send them the live address before the holidays already, so that they can look whenever they have time. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
 
 ### By 2027-01-05
 
-7. From 28 to 30 December, approve timursic2's pull requests, because bjaksic84 has less time.
+7. From 24 December to 1 January, approve timursic2's pull requests, because bjaksic84 is away or has less time.
 8. On 2027-01-03, decide whether the sandbox stays in the hand-in. In the last week, write the final report. It answers each result we promised the course, with its proof: one whole exam on the live site (Gate 1), the AI's quality (`docs/ai-quality.md`), no hidden test data in any response (the tests), no cost (the usage after Gate 1), Part 2 (Gate 2), and the open repository with its docs. It also says what we changed and why.
 9. Lead the team test on 2027-01-02 (`scope.md`). Write the user guide, and at the end of 2027-01-03 freeze `main`: from then on only fixes are merged (SC-6).
 10. Run Gate 2 (`scope.md`) on 2027-01-04 and rehearse the presentation once with the team. Change the README's note "This is Part 1" to what is true then. Hand everything in on 2027-01-05 (A34).
