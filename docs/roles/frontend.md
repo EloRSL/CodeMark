@@ -2,7 +2,7 @@
 
 **Goal:** one clear, consistent design on every screen, with every feature of the server reachable from it.
 
-Since 2026-12-16 you do only frontend work. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
+Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
 
 **Read first:** `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
 
@@ -26,7 +26,7 @@ The screens and the server always disagree somewhere. When they do:
 
 ## Tasks of lukaazman, in order
 
-### By 2026-12-18 (M4)
+### By 2026-12-20
 
 1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. Add its link to `docs/log/foundation.md`, so butarca and both agents can compare each screen with it. The design is finished when:
    - every screen has its normal state, its empty state, loading, an error, and the longest text in both languages;
@@ -37,15 +37,15 @@ The screens and the server always disagree somewhere. When they do:
 
    Don't wait for the last screen before you write code: start task 2 as soon as the page with the shared parts is done, and give tzuntar screens to draw meanwhile.
 
-### By 2026-12-23 (M5)
+### By 2026-12-23
 
 2. The shared parts first, by 2026-12-20: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. Don't wait for the merge: start the next screen from this branch.
 3. The screens of the Core items, one pull request each, in the order an exam goes: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 lists what it must do once an exam has closed; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page, the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
 
-### By 2026-12-30 (M6)
+### By 2026-12-30
 
 4. The Part 1 screens that don't exist yet, one pull request each. Their contracts are all in `api.md`, so build them without waiting for the endpoints of S3, S10 and S31:
-   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app; its endpoint comes by 2026-12-18;
+   - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app; its endpoint comes by 2026-12-20;
    - saving the editor's code in the browser every 5 seconds, under the key `exam:{examId}:task:{taskId}` (S14);
    - uploading or dropping a `.txt` file, which asks before it replaces code (S13);
    - where each score came from (the AI, the tests or the professor), and its history (S35);
@@ -53,23 +53,27 @@ The screens and the server always disagree somewhere. When they do:
    - trying the AI grading on sample code from the preview (S10);
    - the exam page of a practice exam: no countdown, never late, never graded (S11).
 
-### By 2027-01-03 (M6)
+### By 2027-01-03
 
-5. The screens of the Part 2 items (`scope.md`), Core items first: which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). The others follow as their contracts are approved.
+5. The screens of S44, S45 and S46 (`scope.md`): which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). S47 to S52 only when everything above is done.
 
 ## Tasks of butarca, in order
 
 1. Every pull request of lukaazman, within one working day, as `review.md` section 5 says. This comes before every other task.
 2. By 2026-12-20, while lukaazman finishes the design: issue #120, then #110 with #117 in one pull request, which can start from the branch of #120. What isn't finished when lukaazman starts the new exam editor goes into that screen's pull request. From then on you fix a screen's older bugs when you take its pull request over, not in pull requests of their own: issue #127 is the list for the exam editor. Tell lukaazman which screen you are fixing, so the two of you never change the same one at once.
 3. Try the whole app after each merge that changes a screen: one exam from the create form to the results, as the professor and as a student, in both languages. What breaks becomes an issue: yours when it is in `apps/web/`, the module owner's when it is on the server.
-4. By 2026-12-18, give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
-5. After 2027-01-03: only fixes.
+4. By 2026-12-20, give timursic2 access to the server that runs the sandbox (S44), in an account that reaches nothing else on it. Agree the rest with timursic2 directly: its address and its accounts never go in the repository, an issue or a pull request (SEC-14).
+5. By 2026-12-23, the Gate 1 script on the deployment (`gate1.md`, "On the deployment"), taken over from bjaksic84, because you know every screen it uses: `GATE1_TARGET=deployed` runs `e2e/gate1.spec.ts` against the deployed app, on the real clock and the real AI, with the waits and the checks that section names. Nothing in `e2e/` supports it yet. Turn step 16 (the CSV) on as well. When it works, run it once on the deployment, also if the AI fake is still on, so that Rok's real run on 2026-12-30 has no surprises.
+6. By 2026-12-30, `grading.trial` (S10, `api.md` #26), taken over from timursic2, because you built the preview it belongs to. Review it as `review.md` section 1 says; timursic2 or bjaksic84 approves it.
+7. After 2027-01-03: only fixes.
+
+A waiting screen always comes before tasks 5 and 6. If the screens leave you no time for them, tell Rok, and they go back to the backend team.
 
 ## Where tzuntar helps
 
 tzuntar has no tasks of their own with a date. They help where it is needed:
 
-- **Design.** Until 2026-12-18, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
+- **Design.** Until 2026-12-20, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
 - **Reviews.** When nobody on a `.github/CODEOWNERS` line can review within a working day, or when butarca has more than two screens waiting. Rok, or the one who can't keep up, asks tzuntar. The review follows the same section of `review.md` as the person they step in for. GitHub doesn't count this approval on files with another name on their line, so Rok merges those (`conventions.md` section 12, step 5).
 
 ## A redesign changes how a screen looks, never what it does

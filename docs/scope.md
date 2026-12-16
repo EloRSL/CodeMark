@@ -20,8 +20,8 @@ Rules for this file:
 | M1 | Start | The repository, demo sign-in and the deployment work. The limits test on the deployed free Worker has passed. `stateOf` and the AI fake exist. | A11, A12, A13 | 2026-11-29 |
 | M2 | Connected | The Gate 1 script (`docs/gate1.md`) runs end to end as an automated test, with stand-ins where a part isn't built yet. | A21 | 2026-12-06 |
 | M3 | Core | Every Core item works with the real parts, and the Gate 1 script passes with the AI fake. | A22, A23 | 2026-12-15 |
-| M4 | Part 1's server side | The server side of every Part 1 item is done, and the new design is finished. | A24 | 2026-12-18 |
-| M5 | Gate 1 | The Gate 1 script runs on the deployed platform with the real AI. | A25 | 2026-12-23 |
+| M4 | Part 1's server side | The server side of every Part 1 item is done, and the new design is finished. | A24 | 2026-12-23 |
+| M5 | Gate 1 | The Gate 1 script runs on the deployed platform with the real AI. | A25 | 2026-12-30 |
 | M6 | Gate 2 and hand-in | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. | A24, A31, A32, A33, A34 | 2027-01-05 |
 
 The activities (A) are those of the project plan. A0, project management, runs the whole time and ends with the final report. From M4 on, the two teams work side by side: nobody waits for the other team's part of a milestone. The screens of the Core items are in the new design by M5, but Gate 1 doesn't wait for them: it runs with the screens that are in `main`. The team takes a break from 24 to 27 December and from 31 December to 1 January.
@@ -36,8 +36,8 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 | A21 Connected system with stand-ins | 2026-11-30 to 2026-12-04 | `e2e/gate1.spec.ts` |
 | A22 Exam setup and taking the exam | 2026-12-07 to 2026-12-15 | the working exam setup and exam page |
 | A23 Grading, review and results | 2026-12-07 to 2026-12-15 | the working grading, review and results |
-| A24 Finishing Part 1 | 2026-12-16 to 2026-12-30, without the break | by M4, Part 1's server side and the finished design; by 2026-12-21, `docs/ai-quality.md`; by 2026-12-30, every Part 1 screen in the new design |
-| A25 Gate 1 | 2026-12-21 to 2026-12-23 | the Gate 1 run on the deployment |
+| A24 Finishing Part 1 | 2026-12-16 to 2026-12-30, without the break | by M4, Part 1's server side, `docs/ai-quality.md` and the finished design; by 2026-12-30, every Part 1 screen in the new design |
+| A25 Gate 1 | 2026-12-28 to 2026-12-30 | the Gate 1 run on the deployment |
 | A31 Server sandbox | 2026-12-16 to 2027-01-03, without the break | the sandbox for the hidden tests |
 | A32 AI help with exam setup | 2026-12-16 to 2027-01-03, without the break | AI drafts of rubrics and tests |
 | A33 More reliable grading and the other Part 2 features | 2026-12-16 to 2027-01-03, without the break | repeated grading and the Part 2 features |
@@ -45,20 +45,21 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 
 ### Who finishes what by when
 
-The role files have the details. A date means merged into `main`, or done when there is nothing to merge. If you see that you won't make one, tell Rok before that day, not on it.
+**Only three dates are fixed:** the Gate 1 run on 2026-12-30, the last day for new work on 2027-01-03, and the hand-in on 2027-01-05. Every other date is a target that keeps the order. The tasks at the top matter most, so when one takes longer, the rest moves and nobody works at night for a target. Tell Rok when yours moves, so he can shift a task to someone with time. Nothing is due on 2026-12-17, because of other courses.
 
-| By | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
+The milestones M4 to M6 now only group the work. The role files have the details of each task.
+
+| Target | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
 | --- | --- | --- | --- | --- | --- |
-| Fri 2026-12-18 | the design of every screen, with help from tzuntar | access to the sandbox's server for timursic2 | the `AI` binding (issue #91), the CPU measurements, `grading.trial`, issue #122 | `submissions.lateDecision`, `exams.classList`, the Gate 1 script for the deployment, the late-submission test | the design approved |
-| Sun 2026-12-20 | the shared parts and the app's frame | issues #110 and #117 | | the contracts of S45 and S46, opened for approval | |
-| Mon 2026-12-21 | the exam editor, opened | | `docs/ai-quality.md` | a trial run of the Gate 1 script on the deployment, still with the AI fake | the contracts of S45 and S46 approved; the checkpoint on the screens ("What can go wrong") |
-| Tue 2026-12-22 | | | the contract of S44, opened for approval | | Workers AI switched on |
-| Wed 2026-12-23 | the screens of the Core items, issue #127 included | each of them reviewed, fixed and merged | the demo seed on the deployment, the sandbox program on its server | S45 and S46 | in the morning the Gate 1 run, recorded; the contract of S44 approved |
-| Wed 2026-12-30 | the missing Part 1 screens | each of them reviewed, fixed and merged | S44; then S51, S52 | S47 to S50 | the decision on the sandbox |
+| Sun 2026-12-20 | the design of every screen, with help from tzuntar; the shared parts and the app's frame | issues #110 and #117; access to the sandbox's server for timursic2 | the `AI` binding (issue #91), issue #122 | `submissions.lateDecision` with issue #132 | the design approved |
+| Wed 2026-12-23 | the screens of the Core items, issues #127 and #133 included | each of them reviewed, fixed and merged; the Gate 1 script for the deployment, tried once | `docs/ai-quality.md`, the CPU measurements | `exams.classList`, the late-submission test | Workers AI switched on; the checkpoint before the break ("What can go wrong") |
+| **Wed 2026-12-30** | the missing Part 1 screens, issues #134 and #135 | each of them reviewed, fixed and merged; `grading.trial` | the sandbox program on its server, the demo seed (issue #123) | S45, issue #136 | **the Gate 1 run**, in the morning, recorded |
 | Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
-| Sun 2027-01-03 | the screens of Part 2 | each of them reviewed, fixed and merged | fixes | fixes | the user guide, the draft of the presentation; in the evening the freeze of `main` |
+| **Sun 2027-01-03** | the screens of S44, S45 and S46 | each of them reviewed, fixed and merged | S44, the clean-up of the live demo (`gate1.md`) | S46 | **the last new work in `main`**; the user guide, the draft of the presentation |
 | Mon 2027-01-04 | everyone: fixes, one rehearsal of the presentation | | | | Gate 2 |
-| Tue 2027-01-05 | everyone: the presentation and demo | | | | the final report, the hand-in |
+| **Tue 2027-01-05** | everyone: the presentation and demo | | | | the final report, **the hand-in** |
+
+S47 to S52 have no date. Whoever has finished everything above takes the next one; what isn't done by 2027-01-03 stays out.
 
 ### What we hand in
 
@@ -71,8 +72,8 @@ Rok owns the list and everything in it that has no other name.
 | The platform, live, with the demo accounts | both teams | 2027-01-02 | 2027-01-05 |
 | The public repository with its licence, README and docs | EloRSL | | 2027-01-05 |
 | A user guide for professors and students (`docs/guide.md`), with pictures of the new screens | EloRSL, with pictures from butarca | 2027-01-03 | 2027-01-05 |
-| The report on the AI's quality (`docs/ai-quality.md`) | whoever runs the test | | 2026-12-21 |
-| The recording of the Gate 1 run | EloRSL | | 2026-12-23 |
+| The report on the AI's quality (`docs/ai-quality.md`) | whoever runs the test | | 2026-12-23 |
+| The recording of the Gate 1 run | EloRSL | | 2026-12-30 |
 | The presentation and a live demo. Each team prepares the part on its own work | EloRSL, with one person from each team | 2027-01-03 | 2027-01-04 |
 | The final report | EloRSL | in the last week | 2027-01-05 |
 
@@ -86,18 +87,20 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 
 | Sign | What we do |
 | --- | --- |
-| On 2026-12-21 the shared parts aren't in `main` or the exam editor isn't open yet | Rok decides the same day which screens keep their old look, and whether butarca also writes the small missing ones (S11, S13, S14), which lukaazman then approves |
-| No AI model passes all five quality bars by 2026-12-21 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
+| On 2026-12-23 the exam editor isn't open yet | Rok decides before the break which screens keep their old look, and whether butarca also writes the small missing ones (S11, S13, S14), which lukaazman then approves |
+| No AI model passes all five quality bars by 2026-12-23 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
 | `recheck.submit` or the grading job goes over 10 ms of CPU | A lower limit in `LIMITS`, approved by Rok, before Gate 1 |
-| The Gate 1 trial run fails on 2026-12-21 | Its fixes come before S45 and S46 |
-| The sandbox program doesn't run on its server by 2026-12-23, or doesn't run the hidden-test check by 2026-12-30 | It leaves the hand-in. The professor's browser keeps doing the check |
-| S45 or S46 isn't in `main` by 2026-12-23 | Rok decides before the break who finishes it, and S47 to S52 wait |
+| The trial run of the Gate 1 script fails | Its fixes come before S44, S45 and S46 |
+| The Gate 1 run fails on 2026-12-30 | What breaks an exam is fixed first. Rok repeats the run on 2027-01-02 |
+| The sandbox program doesn't run on its server by 2026-12-30, or doesn't run the hidden-test check by 2027-01-03 | It leaves the hand-in. The professor's browser keeps doing the check |
+| S45 isn't in `main` by 2026-12-30 | Rok decides the same day who helps with it or with S46 |
+| butarca has more than two screens waiting | The Gate 1 script or `grading.trial` goes to someone else, or tzuntar reviews a screen |
 | Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
 | The live site, the AI or the sandbox is down during the presentation | We show the recording, or the app on our own computer with the demo data (`pnpm dev`) |
 
 After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S52 are A33, each with its screen.
 
-If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2026-12-30, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-23, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
+If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2027-01-03, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-23, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
 
 ## Part 1 items
 
@@ -121,7 +124,7 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 | S7 | Core | The professor sets the grading scale in points or percent, with the thresholds for 6 to 10. | butarca | | M3 |
 | S8 | Core | The professor sets the opening and closing times and whether the editor offers autocomplete. | butarca | | M3 |
 | S9 | Core | The professor can change the closing time while the exam is Scheduled or Open (D26). Setting it to now closes the exam 60 seconds later. | butarca | | M3 |
-| S10 | | Before publishing, the professor previews the exam as students see it and tries the AI grading on sample code. | butarca (preview) | timursic2 (trial endpoint), lukaazman (trial screen) | M4 (endpoint), M6 (screen) |
+| S10 | | Before publishing, the professor previews the exam as students see it and tries the AI grading on sample code. | butarca (preview, trial endpoint) | lukaazman (trial screen) | M6 |
 
 ### Students take the exam
 
@@ -193,19 +196,19 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 
 ## Part 2 items
 
-"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is when the server half is in `main`, so the screen can follow by 2027-01-03. The non-Core items are in the order they are built, and one whose server half isn't in `main` by 2026-12-30 is out of the hand-in, because its screen would have no time left.
+"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is the target for the server half; its screen is built at the same time from the contract. The non-Core items are in the order they are built, and only when S44, S45 and S46 are done.
 
 | ID | Core | Item | Server | Screen | By |
 | --- | --- | --- | --- | --- | --- |
-| S44 | Core | **Server sandbox.** After the exam closes, a sandbox on a server of the team runs the hidden tests through the runner contract (ADR-004, SEC-14), with the same results as the browser runner on the shared cases. Nothing else changes (S42). While the sandbox is off or doesn't answer, the professor's browser runs the tests as in Part 1. | timursic2 | lukaazman | 2026-12-30 |
-| S45 | Core | **AI drafts.** The AI drafts a task's rubric and its tests from the instructions. The professor changes and accepts each draft; nothing reaches the exam without that. | bjaksic84 | lukaazman | 2026-12-23 |
-| S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | 2026-12-23 |
-| S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | 2026-12-30 |
-| S48 | | The professor sees how often they kept the AI's points. | bjaksic84 | lukaazman | 2026-12-30 |
-| S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | 2026-12-30 |
-| S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | 2026-12-30 |
-| S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | 2026-12-30 |
-| S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | 2026-12-30 |
+| S44 | Core | **Server sandbox.** After the exam closes, a sandbox on a server of the team runs the hidden tests through the runner contract (ADR-004, SEC-14), with the same results as the browser runner on the shared cases. Nothing else changes (S42). While the sandbox is off or doesn't answer, the professor's browser runs the tests as in Part 1. | timursic2 | lukaazman | 2027-01-03 |
+| S45 | Core | **AI drafts.** The AI drafts a task's rubric and its tests from the instructions. The professor changes and accepts each draft; nothing reaches the exam without that. | bjaksic84 | lukaazman | 2026-12-30 |
+| S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | 2027-01-03 |
+| S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | if there is time |
+| S48 | | The professor sees how often they kept the AI's points. | bjaksic84 | lukaazman | if there is time |
+| S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | if there is time |
+| S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | if there is time |
+| S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | if there is time |
+| S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | if there is time |
 
 ## Gate 2
 

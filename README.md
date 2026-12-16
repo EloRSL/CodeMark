@@ -81,9 +81,9 @@ gantt
     A23 Grading, review and results         :a23, 2026-12-07, 2026-12-15
     M3 Core                                 :milestone, m3, 2026-12-15, 0d
     A24 Finishing Part 1                    :a24, 2026-12-16, 2026-12-30
-    M4 Server side of Part 1                :milestone, m4, 2026-12-18, 0d
-    A25 Gate 1                              :a25, 2026-12-21, 2026-12-23
-    M5 Gate 1                               :milestone, m5, 2026-12-23, 0d
+    M4 Server side of Part 1                :milestone, m4, 2026-12-23, 0d
+    A25 Gate 1                              :a25, 2026-12-28, 2026-12-30
+    M5 Gate 1                               :milestone, m5, 2026-12-30, 0d
 
     section Part 2
     A31 Server sandbox                      :a31, 2026-12-16, 2027-01-03
@@ -102,11 +102,11 @@ gantt
 | M1 Start                 | 2026-11-29 | The repository, demo sign-in and the deployment work. The limits test on the deployed free Worker has passed. `stateOf` and the AI fake exist.                                                                                                                                               |
 | M2 Connected             | 2026-12-06 | The [Gate 1 script](docs/gate1.md) runs end to end as an automated test, with stand-ins where a part isn't built yet.                                                                                                                                                                        |
 | M3 Core                  | 2026-12-15 | Every Core item works with the real parts, and the Gate 1 script passes with the AI fake.                                                                                                                                                                                                    |
-| M4 Server side of Part 1 | 2026-12-18 | The server side of every Part 1 item is done, and the new design is finished.                                                                                                                                                                                                                |
-| M5 Gate 1                | 2026-12-23 | The Gate 1 script runs on the deployed platform with the real AI.                                                                                                                                                                                                                            |
+| M4 Server side of Part 1 | 2026-12-23 | The server side of every Part 1 item is done, and the new design is finished.                                                                                                                                                                                                                |
+| M5 Gate 1                | 2026-12-30 | The Gate 1 script runs on the deployed platform with the real AI.                                                                                                                                                                                                                            |
 | M6 Gate 2 and hand-in    | 2027-01-05 | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. |
 
-From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, what we hand in and what can go wrong, and each role file in [`docs/roles/`](docs/roles/) the details and the order.
+From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, what we hand in and what can go wrong, and each role file in [`docs/roles/`](docs/roles/) the details and the order. Only three dates are fixed: Gate 1 on 30 December, the last new work on 3 January and the hand-in on 5 January.
 
 <details>
 <summary><b>M1 Start</b>, by 2026-11-29: A11, A12, A13</summary>
@@ -151,41 +151,43 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 </details>
 
 <details>
-<summary><b>M4 Server side of Part 1</b>, by 2026-12-18: A24</summary>
+<summary><b>M4 Server side of Part 1</b>, by 2026-12-23: A24</summary>
 
-| Who       | Tasks                                                                                                                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| lukaazman | The finished design of every screen, with help from tzuntar                                                                                                                                                                          |
-| butarca   | The open bugs of the exam pages; reviewing, fixing and merging the screens from here on                                                                                                                                              |
-| timursic2 | Starting the AI quality test against Workers AI; measuring the heaviest requests on the deployed Worker; trial grading (`grading.trial`)                                                                                             |
-| bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); the Gate 1 script against the deployment; a test that an accepted late submission is graded before and after the release |
-| EloRSL    | Approving the design and the contracts of Part 2                                                                                                                                                                                     |
+| Who       | Tasks                                                                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| lukaazman | The finished design of every screen, with help from tzuntar; the shared parts and the screens of the Core items                                                                            |
+| butarca   | Reviewing, fixing and merging the screens; the open bugs of the exam pages; the Gate 1 script against the deployment                                                                       |
+| timursic2 | The setup for Workers AI; the AI quality test and its report; measuring the heaviest requests on the deployed Worker                                                                       |
+| bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); a test that an accepted late submission is graded before and after the release |
+| EloRSL    | Approving the design and the contracts; switching the deployment to Workers AI                                                                                                             |
 
 </details>
 
 <details>
-<summary><b>M5 Gate 1</b>, by 2026-12-23: A24, A25, A31, A32, A33</summary>
+<summary><b>M5 Gate 1</b>, by 2026-12-30: A24, A25, A31, A32</summary>
 
-| Who                     | Tasks                                                                                                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| lukaazman, then butarca | The shared parts and the screens of the Core items in the new design                                                                                           |
-| timursic2               | The AI quality test's report and the switch to Workers AI; the demo data on the deployment; the sandbox program, with the same results as the browser runner   |
-| bjaksic84               | The AI drafts of a rubric and tests; repeated grading with its warning                                                                                         |
-| EloRSL                  | Run the Gate 1 script on the deployment with Workers AI, record the run for the course professor, and check that the usage stays within Cloudflare's free plan |
-| Everyone                | The fixes that Gate 1 needs, before anything else                                                                                                              |
+| Who                     | Tasks                                                                                                                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| lukaazman, then butarca | The Part 1 screens that don't exist yet: the live submissions list with decisions on late work, saving code in the browser, the `.txt` upload, the history of a score, the class list, trial grading and practice exams |
+| timursic2               | The sandbox program, with the same results as the browser runner; the demo data on the deployment                                                                                                                       |
+| bjaksic84               | The AI drafts of a rubric and tests                                                                                                                                                                                     |
+| butarca                 | Trial grading (`grading.trial`)                                                                                                                                                                                         |
+| EloRSL                  | Run the Gate 1 script on the deployment with Workers AI, record the run for the course professor, and check that the usage stays within Cloudflare's free plan                                                          |
+| Everyone                | The fixes that Gate 1 needs, before anything else                                                                                                                                                                       |
 
 </details>
 
 <details>
 <summary><b>M6 Gate 2 and hand-in</b>, by 2027-01-05: A24, A31, A32, A33, A34</summary>
 
-| Who                     | Tasks                                                                                                                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| lukaazman, then butarca | By 30 December, the Part 1 screens that don't exist yet: the live submissions list with decisions on late work, saving code in the browser, the `.txt` upload, the history of a score, the class list, trial grading and practice exams. Then the screens of Part 2 |
-| timursic2               | The sandbox runs the hidden-test check, by 30 December; then later deadlines for one student and re-check requests                                                                                                                                                  |
-| bjaksic84               | The smaller Part 2 features, by 30 December                                                                                                                                                                                                                         |
-| EloRSL                  | Gate 2 on 4 January, the user guide and the final report                                                                                                                                                                                                            |
-| Everyone                | The team test on 2 January, after 3 January only fixes, then the presentation and demo                                                                                                                                                                              |
+| Who                     | Tasks                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| lukaazman, then butarca | The screens of the sandbox, the AI drafts and repeated grading                         |
+| timursic2               | The sandbox runs the hidden-test check                                                 |
+| bjaksic84               | Repeated grading with its warning                                                      |
+| Whoever is done first   | The smaller Part 2 features, as far as there is time                                   |
+| EloRSL                  | Gate 2 on 4 January, the user guide and the final report                               |
+| Everyone                | The team test on 2 January, after 3 January only fixes, then the presentation and demo |
 
 </details>
 

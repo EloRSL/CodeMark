@@ -6,6 +6,7 @@ How a pull request is reviewed before it reaches `main`. Whoever runs the review
 | --- | --- |
 | A screen or another frontend feature by lukaazman | section 5: lukaazman opens it, butarca reviews it, fixes it and merges it |
 | A fix by butarca | butarca: sections 1 and 3. lukaazman: only steps 1, 4 and 5 of section 2, because lukaazman's time goes into the screens |
+| A server task by butarca (`grading.trial`) | butarca: sections 1 and 3. timursic2 or bjaksic84: section 2 |
 | Anything by timursic2 or bjaksic84 | the author: sections 1 and 3. The other one: section 2 |
 | Anything by EloRSL or tzuntar | the author: sections 1 and 3 |
 | One by someone outside your team that changed your team's files | section 6 |

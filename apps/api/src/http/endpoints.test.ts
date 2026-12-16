@@ -51,7 +51,7 @@ describe('stub', () => {
     [
       'POST',
       '/api/exams/00000000-0000-4000-8000-000000000001/tasks/00000000-0000-4000-8000-000000000003/trial-grade',
-      'timursic2',
+      'butarca',
     ],
   ])(
     'names the owner of %s %s by GitHub name, as docs/api.md does',

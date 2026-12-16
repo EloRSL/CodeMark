@@ -51,8 +51,11 @@ Each "ai" suggestion quotes line 1 (`n = int(input())`), the first non-empty lin
 
 ## On the deployment (M5)
 
-Run by EloRSL with `GATE1_TARGET=deployed`, on the real clock and `AI_PROVIDER=workers-ai`:
+butarca writes the deployed mode and tries it once. EloRSL then does the Gate 1 run on 2026-12-30 with `GATE1_TARGET=deployed`, on the real clock and `AI_PROVIDER=workers-ai`:
 
+- Step 0 is skipped. Nobody resets the deployed database. The script needs only the four demo accounts, which are there; it makes its own exam and doesn't use the exams of the full demo seed.
+- Every run leaves one more exam called "Gate exam" on the deployment. That is fine until the hand-in. A run works only with the exam it made (by its ID), never with one it finds by its title.
+- Before the hand-in, on 2027-01-03, a Cloudflare administrator makes a backup and removes every "Gate exam" and the other test exams with everything that belongs to them, so that the demo shows only the exams of the demo seed.
 - In step 2, the exam opens 2 minutes from now. Step 6 waits for the opening. Step 10 waits for the cron: up to 2 minutes after "close now" (the 60-second grace period, then up to one minute until the next cron run). Step 12 waits until `grading.aiStatus` shows `jobsQueued: 0` (up to 15 minutes).
 - Step 12 checks shapes, not numbers: every "ai" record has a suggestion with points in range and a reason, or is marked for manual grading; "runs" points are Ana 3, Bor 2, and Cvetka 1 or 0.
 - Step 15 checks that each grade equals `grade()` of the confirmed points.

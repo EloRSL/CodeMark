@@ -48,7 +48,7 @@ Index:
 | 23 | `submissions.lateDecision` | POST `/api/submissions/{submissionId}/late-decision` | professor, submission | submissions | bjaksic84 |
 | 24 | `recheck.next` | GET `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
 | 25 | `recheck.submit` | POST `/api/exams/{examId}/recheck` | professor, exam | submissions | timursic2 |
-| 26 | `grading.trial` | POST `/api/exams/{examId}/tasks/{taskId}/trial-grade` | professor, exam | grading | timursic2 |
+| 26 | `grading.trial` | POST `/api/exams/{examId}/tasks/{taskId}/trial-grade` | professor, exam | grading | butarca |
 | 27 | `grading.aiStatus` | GET `/api/exams/{examId}/ai-status` | professor, exam | grading | bjaksic84 |
 | 28 | `review.queue` | GET `/api/exams/{examId}/review` | professor, exam | review | bjaksic84 |
 | 29 | `review.submission` | GET `/api/submissions/{submissionId}/review` | professor, submission | review | bjaksic84 |
@@ -266,7 +266,7 @@ Index:
 
 ---
 
-## grading (bjaksic84; #26 timursic2)
+## grading (bjaksic84; #26 butarca)
 
 ### 26. `grading.trial`: POST `/api/exams/{examId}/tasks/{taskId}/trial-grade`
 
