@@ -159,7 +159,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | butarca   | The open bugs of the exam pages; reviewing, fixing and merging the screens from here on                                                                                                                                              |
 | timursic2 | Starting the AI quality test against Workers AI; measuring the heaviest requests on the deployed Worker; trial grading (`grading.trial`)                                                                                             |
 | bjaksic84 | Accepting and rejecting late work (`submissions.lateDecision`); uploading a class list (`exams.classList`); the Gate 1 script against the deployment; a test that an accepted late submission is graded before and after the release |
-| EloRSL    | Approving the design and the contracts of Part 2; finding out what exactly has to be handed in                                                                                                                                       |
+| EloRSL    | Approving the design and the contracts of Part 2                                                                                                                                                                                     |
 
 </details>
 

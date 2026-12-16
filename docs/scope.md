@@ -49,18 +49,20 @@ The role files have the details. A date means merged into `main`, or done when t
 
 | By | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
 | --- | --- | --- | --- | --- | --- |
-| Fri 2026-12-18 | the design of every screen, with help from tzuntar | access to the sandbox's server for timursic2 | the CPU measurements, `grading.trial`, issue #122 | `submissions.lateDecision`, `exams.classList`, the Gate 1 script for the deployment, the late-submission test | the design approved; what to hand in, asked and written below |
+| Fri 2026-12-18 | the design of every screen, with help from tzuntar | access to the sandbox's server for timursic2 | the `AI` binding (issue #91), the CPU measurements, `grading.trial`, issue #122 | `submissions.lateDecision`, `exams.classList`, the Gate 1 script for the deployment, the late-submission test | the design approved |
 | Sun 2026-12-20 | the shared parts and the app's frame | issues #110 and #117 | | the contracts of S45 and S46, opened for approval | |
-| Mon 2026-12-21 | the exam editor, opened | | `docs/ai-quality.md`, the `AI` binding | a trial run of the Gate 1 script on the deployment, still with the AI fake | the contracts of S45 and S46 approved; the checkpoint on the screens ("What can go wrong") |
+| Mon 2026-12-21 | the exam editor, opened | | `docs/ai-quality.md` | a trial run of the Gate 1 script on the deployment, still with the AI fake | the contracts of S45 and S46 approved; the checkpoint on the screens ("What can go wrong") |
 | Tue 2026-12-22 | | | the contract of S44, opened for approval | | Workers AI switched on |
 | Wed 2026-12-23 | the screens of the Core items, issue #127 included | each of them reviewed, fixed and merged | the demo seed on the deployment, the sandbox program on its server | S45 and S46 | in the morning the Gate 1 run, recorded; the contract of S44 approved |
-| Wed 2026-12-30 | the missing Part 1 screens | each of them reviewed, fixed and merged | S44; then S51, S52 | S47 to S50 | the decision on the sandbox; the draft of the final report |
+| Wed 2026-12-30 | the missing Part 1 screens | each of them reviewed, fixed and merged | S44; then S51, S52 | S47 to S50 | the decision on the sandbox |
 | Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
 | Sun 2027-01-03 | the screens of Part 2 | each of them reviewed, fixed and merged | fixes | fixes | the user guide, the draft of the presentation; in the evening the freeze of `main` |
 | Mon 2027-01-04 | everyone: fixes, one rehearsal of the presentation | | | | Gate 2 |
 | Tue 2027-01-05 | everyone: the presentation and demo | | | | the final report, the hand-in |
 
 ### What we hand in
+
+The course's teaching assistant answered on 2026-12-16: around 2027-01-05 the whole app has to work, and we present it. A few small bugs are fine as long as none of them breaks the app. The sandbox may run on a server of the team instead of the faculty's. So when there is too little time, we fix what breaks an exam first and leave small flaws as known limits.
 
 Rok owns the list and everything in it that has no other name.
 
@@ -72,7 +74,7 @@ Rok owns the list and everything in it that has no other name.
 | The report on the AI's quality (`docs/ai-quality.md`) | whoever runs the test | | 2026-12-21 |
 | The recording of the Gate 1 run | EloRSL | | 2026-12-23 |
 | The presentation and a live demo. Each team prepares the part on its own work | EloRSL, with one person from each team | 2027-01-03 | 2027-01-04 |
-| The final report | EloRSL | 2026-12-30 | 2027-01-05 |
+| The final report | EloRSL | in the last week | 2027-01-05 |
 
 ### The team test
 
