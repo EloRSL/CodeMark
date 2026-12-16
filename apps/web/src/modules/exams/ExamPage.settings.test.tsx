@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import {
+  DEFAULT_SETTINGS,
+  type ExamForProfessor,
+  type UpdateSettingsBody,
+} from '@codemark/contracts';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { ExamPage } from './ExamPage';
+
+const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock('@/lib/api', async (original) => ({
+  ...(await original<typeof import('@/lib/api')>()),
+  api: apiMock,
+}));
+
+const now = '2026-12-01T10:30:00.000Z'; // 11:30 in Ljubljana, half an hour after the opening
+let server: ExamForProfessor;
+let sent: UpdateSettingsBody[];
+let saveDone: Promise<void>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now);
+  server = {
+    role: 'professor',
+    exam: {
+      id: '00000000-0000-4000-8000-000000000120',
+      title: 'Test exam',
+      state: 'open',
+      opensAt: '2026-12-01T10:00:00.000Z',
+      closesAt: '2026-12-01T12:00:00.000Z',
+      currentVersion: 1,
+      role: 'professor',
+      practice: false,
+    },
+    joinCode: 'TEST-CODE',
+    settings: DEFAULT_SETTINGS,
+    draft: { schemaVersion: 1, tasks: [] },
+    finalVersionTasks: [],
+    versions: [],
+    adjustments: [],
+  };
+  sent = [];
+  saveDone = Promise.resolve();
+  apiMock.mockReset();
+  apiMock.mockImplementation(async (key: string, args: { body: UpdateSettingsBody }) => {
+    if (key === 'exams.get') return server;
+    if (key !== 'exams.updateSettings') throw new Error(`Unexpected ${key}`);
+    sent.push(args.body);
+    await saveDone;
+    const { title, closesAt } = args.body;
+    // api.md #15 rule 4: a closing time earlier than now is stored as now.
+    server = {
+      ...server,
+      exam: { ...server.exam, ...(title && { title }), ...(closesAt && { closesAt: now }) },
+    };
+    return server.exam;
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function renderPage() {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/exams/${server.exam.id}`]}>
+        <Routes>
+          <Route path="/exams/:examId" element={<ExamPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+const saveButton = () => screen.getByRole('button', { name: 'exams.saveSettings' });
+
+describe('ExamPage settings', () => {
+  it('shows the closing time the server stored after a save with a past one', async () => {
+    renderPage();
+    const closesAt = await screen.findByLabelText<HTMLInputElement>('exams.fields.closesAt');
+    fireEvent.change(closesAt, { target: { value: '2026-12-01T10:00' } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText('exams.settingsSaveSuccess')).toBeTruthy();
+    expect(sent).toEqual([{ closesAt: '2026-12-01T09:00:00.000Z' }]);
+    expect(closesAt.value).toBe('2026-12-01T11:30');
+    expect(saveButton()).toHaveProperty('disabled', true);
+  });
+
+  it('keeps a closing time typed while the save runs', async () => {
+    let finishSave = () => {};
+    saveDone = new Promise((resolve) => (finishSave = resolve));
+    renderPage();
+    const closesAt = await screen.findByLabelText<HTMLInputElement>('exams.fields.closesAt');
+    fireEvent.change(closesAt, { target: { value: '2026-12-01T10:00' } });
+    fireEvent.click(saveButton());
+    fireEvent.change(closesAt, { target: { value: '2026-12-01T14:00' } });
+    await act(async () => finishSave());
+
+    await waitFor(() => expect(server.exam.closesAt).toBe(now));
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3)); // get, save, reload
+    expect(closesAt.value).toBe('2026-12-01T14:00');
+    expect(saveButton()).toHaveProperty('disabled', false);
+    expect(screen.queryByText('exams.settingsSaveSuccess')).toBeNull();
+  });
+
+  it('saves a practice exam, which has no closing time', async () => {
+    server = { ...server, exam: { ...server.exam, practice: true, closesAt: null } };
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('exams.fields.title'), {
+      target: { value: 'Practice' },
+    });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText('exams.settingsSaveSuccess')).toBeTruthy();
+    expect(sent).toEqual([{ title: 'Practice' }]);
+    expect(saveButton()).toHaveProperty('disabled', true);
+  });
+
+  it('drops unsaved settings when the exam is released in another tab', async () => {
+    server = { ...server, exam: { ...server.exam, state: 'closed' } };
+    const client = renderPage();
+    const [grade6] = await screen.findAllByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(grade6!, { target: { value: '55' } });
+    expect(saveButton()).toHaveProperty('disabled', false);
+
+    server = { ...server, exam: { ...server.exam, state: 'released' } };
+    await act(() => client.invalidateQueries({ queryKey: ['exam', server.exam.id] }));
+
+    await waitFor(() => expect(grade6!.disabled).toBe(true));
+    expect(grade6!.value).toBe('50');
+    expect(saveButton()).toHaveProperty('disabled', true);
+  });
+});

@@ -138,6 +138,7 @@
       "openingRequired": "Čas odpiranja je obvezen.",
       "closingRequired": "Čas zapiranja je obvezen.",
       "timeSkipped": "Ta čas v Ljubljani ne obstaja: tisto noč se ura premakne naprej za eno uro. Izberite drug čas.",
+      "closingAfterOpening": "Čas zapiranja mora biti po času odpiranja.",
       "fieldRequired": "Polje je obvezno.",
       "stringTooLong": "Največ {{maximum}} znakov.",
       "numberMinimum": "Najmanj {{minimum}}.",

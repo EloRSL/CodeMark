@@ -138,6 +138,7 @@
       "openingRequired": "The opening time is required.",
       "closingRequired": "The closing time is required.",
       "timeSkipped": "This time doesn't exist in Ljubljana: the clocks move forward an hour that night. Choose another time.",
+      "closingAfterOpening": "The closing time must be after the opening time.",
       "fieldRequired": "This field is required.",
       "stringTooLong": "Use at most {{maximum}} characters.",
       "numberMinimum": "At least {{minimum}}.",

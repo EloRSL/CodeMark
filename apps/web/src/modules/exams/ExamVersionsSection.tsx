@@ -1,4 +1,4 @@
-import type { ExamForProfessor } from '@codemark/contracts';
+import { NewVersionBody, type ExamForProfessor } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 
@@ -43,11 +43,16 @@ export function ExamVersionsSection({
           <div className="flex gap-2">
             <input
               className="rounded border px-3 py-2"
+              maxLength={NewVersionBody.shape.note.maxLength!}
               value={note}
               onChange={(e) => onNoteChange(e.target.value)}
               placeholder={t('exams.versionNote')}
             />
-            <Button variant="outline" disabled={newVersionDisabled} onClick={onNewVersion}>
+            <Button
+              variant="outline"
+              disabled={newVersionDisabled || !note.trim()}
+              onClick={onNewVersion}
+            >
               {t('exams.newVersion')}
             </Button>
           </div>

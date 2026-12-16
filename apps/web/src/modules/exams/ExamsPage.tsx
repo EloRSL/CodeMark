@@ -1,3 +1,4 @@
+import { CreateExamBody } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -72,6 +73,7 @@ export function ExamsPage() {
               <span>{t('exams.fields.title')}</span>
               <input
                 className="w-full rounded border px-3 py-2"
+                maxLength={CreateExamBody.shape.title.maxLength!}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
