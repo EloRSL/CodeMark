@@ -5,6 +5,16 @@ What the student exam page, editor and runner code adds to the docs, and where i
 
 ## Added
 
+### Full demo seed
+- Where: `packages/core/src/demo/`, exported through `@codemark/core/demo`, and `apps/api/seed/sql.ts`.
+- What: Shared demo exams, tasks, submissions and hidden-test results for the seed and Gate 1; the separate export keeps hidden demo fixtures out of the web bundle.
+- Added: 2026-12-10, pull request #98.
+
+### Student exam refresh
+- Where: `StudentExamPage.tsx` and `ExamPage.tsx`.
+- What: The student page reloads exam details when the polled state or version differs. Temporary connection failures preserve edited code. Recovery triggers identity revalidation, with task panels and receipt queries scoped by user ID. New submissions are disabled until recovery and identity verification complete.
+- Added: 2026-12-10, pull request #96.
+
 ### Student exam page
 - Where: `apps/web/src/modules/student/StudentExamPage.tsx` and `StudentTaskPanel.tsx`.
 - What: `StudentExamPage` receives `ExamForStudent` from `ExamPage`.
@@ -28,3 +38,10 @@ What the student exam page, editor and runner code adds to the docs, and where i
 - Code: HiddenTestCheck hides the progress counter when total is 0.
 - Why: Avoid showing "0 of 0" when there is nothing to check (#114).
 - Added: 2026-12-14, pull request #119.
+
+### Demo seed initialization
+
+- Docs: architecture.md, section 5; demo-data.md.
+- Code: The demo seed preserves existing users by ID. Unexpected email conflicts and conflicts in other tables still fail.
+- Why: The deployment already contains the four demo accounts. The full seed remains a one-time initialization.
+- Added: 2026-12-15, pull request #98.

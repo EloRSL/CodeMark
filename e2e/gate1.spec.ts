@@ -23,7 +23,8 @@ import {
   type DemoUser,
   type ExamContent,
 } from '@codemark/contracts';
-import { DEMO_USERS, expectNoHiddenData, sha256Hex } from '@codemark/core';
+import { DEMO_USERS, DEMO_TASKS, DEMO_CODE } from '@codemark/core/demo';
+import { expectNoHiddenData, sha256Hex } from '@codemark/core';
 import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
 
 // The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
@@ -35,49 +36,27 @@ const T0 = Date.parse('2026-12-01T09:00:00.000Z');
 const iso = (ms: number) => new Date(ms).toISOString();
 const id = () => crypto.randomUUID();
 
-// "Sum of digits" exactly as in docs/demo-data.md, with new IDs.
+// "Sum of digits" from the shared demo data, with new IDs.
 const content: ExamContent = {
   schemaVersion: 1,
   tasks: [
     {
+      ...DEMO_TASKS.sumOfDigits,
       id: id(),
-      title: 'Sum of digits',
-      instructions:
-        'Read an integer n from standard input and print the sum of its digits. For a negative number, use its absolute value.',
-      tips: '`abs()` and `str()` can help.',
-      starterCode: 'n = int(input())\n',
-      timeLimitMs: 2000,
-      criteria: [
-        { id: id(), name: 'Reads the input correctly', description: '', maxPoints: 1, kind: 'ai' },
-        {
-          id: id(),
-          name: 'Uses a loop over the digits',
-          description: '',
-          maxPoints: 2,
-          kind: 'ai',
-        },
-        { id: id(), name: 'Handles negative numbers', description: '', maxPoints: 1, kind: 'ai' },
-        { id: id(), name: 'Runs', description: '', maxPoints: 3, kind: 'runs' },
-      ],
-      tests: [
-        { id: id(), visibility: 'public', input: '123\n', expectedOutput: '6\n' },
-        { id: id(), visibility: 'public', input: '0\n', expectedOutput: '0\n' },
-        { id: id(), visibility: 'hidden', input: '9999\n', expectedOutput: '36\n' },
-        { id: id(), visibility: 'hidden', input: '-45\n', expectedOutput: '9\n' },
-        { id: id(), visibility: 'hidden', input: '100000\n', expectedOutput: '1\n' },
-      ],
+      criteria: DEMO_TASKS.sumOfDigits.criteria.map((criterion) => ({
+        ...criterion,
+        id: id(),
+      })),
+      tests: DEMO_TASKS.sumOfDigits.tests.map((test) => ({
+        ...test,
+        id: id(),
+      })),
     },
   ],
 };
 
 const students = ['student1', 'student2', 'student3'] as const satisfies DemoUser[];
-// Ana's, Bor's and Cvetka's code from docs/demo-data.md.
-const code: Record<(typeof students)[number], string> = {
-  student1: 'n = int(input())\nprint(sum(int(d) for d in str(abs(n))))\n',
-  student2: 'n = int(input())\ntotal = 0\nfor d in str(n):\n    total += int(d)\nprint(total)\n',
-  student3:
-    'n = int(input())\ntotal = 0\nfor d in str(abs(n))\n    total += int(d)\nprint(total)\n',
-};
+const code = DEMO_CODE;
 const contexts = {} as Record<DemoUser, BrowserContext>;
 const pages = {} as Record<DemoUser, Page>;
 // Every response a student receives, kept until checkStudentResponses reads it (GT-2).
@@ -262,13 +241,19 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('6. The exam opens', async () => {
+    test.setTimeout(120_000);
+
     await setClock(T0 + 11 * MIN);
+
     for (const user of students) {
       // The browser clock is deliberately five minutes ahead of the server.
       await contexts[user].clock.setFixedTime(T0 + 16 * MIN);
-      await pages[user].reload();
-      await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible();
+    }
 
+    for (const user of students) {
+      await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible({
+        timeout: 75_000,
+      });
       await expect(pages[user].getByText(sl.student.instructions, { exact: true })).toBeVisible();
       await expect(pages[user].getByText(sl.student.tips, { exact: true })).toBeVisible();
       await expect(pages[user].getByText(sl.student.rubric)).toBeVisible();
@@ -392,7 +377,50 @@ test.describe.serial('Gate 1', () => {
 
     await checkStudentResponses();
   });
+  test('8a. Task changes during the exam', async () => {
+    test.setTimeout(120_000);
 
+    const professor = pages.professor;
+    const student = pages.student1;
+
+    const note = 'The instructions have been clarified.';
+    const instructions = `${content.tasks[0]!.instructions} Print only the result.`;
+    const studentCode = 'print(42)';
+
+    await expect(student.getByText(sl.student.timeLeft)).toBeVisible();
+
+    await student.locator('.cm-content').fill(studentCode);
+
+    await professor.reload();
+
+    await professor
+      .getByRole('textbox', {
+        name: sl.exams.fields.instructions,
+        exact: true,
+      })
+      .fill(instructions, { timeout: 10_000 });
+    await professor.getByPlaceholder(sl.exams.versionNote).fill(note);
+
+    await professor.getByRole('button', { name: sl.exams.newVersion, exact: true }).click();
+
+    await expect(professor.getByText(`2: ${note}`, { exact: true })).toBeVisible();
+
+    await student.bringToFront();
+
+    await expect(student.getByText(sl.student.taskChanged, { exact: true })).toBeVisible({
+      timeout: 75_000,
+    });
+
+    await expect(student.getByText(note, { exact: true })).toBeVisible();
+
+    await expect(student.getByText(instructions, { exact: true })).toBeVisible();
+
+    await expect(student.getByText(sl.student.canSubmitAgain, { exact: true })).toBeVisible();
+
+    await expect(student.locator('.cm-content')).toHaveText(studentCode);
+
+    await checkStudentResponses();
+  });
   test('9. Close now', async () => {
     const page = pages.professor;
     await setClock(T0 + 12 * MIN);
@@ -447,7 +475,7 @@ test.describe.serial('Gate 1', () => {
 
     expect(receipt).toMatchObject({
       taskId,
-      version: 1,
+      version: 2,
       late: true,
       sha256: await sha256Hex(lateCode),
       arrivedAt: iso(T0 + 13 * MIN + 1000),

@@ -97,4 +97,25 @@ describe('App', () => {
 
     await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
   });
+
+  it("checks its user again when another tab's user changes (#122)", async () => {
+    const fetch = vi.fn<(url: string) => Promise<Response>>(() =>
+      Promise.resolve(
+        Response.json(
+          { error: { code: 'UNAUTHENTICATED', message: 'signed out' } },
+          { status: 401 },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const meGets = () => fetch.mock.calls.filter(([url]) => url.endsWith('/api/me')).length;
+    render(<App />);
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+    expect(meGets()).toBe(1);
+
+    const otherTab = new BroadcastChannel('codemark-me');
+    otherTab.postMessage(null);
+    otherTab.close();
+    await vi.waitFor(() => expect(meGets()).toBe(2));
+  });
 });

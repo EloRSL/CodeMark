@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### The quality-test script
+- Where: `apps/api/src/modules/grading/quality/cli.mjs`; `README.md` there says how to run it. For tzuntar.
+- What: `tsx cli.mjs <fake or model> <report.json>` grades every sample, saves after each one, resumes from the report and prints the five bars of ADR-006. The report also holds the Neurons used on its UTC day (`neurons`, `day`), the usage of failed samples (`lost`) and a hash of `scores.csv` and the samples; a run the same day starts from those Neurons, and a report of other fixtures is refused. The printed cost per grading includes `lost`.
+- Added: 2026-12-08, pull request #85.
+
 ### The Workers AI provider needs a binding named `AI`
 - Where: `apps/api/src/modules/grading/workersAi.ts`; `wrangler.toml` has none yet.
 - What: with `AI_PROVIDER=workers-ai` it throws without `env.AI`, or when `AI_MODEL` has no price in `MODEL_PRICES`.
@@ -13,6 +18,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 - Where: `apps/api/src/modules/grading/workersAi.ts`, `LIMITS.jobLockMs / 4`.
 - What: the call is recorded as `error` and the job retries. Its Neurons are unknown, so it counts 0 toward the Neurons used today.
 - Added: 2026-12-09, pull request #84.
+
+### `AiStatusPanel({ examId: string })`
+- Where: `apps/web/src/modules/grading/`, exported from its `index.ts`; for the review screen.
+- What: the professor's view of `grading.aiStatus`: queued and failed grading jobs, today's Neurons and the finish time. It loads itself every `LIMITS.pollIntervalMs` and needs a `QueryClientProvider`.
+- Added: 2026-12-08, pull request #86.
 
 ## Changed
 

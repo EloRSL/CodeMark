@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { ApiErrorBody, DEFAULT_SETTINGS } from '@codemark/contracts';
+import { ApiErrorBody, DEFAULT_SETTINGS, ExamListResponse } from '@codemark/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -140,8 +140,17 @@ describe('exams endpoints', () => {
     ]);
 
     const list = await professor.request('GET', '/exams');
-    expect(await list.json()).toMatchObject({ exams: [{ id: summary.id, title: 'Algebra' }] });
+    const listBody = ExamListResponse.parse(await list.json());
+    expect(listBody.exams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: summary.id, title: 'Algebra' }),
+        expect.objectContaining({ title: 'Demo exam' }),
+        expect.objectContaining({ title: 'Practice' }),
+        expect.objectContaining({ title: 'Closed exam' }),
+      ]),
+    );
 
+    expect(listBody.exams).toHaveLength(4);
     const student = await signIn('student1');
     const studentGet = await student.request('GET', `/exams/${summary.id}`);
     expect(studentGet.status).toBe(404);
@@ -191,7 +200,7 @@ describe('exams endpoints', () => {
       practice: false,
     });
     const summary = (await create.json()) as { id: string };
-    await db.update(exams).set({ joinCode: 'PRACTICE' }).where(eq(exams.id, summary.id));
+    await db.update(exams).set({ joinCode: 'SECR-ETS2' }).where(eq(exams.id, summary.id));
     const taskId = crypto.randomUUID();
     const criterionId = crypto.randomUUID();
     const publicTestId = crypto.randomUUID();
@@ -240,8 +249,7 @@ describe('exams endpoints', () => {
     };
     expect(professorGet.draft.tasks[0]?.title).toBe('Current draft title');
     expect(professorGet.finalVersionTasks).toEqual([{ id: taskId, title: 'Task' }]);
-    expect(professorGet.joinCode).toBe('PRACTICE');
-
+    expect(professorGet.joinCode).toBe('SECR-ETS2');
     clock.set(T0 + 600000);
     await db
       .insert(examMembers)

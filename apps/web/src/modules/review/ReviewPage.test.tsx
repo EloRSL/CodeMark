@@ -41,6 +41,9 @@ vi.mock('@/modules/submissions/HiddenTestCheck', async () => {
     },
   };
 });
+vi.mock('@/modules/grading', () => ({
+  AiStatusPanel: ({ examId }: { examId: string }) => <p>AI status of {examId}</p>,
+}));
 vi.mock('@/lib/editor', () => ({
   CodeEditor: ({ value, highlightLines }: CodeEditorProps) => (
     <pre data-testid="code" data-lines={highlightLines?.join()}>
@@ -249,6 +252,7 @@ describe('ReviewPage', () => {
       'review.confirmedCount {"confirmed":2,"criteria":4}',
     ]);
     expect(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` })).toBeTruthy();
+    expect(screen.getByText(`AI status of ${EXAM}`)).toBeTruthy();
     expect(callsOf('review.queue')).toEqual([
       { params: { examId: EXAM }, query: { filter: 'needs-review', cursor: undefined } },
     ]);
@@ -266,8 +270,12 @@ describe('ReviewPage', () => {
 
     // The check goes on while the professor reviews, and its results reload the submission.
     expect(checkMounts.count).toBe(1);
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     fireEvent.click(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` }));
     await waitFor(() => expect(callsOf('review.submission')).toHaveLength(2));
+    // It also queues grading jobs, so the AI status reloads.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['grading.aiStatus', EXAM] });
+    invalidate.mockRestore();
   });
 
   it('shows a student no queue and runs no check', async () => {
@@ -275,6 +283,7 @@ describe('ReviewPage', () => {
     renderAt(`/exams/${EXAM}/review`);
     expect(await screen.findByText('errors.FORBIDDEN')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /hidden-test check/ })).toBeNull();
+    expect(screen.queryByText(/AI status/)).toBeNull();
     expect(callsOf('review.queue')).toEqual([]);
   });
 
