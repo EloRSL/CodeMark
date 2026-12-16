@@ -125,7 +125,7 @@ describe('contracts', () => {
       durationMs: 10000.123456789,
     };
     const results = Array.from({ length: LIMITS.hiddenTestsPerTask }, () => result);
-    const otherColumns = 1000;
+    const otherColumns = 1000; // two IDs, three numbers and a time: about 150 bytes, rounded up
     expect(new TextEncoder().encode(JSON.stringify(results)).length + otherColumns).toBeLessThan(
       2_000_000,
     );
