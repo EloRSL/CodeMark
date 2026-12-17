@@ -7,7 +7,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 ### Sign-out reload
 - Where: `apps/web/src/App.tsx`.
 - What: Successful sign-out reloads the page, stopping pending submission retries from the previous session (#122).
-- Added: 2026-12-17, pull request #?.
+- Added: 2026-12-17, pull request #149.
 
 ### OAuth request timeouts
 - Where: `apps/api/src/modules/accounts/oauth.ts`.
