@@ -8,7 +8,7 @@ import {
   type NoticeKind,
   type UserRole,
 } from '@codemark/contracts';
-import { and, asc, eq, gt, gte, isNull, lt, lte, max, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, lte, max, or, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { jobs, notices } from './schema';
 
@@ -73,7 +73,8 @@ export function notifyQuery(db: Db, notice: NewNotice, now: number): BatchItem {
   return insertNotice(db, notice, now);
 }
 
-export function notifyOnceQuery(db: Db, notice: NewNotice, now: number): BatchItem {
+/** Inserts the notice only while `condition` holds, decided inside the statement (`INSERT ... SELECT ... WHERE`). */
+export function notifyIfQuery(db: Db, notice: NewNotice, now: number, condition: SQL): BatchItem {
   const payload = NoticePayloads[notice.kind].parse(notice.payload);
   return db.insert(notices).select(
     db
@@ -85,13 +86,16 @@ export function notifyOnceQuery(db: Db, notice: NewNotice, now: number): BatchIt
         payload: sql<string>`${JSON.stringify(payload)}`.as('payload'),
         createdAt: sql<number>`${now}`.as('created_at'),
       })
-      .from(
-        sql`(SELECT 1
-            WHERE NOT EXISTS (
-              SELECT 1 FROM notices
-              WHERE exam_id = ${notice.examId} AND kind = ${notice.kind}
-            ))`,
-      ),
+      .from(sql`(SELECT 1 WHERE ${condition})`),
+  );
+}
+
+export function notifyOnceQuery(db: Db, notice: NewNotice, now: number): BatchItem {
+  return notifyIfQuery(
+    db,
+    notice,
+    now,
+    sql`NOT EXISTS (SELECT 1 FROM notices WHERE exam_id = ${notice.examId} AND kind = ${notice.kind})`,
   );
 }
 
@@ -234,10 +238,11 @@ export async function listNotices(
       ? or(eq(notices.userId, viewer.userId), isNull(notices.userId))
       : eq(notices.userId, viewer.userId),
   );
+  // Only a cursor: the exam's newest notice, whoever it is for, reads one row (CAP-8).
   const latest = db
     .select({ id: max(notices.id) })
     .from(notices)
-    .where(visible);
+    .where(eq(notices.examId, viewer.examId));
   if (since === undefined) {
     const [row] = await latest;
     return { notices: [], latestNoticeId: row?.id ?? 0 };
