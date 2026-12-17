@@ -40,7 +40,7 @@ type ErrorCode =
   | 'LIMIT_EXCEEDED'       // 422 a count or budget limit checked outside the schema
   | 'RELEASE_NOT_READY'    // 409 release preconditions not met (ADR-002)
   | 'DEMO_DISABLED'        // 403 demo sign-in while DEMO_MODE isn't "true"
-  | 'AI_UNAVAILABLE'       // 503 the AI provider failed during trial grading
+  | 'AI_UNAVAILABLE'       // 503 the AI provider failed during trial grading or an AI draft
   | 'NOT_IMPLEMENTED'      // 501 a registered endpoint whose handler isn't built yet
   | 'INTERNAL';            // 500 anything unexpected
 
@@ -273,10 +273,27 @@ type GradingAnswer = {
 
 type AiUsage = { model: string; inputTokens: number; outputTokens: number; neurons: number };
 
+/** strict(): only the task's own text goes to the AI: no test, no expected output, nothing personal (G7, SEC-10). */
+type DraftRequest = {
+  task: { title: string; instructions: string };   // strict; from the exam's draft
+};
+
+type DraftPart = 'rubric' | 'tests';
+
+/** The JSON the rubric prompt asks for. checkDraftAnswer() adds the IDs and enforces the rest. */
+type RubricDraftAnswer = { criteria: Omit<Criterion, 'id'>[] };
+
+/** The JSON the tests prompt asks for. checkDraftAnswer() adds the IDs and enforces the rest. */
+type TestsDraftAnswer = { tests: Omit<TestCase, 'id'>[] };
+
 interface AiProvider {
   readonly name: string;     // 'fake' or 'workers-ai'
   /** Returns the model's raw text and its usage. Throws when the call fails. */
   suggestScores(request: GradingRequest, previousError?: string): Promise<{ raw: string; usage: AiUsage }>;
+  /** A rubric for the task (S45). Returns the model's raw text and its usage. Throws when the call fails. */
+  draftRubric(request: DraftRequest, previousError?: string): Promise<{ raw: string; usage: AiUsage }>;
+  /** Public and hidden tests for the task (S45). Same contract as draftRubric. */
+  draftTests(request: DraftRequest, previousError?: string): Promise<{ raw: string; usage: AiUsage }>;
 }
 ```
 
@@ -603,6 +620,15 @@ type AiStatus = {
   dailyBudget: number;             // LIMITS.aiDailyGradingBudget
   estimatedFinish: IsoDateTime | null;   // see api.md for the formula
 };
+
+type AiDraftBody = { part: DraftPart };
+
+/** A draft with new IDs. Nothing is stored: it reaches the exam only through the editor and exams.saveDraft. */
+type AiDraftResponse =
+  | { part: 'rubric'; criteria: Criterion[]; neuronsUsed: number; model: string }
+    // criteria: 1 to LIMITS.criteriaPerTask, at most one of kind 'runs'
+  | { part: 'tests'; tests: TestCase[]; neuronsUsed: number; model: string };
+    // tests: at least 1; at most LIMITS.publicTestsPerTask public and LIMITS.hiddenTestsPerTask hidden
 ```
 
 ## endpoints.ts

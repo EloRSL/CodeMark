@@ -71,5 +71,13 @@ export function workersAiProvider(env: Env): AiProvider {
       const neurons = (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
       return { raw: text, usage: { model, inputTokens, outputTokens, neurons } };
     },
+    // shortcut: S45's contract comes first; the Workers AI drafts replace these errors in the same
+    // pull request before it is ready.
+    async draftRubric() {
+      throw new Error('Workers AI drafts are not built yet (S45)');
+    },
+    async draftTests() {
+      throw new Error('Workers AI drafts are not built yet (S45)');
+    },
   };
 }

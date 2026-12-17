@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Uuid } from './common';
+import { Criterion, TestCase } from './examContent';
 import { LIMITS } from './limits';
 
 export const GradingCriterion = z.object({
@@ -73,11 +74,40 @@ export const AiUsage = z.object({
 });
 export type AiUsage = z.infer<typeof AiUsage>;
 
+/** strict(): only the task's own text goes to the AI: no test, no expected output, nothing personal (G7, SEC-10). */
+export const DraftRequest = z
+  .object({
+    task: z.object({ title: z.string(), instructions: z.string() }).strict(),
+  })
+  .strict();
+export type DraftRequest = z.infer<typeof DraftRequest>;
+
+export const DraftPart = z.enum(['rubric', 'tests']);
+export type DraftPart = z.infer<typeof DraftPart>;
+
+/** The JSON the rubric prompt asks for. checkDraftAnswer() adds the IDs and enforces the rest. */
+export const RubricDraftAnswer = z.object({ criteria: z.array(Criterion.omit({ id: true })) });
+export type RubricDraftAnswer = z.infer<typeof RubricDraftAnswer>;
+
+/** The JSON the tests prompt asks for. checkDraftAnswer() adds the IDs and enforces the rest. */
+export const TestsDraftAnswer = z.object({ tests: z.array(TestCase.omit({ id: true })) });
+export type TestsDraftAnswer = z.infer<typeof TestsDraftAnswer>;
+
 export interface AiProvider {
   readonly name: string; // 'fake' or 'workers-ai'
   /** Returns the model's raw text and its usage. Throws when the call fails. */
   suggestScores(
     request: GradingRequest,
+    previousError?: string,
+  ): Promise<{ raw: string; usage: AiUsage }>;
+  /** A rubric for the task (S45). Returns the model's raw text and its usage. Throws when the call fails. */
+  draftRubric(
+    request: DraftRequest,
+    previousError?: string,
+  ): Promise<{ raw: string; usage: AiUsage }>;
+  /** Public and hidden tests for the task (S45). Same contract as draftRubric. */
+  draftTests(
+    request: DraftRequest,
     previousError?: string,
   ): Promise<{ raw: string; usage: AiUsage }>;
 }
