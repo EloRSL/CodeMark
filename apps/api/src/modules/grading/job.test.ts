@@ -576,8 +576,11 @@ describe('gradeSubmissionJob.onFailed', () => {
       .fn()
       .mockResolvedValueOnce(reply('no JSON', 1000, 200))
       .mockResolvedValueOnce(reply(JSON.stringify(answer), 1100, 300));
-    const workersAi = { ...env, AI_PROVIDER: 'workers-ai', AI: { run: aiRun } } as Env;
-
+    const workersAi = {
+      ...env,
+      AI_PROVIDER: 'workers-ai',
+      AI: { run: aiRun } as unknown as Env['AI'],
+    };
     await gradeSubmissionJob.run({ submissionId }, { ...ctx(T), env: workersAi });
 
     expect(
