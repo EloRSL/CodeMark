@@ -1,13 +1,7 @@
-import {
-  MutationCache,
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ArrowLeft } from '@phosphor-icons/react';
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -18,12 +12,13 @@ import {
   RouterProvider,
   useLocation,
 } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { AppFrame } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
 import { setLocale } from '@/i18n';
-import { ApiClientError, api, errorKey } from '@/lib/api';
+import { ApiClientError, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
-import { keepOneUserAcrossTabs, ME_QUERY_KEY, useMe } from '@/lib/me';
-import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
+import { keepOneUserAcrossTabs, useMe } from '@/lib/me';
 import { MembersPage } from '@/modules/accounts/MembersPage';
 import { SignInPage } from '@/modules/accounts/SignInPage';
 import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
@@ -107,11 +102,14 @@ function NotFoundPage() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   return (
-    <div className="space-y-2 p-6">
-      <p role="alert">{t('common.notFound', { path: pathname })}</p>
-      <Link className="text-blue-700 underline" to="/">
-        {t('common.home')}
-      </Link>
+    <div className="space-y-4 p-6">
+      <Alert variant="warning">{t('common.notFound', { path: pathname })}</Alert>
+      <Button asChild variant="secondary">
+        <Link to="/">
+          <ArrowLeft aria-hidden="true" />
+          {t('common.home')}
+        </Link>
+      </Button>
     </div>
   );
 }
@@ -149,9 +147,9 @@ class ErrorBoundary extends Component<
 function PageError({ error }: { error: Error }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="space-y-2 p-6">
-      <p className="text-destructive">{t('errors.INTERNAL')}</p>
-      <p className="text-sm text-muted-foreground">{error.message}</p>
+    <div className="space-y-2 p-6">
+      <Alert>{t('errors.INTERNAL')}</Alert>
+      <p className="text-[13px] text-muted-foreground">{error.message}</p>
     </div>
   );
 }
@@ -175,22 +173,15 @@ function SignedInLayout() {
   const { t } = useTranslation();
   const { me, isLoading, error } = useMe();
   const { pathname, search } = useLocation();
-  const client = useQueryClient();
-  const signOut = useMutation({
-    mutationFn: () => api('auth.logout', {}),
-    onSuccess: () => {
-      client.clear(); // drop everything cached for this user
-      client.setQueryData(ME_QUERY_KEY, null);
-    },
-  });
 
-  if (isLoading) return <p className="p-6">{t('common.loading')}</p>;
+  if (isLoading)
+    return <p className="p-6 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
   // Without an answer we don't know the user is signed out, so the error shows instead of sign-in.
   if (!me && error)
     return (
-      <p role="alert" className="p-6 text-destructive">
-        {t(errorKey(error))}
-      </p>
+      <div className="p-6">
+        <Alert>{t(errorKey(error))}</Alert>
+      </div>
     );
   if (!me) {
     // The sign-in page sends the user back here afterwards (auth.start's returnTo).
@@ -200,30 +191,8 @@ function SignedInLayout() {
   }
 
   return (
-    <>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3">
-        <span className="font-semibold">{t('common.appName')}</span>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm text-muted-foreground">{me.name}</span>
-          <LanguageSwitch />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={signOut.isPending}
-            onClick={() => signOut.mutate()}
-          >
-            {t('common.signOut')}
-          </Button>
-        </div>
-      </header>
-      {signOut.isError && (
-        <p role="alert" className="px-6 pt-3 text-sm text-destructive">
-          {t(errorKey(signOut.error))}
-        </p>
-      )}
-      <main className="p-6">
-        <Outlet />
-      </main>
-    </>
+    <AppFrame me={me}>
+      <Outlet />
+    </AppFrame>
   );
 }

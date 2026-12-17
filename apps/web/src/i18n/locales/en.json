@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "CodeMark",
+    "back": "Back",
     "demoBanner": "Demo mode: all users and data are made up.",
     "home": "Go to the home page",
     "language": "Language",

@@ -4,6 +4,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, Outlet, useBlocker, useMatch, useNavigate, useParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
@@ -390,12 +391,7 @@ export function ExamPage() {
         </div>
       </div>
       {(publish.isError || version.isError || updateTaskAdjustment.isError) && (
-        <p
-          role="alert"
-          className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-        >
-          {t(errorKey(publish.error ?? version.error ?? updateTaskAdjustment.error!))}
-        </p>
+        <Alert>{t(errorKey(publish.error ?? version.error ?? updateTaskAdjustment.error!))}</Alert>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="space-y-6">
@@ -458,21 +454,9 @@ export function ExamPage() {
               >
                 {t('exams.saveDraft')}
               </Button>
-              {save.isError && (
-                <p
-                  role="alert"
-                  className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-                >
-                  {t(errorKey(save.error))}
-                </p>
-              )}
+              {save.isError && <Alert>{t(errorKey(save.error))}</Alert>}
               {save.isSuccess && JSON.stringify(draft) === savedDraftJsonForFeedback && (
-                <p
-                  role="status"
-                  className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
-                >
-                  {t('exams.saveSuccess')}
-                </p>
+                <Alert variant="success">{t('exams.saveSuccess')}</Alert>
               )}
             </div>
           )}

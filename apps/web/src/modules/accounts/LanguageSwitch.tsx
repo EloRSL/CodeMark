@@ -1,6 +1,10 @@
 import type { Locale } from '@codemark/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Globe } from '@phosphor-icons/react';
+import { Fragment } from 'react';
+import { cn } from 'cn';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { setLocale } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
@@ -22,22 +26,35 @@ export function LanguageSwitch() {
   }
 
   return (
-    <div role="group" aria-label={t('common.language')} className="flex items-center gap-1">
-      {(['sl', 'en'] as const).map((locale) => (
-        <Button
-          key={locale}
-          size="sm"
-          variant={i18n.language === locale ? 'secondary' : 'ghost'}
-          aria-pressed={i18n.language === locale}
-          onClick={() => choose(locale)}
-        >
-          {t(`common.locales.${locale}`)}
-        </Button>
+    <div role="group" aria-label={t('common.language')} className="relative flex items-center">
+      <Globe aria-hidden="true" className="mr-0.5 size-4 text-muted-foreground" />
+      {(['sl', 'en'] as const).map((locale, index) => (
+        <Fragment key={locale}>
+          {index > 0 && (
+            <span aria-hidden="true" className="px-px text-[13px] text-muted-foreground">
+              ·
+            </span>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className={cn(
+              'px-0.5 text-[13px] leading-4 font-normal hover:bg-transparent max-sm:min-w-9',
+              i18n.language === locale ? 'font-semibold text-foreground' : 'text-muted-foreground',
+            )}
+            aria-label={`${locale.toUpperCase()} ${t(`common.locales.${locale}`)}`}
+            aria-pressed={i18n.language === locale}
+            onClick={() => choose(locale)}
+          >
+            {locale.toUpperCase()}
+          </Button>
+        </Fragment>
       ))}
       {save.isError && (
-        <span role="alert" className="text-sm text-destructive">
+        // Under the switch, over the page, so a long message never widens the header row.
+        <Alert className="absolute top-full right-0 z-10 mt-2 w-max max-w-72">
           {t(errorKey(save.error))}
-        </span>
+        </Alert>
       )}
     </div>
   );

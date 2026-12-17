@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { basicSetup } from 'codemirror';
 import { python } from '@codemirror/lang-python';
 import { autocompletion } from '@codemirror/autocomplete';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags } from '@lezer/highlight';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
 
@@ -47,6 +49,17 @@ function highlightExtension(lines: number[]) {
   });
 }
 
+// Python colours of DESIGN.md section 2; each passes 4.5:1 on white and on the page background.
+const pythonColours = syntaxHighlighting(
+  HighlightStyle.define([
+    { tag: tags.comment, color: '#55655d' },
+    { tag: tags.string, color: '#17663f' },
+    { tag: tags.keyword, color: '#7a3e9d' },
+    { tag: [tags.number, tags.bool, tags.null], color: '#8a4b00' },
+    { tag: tags.function(tags.variableName), color: '#1d5fa7' },
+  ]),
+);
+
 const editorTheme = EditorView.theme({
   '&': {
     minHeight: '200px',
@@ -56,13 +69,14 @@ const editorTheme = EditorView.theme({
   },
   '.cm-scroller': {
     overflow: 'auto',
-    fontFamily: 'monospace',
+    fontFamily: 'inherit', // font-mono on the wrapper, so the font comes from index.css
+    fontSize: '13px',
   },
   '.cm-content': {
     minHeight: '200px',
   },
   '.cm-highlighted-code-line': {
-    backgroundColor: 'rgba(234, 179, 8, 0.20)',
+    backgroundColor: 'var(--warning-bg)',
   },
 });
 
@@ -96,6 +110,7 @@ export function CodeEditor({
           basicSetup,
           python(),
           editorTheme,
+          pythonColours,
           readOnlyConfig.of(readOnlyExtension(false)),
           autocompleteConfig.of(autocompleteExtension(false)),
           highlightConfig.of(highlightExtension([])),
@@ -159,5 +174,5 @@ export function CodeEditor({
     });
   }, [highlightLines]);
 
-  return <div ref={containerRef} />;
+  return <div ref={containerRef} className="font-mono" />;
 }

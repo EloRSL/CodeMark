@@ -88,16 +88,7 @@ All in `src/components/ui/`, one file each, shadcn style (`cva` variants, `cn`);
 | `AppHeader`           | Logo, "Nazaj" when there is a way back (ghost, small), the page or exam title 14 / 600, the page's buttons on the right, then the user (professor: a pill on `accent` in `primary-hover`; student: name and enrolment number), "SL · EN", "Odjava" (secondary, small).                                                                                                                                                                                                                                             |
 | `DemoBanner`          | Full-width strip above the header on every screen, `warning-bg`, 13 `warning`, centred.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-**Icons:** `lucide-react`, at the size and colour the design shows, and only where the design has one. The design draws Phosphor icons; use the lucide match:
-
-| Design                                                       | lucide                                                      |
-| ------------------------------------------------------------ | ----------------------------------------------------------- |
-| plus, minus-circle                                           | `Plus`, `CircleMinus`                                       |
-| pencil-simple, copy, eye, list-bullets                       | `Pencil`, `Copy`, `Eye`, `List`                             |
-| arrow-left, caret-left / right / down                        | `ArrowLeft`, `ChevronLeft` / `ChevronRight` / `ChevronDown` |
-| sign-out, globe, user-circle                                 | `LogOut`, `Globe`, `CircleUser`                             |
-| check, check-circle, x-circle, warning                       | `Check`, `CircleCheck`, `CircleX`, `TriangleAlert`          |
-| play, paper-plane-right, floppy-disk, download-simple, clock | `Play`, `SendHorizontal`, `Save`, `Download`, `Clock`       |
+**Icons:** `@phosphor-icons/react`, the same icons as the design (regular weight, the default), at the size and colour the design shows, and only where the design has one. A Figma layer `Icon/user-circle` is the component `UserCircle`; PascalCase the name after `Icon/`: `Plus`, `MinusCircle`, `PencilSimple`, `Copy`, `Eye`, `ListBullets`, `ArrowLeft`, `CaretLeft` / `CaretRight` / `CaretDown`, `SignOut`, `Globe`, `UserCircle`, `Check`, `CheckCircle`, `XCircle`, `Warning`, `Play`, `PaperPlaneRight`, `FloppyDisk`, `DownloadSimple`, `Clock`. Never draw an icon by hand or take a look-alike from another set.
 
 Google and GitHub sign-in use their own marks as inline SVG, as drawn in the design.
 
