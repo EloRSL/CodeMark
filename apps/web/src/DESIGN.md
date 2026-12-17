@@ -58,7 +58,7 @@ No uppercase labels with letter spacing, no italics for emphasis.
 
 ## 4. Space, size, radius
 
-- 4 px grid. Use only 4, 6, 8, 10, 12, 16, 20, 24, 28 and 32.
+- 4 px grid. Use only 4, 6, 8, 10, 12, 16, 20, 24, 28 and 32. The component sizes in section 5 (5, 9 and 14 in badges, buttons, fields and alerts) are exceptions.
 - Header: 60 high, padding 0 24, gap 16, bottom border, white.
 - Professor lists (exams, members, settings, results): one column, `max-w-[960px]` centred, 32 above and below, 12 to 20 between items.
 - Card: padding 24, gap 12 to 16, radius 12, 1 px `border`. A highlighted card (join code, task list, tests in review) has a `primary` border.
