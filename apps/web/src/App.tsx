@@ -6,9 +6,18 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Link,
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
 import { Button } from '@/components/ui/button';
 import { setLocale } from '@/i18n';
 import { ApiClientError, api, errorKey } from '@/lib/api';
@@ -47,37 +56,49 @@ export const queryClient = new QueryClient({
   },
 });
 
+// A data router, so a page can stop the browser's Back while it saves (useBlocker in ExamPage).
+const routes = createRoutesFromElements(
+  <Route element={<Frame />}>
+    <Route path="/sign-in" element={<SignInPage />} />
+    <Route element={<SignedInLayout />}>
+      <Route index element={<HomePage />} />
+      <Route path="exams/:examId" element={<ExamLayout />}>
+        <Route path="results" element={<ResultsPage />} />
+        <Route element={<ExamPage />}>
+          <Route index element={<></>} />
+          <Route path="preview" element={<ExamPreviewPage />} />
+        </Route>
+        <Route path="review" element={<ReviewLayout />}>
+          <Route index element={<ReviewPage />} />
+          <Route path=":submissionId" element={<SubmissionReviewPage />} />
+        </Route>
+        <Route path="students" element={<MembersPage />} />
+      </Route>
+    </Route>
+    <Route path="*" element={<NotFoundPage />} />
+  </Route>,
+);
+
 /** The app shell: providers, the Demo banner on every page, and the routes. */
 export function App() {
   useEffect(() => keepOneUserAcrossTabs(queryClient, () => window.location.reload()), []);
+  const [router] = useState(() => createBrowserRouter(routes)); // reads the URL when the app starts
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <DemoBanner />
-        <UserLocale />
-        <PageErrorBoundary>
-          <Routes>
-            <Route path="/sign-in" element={<SignInPage />} />
-            <Route element={<SignedInLayout />}>
-              <Route index element={<HomePage />} />
-              <Route path="exams/:examId" element={<ExamLayout />}>
-                <Route path="results" element={<ResultsPage />} />
-                <Route element={<ExamPage />}>
-                  <Route index element={<></>} />
-                  <Route path="preview" element={<ExamPreviewPage />} />
-                </Route>
-                <Route path="review" element={<ReviewLayout />}>
-                  <Route index element={<ReviewPage />} />
-                  <Route path=":submissionId" element={<SubmissionReviewPage />} />
-                </Route>
-                <Route path="students" element={<MembersPage />} />
-              </Route>
-            </Route>
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </PageErrorBoundary>
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
+  );
+}
+
+function Frame() {
+  return (
+    <>
+      <DemoBanner />
+      <UserLocale />
+      <PageErrorBoundary>
+        <Outlet />
+      </PageErrorBoundary>
+    </>
   );
 }
 

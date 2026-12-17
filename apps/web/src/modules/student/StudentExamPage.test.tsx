@@ -10,7 +10,14 @@ import { StudentExamPage } from './StudentExamPage';
 import { useExamStatus } from '@/lib/status';
 import type { ExamStatus } from '@codemark/contracts';
 import { ME_QUERY_KEY } from '@/lib/me';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+} from 'react-router';
 import { useCountdown } from './useCountdown';
 import { ExamPage } from '@/modules/exams/ExamPage';
 
@@ -181,11 +188,12 @@ describe('StudentExamPage', () => {
 
     const renderExam = () => (
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(<Route path="/exams/:examId" element={<ExamPage />} />),
+            { initialEntries: [`/exams/${examId}`] },
+          )}
+        />
       </QueryClientProvider>
     );
 

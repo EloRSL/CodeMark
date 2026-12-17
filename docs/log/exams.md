@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### The app runs in a data router, and the exam editor blocks leaving
+- Where: `apps/web/src/App.tsx` (`createBrowserRouter`), `useBlocker` in `apps/web/src/modules/exams/ExamPage.tsx`.
+- What: every way out of the editor (its Back, Students and Review, the browser's Back) asks about unsaved changes and saves the draft first. A page that uses `useBlocker` must be tested in `createMemoryRouter` with `RouterProvider`, not in `MemoryRouter`.
+- Added: 2026-12-17, pull request #143.
+
 ### Core lifecycle, student view, and grades
 - Where: `packages/core/src/lifecycle.ts`, `studentView.ts`, and `grade.ts`, with their tests.
 - What: Pure exam-state, student-safe view, and grade calculations using UTC milliseconds.

@@ -16,7 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  window.history.replaceState(null, '', '/'); // BrowserRouter reads the jsdom URL
+  window.history.replaceState(null, '', '/'); // createBrowserRouter reads the jsdom URL
   vi.unstubAllGlobals();
   queryClient.setQueryDefaults(ME_QUERY_KEY, {});
   onlineManager.setOnline(true);
