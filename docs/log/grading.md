@@ -7,7 +7,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 ### Workers AI binding
 - Where: `apps/api/wrangler.toml`, `apps/api/vitest.config.ts`, `apps/api/package.json` and `e2e/playwright.config.ts`.
 - What: Workers AI binding is available; local development and tests run without remote bindings or Cloudflare login. The provider remains `fake`.
-- Added: 2026-12-17, pull request #?.
+- Added: 2026-12-17, pull request #146.
 
 ### The quality-test script
 - Where: `apps/api/src/modules/grading/quality/cli.mjs`; `README.md` there says how to run it. For tzuntar.
