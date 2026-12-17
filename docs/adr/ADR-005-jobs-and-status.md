@@ -10,7 +10,7 @@
 
 ## Rules
 
-- **ADR5-1.** Modules queue work only through `enqueue` or `enqueueQuery`, with a `dedupeKey`. Modules create notices only through `notify` or `notifyQuery` (`internal-interfaces.md`).
+- **ADR5-1.** Modules queue work only through `enqueue` or `enqueueQuery`, with a `dedupeKey`. Modules create notices only through the `notify` functions of `platform` (`internal-interfaces.md`).
 - **ADR5-2.** Every job handler is safe to run twice with the same payload.
 - **ADR5-3.** Retries: up to 5 attempts, waiting 1, 5, 15 and 60 minutes between them. A budget wait (`{ kind: 'wait' }`) moves the job to 00:05 UTC the next day without spending an attempt. A run that the platform stops before it finishes (for example at the CPU limit) counts as a failure. After the fifth failure the job is `failed` and its `onFailed` runs.
 - **ADR5-4.** Bulk writes go in one `db.batch()` or one `INSERT ... SELECT`.
