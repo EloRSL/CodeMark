@@ -122,7 +122,7 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 
 1. Check the branch out in a separate worktree (`gh pr checkout <N>` there), in a new session.
 2. Run the reviews of section 1, step 2, and go through the checklist (section 4).
-3. Compare the screen with its task in `roles/frontend.md`, every point of its open issues, its item in `scope.md`, the `api.md` rows it calls, and the design: every state the design shows, and everything `roles/frontend.md` says a redesign must keep.
+3. Compare the screen with its task in `roles/frontend.md`, every point of its open issues, its item in `scope.md`, the `api.md` rows it calls, and the design, as `apps/web/src/DESIGN.md` section 10 says: every state the design shows, and everything `roles/frontend.md` says a redesign must keep.
 4. Try it, as in section 2, step 4.
 5. Fix everything you found, on the same branch. A finding counts only with a concrete case. If the fix is a decision about the design, ask lukaazman on the pull request instead of deciding it. If the server is wrong, see "Working with the backend team" in `roles/frontend.md`.
 6. Nobody else checks your fixes, so a new session does: it runs `/code-review high` on only the commits after lukaazman's last one. Then try again what the fixes changed.
