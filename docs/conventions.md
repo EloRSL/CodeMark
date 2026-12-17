@@ -89,7 +89,8 @@ These apply to every change, in every module.
 CodeMark/
   AGENTS.md                instructions every AI agent reads before a task (section 10)
   apps/
-    web/                   React app (Vite); src/modules/<module>/ for each area
+    web/                   React app (Vite); src/modules/<module>/ for each area;
+                           src/DESIGN.md says how every screen looks
     api/                   Cloudflare Worker (Hono); src/modules/<module>/ for each area:
                            schema.ts (Drizzle tables), service.ts (logic),
                            routes.ts (endpoints), index.ts (public functions)
@@ -172,6 +173,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 | `docs/conventions.md` | how to read the docs, who decides, the team, global rules, layout, commands, definition of done, what is not in git, role logs, access, first-time setup, pull requests, merging and the current state |
 | `docs/review.md` | how each team reviews, fixes and merges its pull requests, what to check when the other team changed your files, what is checked before every merge, and the checklist |
 | `docs/roles/` | what each team and Rok own, their tasks in order with dates, the tests they write and what they must not do (section 4) |
+| `apps/web/src/DESIGN.md` | how every screen looks: the link to the design in Figma, colours, type, spacing, components, layouts and states. The frontend team keeps it |
 | `docs/gate1.md` | the Gate 1 script step by step, with expected results |
 | `docs/demo-data.md` | the demo accounts, exams and submissions the seed creates |
 | `docs/log/` | what the code adds to the other docs and where it differs from them (G20, section 11) |
@@ -199,7 +201,7 @@ The role logs in `docs/log/` tell the other people and their agents what the cod
 
 | Role log | Covers |
 | --- | --- |
-| `foundation.md` | `platform`, the shared server code, `apps/web/src/lib/` (without the runner and the editor), translations, shared components, the link to the design, `e2e/` |
+| `foundation.md` | `platform`, the shared server code, `apps/web/src/lib/` (without the runner and the editor), translations, shared components, `e2e/` |
 | `exams.md` | `exams`: API, web and `lifecycle.ts`, `grade.ts` and `studentView.ts` |
 | `review.md` | `review` and `accounts`: API and web |
 | `submissions.md` | `submissions`: API and web |
@@ -303,7 +305,7 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - M1 and M2 are done, and M3 but for one part of S18: the professor can't accept or reject late work yet. Every other Core item works in the app, and the Gate 1 script runs in CI with the AI fake, up to step 16 (the CSV).
 - 30 of the 33 endpoints work. `submissions.lateDecision` (S18), `exams.classList` (S3) and `grading.trial` (S10) answer `501 NOT_IMPLEMENTED` until bjaksic84 (the first two) and butarca build them. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
 - Missing in the app: the live submissions list with late decisions (S31), the class list form (S3), trial grading in the preview (S10), the practice exam's page (S11), the `.txt` upload (S13), saving code in the browser (S14), and the source and history of a score (S35).
-- The screens have no common design yet. lukaazman's design is about 80% done.
+- The screens don't have the new design yet. `apps/web/src/DESIGN.md` describes it, and lukaazman finishes drawing it by 2026-12-20.
 - The deployment still grades with the AI fake. The Workers AI provider and the quality-test script are in `main`; the quality test and the switch come next (issue #91). Its database has the migrations `0000` to `0004`, and the full demo seed goes on after the switch (issue #91). `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
 - The cron closes due exams, then runs one `grade.submission` job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); `gradeSubmissionJob` and `recheck.submit` still need measuring on the deployment.
 - There are no stand-ins in the app or the API (G21). The Gate 1 script still calls the API instead of a screen in steps 3, 4 and 10 (`// stand-in` in `e2e/gate1.spec.ts`).

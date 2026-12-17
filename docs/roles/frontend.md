@@ -4,7 +4,7 @@
 
 Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
 
-**Read first:** `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
+**Read first:** `apps/web/src/DESIGN.md` (how every screen looks, with the link to the design in Figma), `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
 
 **AI agents:** if you work with an AI agent, it MUST read `AGENTS.md` in the repository root before it starts any task (`conventions.md` section 10).
 
@@ -12,7 +12,7 @@ Since 2026-12-16 you do the frontend. While no screen waits for a review, butarc
 
 | Kind | What |
 | --- | --- |
-| Web | `apps/web/src/` with its tests, the translations (`src/i18n/`) and the shared components (`src/components/ui/`) included; `apps/web/index.html` and `apps/web/public/` (Rok approves `privacy.html`, because Google's sign-in depends on it) |
+| Web | `apps/web/src/` with its tests, the translations (`src/i18n/`), the shared components (`src/components/ui/`) and the description of the design (`src/DESIGN.md`) included; `apps/web/index.html` and `apps/web/public/` (Rok approves `privacy.html`, because Google's sign-in depends on it) |
 | Not yours | `apps/web/src/lib/runner/`, and `checkSubmission.ts` and `runHiddenTestCheck.ts` in `apps/web/src/modules/submissions/`: the code around student programs and the hidden-test check is the backend team's |
 
 ## Working with the backend team
@@ -28,14 +28,14 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2026-12-20
 
-1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. Add its link to `docs/log/foundation.md`, so butarca and both agents can compare each screen with it. The design is finished when:
+1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. `apps/web/src/DESIGN.md` has its link and describes it, so butarca and both agents can compare each screen with it. When the look changes, change that file in the same pull request. The design is finished when:
    - every screen has its normal state, its empty state, loading, an error, and the longest text in both languages;
-   - every screen is drawn for a computer and for a phone (375 pixels wide);
-   - one page shows the shared parts with their exact values: colours, type, spacing, buttons, fields, tables, messages and dialogs;
+   - every screen is drawn for a computer, and `DESIGN.md` says how it looks on a phone (375 pixels wide);
+   - `DESIGN.md` has the exact values of the shared parts: colours, type, spacing, buttons, fields, tables, messages and dialogs;
    - the link opens for the whole team without asking for access;
    - Rok has seen it and said yes. He answers the same day. After that the look changes only for a problem found while building.
 
-   Don't wait for the last screen before you write code: start task 2 as soon as the page with the shared parts is done, and give tzuntar screens to draw meanwhile.
+   Don't wait for the last screen before you write code: `DESIGN.md` already describes the shared parts, so start task 2 now, and give tzuntar screens to draw meanwhile.
 
 ### By 2026-12-26
 
