@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
+  AiStatus,
   ConfirmAllResponse,
   ExamDetail,
   ExamForProfessor,
@@ -22,19 +24,29 @@ import {
   VersionResponse,
   type DemoUser,
   type ExamContent,
+  type ExamSettings,
 } from '@codemark/contracts';
 import { DEMO_USERS, DEMO_TASKS, DEMO_CODE } from '@codemark/core/demo';
-import { expectNoHiddenData, sha256Hex } from '@codemark/core';
+import { expectNoHiddenData, grade, sha256Hex } from '@codemark/core';
 import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
 
 // The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
-// locale is sl, so the screens are found by their Slovenian texts.
+// locale is sl, so the screens are found by their Slovenian texts. With GATE1_TARGET=deployed it
+// runs on the live site, on the real clock, and checks shapes where the AI is real ("On the
+// deployment (M5)"); playwright.config.ts then starts no local servers.
 
-const app = 'http://localhost:5173';
+const deployed = process.env.GATE1_TARGET === 'deployed';
+const app = deployed ? 'https://codemark.elorsl.workers.dev' : 'http://localhost:5173';
 const MIN = 60_000;
 const T0 = Date.parse('2026-12-01T09:00:00.000Z');
 const iso = (ms: number) => new Date(ms).toISOString();
 const id = () => crypto.randomUUID();
+/** A time as a datetime-local field takes it, in Ljubljana time (G5), whatever the computer's zone. */
+const ljubljanaInput = (ms: number) =>
+  new Date(ms)
+    .toLocaleString('sv-SE', { timeZone: 'Europe/Ljubljana' })
+    .slice(0, 16)
+    .replace(' ', 'T');
 
 // "Sum of digits" from the shared demo data, with new IDs.
 const content: ExamContent = {
@@ -63,6 +75,15 @@ const pages = {} as Record<DemoUser, Page>;
 const studentBodies: Promise<string>[] = [];
 let examId = '';
 let joinCode = '';
+let settings: ExamSettings;
+// Set in step 2; closesAt moves to the "Close now" time in step 9.
+let opensAt = 0;
+let closesAt = 0;
+// The points the professor confirmed in step 13, for the grade checks of steps 15 and 16.
+const confirmedPoints = {} as Record<
+  (typeof students)[number],
+  { criterionId: string; points: number }[]
+>;
 
 /** One API call with the context's session, for steps whose screen doesn't exist yet. */
 async function api<T>(
@@ -91,6 +112,36 @@ async function setClock(ms: number) {
   for (const context of Object.values(contexts)) await context.clock.setFixedTime(ms);
 }
 
+/** The server's clock, from the exam's status: the computer that runs the script may be wrong. */
+async function serverNow(user: DemoUser): Promise<number> {
+  return Date.parse((await api(user, 'GET', `/exams/${examId}/status`, ExamStatus)).serverTime);
+}
+
+/** A time the server set lies between two readings of its clock, give or take `slackMs`. */
+function expectBetween(time: string | number, from: number, to: number, slackMs = 1000) {
+  const ms = typeof time === 'string' ? Date.parse(time) : time;
+  expect(ms).toBeGreaterThanOrEqual(from - slackMs);
+  expect(ms).toBeLessThanOrEqual(to + slackMs);
+}
+
+/** grade() of the points the professor confirmed in step 13 (steps 15 and 16 on the deployment). */
+function gradeOf(user: (typeof students)[number]) {
+  const task = content.tasks[0]!;
+  const result = grade({
+    tasks: [
+      {
+        taskId: task.id,
+        criteria: task.criteria.map((c) => ({ criterionId: c.id, maxPoints: c.maxPoints })),
+      },
+    ],
+    confirmed: confirmedPoints[user].map((score) => ({ taskId: task.id, ...score })),
+    adjustments: [],
+    settings,
+  });
+  // MyResults rounds the percent to 2 decimals.
+  return { ...result, percent: Math.round(result.percent * 100) / 100 };
+}
+
 async function signIn(user: DemoUser): Promise<Me> {
   const page = pages[user];
   await page.goto(`${app}/sign-in`);
@@ -114,14 +165,21 @@ const names = {
 /** Opens a student's submission from the professor's queue; returns what the screen loaded. */
 async function openSubmission(user: (typeof students)[number]): Promise<SubmissionReview> {
   const page = pages.professor;
-  const response = page.waitForResponse(
-    (r) => r.url().endsWith('/review') && r.url().includes('/api/submissions/'),
+  const link = page.getByRole('link', { name: names[user], exact: true });
+  // This student's submission only: a reload of the one opened before can still arrive.
+  const submissionId = (await link.getAttribute('href'))!.split('/').pop()!;
+  const response = page.waitForResponse((r) =>
+    r.url().endsWith(`/api/submissions/${submissionId}/review`),
   );
-  await page.getByRole('link', { name: names[user], exact: true }).click();
+  await link.click();
   const review = SubmissionReview.parse(await (await response).json());
+  expect(review.submission.submissionId).toBe(submissionId);
   await expect(page.getByRole('heading', { name: new RegExp(`^${names[user]}`) })).toBeVisible();
   return review;
 }
+
+/** The professor's link to this run's exam in the exam list. */
+const examLink = () => pages.professor.locator(`a[href="/exams/${examId}"]`);
 
 /** The section of one criterion on the professor's submission screen. */
 const criterionSection = (name: string) =>
@@ -155,6 +213,7 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('0. Set up', async () => {
+    test.skip(deployed, 'Nobody resets the deployed database (gate1.md, "On the deployment")');
     // The fresh database with the demo seed comes from the webServer in playwright.config.ts.
     await setClock(T0);
   });
@@ -166,10 +225,19 @@ test.describe.serial('Gate 1', () => {
 
   test('2. Create the exam', async () => {
     const page = pages.professor;
+    if (deployed) {
+      // 2 minutes from the server's now, rounded up to the field's whole minute; open for an hour.
+      const date = (await contexts.professor.request.get(`${app}/api/me`)).headers()['date'];
+      expect(date, 'the server sends a Date header').toBeTruthy();
+      opensAt = Math.ceil((Date.parse(date!) + 2 * MIN) / MIN) * MIN;
+      closesAt = opensAt + 60 * MIN;
+    } else {
+      opensAt = T0 + 10 * MIN;
+      closesAt = T0 + 70 * MIN;
+    }
     await page.getByLabel(sl.exams.fields.title, { exact: true }).fill('Gate exam');
-    // T0 + 10 min and T0 + 70 min in Ljubljana time (UTC+1 in December).
-    await page.getByLabel(sl.exams.fields.opensAt).fill('2026-12-01T10:10');
-    await page.getByLabel(sl.exams.fields.closesAt).fill('2026-12-01T11:10');
+    await page.getByLabel(sl.exams.fields.opensAt).fill(ljubljanaInput(opensAt));
+    await page.getByLabel(sl.exams.fields.closesAt).fill(ljubljanaInput(closesAt));
     await expect(page.getByLabel(sl.exams.fields.practice)).not.toBeChecked();
     const response = page.waitForResponse(
       (r) => r.url() === `${app}/api/exams` && r.request().method() === 'POST',
@@ -179,14 +247,16 @@ test.describe.serial('Gate 1', () => {
     expect(exam).toMatchObject({
       title: 'Gate exam',
       state: 'draft',
-      opensAt: iso(T0 + 10 * MIN),
-      closesAt: iso(T0 + 70 * MIN),
+      opensAt: iso(opensAt),
+      closesAt: iso(closesAt),
       practice: false,
     });
     examId = exam.id;
-    await expect(page.getByRole('link', { name: 'Gate exam' })).toContainText(
-      sl.exams.states.draft,
-    );
+    // For the clean-up before the hand-in (gate1.md, "On the deployment").
+    if (deployed) console.log(`Gate exam ID: ${examId}`);
+    // By its ID: the deployment keeps the "Gate exam" of every earlier run.
+    await expect(examLink()).toHaveText(/^Gate exam/);
+    await expect(examLink()).toContainText(sl.exams.states.draft);
   });
 
   test('3. Write the task', async () => {
@@ -196,7 +266,7 @@ test.describe.serial('Gate 1', () => {
 
   test('4. Publish', async () => {
     const page = pages.professor;
-    await page.getByRole('link', { name: 'Gate exam' }).click();
+    await examLink().click();
     await expect(page.getByRole('tab', { name: 'Sum of digits' })).toBeVisible();
     const response = page.waitForResponse(`${app}/api/exams/${examId}/publish`);
     await page.getByRole('button', { name: sl.exams.publish, exact: true }).click();
@@ -205,6 +275,7 @@ test.describe.serial('Gate 1', () => {
     const detail = await api('professor', 'GET', `/exams/${examId}`, ExamForProfessor);
     expect(detail.exam).toMatchObject({ state: 'scheduled', currentVersion: 1 });
     joinCode = detail.joinCode;
+    settings = detail.settings;
   });
 
   test('5. Students join', async () => {
@@ -224,7 +295,7 @@ test.describe.serial('Gate 1', () => {
       await expect(page).toHaveURL(`${app}/exams/${examId}`);
       await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
 
-      const openingTime = new Date(T0 + 10 * MIN).toLocaleString('sl', {
+      const openingTime = new Date(opensAt).toLocaleString('sl', {
         timeZone: 'Europe/Ljubljana',
       });
 
@@ -235,38 +306,57 @@ test.describe.serial('Gate 1', () => {
       await expect(page.getByText(sl.student.timeLeft)).not.toBeVisible();
 
       const detail = ExamDetail.parse(await (await response).json());
-      expect(detail.exam.opensAt).toBe(iso(T0 + 10 * MIN));
+      expect(detail.exam.opensAt).toBe(iso(opensAt));
     }
     await checkStudentResponses();
   });
 
   test('6. The exam opens', async () => {
-    test.setTimeout(120_000);
+    // Deployed: the real opening, then each page's next poll; locally a poll after the clock moves.
+    const wait = deployed
+      ? opensAt - (await serverNow('student1')) + LIMITS.pollIntervalMs + 15_000
+      : 75_000;
+    test.setTimeout(wait + 45_000);
 
-    await setClock(T0 + 11 * MIN);
+    if (!deployed) {
+      await setClock(T0 + 11 * MIN);
 
-    for (const user of students) {
-      // The browser clock is deliberately five minutes ahead of the server.
-      await contexts[user].clock.setFixedTime(T0 + 16 * MIN);
+      for (const user of students) {
+        // The browser clock is deliberately five minutes ahead of the server.
+        await contexts[user].clock.setFixedTime(T0 + 16 * MIN);
+      }
     }
 
     for (const user of students) {
-      await expect(pages[user].getByRole('heading', { name: 'Sum of digits' })).toBeVisible({
-        timeout: 75_000,
-      });
+      await expect(
+        pages[user].getByRole('heading', { name: 'Sum of digits' }),
+        'the exam opened on the page',
+      ).toBeVisible({ timeout: wait });
       await expect(pages[user].getByText(sl.student.instructions, { exact: true })).toBeVisible();
       await expect(pages[user].getByText(sl.student.tips, { exact: true })).toBeVisible();
       await expect(pages[user].getByText(sl.student.rubric)).toBeVisible();
       await expect(pages[user].getByText(sl.student.nameWarning)).toBeVisible();
       await expect(pages[user].locator('.cm-content')).toContainText('n = int(input())');
       await expect(pages[user].getByRole('button', { name: sl.student.submit })).toBeEnabled();
-      await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
+      if (deployed) {
+        // The browser keeps the computer's clock; the countdown still follows the server's.
+        const before = await serverNow(user);
+        const shown = await pages[user].getByText(/^\d\d:\d\d:\d\d$/).textContent();
+        const after = await serverNow(user);
+        const [h, m, s] = shown!.split(':').map(Number);
+        const leftMs = ((h! * 60 + m!) * 60 + s!) * 1000;
+        expectBetween(closesAt - leftMs, before, after, 2000);
+      } else {
+        await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
+      }
     }
     await checkStudentResponses();
   });
 
   test('7. Run public tests', async () => {
-    test.setTimeout(120_000);
+    // Deployed, each student's page loads Pyodide from the live runner site, as long as the app allows.
+    const wait = deployed ? LIMITS.runnerReadyMs + LIMITS.pyodideLoadMs + 20_000 : 40_000;
+    test.setTimeout(deployed ? students.length * wait + 30_000 : 120_000);
 
     for (const user of students) {
       const page = pages[user];
@@ -279,13 +369,13 @@ test.describe.serial('Gate 1', () => {
 
       if (user === 'student3') {
         await expect(page.getByText(sl.student.testFailed, { exact: true })).toHaveCount(2, {
-          timeout: 40_000,
+          timeout: wait,
         });
 
         await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
       } else {
         await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
-          timeout: 40_000,
+          timeout: wait,
         });
       }
     }
@@ -327,6 +417,7 @@ test.describe.serial('Gate 1', () => {
           r.request().method() === 'POST',
       );
 
+      const before = deployed ? await serverNow(user) : 0;
       await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
 
       const receipt = Receipt.parse(await (await response).json());
@@ -341,12 +432,23 @@ test.describe.serial('Gate 1', () => {
         version: 1,
         late: false,
         sha256: await sha256Hex(code[user]),
-        arrivedAt: iso(T0 + 11 * MIN),
       });
+      if (deployed) expectBetween(receipt.arrivedAt, before, await serverNow(user));
+      else expect(receipt.arrivedAt).toBe(iso(T0 + 11 * MIN));
+      // The arrival time in Ljubljana, as the receipt shows it: 10:11 on the fake clock.
+      const submittedAt = sl.student.submittedAt.replace(
+        '{{time}}',
+        deployed
+          ? new Date(receipt.arrivedAt).toLocaleTimeString('sl', {
+              timeZone: 'Europe/Ljubljana',
+              hour: '2-digit',
+              minute: '2-digit',
+              hourCycle: 'h23',
+            })
+          : '10:11',
+      );
 
-      await expect(
-        page.getByText(sl.student.submittedAt.replace('{{time}}', '10:11'), { exact: true }),
-      ).toBeVisible();
+      await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
@@ -366,9 +468,7 @@ test.describe.serial('Gate 1', () => {
       expect(mine.receipts[0]).toEqual(receipt);
       await page.reload();
 
-      await expect(
-        page.getByText(sl.student.submittedAt.replace('{{time}}', '10:11'), { exact: true }),
-      ).toBeVisible();
+      await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
@@ -423,22 +523,44 @@ test.describe.serial('Gate 1', () => {
   });
   test('9. Close now', async () => {
     const page = pages.professor;
-    await setClock(T0 + 12 * MIN);
+    if (!deployed) await setClock(T0 + 12 * MIN);
     await page.reload(); // the page shows "Close now" once it reads the state open
     const response = page.waitForResponse(`${app}/api/exams/${examId}/settings`);
+    const before = deployed ? await serverNow('professor') : 0;
+    // shortcut: Close now sends the browser's clock (#127), so the professor's browser takes the
+    // server's time; remove this once the screen sends the server's time.
+    if (deployed) await contexts.professor.clock.setSystemTime(before);
     await page.getByRole('button', { name: sl.exams.closeNow }).click();
-    expect(ExamSummary.parse(await (await response).json())).toMatchObject({
-      closesAt: iso(T0 + 12 * MIN),
-      state: 'open',
-    });
+    const exam = ExamSummary.parse(await (await response).json());
+    expect(exam.state).toBe('open');
+    if (deployed) expectBetween(exam.closesAt!, before, await serverNow('professor'));
+    else expect(exam.closesAt).toBe(iso(T0 + 12 * MIN));
+    closesAt = Date.parse(exam.closesAt!);
     await expect(page.getByText(sl.exams.settingsSaveSuccess)).toBeVisible();
   });
 
   test('10. The exam closes', async () => {
-    await setClock(T0 + 13 * MIN + 1000);
-    expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
-      examsClosed: 1,
-    });
+    if (deployed) {
+      // The grace period, then the next cron run (every minute): 2 minutes after "Close now", and a
+      // minute more for a late trigger. The state reads closed from the times alone; only the cron's
+      // close sends exam_closed.
+      const wait = closesAt + LIMITS.graceMs + 2 * MIN - (await serverNow('professor'));
+      test.setTimeout(wait + 60_000);
+      await expect
+        .poll(
+          async () =>
+            (
+              await api('professor', 'GET', `/exams/${examId}/status?since=0`, ExamStatus)
+            ).notices.map((n) => n.kind),
+          { message: 'the cron closes the exam (exam_closed)', timeout: wait, intervals: [5_000] },
+        )
+        .toContain('exam_closed');
+    } else {
+      await setClock(T0 + 13 * MIN + 1000);
+      expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
+        examsClosed: 1,
+      });
+    }
     // stand-in: no professor page polls the status yet
     const status = await api('professor', 'GET', `/exams/${examId}/status?since=0`, ExamStatus);
     expect(status.state).toBe('closed');
@@ -469,6 +591,7 @@ test.describe.serial('Gate 1', () => {
 
     await expect(page.getByRole('button', { name: sl.student.submit })).toBeEnabled();
 
+    const before = deployed ? await serverNow('student1') : 0;
     await page.getByRole('button', { name: sl.student.submit }).click();
 
     const receipt = Receipt.parse(await (await response).json());
@@ -478,8 +601,9 @@ test.describe.serial('Gate 1', () => {
       version: 2,
       late: true,
       sha256: await sha256Hex(lateCode),
-      arrivedAt: iso(T0 + 13 * MIN + 1000),
     });
+    if (deployed) expectBetween(receipt.arrivedAt, before, await serverNow('student1'));
+    else expect(receipt.arrivedAt).toBe(iso(T0 + 13 * MIN + 1000));
 
     await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
@@ -488,7 +612,8 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('11. Hidden-test check', async () => {
-    test.setTimeout(60_000); // the runner loads Pyodide, then runs three submissions
+    // The runner loads Pyodide (from the live runner site when deployed), then runs three submissions.
+    test.setTimeout(deployed ? LIMITS.pyodideLoadMs + 60_000 : 60_000);
     const page = pages.professor;
     await page.reload(); // the page shows the review button once it reads the state closed
     const submitted = page.waitForResponse(
@@ -534,6 +659,48 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('12. AI grading', async () => {
+    if (deployed) {
+      // The cron grades one submission a minute (LIMITS.jobsPerCronRun); gate1.md allows 15 minutes.
+      test.setTimeout(17 * MIN);
+      // The whole status, so a failure shows why (failed jobs, the daily budget).
+      await expect
+        .poll(() => api('professor', 'GET', `/exams/${examId}/ai-status`, AiStatus), {
+          message: 'grading.aiStatus shows jobsQueued: 0',
+          timeout: 15 * MIN,
+          intervals: [15_000],
+        })
+        .toMatchObject({ jobsQueued: 0 });
+      await pages.professor.reload();
+      // The real AI's points vary: only the shapes and the "runs" points (tests) are fixed.
+      const runs = { student1: [3], student2: [2], student3: [1, 0] };
+      let suggestedByAi = 0;
+      for (const user of students) {
+        const review = await openSubmission(user);
+        const criteria = content.tasks[0]!.criteria;
+        expect(review.scoreRecords).toHaveLength(criteria.length);
+        for (const criterion of criteria) {
+          const { suggestion } = review.scoreRecords.find((r) => r.criterionId === criterion.id)!;
+          if (criterion.kind === 'runs') {
+            expect(runs[user], `${user}'s "runs" points`).toContain(suggestion?.points);
+          } else if (suggestion) {
+            suggestedByAi++;
+            // SubmissionReview's schema already checks that the points are at least 0.
+            expect(suggestion.points).toBeLessThanOrEqual(criterion.maxPoints);
+            expect(suggestion.reason.trim(), `a reason for ${criterion.name}`).not.toBe('');
+          } // else it's left for manual grading (the AI's answer failed), which step 13 does
+          if (suggestion) {
+            await expect(criterionSection(criterion.name).getByLabel(sl.review.points)).toHaveValue(
+              String(suggestion.points),
+            );
+          }
+        }
+        await pages.professor.getByRole('link', { name: sl.review.backToQueue }).click();
+      }
+      // A valid answer names every criterion, so manual records mean the AI failed on that
+      // submission; a run where it never answered isn't a run with the AI.
+      expect(suggestedByAi, 'the AI suggested at least one "ai" criterion').toBeGreaterThan(0);
+      return;
+    }
     expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
       jobsRun: 3,
     });
@@ -573,12 +740,44 @@ test.describe.serial('Gate 1', () => {
       await page.getByRole('button', { name: sl.review.acceptAll }).click();
       expect(ConfirmAllResponse.parse(await (await response).json())).toEqual({ confirmed });
     };
+    const criteria = content.tasks[0]!.criteria;
+    /**
+     * Gives 0 to each record the AI left for manual grading (only the real AI does), then Accept all
+     * confirms the rest. `changed` holds the points the professor already confirmed.
+     */
+    const confirmRest = async (
+      user: (typeof students)[number],
+      records: ScoreRecord[],
+      changed: Record<string, number> = {},
+    ) => {
+      const open = records.filter((r) => !(r.criterionId in changed));
+      const manual = open.filter((r) => r.suggestion === null);
+      if (!deployed) expect(manual, 'the AI fake suggests every criterion').toEqual([]);
+      for (const record of manual) {
+        const section = criterionSection(criteria.find((c) => c.id === record.criterionId)!.name);
+        await section.getByLabel(sl.review.points).fill('0');
+        await section.getByLabel(sl.review.comment).fill('Graded manually in the Gate 1 run.');
+        const response = page.waitForResponse((r) =>
+          r.url().endsWith(`/score-records/${record.id}/confirm`),
+        );
+        await section.getByRole('button', { name: sl.review.confirm }).click();
+        expect(ScoreRecord.parse(await (await response).json())).toMatchObject({
+          state: 'confirmed',
+          points: 0,
+        });
+      }
+      await acceptAll(open.length - manual.length);
+      confirmedPoints[user] = records.map((r) => ({
+        criterionId: r.criterionId,
+        points: changed[r.criterionId] ?? r.suggestion?.points ?? 0,
+      }));
+    };
 
-    await openSubmission('student1');
-    await acceptAll(4);
+    await confirmRest('student1', (await openSubmission('student1')).scoreRecords);
     await page.getByRole('link', { name: sl.review.backToQueue }).click();
 
-    await openSubmission('student2');
+    const bor = (await openSubmission('student2')).scoreRecords;
+    const loopId = criteria.find((c) => c.name === 'Uses a loop over the digits')!.id;
     const loop = criterionSection('Uses a loop over the digits');
     await loop.getByLabel(sl.review.points).fill('2');
     await loop
@@ -592,13 +791,15 @@ test.describe.serial('Gate 1', () => {
       points: 2,
       comment: 'Correct loop; negative numbers are scored separately.',
     });
-    // Accept all confirms the other three; the reload after it brings the history.
+    // Accept all confirms the others; the reload after it brings the history.
     const reloaded = page.waitForResponse(
       (r) => r.url().endsWith('/review') && r.url().includes('/api/submissions/'),
     );
-    await acceptAll(3);
+    await confirmRest('student2', bor, { [loopId]: 2 });
     const { history } = SubmissionReview.parse(await (await reloaded).json());
-    // Newest first: the AI suggested 1, then the professor confirmed 2 with the comment.
+    // Newest first: the AI suggested its points (1 with the fake, step 12), then the professor
+    // confirmed 2 with the comment.
+    const aiPoints = bor.find((r) => r.criterionId === loopId)!.suggestion?.points ?? null;
     expect(history.filter((h) => h.scoreRecordId === record.id)).toEqual([
       expect.objectContaining({
         oldState: 'suggested',
@@ -607,12 +808,11 @@ test.describe.serial('Gate 1', () => {
         actorName: DEMO_USERS.professor.name,
         note: 'Correct loop; negative numbers are scored separately.',
       }),
-      expect.objectContaining({ newPoints: 1, newState: 'suggested', actorName: 'AI' }),
+      expect.objectContaining({ newPoints: aiPoints, newState: 'suggested', actorName: 'AI' }),
     ]);
     await page.getByRole('link', { name: sl.review.backToQueue }).click();
 
-    await openSubmission('student3');
-    await acceptAll(4);
+    await confirmRest('student3', (await openSubmission('student3')).scoreRecords);
     await page.getByRole('link', { name: sl.review.backToQueue }).click();
 
     // Every record is confirmed: nothing needs review, and "All" shows 4 of 4 for each.
@@ -632,9 +832,11 @@ test.describe.serial('Gate 1', () => {
     const page = pages.professor;
     page.once('dialog', (dialog) => dialog.accept());
     const response = page.waitForResponse(`${app}/api/exams/${examId}/release`);
+    const before = deployed ? await serverNow('professor') : 0;
     await page.getByRole('button', { name: sl.review.release }).click();
     const { releasedAt } = ReleaseResponse.parse(await (await response).json());
-    expect(releasedAt).toBe(iso(T0 + 13 * MIN + 1000));
+    if (deployed) expectBetween(releasedAt, before, await serverNow('professor'));
+    else expect(releasedAt).toBe(iso(T0 + 13 * MIN + 1000));
     const time = new Date(releasedAt).toLocaleString('sl', { timeZone: 'Europe/Ljubljana' });
     await expect(page.getByText(sl.review.releasedAt.replace('{{time}}', time))).toBeVisible();
     await expect(page.getByRole('button', { name: sl.review.release })).not.toBeVisible();
@@ -657,11 +859,18 @@ test.describe.serial('Gate 1', () => {
 
   test('15. Students see results', async () => {
     // docs/gate1.md, "Expected results (step 15)": Bor has 5 after the professor's change in step 13.
-    const expected = {
-      student1: { total: 7, percent: 100, grade: 10 },
-      student2: { total: 5, percent: 71.43, grade: 8 },
-      student3: { total: 3, percent: 42.86, grade: 5 },
-    } as const;
+    // On the deployment, grade() of the points confirmed in step 13.
+    const expected = deployed
+      ? {
+          student1: gradeOf('student1'),
+          student2: gradeOf('student2'),
+          student3: gradeOf('student3'),
+        }
+      : ({
+          student1: { total: 7, percent: 100, grade: 10 },
+          student2: { total: 5, percent: 71.43, grade: 8 },
+          student3: { total: 3, percent: 42.86, grade: 5 },
+        } as const);
     const number = (n: number) => new Intl.NumberFormat('sl').format(n);
 
     for (const user of students) {
@@ -670,13 +879,14 @@ test.describe.serial('Gate 1', () => {
       await page.getByRole('link', { name: sl.results.open }).click();
       const text = await (await response).text();
       const { total, percent, grade } = expected[user];
-      expect(MyResults.parse(JSON.parse(text))).toMatchObject({
-        released: true,
-        total,
-        max: 7,
-        percent,
-        grade,
-      });
+      // Locally this checks gradeOf, which the deployed run relies on, against the table.
+      expect(gradeOf(user)).toMatchObject({ total, percent, grade });
+      const results = MyResults.parse(JSON.parse(text));
+      expect(results).toMatchObject({ released: true, total, max: 7, percent, grade });
+      // The released points are the ones the professor confirmed.
+      expect(
+        results.tasks[0]!.criteria.map(({ criterionId, points }) => ({ criterionId, points })),
+      ).toEqual(expect.arrayContaining(confirmedPoints[user]));
       // Only the released points, reasons and comments: no suggestion and no quote.
       expect(text).not.toMatch(/"(suggestion|quotes)"/);
 
@@ -704,7 +914,40 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
-  test('16. CSV', () => {
-    test.fixme(true, 'from M4; needs the scores confirmed in step 13');
+  test('16. CSV', async () => {
+    const page = pages.professor;
+    await page.goto(`${app}/exams/${examId}`);
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: sl.exams.downloadCsv }).click();
+    const csv = await readFile(await (await download).path(), 'utf8');
+    // api.md #19: a byte order mark, ";" between values, "\r\n" after each row, a decimal comma.
+    const [header, ...rows] = csv
+      .replace(/^\uFEFF/, '')
+      .trimEnd()
+      .split('\r\n')
+      .map((row) => row.split(';'));
+    expect(header).toEqual([
+      'Vpisna številka',
+      'Ime',
+      'Sum of digits',
+      'Skupaj',
+      'Največ',
+      'Odstotek',
+      'Ocena',
+    ]);
+    // By enrolment number: the number, the total and the grade. Deployed, the rule of step 15.
+    const decimal = (n: number) => n.toFixed(2).replace('.', ',');
+    expect(rows.map((row) => [row[0], row[3], row[6]])).toEqual(
+      deployed
+        ? students.map((user) => {
+            const { total, grade } = gradeOf(user);
+            return [DEMO_USERS[user].enrolmentNo, decimal(total), String(grade)];
+          })
+        : [
+            ['63240001', '7,00', '10'],
+            ['63240002', '5,00', '8'],
+            ['63240003', '3,00', '5'],
+          ],
+    );
   });
 });

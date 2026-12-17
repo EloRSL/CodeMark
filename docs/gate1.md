@@ -53,6 +53,8 @@ Each "ai" suggestion quotes line 1 (`n = int(input())`), the first non-empty lin
 
 butarca writes the deployed mode and tries it once. EloRSL then does the Gate 1 run on 2026-12-30 with `GATE1_TARGET=deployed`, on the real clock and `AI_PROVIDER=workers-ai`:
 
+- To start it, run `GATE1_TARGET=deployed pnpm e2e` from the repository root in bash, or `$env:GATE1_TARGET='deployed'; pnpm e2e; Remove-Item Env:GATE1_TARGET` in PowerShell. It runs only `e2e/gate1.spec.ts`, against `https://codemark.elorsl.workers.dev`, starts no local servers and prints the exam's ID. It takes 10 to 25 minutes, mostly waiting for the opening, the cron and the AI. Nobody merges meanwhile (`conventions.md` section 12).
+
 - Step 0 is skipped. Nobody resets the deployed database. The script needs only the four demo accounts, which are there; it makes its own exam and doesn't use the exams of the full demo seed.
 - Every run leaves one more exam called "Gate exam" on the deployment. That is fine until the hand-in. A run works only with the exam it made (by its ID), never with one it finds by its title.
 - Before the hand-in, on 2027-01-03, a Cloudflare administrator makes a backup and removes every "Gate exam" and the other test exams with everything that belongs to them, so that the demo shows only the exams of the demo seed.

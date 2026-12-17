@@ -4,6 +4,12 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `GATE1_TARGET=deployed`: the Gate 1 script on the live site
+- Where: `e2e/playwright.config.ts` and `e2e/gate1.spec.ts`; the command is in `gate1.md`, "On the deployment (M5)". Any other value than unset or `deployed` stops the run.
+- What: runs only the Gate 1 script against `https://codemark.elorsl.workers.dev` on the real clock, without step 0 and without local servers, and prints the exam's ID. Times are checked against the server's clock (the `Date` header, then `ExamStatus.serverTime`), never the computer's.
+- Not in `gate1.md`, decided by butarca on #137: step 6 doesn't set the browser clock 5 minutes ahead and checks the countdown against the server's clock instead; step 12 fails when the AI suggested no "ai" criterion at all; step 13 gives 0 points, with a comment, to each criterion left for manual grading.
+- Added: 2026-12-17, pull request #148.
+
 ### `expectRowsGrowth(options): Promise<{ small: number; large: number }>`
 - Where: `apps/api/test/rows.ts`, for API tests only; `apps/api/test/capacity.test.ts` shows it on the endpoints in `main`.
 - What: CAP-8's test. Sends `method path(exam)` as a demo user to an exam with 150 students and 2 submissions per task, then to one with 300 and 4 (`seedLoadExam`), and throws with the request's biggest statements when D1's rows read grow faster than `growth` allows (`'linear'` or `'none'`) or when the first exam's request reads more once the second exists. `setup(db, exam)` adds your module's rows to each exam; set `clock` first.
@@ -25,9 +31,3 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Added: 2026-11-20, pull request #1.
 
 ## Changed
-
-### `gate1.md` steps 7 and 11 to 16
-- Docs: from M2 the script runs end to end, with stand-ins where a part isn't built (`scope.md`).
-- Code: these steps are `test.fixme`, each with its reason. Step 7 has no API to stand in for the exam page (student-page task 6). `recheck.next` (student-page task 7), `recheck.submit` (#46) and the review endpoints (#49, on #48) answer 501 in `main`; step 16 is M4.
-- Why: a step that calls a 501 endpoint can only fail or fake its result. Each step comes back once its part is in `main`.
-- Added: 2026-12-03, pull request #58.
