@@ -167,3 +167,43 @@ it.each(['\r', '\r\n'])(
     expect(view.state.doc.toString()).toBe('x = 1\nprint(x)');
   },
 );
+
+// jsdom reads the colours CodeMirror injects as style rules, so a token's computed style is its colour.
+describe('CodeEditor look', () => {
+  const colourOf = (container: HTMLElement, text: string) => {
+    const token = [...container.querySelectorAll<HTMLElement>('.cm-line span')].find(
+      (span) => span.textContent === text,
+    );
+    if (!token) throw new Error(`No token ${text}`);
+    return getComputedStyle(token).color;
+  };
+
+  it('colours Python as DESIGN.md section 2 says', () => {
+    const { container } = render(
+      <CodeEditor value={'# note\nif x:\n    print("a", 7, True)'} autocomplete={false} />,
+    );
+
+    expect(colourOf(container, '# note')).toBe('rgb(85, 101, 93)');
+    expect(colourOf(container, 'if')).toBe('rgb(122, 62, 157)');
+    expect(colourOf(container, '"a"')).toBe('rgb(23, 102, 63)');
+    expect(colourOf(container, '7')).toBe('rgb(138, 75, 0)');
+    expect(colourOf(container, 'True')).toBe('rgb(138, 75, 0)');
+    expect(colourOf(container, 'print')).toBe('rgb(29, 95, 167)');
+  });
+
+  // The base theme also sets these, and which rule wins differs in jsdom; ours must be among the rules.
+  const injected = (selector: string, property: 'fontFamily' | 'fontSize' | 'backgroundColor') =>
+    [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule): rule is CSSStyleRule => 'selectorText' in rule)
+      .filter((rule) => rule.selectorText.endsWith(selector))
+      .map((rule) => rule.style[property]);
+
+  it('uses the page code font at 13 px, and the warning colour for highlighted lines', () => {
+    render(<CodeEditor value={'x = 1'} autocomplete={false} />);
+
+    expect(injected('.cm-scroller', 'fontFamily')).toContain('inherit');
+    expect(injected('.cm-scroller', 'fontSize')).toContain('13px');
+    expect(injected('.cm-highlighted-code-line', 'backgroundColor')).toContain('var(--warning-bg)');
+  });
+});
