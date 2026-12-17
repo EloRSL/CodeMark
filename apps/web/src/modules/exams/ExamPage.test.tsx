@@ -3,7 +3,13 @@ import { DEFAULT_SETTINGS, type ExamForProfessor, type ExamForStudent } from '@c
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Link, MemoryRouter, Route, Routes } from 'react-router';
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  Link,
+  Route,
+  RouterProvider,
+} from 'react-router';
 import { ExamPage } from './ExamPage';
 import { ExamPreviewPage } from './ExamPreviewPage';
 import { ApiClientError, NetworkError } from '@/lib/api';
@@ -100,14 +106,19 @@ describe('a saved draft', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examId}`]}>
-          <Routes>
-            <Route path="/" element={<Link to={`/exams/${examId}`}>Open the exam</Link>} />
-            <Route path="/exams/:examId" element={<ExamPage />} />
-            <Route path="/exams/:examId/students" element={<p>students page</p>} />
-            <Route path="/exams/:examId/review" element={<p>review screen</p>} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/" element={<Link to={`/exams/${examId}`}>Open the exam</Link>} />
+                <Route path="/exams/:examId" element={<ExamPage />} />
+                <Route path="/exams/:examId/students" element={<p>students page</p>} />
+                <Route path="/exams/:examId/review" element={<p>review screen</p>} />
+              </>,
+            ),
+            { initialEntries: [`/exams/${examId}`] },
+          )}
+        />
       </QueryClientProvider>,
     );
     await screen.findByLabelText(taskTitle);
@@ -387,11 +398,16 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/exams/00000000-0000-4000-8000-000000000057']}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />} />
+              </>,
+            ),
+            { initialEntries: ['/exams/00000000-0000-4000-8000-000000000057'] },
+          )}
+        />
       </QueryClientProvider>,
     );
 
@@ -421,12 +437,17 @@ describe('ExamPage', () => {
       apiMock.mockResolvedValue({ ...examDetail, exam: { ...examDetail.exam, state } });
       render(
         <QueryClientProvider client={client}>
-          <MemoryRouter initialEntries={['/exams/00000000-0000-4000-8000-000000000057']}>
-            <Routes>
-              <Route path="/exams/:examId" element={<ExamPage />} />
-              <Route path="/exams/:examId/students" element={<p>students page</p>} />
-            </Routes>
-          </MemoryRouter>
+          <RouterProvider
+            router={createMemoryRouter(
+              createRoutesFromElements(
+                <>
+                  <Route path="/exams/:examId" element={<ExamPage />} />
+                  <Route path="/exams/:examId/students" element={<p>students page</p>} />
+                </>,
+              ),
+              { initialEntries: ['/exams/00000000-0000-4000-8000-000000000057'] },
+            )}
+          />
         </QueryClientProvider>,
       );
     };
@@ -455,13 +476,18 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}/preview`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />}>
-              <Route path="preview" element={<ExamPreviewPage />} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />}>
+                  <Route path="preview" element={<ExamPreviewPage />} />
+                </Route>
+              </>,
+            ),
+            { initialEntries: [`/exams/${examDetail.exam.id}/preview`] },
+          )}
+        />
       </QueryClientProvider>,
     );
 
@@ -513,11 +539,16 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />} />
+              </>,
+            ),
+            { initialEntries: [`/exams/${examDetail.exam.id}`] },
+          )}
+        />
       </QueryClientProvider>,
     );
 
@@ -573,11 +604,16 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />} />
+              </>,
+            ),
+            { initialEntries: [`/exams/${examDetail.exam.id}`] },
+          )}
+        />
       </QueryClientProvider>,
     );
 
@@ -629,11 +665,16 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />} />
+              </>,
+            ),
+            { initialEntries: [`/exams/${examDetail.exam.id}`] },
+          )}
+        />
       </QueryClientProvider>,
     );
 
@@ -705,11 +746,16 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />} />
+              </>,
+            ),
+            { initialEntries: [`/exams/${examDetail.exam.id}`] },
+          )}
+        />
       </QueryClientProvider>,
     );
 
@@ -761,11 +807,16 @@ describe('ExamPage', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/exams/${examDetail.exam.id}`]}>
-          <Routes>
-            <Route path="/exams/:examId" element={<ExamPage />} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(
+              <>
+                <Route path="/exams/:examId" element={<ExamPage />} />
+              </>,
+            ),
+            { initialEntries: [`/exams/${examDetail.exam.id}`] },
+          )}
+        />
       </QueryClientProvider>,
     );
 

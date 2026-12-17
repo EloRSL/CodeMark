@@ -7,7 +7,7 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router';
 import { ExamPage } from './ExamPage';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
@@ -75,11 +75,16 @@ function renderPage() {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/exams/${server.exam.id}`]}>
-        <Routes>
-          <Route path="/exams/:examId" element={<ExamPage />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          createRoutesFromElements(
+            <>
+              <Route path="/exams/:examId" element={<ExamPage />} />
+            </>,
+          ),
+          { initialEntries: [`/exams/${server.exam.id}`] },
+        )}
+      />
     </QueryClientProvider>,
   );
   return client;

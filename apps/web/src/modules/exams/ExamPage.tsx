@@ -1,9 +1,9 @@
 import type { ExamContent, ExamDetail, Task, UpdateSettingsBody } from '@codemark/contracts';
 import { endpoints, LIMITS } from '@codemark/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet, useMatch, useNavigate, useParams } from 'react-router';
+import { matchPath, Outlet, useBlocker, useMatch, useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
@@ -53,9 +53,16 @@ export function ExamPage() {
   const savedDraftJson = useRef<string | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [savedDraftJsonForFeedback, setSavedDraftJsonForFeedback] = useState<string | null>(null);
+  // A page opened again while a draft or settings save of this exam still runs (on the page closed
+  // before) fills its form only after that save, or it would show and later save the old values.
+  const savesRunning = useIsMutating({ mutationKey: ['exam', examId] });
 
   useEffect(() => {
-    if (detail.data?.role === 'professor' && initializedExamId.current !== examId) {
+    if (
+      detail.data?.role === 'professor' &&
+      savesRunning === 0 &&
+      initializedExamId.current !== examId
+    ) {
       initializedExamId.current = examId;
       savedDraftJson.current = JSON.stringify(detail.data.draft);
       setSavedDraftJsonForFeedback(savedDraftJson.current);
@@ -63,7 +70,7 @@ export function ExamPage() {
       setActiveTaskId(detail.data.draft.tasks[0]?.id ?? null);
       setSettingsForm(settingsFormOf(detail.data));
     }
-  }, [detail.data, examId]);
+  }, [detail.data, examId, savesRunning]);
 
   // Released here or in another tab: the server refuses new settings, and their fields are locked.
   useEffect(() => {
@@ -75,8 +82,30 @@ export function ExamPage() {
   const state = detail.data?.exam.state;
   const closed = state === 'closed' || state === 'released';
   const save = useMutation({
+    mutationKey: ['exam', examId],
     mutationFn: (content: ExamContent) =>
       api('exams.saveDraft', { params: { examId }, body: content }),
+    // Here, not after mutateAsync, so the cache has the draft before savesRunning drops.
+    onSuccess: (_, content) => {
+      const refreshError = client.getQueryState(['exam', examId])?.error;
+      // An exams.get still running may have read the draft before this save, and after a failed one
+      // the rest of the exam may be old. Start it again before setQueryData clears its error.
+      void client.refetchQueries({
+        queryKey: ['exam', examId],
+        predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
+      });
+      if (
+        refreshError &&
+        !(refreshError instanceof NetworkError) &&
+        !(refreshError instanceof ApiClientError && refreshError.status >= 500)
+      ) {
+        return;
+      }
+      // The page fills its draft from this cache when it opens again.
+      client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
+        cached?.role === 'professor' ? { ...cached, draft: content } : cached,
+      );
+    },
     // The exam closed while this page was open: reload it, so leaving no longer tries to save.
     onError: (error) => {
       if (!closed && error instanceof ApiClientError && error.code === 'EXAM_CLOSED')
@@ -100,6 +129,7 @@ export function ExamPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
   const updateSettings = useMutation({
+    mutationKey: ['exam', examId], // pending until the reload in onSuccess is done
     mutationFn: (form: SettingsForm) => {
       if (detail.data?.role !== 'professor') throw new Error('Professor exam data is unavailable');
       const saved = settingsFormOf(detail.data);
@@ -129,7 +159,8 @@ export function ExamPage() {
       setSettingsForm(
         (form) => form && (form.closesAt === sent.closesAt ? { ...form, closesAt } : form),
       );
-      return client.invalidateQueries({ queryKey: ['exam', examId] });
+      // 'all': the reload also runs when the professor has already left for a page without the exam.
+      return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
   });
   const closeNow = useMutation({
@@ -145,67 +176,83 @@ export function ExamPage() {
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
-        const refreshError = client.getQueryState(['exam', examId])?.error;
-        // An exams.get still running may have read the draft before this save, and after a failed one
-        // the rest of the exam may be old. Start it again before setQueryData clears its error.
-        void client.refetchQueries({
-          queryKey: ['exam', examId],
-          predicate: ({ state }) => state.fetchStatus === 'fetching' || state.status === 'error',
-        });
-        if (
-          refreshError &&
-          !(refreshError instanceof NetworkError) &&
-          !(refreshError instanceof ApiClientError && refreshError.status >= 500)
-        ) {
-          return;
-        }
-        // The page fills its draft from this cache when it opens again.
-        client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
-          cached?.role === 'professor' ? { ...cached, draft: content } : cached,
-        );
       });
       saveQueue.current = operation.catch(() => undefined);
       return operation;
     },
-    [client, examId, save.mutateAsync],
+    [save.mutateAsync],
   );
 
   useEffect(() => {
     if (!draft || isPreviewRoute || initializedExamId.current !== examId) return;
-    if (JSON.stringify(draft) === savedDraftJson.current) return;
+    // The state, not the ref: a save that ends runs this again, for a change undone while it ran.
+    if (JSON.stringify(draft) === savedDraftJsonForFeedback) return;
     const timer = window.setTimeout(() => {
       void persistDraft(draft).catch(() => undefined);
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [draft, examId, isPreviewRoute, persistDraft]);
+  }, [draft, examId, isPreviewRoute, persistDraft, savedDraftJsonForFeedback]);
+
+  const professorDetail = detail.data?.role === 'professor' ? detail.data : null;
+  // The form's key order never changes, so comparing JSON compares every field.
+  const settingsChanged =
+    settingsForm !== null &&
+    professorDetail !== null &&
+    JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professorDetail));
+  // The state, not the ref, so a save that ends shows here (a change undone while it ran).
+  const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJsonForFeedback;
+
+  // Every way of leaving the page (its Back, Students and Review, the browser's Back) asks about
+  // unsaved changes and saves the draft first; the preview is part of the page. While a save runs,
+  // it also waits and saves again, for a change undone while that save ran.
+  const blocker = useBlocker(
+    ({ nextLocation }) =>
+      (draftChanged || settingsChanged || save.isPending) &&
+      !['/exams/:examId', '/exams/:examId/preview'].some(
+        (path) => matchPath(path, nextLocation.pathname)?.params.examId === examId,
+      ),
+  );
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    const question = closed ? 'exams.unsavedChangesClosedConfirm' : 'exams.unsavedChangesConfirm';
+    if ((draftChanged || settingsChanged) && !window.confirm(t(question))) return blocker.reset();
+    // No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
+    if (!draft || closed) return blocker.proceed();
+    // A failed save keeps the professor here, with its error.
+    void persistDraft(draft).then(blocker.proceed, blocker.reset);
+  }, [blocker.state]); // only when a navigation is stopped, with the values it was stopped with
 
   useEffect(() => {
     if (!draft || initializedExamId.current !== examId) return;
     const draftJson = JSON.stringify(draft);
-    const professorDetail = detail.data?.role === 'professor' ? detail.data : null;
-    const settingsChanged =
-      settingsForm !== null &&
-      professorDetail !== null &&
-      JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professorDetail));
-    const draftChanged = draftJson !== savedDraftJson.current;
     const saveDraftPath = endpoints['exams.saveDraft'].path.replace(
       ':examId',
       encodeURIComponent(examId),
     );
+    // A closing page can't show an error, so a failed save goes to the console (G21). The browser
+    // refuses a keepalive body over 64 KiB: then only the save started by beforeunload can help, if
+    // it finishes while the browser asks.
     const saveOnExit = () => {
-      if (!draftChanged) return;
+      if (!draftChanged || closed) return;
       void fetch(`/api${saveDraftPath}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: draftJson,
         keepalive: true,
-      }).catch(() => undefined);
+      }).then(
+        (response) => {
+          if (!response.ok) console.error('Saving the draft on leaving failed', response.status);
+        },
+        (error: unknown) => console.error('Saving the draft on leaving failed', error),
+      );
     };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (draftChanged || settingsChanged) {
         event.preventDefault();
         event.returnValue = '';
       }
+      // Saved while the browser asks: if the professor stays, the page shows how the save went.
+      if (draftChanged && !closed && draft) void persistDraft(draft).catch(() => undefined);
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('pagehide', saveOnExit);
@@ -213,7 +260,7 @@ export function ExamPage() {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', saveOnExit);
     };
-  }, [draft, examId, settingsForm, detail.data]);
+  }, [draft, examId, draftChanged, settingsChanged, closed, persistDraft]);
 
   if (detail.isLoading) return <p>{t('common.loading')}</p>;
 
@@ -252,6 +299,7 @@ export function ExamPage() {
     );
 
   if (!detail.data || detail.data.role !== 'professor') return null;
+  if (!draft && savesRunning > 0) return <p>{t('common.loading')}</p>;
 
   const professor = detail.data;
   if (isPreviewRoute)
@@ -262,27 +310,15 @@ export function ExamPage() {
             {t(errorKey(detail.error))}
           </p>
         )}
+        {/* Leaving from the preview saves too; a failed save keeps the professor here. */}
+        {save.isError && (
+          <p role="alert" className="text-destructive">
+            {t(errorKey(save.error))}
+          </p>
+        )}
         <Outlet context={draft} />
       </>
     );
-  // The form's key order never changes, so comparing JSON compares every field.
-  const settingsChanged =
-    settingsForm !== null &&
-    JSON.stringify(settingsForm) !== JSON.stringify(settingsFormOf(professor));
-  const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJson.current;
-  const leaveTo = (path: string) => {
-    const question = closed ? 'exams.unsavedChangesClosedConfirm' : 'exams.unsavedChangesConfirm';
-    if ((settingsChanged || draftChanged) && !window.confirm(t(question))) return;
-    // No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
-    if (draft && !closed) {
-      void persistDraft(draft).then(
-        () => navigate(path),
-        () => undefined,
-      );
-      return;
-    }
-    navigate(path);
-  };
 
   const publishDraft = () => {
     if (!draft) return;
@@ -312,7 +348,7 @@ export function ExamPage() {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={() => leaveTo('/')}>
+          <Button variant="outline" onClick={() => void navigate('/')}>
             {t('exams.back')}
           </Button>
           <div>
@@ -337,12 +373,12 @@ export function ExamPage() {
             {t('exams.preview')}
           </Button>
           {professor.exam.state !== 'draft' && (
-            <Button variant="outline" onClick={() => leaveTo('students')}>
+            <Button variant="outline" onClick={() => void navigate('students')}>
               {t('accounts.members.open')}
             </Button>
           )}
           {closed && (
-            <Button variant="outline" onClick={() => leaveTo('review')}>
+            <Button variant="outline" onClick={() => void navigate('review')}>
               {t('review.open')}
             </Button>
           )}

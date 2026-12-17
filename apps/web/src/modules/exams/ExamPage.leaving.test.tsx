@@ -1,0 +1,406 @@
+// @vitest-environment jsdom
+import {
+  DEFAULT_SETTINGS,
+  type ExamForProfessor,
+  type UpdateSettingsBody,
+} from '@codemark/contracts';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  Link,
+  Route,
+  RouterProvider,
+} from 'react-router';
+import { ExamPage } from './ExamPage';
+import { ApiClientError } from '@/lib/api';
+
+// Issue #110: edits lost or brought back when the professor leaves the exam editor.
+
+const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock('@/lib/api', async (original) => ({
+  ...(await original<typeof import('@/lib/api')>()),
+  api: apiMock,
+}));
+
+const examId = '00000000-0000-4000-8000-000000000110';
+const taskTitle = 'exams.fields.taskTitle';
+const examTitle = 'exams.fields.title';
+let server: ExamForProfessor;
+let savedDrafts: ExamForProfessor['draft'][];
+const confirm = vi.fn<(question: string) => boolean>();
+
+beforeEach(() => {
+  server = {
+    role: 'professor',
+    exam: {
+      id: examId,
+      title: 'Old exam title',
+      state: 'open',
+      opensAt: '2026-12-01T10:00:00.000Z',
+      closesAt: '2027-12-02T10:00:00.000Z',
+      currentVersion: 1,
+      role: 'professor',
+      practice: false,
+    },
+    joinCode: 'TEST-CODE',
+    settings: DEFAULT_SETTINGS,
+    draft: {
+      schemaVersion: 1,
+      tasks: [
+        {
+          id: '00000000-0000-4000-8000-000000000111',
+          title: 'Old title',
+          instructions: '',
+          tips: '',
+          starterCode: '',
+          timeLimitMs: 2000,
+          criteria: [],
+          tests: [],
+        },
+      ],
+    },
+    finalVersionTasks: [],
+    versions: [],
+    adjustments: [],
+  };
+  savedDrafts = [];
+  apiMock.mockReset();
+  apiMock.mockImplementation(
+    async (key: string, args: { body: ExamForProfessor['draft'] & UpdateSettingsBody }) => {
+      if (key === 'exams.get') return server;
+      if (key === 'exams.updateSettings') {
+        server = { ...server, exam: { ...server.exam, title: args.body.title! } };
+        return server.exam;
+      }
+      if (key !== 'exams.saveDraft') throw new Error(`Unexpected ${key}`);
+      savedDrafts.push(args.body);
+      server = { ...server, draft: args.body };
+      return { savedAt: '2026-12-01T09:00:00.000Z' };
+    },
+  );
+  confirm.mockReset().mockReturnValue(true);
+  vi.stubGlobal('confirm', confirm);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Opens the editor as if the professor came from the exam list, so the browser's Back goes there. */
+async function openExam(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
+  const router = createMemoryRouter(
+    createRoutesFromElements(
+      <>
+        <Route path="/" element={<Link to={`/exams/${examId}`}>Open the exam</Link>} />
+        <Route path="/exams/:examId" element={<ExamPage />}>
+          <Route index element={<></>} />
+          <Route path="preview" element={<p>The preview</p>} />
+        </Route>
+      </>,
+    ),
+    { initialEntries: ['/', `/exams/${examId}`], initialIndex: 1 },
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText(taskTitle);
+  return { client, router };
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const valueOf = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+const saves = () => apiMock.mock.calls.filter(([key]) => key === 'exams.saveDraft');
+/** Holds the next API call until the returned function is called; then the fake server answers it. */
+function holdNextCall() {
+  const hold = Promise.withResolvers<void>();
+  const answer = apiMock.getMockImplementation()!;
+  apiMock.mockImplementationOnce(async (...args: unknown[]) => {
+    await hold.promise;
+    return answer(...args);
+  });
+  return () => act(async () => hold.resolve());
+}
+const browserBack = (router: ReturnType<typeof createMemoryRouter>) =>
+  act(() => router.navigate(-1));
+
+describe("the browser's Back", () => {
+  it('asks, then saves the edited task before it leaves', async () => {
+    const { router } = await openExam();
+    type(taskTitle, 'New title');
+    confirm.mockReturnValueOnce(false);
+
+    await browserBack(router);
+    expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesConfirm');
+    expect(valueOf(taskTitle)).toBe('New title'); // the professor stayed
+    expect(saves()).toHaveLength(0);
+
+    const finishSave = holdNextCall();
+    await browserBack(router);
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]?.[1]).toHaveProperty('body.tasks.0.title', 'New title');
+    expect(screen.queryByText('Open the exam')).toBeNull(); // the save isn't done yet
+    await finishSave();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+  });
+
+  it('stays, with the error, when the save fails', async () => {
+    const { router } = await openExam();
+    type(taskTitle, 'New title');
+    apiMock.mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'));
+
+    await browserBack(router);
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+    expect(valueOf(taskTitle)).toBe('New title');
+    expect(screen.queryByText('Open the exam')).toBeNull();
+  });
+
+  it('asks nothing without changes', async () => {
+    const { router } = await openExam();
+    await browserBack(router);
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("asks before another exam's editor", async () => {
+    const { router } = await openExam();
+    type(taskTitle, 'New title');
+    confirm.mockReturnValueOnce(false);
+
+    await act(() => router.navigate('/exams/00000000-0000-4000-8000-000000000999'));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(valueOf(taskTitle)).toBe('New title');
+  });
+});
+
+describe("the page's Back while a save runs", () => {
+  it('waits, then saves a change undone during that save', async () => {
+    await openExam();
+    const finishSave = holdNextCall();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    type(taskTitle, 'Old title');
+
+    click('exams.back');
+    expect(screen.queryByText('Open the exam')).toBeNull(); // waits for the save
+    await finishSave();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(server.draft.tasks[0]?.title).toBe('Old title');
+    expect(confirm).not.toHaveBeenCalled(); // nothing was unsaved when Back was clicked
+  });
+});
+
+describe('the preview', () => {
+  /** Preview saves first; a title typed during that save is still unsaved on the preview. */
+  async function openPreviewWithAChange() {
+    const opened = await openExam();
+    const finishSave = holdNextCall();
+    type(taskTitle, 'New title');
+    click('exams.preview');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    type(taskTitle, 'Newer title');
+    await finishSave();
+    await screen.findByText('The preview');
+    return opened;
+  }
+
+  it('opens and closes without a question', async () => {
+    const { router } = await openPreviewWithAChange();
+    await browserBack(router);
+    expect(valueOf(taskTitle)).toBe('Newer title');
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('shows the error when leaving from it fails to save', async () => {
+    const { router } = await openPreviewWithAChange();
+    apiMock.mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'));
+
+    await act(() => router.navigate(-2));
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+    expect(screen.getByText('The preview')).toBeTruthy();
+  });
+});
+
+describe('a page opened again', () => {
+  it('waits for a draft save still running, and shows what it saved', async () => {
+    const { client } = await openExam();
+    const finishSave = holdNextCall();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+
+    cleanup(); // the page closes while the save runs, then opens again
+    const reopened = openExam(client);
+    expect(await screen.findByText('common.loading')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'exams.back' })).toBeNull();
+    await finishSave();
+    await reopened;
+    expect(valueOf(taskTitle)).toBe('New title');
+
+    type('exams.fields.tips', 'A tip');
+    click('exams.saveDraft');
+    await waitFor(() => expect(savedDrafts).toHaveLength(2));
+    expect(savedDrafts[1]?.tasks[0]).toMatchObject({ title: 'New title', tips: 'A tip' });
+  });
+
+  it('waits for the reload after Save settings, and shows the saved settings', async () => {
+    const { client } = await openExam();
+    type(examTitle, 'New exam title');
+    const reload = Promise.withResolvers<ExamForProfessor>();
+    const get = apiMock.getMockImplementation()!;
+    apiMock.mockImplementationOnce(get); // exams.updateSettings
+    apiMock.mockReturnValueOnce(reload.promise); // the exams.get after it
+    click('exams.saveSettings');
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3));
+
+    cleanup();
+    const reopened = openExam(client);
+    reload.resolve(server);
+    await reopened;
+    expect(valueOf(examTitle)).toBe('New exam title');
+    expect(screen.getByRole('button', { name: 'exams.saveSettings' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('shows the saved settings when their save ended after the professor left', async () => {
+    const { client } = await openExam();
+    type(examTitle, 'New exam title');
+    const finishSave = holdNextCall(); // exams.updateSettings
+    click('exams.saveSettings');
+    click('exams.back'); // the exam list doesn't show the exam
+    await screen.findByText('Open the exam');
+    await finishSave();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+
+    fireEvent.click(screen.getByText('Open the exam'));
+    await screen.findByLabelText(taskTitle);
+    expect(valueOf(examTitle)).toBe('New exam title');
+  });
+});
+
+describe('a change undone while it is saved', () => {
+  it('is saved by the 2-second save', async () => {
+    await openExam();
+    const finishSave = holdNextCall();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    type(taskTitle, 'Old title');
+    await finishSave();
+    expect(server.draft.tasks[0]?.title).toBe('New title');
+
+    await waitFor(() => expect(server.draft.tasks[0]?.title).toBe('Old title'), {
+      timeout: 3000,
+    });
+  });
+});
+
+describe('closing the tab', () => {
+  it('starts the save when the browser asks, and shows its error if the professor stays', async () => {
+    await openExam();
+    type(taskTitle, 'New title');
+    apiMock.mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'));
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]?.[1]).toHaveProperty('body.tasks.0.title', 'New title');
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+  });
+
+  it('asks when only the settings changed', async () => {
+    await openExam();
+    type(examTitle, 'New exam title');
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+  });
+
+  it('asks nothing and sends nothing once the draft is saved', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await openExam();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await screen.findByText('exams.saveSuccess');
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(false);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing once the exam closed while the page was open', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { client } = await openExam();
+    type(taskTitle, 'New title');
+    server = { ...server, exam: { ...server.exam, state: 'closed' } };
+    await act(() => client.refetchQueries({ queryKey: ['exam', examId] }));
+    await screen.findByRole('button', { name: 'review.open' });
+
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    window.dispatchEvent(new Event('pagehide'));
+    await act(() => Promise.resolve());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(saves()).toHaveLength(0);
+  });
+
+  it('logs a save on leaving that the browser refuses', async () => {
+    const refused = new TypeError('Failed to fetch'); // a keepalive body over 64 KiB
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(refused));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await openExam();
+    type(taskTitle, 'New title');
+
+    window.dispatchEvent(new Event('pagehide'));
+    await waitFor(() => expect(log).toHaveBeenCalledWith(expect.any(String), refused));
+  });
+
+  it('logs a save on leaving that the server refuses', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await openExam();
+    type(taskTitle, 'New title');
+
+    window.dispatchEvent(new Event('pagehide'));
+    await waitFor(() => expect(log).toHaveBeenCalledWith(expect.any(String), 500));
+  });
+
+  it('saves nothing once the exam is closed', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    server = { ...server, exam: { ...server.exam, state: 'closed' } };
+    await openExam();
+    type(taskTitle, 'New title');
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true); // the browser still asks
+    window.dispatchEvent(new Event('pagehide'));
+    await act(() => Promise.resolve());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(saves()).toHaveLength(0);
+  });
+});
