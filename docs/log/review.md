@@ -12,7 +12,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 ### OAuth request timeouts
 - Where: `apps/api/src/modules/accounts/oauth.ts`.
 - What: Google and GitHub token exchanges and GitHub profile requests have a `LIMITS.requestMs` time limit. A timeout redirects to the existing sign-in error page.
-- Added: 2026-12-17, pull request #?.
+- Added: 2026-12-17, pull request #149.
 
 ### `keepOneUserAcrossTabs(client, reload)`: one user in every tab
 - Where: `apps/web/src/lib/me.ts`, started once in `App` (`apps/web/src/App.tsx`).
