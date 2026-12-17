@@ -1,0 +1,37 @@
+import type { AiProvider } from '@codemark/contracts';
+import type { JobContext } from '../platform';
+import type { AiCall } from './answer';
+import { PROMPT_VERSION } from './prompt';
+import { aiRequests } from './schema';
+
+/** Records one AI call in ai_requests and returns the row's ID. */
+export async function recordAiCall(
+  { db, env, now }: Pick<JobContext, 'db' | 'env' | 'now'>,
+  provider: AiProvider,
+  subject: Pick<typeof aiRequests.$inferInsert, 'examId' | 'submissionId' | 'kind'>,
+  call: AiCall,
+): Promise<string> {
+  const id = crypto.randomUUID();
+  // a failed call reports no usage: it is recorded with the configured model and no Neurons
+  const usage =
+    call.status === 'error'
+      ? {
+          model: provider.name === 'fake' ? 'fake' : env.AI_MODEL,
+          inputTokens: 0,
+          outputTokens: 0,
+          neurons: 0,
+        }
+      : call.usage;
+  await db.insert(aiRequests).values({
+    id,
+    ...subject,
+    promptVersion: PROMPT_VERSION,
+    attempt: call.attempt,
+    ...usage,
+    status: call.status,
+    error: call.error,
+    latencyMs: call.latencyMs,
+    createdAt: now,
+  });
+  return id;
+}

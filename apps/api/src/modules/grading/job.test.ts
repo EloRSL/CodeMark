@@ -390,10 +390,13 @@ describe('gradeSubmissionJob', () => {
       [null, null],
       [2, 'tests'],
     ]);
-    expect((await aiRows()).map((r) => [r.attempt, r.status])).toEqual([
+    const rows = await aiRows();
+    expect(rows.map((r) => [r.attempt, r.status])).toEqual([
       [1, 'invalid'],
       [2, 'invalid'],
     ]);
+    // every record points to the last call the AI answered, also after two bad answers
+    expect(records.map((r) => r.aiRequestId)).toEqual(Array(4).fill(rows[1]!.id));
   });
 
   it.each([

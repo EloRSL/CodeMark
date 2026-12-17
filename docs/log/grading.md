@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### `grading.trial`: what the screen gets
+- Where: `apps/api/src/modules/grading/trial.ts`.
+- What: the suggestions come in the rubric's order, and `neuronsUsed` counts both calls when the first answer failed the checks. A call that the time limit stopped is recorded as `error` with 0 Neurons, because its usage is unknown (as in "A Workers AI call is stopped after 150 s"), so the Neurons used today are too low by what those calls used. At 15 s this happens more often than a job's 150 s, and a professor can repeat it; whether trials need more is a question for EloRSL. No call starts once the time is up.
+- Added: 2026-12-17, pull request #TBD.
+
 ### Workers AI binding
 - Where: `apps/api/wrangler.toml`, `apps/api/vitest.config.ts`, `apps/api/package.json` and `e2e/playwright.config.ts`.
 - What: Workers AI binding is available; local development and tests run without remote bindings or Cloudflare login. The provider remains `fake`.

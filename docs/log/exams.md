@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### `getDraft(db: Db, examId: string): Promise<ExamContent | null>`
+- Where: `apps/api/src/modules/exams/service.ts`, exported from the module's `index.ts`.
+- What: the exam's draft, in every state, for `grading.trial`. Only for the professor's requests (CAP-5). `null` when the exam doesn't exist.
+- Added: 2026-12-17, pull request #TBD.
+
 ### The app runs in a data router, and the exam editor blocks leaving
 - Where: `apps/web/src/App.tsx` (`createBrowserRouter`), `useBlocker` in `apps/web/src/modules/exams/ExamPage.tsx`.
 - What: every way out of the editor (its Back, Students and Review, the browser's Back) asks about unsaved changes and saves the draft first. A page that uses `useBlocker` must be tested in `createMemoryRouter` with `RouterProvider`, not in `MemoryRouter`.

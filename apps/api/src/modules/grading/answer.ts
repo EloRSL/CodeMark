@@ -1,8 +1,15 @@
-import type { AiProvider, AiUsage, GradingAnswer, GradingRequest } from '@codemark/contracts';
-import { checkGradingAnswer, runsPoints } from '@codemark/core';
+import type {
+  AiProvider,
+  AiUsage,
+  CheckSummary,
+  GradingAnswer,
+  GradingRequest,
+  Task,
+} from '@codemark/contracts';
+import { checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
 
-// What a grading job and the quality test do with the AI's answer. No database and no Worker
-// imports: the quality test also runs this in Node.
+// The request to the AI and what is done with its answer, for grading jobs, trial grading and the
+// quality test. No database and no Worker imports: the quality test also runs this in Node.
 
 export type Graded = { answer: GradingAnswer; flagged: string[] };
 
@@ -12,6 +19,22 @@ export type AiCall = {
   latencyMs: number;
   error: string | null;
 } & ({ status: 'error' } | { status: 'ok' | 'invalid'; usage: AiUsage });
+
+/** What the AI gets to see of a task and the code: no test, and nothing personal (SEC-10). */
+export function gradingRequest(
+  task: Task,
+  code: string,
+  check: CheckSummary | null,
+): GradingRequest {
+  return {
+    task: { title: task.title, instructions: task.instructions },
+    criteria: task.criteria
+      .filter((c) => c.kind === 'ai')
+      .map(({ id, name, description, maxPoints }) => ({ id, name, description, maxPoints })),
+    numberedCode: numberLines(code),
+    check,
+  };
+}
 
 /**
  * Asks for suggestions and checks the answer; a failed check gets one retry with its error
