@@ -181,6 +181,7 @@ function SignedInLayout() {
     onSuccess: () => {
       client.clear(); // drop everything cached for this user
       client.setQueryData(ME_QUERY_KEY, null);
+      window.location.reload();
     },
   });
 
