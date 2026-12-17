@@ -37,7 +37,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | OAuth | `arctic` | Google and GitHub with PKCE |
 | Frontend | `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `react-router` | the plugin gives live reload of React components |
 | Data fetching | `@tanstack/react-query` | polling and retries |
-| Fonts and icons | `@fontsource-variable/figtree` (text), `@fontsource/ibm-plex-mono` (code) and `@phosphor-icons/react` (the design's icons), from the build, never from another site (Rok, #141) | none |
+| Fonts and icons | `@fontsource-variable/figtree` (text), `@fontsource/ibm-plex-mono` (code) and `@phosphor-icons/react` (the design's icons, one import per icon file: `@phosphor-icons/react/dist/csr/<Name>`), from the build, never from another site (Rok, #141 and #150) | none |
 | Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `@phosphor-icons/react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
 | Markdown | `react-markdown` | raw HTML stays disabled (SEC-9) |
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |

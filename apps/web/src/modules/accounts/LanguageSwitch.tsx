@@ -1,6 +1,6 @@
 import type { Locale } from '@codemark/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Globe } from '@phosphor-icons/react';
+import { GlobeIcon } from '@phosphor-icons/react/dist/csr/Globe';
 import { Fragment } from 'react';
 import { cn } from 'cn';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +27,7 @@ export function LanguageSwitch() {
 
   return (
     <div role="group" aria-label={t('common.language')} className="relative flex items-center">
-      <Globe aria-hidden="true" className="mr-0.5 size-4 text-muted-foreground" />
+      <GlobeIcon aria-hidden="true" className="mr-0.5 size-4 text-muted-foreground" />
       {(['sl', 'en'] as const).map((locale, index) => (
         <Fragment key={locale}>
           {index > 0 && (

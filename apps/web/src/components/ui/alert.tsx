@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { CheckCircle, Warning } from '@phosphor-icons/react';
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
@@ -25,7 +26,7 @@ function Alert({
   children,
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-  const Icon = variant === 'success' ? CheckCircle : Warning;
+  const Icon = variant === 'success' ? CheckCircleIcon : WarningIcon;
   return (
     <div
       data-slot="alert"

@@ -1,6 +1,8 @@
 import type { Me } from '@codemark/contracts';
 import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, SignOut, UserCircle } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
+import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -54,7 +56,7 @@ function UserLabel({ me }: { me: Me }) {
           : 'font-semibold text-foreground',
       )}
     >
-      <UserCircle
+      <UserCircleIcon
         aria-hidden="true"
         className={cn('size-5 shrink-0', me.role === 'student' && 'text-muted-foreground')}
       />
@@ -102,7 +104,7 @@ export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
           disabled={signOut.isPending}
           onClick={() => signOut.mutate()}
         >
-          <SignOut aria-hidden="true" />
+          <SignOutIcon aria-hidden="true" />
           <span className="max-sm:sr-only">{t('common.signOut')}</span>
         </Button>
       </header>
@@ -133,7 +135,7 @@ export function HeaderSlot({
             {back && (
               <Button asChild variant="ghost" size="sm">
                 <Link to={back.to}>
-                  <ArrowLeft aria-hidden="true" />
+                  <ArrowLeftIcon aria-hidden="true" />
                   {back.label}
                 </Link>
               </Button>

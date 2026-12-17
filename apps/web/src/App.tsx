@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -106,7 +106,7 @@ function NotFoundPage() {
       <Alert variant="warning">{t('common.notFound', { path: pathname })}</Alert>
       <Button asChild variant="secondary">
         <Link to="/">
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeftIcon aria-hidden="true" />
           {t('common.home')}
         </Link>
       </Button>
