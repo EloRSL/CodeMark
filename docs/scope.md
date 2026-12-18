@@ -51,7 +51,7 @@ The milestones M4 to M6 now only group the work. The role files have the details
 
 | Target | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
 | --- | --- | --- | --- | --- | --- |
-| Sun 2026-12-20 | the design of every screen, with help from tzuntar; the shared parts and the app's frame | issue #110; access to the sandbox's server for timursic2 | the `AI` binding (issue #91), issue #122 | `submissions.lateDecision` with issue #132 | the design approved |
+| Sun 2026-12-20 | the design of every screen by Sat 2026-12-19, with help from tzuntar; the shared parts and the app's frame | issue #110; access to the sandbox's server for timursic2 | the `AI` binding (issue #91), issue #122 | `submissions.lateDecision` with issue #132 | the design approved |
 | Wed 2026-12-23 | sign-in, the home pages, the exam list and the exam editor, with the checklist in issue #127 | each screen reviewed, fixed and merged, here and in every row below; the Gate 1 script for the deployment, tried once (issue #137) | `docs/ai-quality.md`, the CPU measurements | `exams.classList`, the late-submission test, the contracts of S45 and S46 | Workers AI switched on; both contracts approved; the checkpoint on the screens ("What can go wrong") |
 | Sat 2026-12-26 | the student exam page with issue #133, the review screen, the results and the members page | the screens | the sandbox program on its server, the contract of S44 | S45, and S46 begun | the contract of S44 approved |
 | **Wed 2026-12-30** | the missing Part 1 screens, with the checklist in issue #133 | the screens; `grading.trial` (issue #138) | S44, the demo seed (issue #91) | nothing due | **the Gate 1 run**, in the morning, recorded |
