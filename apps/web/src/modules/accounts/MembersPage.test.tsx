@@ -21,6 +21,7 @@ const member = (name: string, enrolmentNo: string): SubmissionListMember => ({
   userId: crypto.randomUUID(),
   name,
   enrolmentNo,
+  finishedAt: null,
   tasks: [],
 });
 const bor = member('Bor', '63240001');

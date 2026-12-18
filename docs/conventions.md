@@ -162,11 +162,11 @@ These commands exist since M1. Run them from the repository root. They work the 
 | File | Answers |
 | --- | --- |
 | `docs/glossary.md` | what each term means |
-| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S52) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, who finishes what by when, what we hand in, what can go wrong, and Gate 2 |
+| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S53) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, who finishes what by when, what we hand in, what can go wrong, and Gate 2 |
 | `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
 | `docs/data-model.md` | every table, column, constraint and owner |
 | `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |
-| `docs/api.md` | all 33 endpoints: access, body, response, errors and rules |
+| `docs/api.md` | all 34 endpoints: access, body, response, errors and rules |
 | `docs/internal-interfaces.md` | the functions modules call on each other, job and notice rules, the runner protocol, the AI interface, the cron |
 | `docs/flows.md` | the exam lifecycle and every main flow as numbered steps |
 | `docs/adr/` | the six architecture decisions and the rules that follow from them |

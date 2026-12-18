@@ -212,11 +212,11 @@ function runDueJobs(db: Db, env: Env, now: number, limit: number, handlers: JobH
 ### accounts [bjaksic84]: `apps/api/src/modules/accounts/index.ts`
 
 ```ts
-type Membership = { examId: string; userId: string; role: UserRole; enrolmentNo: string | null; joinedAt: number };
+type Membership = { examId: string; userId: string; role: UserRole; enrolmentNo: string | null; joinedAt: number; finishedAt: number | null };
 
 function getMembership(db: Db, examId: string, userId: string): Promise<Membership | null>;
-function addMemberQuery(db: Db, member: Membership): BatchItem;
-function listStudentMembers(db: Db, examId: string): Promise<Member[]>;   // sorted by enrolment number
+function addMemberQuery(db: Db, member: Omit<Membership, 'finishedAt'>): BatchItem;   // a new member hasn't finished
+function listStudentMembers(db: Db, examId: string): Promise<(Member & { finishedAt: number | null })[]>;   // sorted by enrolment number
 function getUserNames(db: Db, userIds: string[]): Promise<Map<string, string>>;
 type ScopeResolvers = {
   submission: (db: Db, submissionId: string) => Promise<string | null>;    // submissions.submissionExamId
