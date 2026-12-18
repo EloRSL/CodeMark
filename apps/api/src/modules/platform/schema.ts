@@ -18,7 +18,7 @@ export const jobs = sqliteTable(
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
-  (t) => [index('jobs_status_run_after_idx').on(t.status, t.runAfter)],
+  (t) => [index('jobs_status_type_run_after_idx').on(t.status, t.type, t.runAfter)],
 );
 
 export const notices = sqliteTable(

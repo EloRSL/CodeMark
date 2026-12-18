@@ -1,5 +1,5 @@
 import type { CheckSummary, GradingRequest } from '@codemark/contracts';
-import { checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
+import { checkGradingAnswer, disagreeing, numberLines, runsPoints } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { createAiProvider } from './index';
@@ -118,6 +118,27 @@ describe('AI fake', () => {
     const tiny = (raw: string) => JSON.parse(raw).criteria[3].points;
     expect(tiny((await withHalf(told, 1)).raw)).toBe(0);
     expect(tiny((await withHalf(told, 3)).raw)).toBe(0.5);
+  });
+
+  it('makes a 1-point criterion disagree only when the code passes every test (S46)', async () => {
+    const told = `# fake: disagree\n${ana}`;
+    const roundPoints = async (check: CheckSummary, round: number) =>
+      JSON.parse((await provider.suggestScores(request(told, check), undefined, round)).raw)
+        .criteria as { criterionId: string; points: number }[];
+    const rounds = async (check: CheckSummary) =>
+      disagreeing([await roundPoints(check, 1), await roundPoints(check, 2)], criteria);
+    // all pass: 1 then 0, over the margin of 0.5; one failed: 0.5 then 0, within it
+    expect(await rounds({ passed: 3, total: 3, firstFailure: null })).toEqual([
+      C(301),
+      C(302),
+      C(303),
+    ]);
+    const failed = {
+      passed: 2,
+      total: 3,
+      firstFailure: { kind: 'wrong_output', errorType: null },
+    } as const;
+    expect(await rounds(failed)).toEqual([C(302)]);
   });
 
   it('is named fake', () => {

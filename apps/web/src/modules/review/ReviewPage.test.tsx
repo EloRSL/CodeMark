@@ -100,6 +100,7 @@ const item = (
   confirmed: 0,
   criteria: 3,
   disagrees: false,
+  rounds: 0,
   ...fields,
 });
 // The two rows differ in every field, so a value shown in the wrong row fails a test.

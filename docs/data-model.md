@@ -103,7 +103,7 @@ Primary key `(exam_id, enrolment_no)`. No rows for an exam means there is no cla
 | created_at | integer | not null |
 | updated_at | integer | not null |
 
-Index `(status, run_after)`. Readers: grading (the job counts for `ai-status`).
+Index `(status, type, run_after)`, for the claim by type (`internal-interfaces.md` section 3, `runDueJobs`). Readers: grading (the job counts for `ai-status`).
 
 ### notices
 

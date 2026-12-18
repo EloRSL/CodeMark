@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "14d65346-4184-4bf0-a27a-a5dfbb45ab9e",
+  "id": "20ead810-c9de-45f7-b137-8d9b0234919b",
   "prevId": "9cd5d608-f28c-4952-8c8f-647f121cf231",
   "tables": {
     "class_list": {
@@ -363,10 +363,11 @@
           ],
           "isUnique": true
         },
-        "jobs_status_run_after_idx": {
-          "name": "jobs_status_run_after_idx",
+        "jobs_status_type_run_after_idx": {
+          "name": "jobs_status_type_run_after_idx",
           "columns": [
             "status",
+            "type",
             "run_after"
           ],
           "isUnique": false

@@ -1,10 +1,10 @@
 import {
   JobPayloads,
+  JobType,
   LIMITS,
   Notice,
   NoticePayloads,
   type JobPayload,
-  type JobType,
   type NoticeKind,
   type UserRole,
 } from '@codemark/contracts';
@@ -164,13 +164,20 @@ export async function runDueJobs(
   }
   if (claimed >= limit) return claimed;
 
-  // 2. and 3. One at a time, so a stopped run leaves at most one job locked.
-  const due = await db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(and(eq(jobs.status, 'queued'), lte(jobs.runAfter, now)))
-    .orderBy(asc(jobs.runAfter))
-    .limit(limit - claimed);
+  // 2. By type in JobType's order, so a grade.repeat waits for every due grade.submission (S46).
+  const due: { id: string }[] = [];
+  for (const type of JobType.options) {
+    if (claimed + due.length >= limit) break;
+    const ofType = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.status, 'queued'), eq(jobs.type, type), lte(jobs.runAfter, now)))
+      .orderBy(asc(jobs.runAfter))
+      .limit(limit - claimed - due.length);
+    due.push(...ofType);
+  }
+
+  // 3. One at a time, so a stopped run leaves at most one job locked.
 
   for (const { id } of due) {
     const job = await db

@@ -347,6 +347,7 @@ describe('review.queue', () => {
         confirmed: 1,
         criteria: 3,
         disagrees: false,
+        rounds: 0,
       },
       expect.objectContaining({
         submissionId: borFirst,
@@ -468,7 +469,7 @@ describe('review.queue', () => {
     expect(after.items.map((i) => i.submissionId)).toEqual([high, withNumber]);
   });
 
-  it('flags the items whose grading rounds disagree on a criterion (S46)', async () => {
+  it('flags the items whose rounds disagree on an "ai" criterion, and counts the rounds (S46)', async () => {
     const task = makeTask();
     const { examId } = await makeExam({ versions: [[task]] });
     const anaId = await submit(examId, task, ana.me.id);
@@ -477,22 +478,30 @@ describe('review.queue', () => {
       await check(id, 1, 1);
       await grade(id, task, [1, 2, 3]);
     }
-    // Ana: Reads 1 and 0, over its margin of 0.5. Bor: each within its margin, and a failed round.
+    // Ana: Reads 1 and 0, over its margin of 0.5. Bor: "ai" criteria within their margins, and a
+    // failed round; Runs 3 and 0 doesn't count, because its points come from the tests.
     await rounds(anaId, task, [[1, 2, 3], [0, 2, 3], null]);
-    await rounds(borId, task, [[1, 2, 3], null, [0.5, 1.5, 2.5]]);
+    await rounds(borId, task, [
+      [1, 2, 3],
+      [0.5, 1.5, 0],
+    ]);
     expect(
-      (await queue(examId, '?filter=all')).items.map((i) => [i.submissionId, i.disagrees]),
+      (await queue(examId, '?filter=all')).items.map((i) => [
+        i.submissionId,
+        i.disagrees,
+        i.rounds,
+      ]),
     ).toEqual([
-      [anaId, true],
-      [borId, false],
+      [anaId, true, 3],
+      [borId, false, 2],
     ]);
 
     // One round, or rounds of another submission, are no disagreement.
     await db.delete(gradingRounds).where(eq(gradingRounds.submissionId, anaId));
     await rounds(anaId, task, [[0, 0, 0]]);
-    expect((await queue(examId, '?filter=all')).items.map((i) => i.disagrees)).toEqual([
-      false,
-      false,
+    expect((await queue(examId, '?filter=all')).items.map((i) => [i.disagrees, i.rounds])).toEqual([
+      [false, 1],
+      [false, 2],
     ]);
   });
 
@@ -603,7 +612,7 @@ describe('review.submission', () => {
     const borId = await submit(examId, task, bor.me.id);
     await check(anaId, 0, 1);
     await grade(anaId, task, [1, 2, 0]);
-    // Reads 1 and 0 (margin 0.5) and Runs 0 and 1 (margin 0.75) disagree; Loop 2 and 1.5 doesn't.
+    // Reads 1 and 0 (margin 0.5) disagree; Loop 2 and 1.5 doesn't; Runs 0 and 1 isn't compared.
     await rounds(anaId, task, [[1, 2, 0], null, [0, 1.5, 1]]);
     await rounds(borId, task, [
       [0, 0, 0],
@@ -633,7 +642,7 @@ describe('review.submission', () => {
         at: iso(CLOSED + 122000),
       },
     ]);
-    expect(review.disagreeing).toEqual([reads!.id, runs!.id]);
+    expect(review.disagreeing).toEqual([reads!.id]);
 
     // A submission without rounds has none.
     const older = await submit(examId, task, ana.me.id, { arrivedAt: T0 + 1000 });

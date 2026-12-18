@@ -54,7 +54,8 @@ export const ReviewQueueItem = z.object({
   ai: z.enum(['waiting', 'done', 'manual']),
   confirmed: z.number(), // confirmed records
   criteria: z.number(), // criteria of the task in the final version
-  disagrees: z.boolean(), // the AI's grading rounds disagree on a criterion (S46)
+  disagrees: z.boolean(), // the AI's grading rounds disagree on an "ai" criterion (S46)
+  rounds: z.int().min(0).max(LIMITS.gradingRounds), // grading rounds stored so far (S46)
 });
 export type ReviewQueueItem = z.infer<typeof ReviewQueueItem>;
 
@@ -105,7 +106,7 @@ export const SubmissionReview = z.object({
   scoreRecords: z.array(ScoreRecord), // in the task's criterion order
   history: z.array(HistoryEntry), // newest first
   rounds: z.array(GradingRound), // oldest first (S46)
-  disagreeing: z.array(Uuid), // criteria the rounds disagree on, in the task's order (S46)
+  disagreeing: z.array(Uuid), // "ai" criteria the rounds disagree on, in the task's order (S46)
 });
 export type SubmissionReview = z.infer<typeof SubmissionReview>;
 

@@ -277,8 +277,7 @@ type AiUsage = { model: string; inputTokens: number; outputTokens: number; neuro
 
 interface AiProvider {
   readonly name: string;     // 'fake' or 'workers-ai'
-  /** Returns the model's raw text and its usage. Throws when the call fails. */
-  /** round: 1 for the first grading, up to LIMITS.gradingRounds for the repeats (S46); only the fake reads it. */
+  /** Returns the model's raw text and its usage. Throws when the call fails. round: 1 for the first grading, up to LIMITS.gradingRounds for the repeats (S46); only the fake reads it. */
   suggestScores(request: GradingRequest, previousError?: string, round?: number): Promise<{ raw: string; usage: AiUsage }>;
 }
 ```
@@ -522,7 +521,8 @@ type ReviewQueueItem = {
   ai: 'waiting' | 'done' | 'manual';
   confirmed: number;              // confirmed records
   criteria: number;               // criteria of the task in the final version
-  disagrees: boolean;             // the AI's grading rounds disagree on a criterion (S46)
+  disagrees: boolean;             // the AI's grading rounds disagree on an "ai" criterion (S46)
+  rounds: number;                 // grading rounds stored so far, 0 to LIMITS.gradingRounds (S46)
 };
 type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
@@ -562,7 +562,7 @@ type SubmissionReview = {
   scoreRecords: ScoreRecord[];    // in the task's criterion order
   history: HistoryEntry[];        // newest first
   rounds: GradingRound[];         // oldest first (S46)
-  disagreeing: Uuid[];            // criteria the rounds disagree on, in the task's order (S46)
+  disagreeing: Uuid[];            // "ai" criteria the rounds disagree on, in the task's order (S46)
 };
 
 type ConfirmBody = {

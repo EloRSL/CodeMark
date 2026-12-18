@@ -80,6 +80,29 @@ describe('runDueJobs', () => {
     expect(await runDueJobs(db, env, T, 2, handlers)).toBe(0);
   });
 
+  it('claims every due grade.submission before a grade.repeat, whatever their run_after (S46)', async () => {
+    const repeat = (n: number, runAfter: number) => ({
+      type: 'grade.repeat' as const,
+      payload: { submissionId: sub(n), round: 2 },
+      dedupeKey: `grade-repeat:${n}:2`,
+      runAfter,
+    });
+    await enqueue(db, repeat(5, T - 30), T);
+    await enqueue(db, repeat(6, T - 20), T);
+    await enqueue(db, job(1, T - 2), T);
+    await enqueue(db, job(2, T - 1), T);
+    await enqueue(db, repeat(7, T + 1), T); // not due yet
+    const { handlers, run } = spyHandlers();
+    expect(await runDueJobs(db, env, T, 3, handlers)).toBe(3);
+    expect(await runDueJobs(db, env, T, 3, handlers)).toBe(1);
+    expect(run.mock.calls.map(([payload]) => payload)).toEqual([
+      { submissionId: sub(1) },
+      { submissionId: sub(2) },
+      { submissionId: sub(5), round: 2 },
+      { submissionId: sub(6), round: 2 },
+    ]);
+  });
+
   it('lets only one of two runs claim a job', async () => {
     await enqueue(db, job(1), T);
     const { handlers, run } = spyHandlers();

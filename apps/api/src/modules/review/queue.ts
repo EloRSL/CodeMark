@@ -24,11 +24,11 @@ import { scoreHistory, scoreRecords } from './schema';
 type QueueKey = { t: number; e: string | null; s: string };
 
 type Entry = {
-  item: Omit<ReviewQueueItem, 'disagrees'>;
+  item: Omit<ReviewQueueItem, 'disagrees' | 'rounds'>;
   key: QueueKey;
   needsReview: boolean;
   confirmed: boolean;
-  criteria: Task['criteria'];
+  aiCriteria: Task['criteria']; // disagreeing compares only these (ADR-006, bar 1)
 };
 
 function compareKeys(a: QueueKey, b: QueueKey): number {
@@ -124,7 +124,7 @@ async function loadQueue(db: Db, examId: string) {
       key: { t: position, e: member.enrolmentNo, s: submissionId },
       needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
-      criteria: task.criteria,
+      aiCriteria: task.criteria.filter((c) => c.kind === 'ai'),
     };
   });
   entries.sort((a, b) => compareKeys(a.key, b.key));
@@ -151,10 +151,14 @@ export async function reviewQueue(
   const pointsOf = (submissionId: string) =>
     rounds.filter((r) => r.submissionId === submissionId).map((r) => r.points);
   return {
-    items: page.map((entry) => ({
-      ...entry.item,
-      disagrees: disagreeing(pointsOf(entry.item.submissionId), entry.criteria).length > 0,
-    })),
+    items: page.map((entry) => {
+      const points = pointsOf(entry.item.submissionId);
+      return {
+        ...entry.item,
+        disagrees: disagreeing(points, entry.aiCriteria).length > 0,
+        rounds: points.length,
+      };
+    }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
     notChecked: entries.filter((entry) => !entry.item.checked).length, // rule 5: the whole exam
   };
@@ -258,7 +262,7 @@ export async function submissionReview(
     })),
     disagreeing: disagreeing(
       rounds.map((r) => r.points),
-      task.criteria,
+      task.criteria.filter((c) => c.kind === 'ai'), // ADR-006, bar 1: not "runs"
     ),
   };
 }
