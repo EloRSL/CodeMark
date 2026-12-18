@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "CodeMark",
+    "back": "Nazaj",
     "demoBanner": "Demo način: vsi uporabniki in podatki so izmišljeni.",
     "home": "Na začetno stran",
     "language": "Jezik",

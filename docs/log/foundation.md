@@ -24,6 +24,16 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: signs a demo user in through `auth.demo` and returns a client. `request` sends the session cookie and the Origin header; paths omit `/api` (`request('GET', '/me')`). Throws if `auth.demo` doesn't answer 200.
 - Added: 2026-11-20, pull request #1.
 
+### `AppFrame({ me, children })` and `HeaderSlot({ back?, title?, actions? })`
+- Where: `apps/web/src/components/ui/app-header.tsx`; `App.tsx` wraps every signed-in page in `AppFrame`.
+- What: the header (logo, user, language, sign-out) and the page below it. A page puts its back link, title and buttons into the header with `HeaderSlot` (a portal), instead of drawing its own header. The sign-out mutation moved here from `App.tsx`.
+- Added: 2026-12-17, pull request #152.
+
+### `components/ui/`: `Alert`, `Badge`, `Card`, `Checkbox`, `Dialog`, `Field`, `Input`, `Label`, `Tabs`, `Textarea`
+- Where: `apps/web/src/components/ui/`, from the shadcn CLI, styled as `apps/web/src/DESIGN.md` section 5 says.
+- What: `Alert` has the variants `error`, `warning` and `success`; `Badge` has `draft`, `open`, `closed` and `late`. `Button` has the design's variants and sizes (`default`, `sm`, `icon`, `icon-sm`; 44 px high on a phone). `Dialog` has no close button by default: its buttons and Esc close it.
+- Added: 2026-12-17, pull request #152.
+
 ## Changed
 
 ### `gate1.md` steps 7 and 11 to 16
@@ -31,3 +41,8 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Code: these steps are `test.fixme`, each with its reason. Step 7 has no API to stand in for the exam page (student-page task 6). `recheck.next` (student-page task 7), `recheck.submit` (#46) and the review endpoints (#49, on #48) answer 501 in `main`; step 16 is M4.
 - Why: a step that calls a 501 endpoint can only fail or fake its result. Each step comes back once its part is in `main`.
 - Added: 2026-12-03, pull request #58.
+
+### Fonts and colours of the web app
+- Docs: `DESIGN.md` sections 2 and 3, `architecture.md` section 2.
+- Code: `index.css` has the design's colour tokens (`primary-hover`, `warning`, `warning-bg`, `destructive-bg`, `disabled-foreground`) and the fonts Figtree and IBM Plex Mono instead of Geist. Icons are Phosphor (`@phosphor-icons/react`), not lucide, as in the design; `lucide-react` is removed and `components.json` has `iconLibrary` phosphor, so the shadcn CLI installs Phosphor icons. The editor colours Python code with `@codemirror/language` and `@lezer/highlight`; Rok allowed new packages in #150.
+- Added: 2026-12-17, pull request #152.
