@@ -29,8 +29,7 @@ type Reply = {
 };
 
 export function workersAiProvider(env: Env): AiProvider {
-  // wrangler.toml declares no AI binding (local work and CI use the AI fake), so Env has none
-  const { AI } = env as Env & { AI?: Ai };
+  const { AI } = env;
   if (!AI) throw new Error('AI_PROVIDER is workers-ai, but the Worker has no AI binding');
   const model = env.AI_MODEL;
   const price = MODEL_PRICES[model];
