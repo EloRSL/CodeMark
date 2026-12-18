@@ -276,6 +276,7 @@ type AiUsage = { model: string; inputTokens: number; outputTokens: number; neuro
 /** strict(): only the task's own text goes to the AI: no test, no expected output, nothing personal (G7, SEC-10). */
 type DraftRequest = {
   task: { title: string; instructions: string };   // strict; from the exam's draft
+  hasHiddenTests: boolean;                         // from the draft; a 'runs' criterion needs a hidden test
 };
 
 type DraftPart = 'rubric' | 'tests';
@@ -626,9 +627,9 @@ type AiDraftBody = { part: DraftPart };
 /** A draft with new IDs. Nothing is stored: it reaches the exam only through the editor and exams.saveDraft. */
 type AiDraftResponse =
   | { part: 'rubric'; criteria: Criterion[]; neuronsUsed: number; model: string }
-    // criteria: 1 to LIMITS.criteriaPerTask, at most one of kind 'runs'
+    // criteria: LIMITS.draftCriteria.min to .max, at most one of kind 'runs' (in the schema)
   | { part: 'tests'; tests: TestCase[]; neuronsUsed: number; model: string };
-    // tests: at least 1; at most LIMITS.publicTestsPerTask public and LIMITS.hiddenTestsPerTask hidden
+    // tests: LIMITS.draftPublicTests public and LIMITS.draftHiddenTests hidden (in the schema)
 ```
 
 ## endpoints.ts

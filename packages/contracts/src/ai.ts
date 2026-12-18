@@ -78,6 +78,7 @@ export type AiUsage = z.infer<typeof AiUsage>;
 export const DraftRequest = z
   .object({
     task: z.object({ title: z.string(), instructions: z.string() }).strict(),
+    hasHiddenTests: z.boolean(), // from the draft; a 'runs' criterion needs a hidden test
   })
   .strict();
 export type DraftRequest = z.infer<typeof DraftRequest>;

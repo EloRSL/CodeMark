@@ -27,17 +27,34 @@ export type AiStatus = z.infer<typeof AiStatus>;
 export const AiDraftBody = z.object({ part: DraftPart });
 export type AiDraftBody = z.infer<typeof AiDraftBody>;
 
+const between = (n: number, { min, max }: { min: number; max: number }) => n >= min && n <= max;
+const countOf = (tests: TestCase[], visibility: TestCase['visibility']) =>
+  tests.filter((t) => t.visibility === visibility).length;
+
 /** A draft with new IDs. Nothing is stored: it reaches the exam only through the editor and exams.saveDraft. */
 export const AiDraftResponse = z.discriminatedUnion('part', [
   z.object({
     part: z.literal('rubric'),
-    criteria: z.array(Criterion), // 1 to LIMITS.criteriaPerTask, at most one of kind 'runs'
+    criteria: z
+      .array(Criterion)
+      .min(LIMITS.draftCriteria.min)
+      .max(LIMITS.draftCriteria.max)
+      .refine((c) => c.filter((x) => x.kind === 'runs').length <= 1, {
+        error: "At most one 'runs' criterion",
+      }),
     neuronsUsed: z.number(),
     model: z.string(),
   }),
   z.object({
     part: z.literal('tests'),
-    tests: z.array(TestCase), // at least 1; at most LIMITS.publicTestsPerTask public and LIMITS.hiddenTestsPerTask hidden
+    tests: z
+      .array(TestCase)
+      .refine((t) => between(countOf(t, 'public'), LIMITS.draftPublicTests), {
+        error: `${LIMITS.draftPublicTests.min} to ${LIMITS.draftPublicTests.max} public tests`,
+      })
+      .refine((t) => between(countOf(t, 'hidden'), LIMITS.draftHiddenTests), {
+        error: `${LIMITS.draftHiddenTests.min} to ${LIMITS.draftHiddenTests.max} hidden tests`,
+      }),
     neuronsUsed: z.number(),
     model: z.string(),
   }),

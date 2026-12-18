@@ -113,7 +113,11 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
-| `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading |
+| `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading and AI drafts |
+| `draftCriteria` | `{ min: 2, max: 6 }` | criteria in an AI draft of a rubric (S45) |
+| `draftPublicTests` | `{ min: 1, max: 3 }` | public tests in an AI draft of tests (S45) |
+| `draftHiddenTests` | `{ min: 2, max: 8 }` | hidden tests in an AI draft of tests (S45) |
+| `draftTextChars` | 200 | each description, input and expected output in an AI draft, so the draft fits the AI's `max_tokens` and the time limit (S45) |
 | `jobMaxAttempts` | 5 | |
 | `jobRetryDelaysMs` | `[60000, 300000, 900000, 3600000]` | wait after attempts 1, 2, 3 and 4 |
 | `jobsPerCronRun` | 1 | |

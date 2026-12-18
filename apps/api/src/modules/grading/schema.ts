@@ -8,8 +8,8 @@ export const aiRequests = sqliteTable(
   {
     id: text('id').primaryKey(),
     examId: text('exam_id').notNull(),
-    submissionId: text('submission_id'), // null for trial grading
-    kind: text('kind').$type<'grade' | 'trial'>().notNull(),
+    submissionId: text('submission_id'), // null for trial grading and AI drafts
+    kind: text('kind').$type<'grade' | 'trial' | 'draft'>().notNull(),
     model: text('model').notNull(), // 'fake' for the AI fake
     promptVersion: integer('prompt_version').notNull(),
     attempt: integer('attempt').notNull(), // 2 for the retry with the error attached

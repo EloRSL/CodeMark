@@ -34,26 +34,31 @@ function fakeAnswer({ criteria, check, numberedCode }: GradingRequest): GradingA
 }
 
 // The fake's drafts (internal-interfaces.md section 3): fixed, and valid for every task.
-const FAKE_RUBRIC: RubricDraftAnswer = {
-  criteria: [
-    {
-      name: 'Correct result',
-      description: 'Fake draft: the program passes the hidden tests.',
-      maxPoints: 2,
-      kind: 'runs',
-    },
-    {
-      name: 'Clear code',
-      description: 'Fake draft: readable names and structure.',
-      maxPoints: 1,
-      kind: 'ai',
-    },
-  ],
+const FAKE_RUNS: RubricDraftAnswer['criteria'][number] = {
+  name: 'Correct result',
+  description: 'Fake draft: the program passes the hidden tests.',
+  maxPoints: 2,
+  kind: 'runs',
 };
+const FAKE_AI: RubricDraftAnswer['criteria'] = [
+  {
+    name: 'Clear code',
+    description: 'Fake draft: readable names and structure.',
+    maxPoints: 1,
+    kind: 'ai',
+  },
+  {
+    name: 'Reads the input',
+    description: 'Fake draft: reads the input as the instructions say.',
+    maxPoints: 1,
+    kind: 'ai',
+  },
+];
 const FAKE_TESTS: TestsDraftAnswer = {
   tests: [
     { visibility: 'public', input: '1\n', expectedOutput: '1\n' },
     { visibility: 'hidden', input: '2\n', expectedOutput: '2\n' },
+    { visibility: 'hidden', input: '3\n', expectedOutput: '3\n' },
   ],
 };
 
@@ -67,8 +72,9 @@ const fakeProvider: AiProvider = {
   async suggestScores(request) {
     return fakeReply(fakeAnswer(request));
   },
-  async draftRubric() {
-    return fakeReply(FAKE_RUBRIC);
+  // a 'runs' criterion only when the task has a hidden test, which it needs (Task)
+  async draftRubric({ hasHiddenTests }) {
+    return fakeReply({ criteria: hasHiddenTests ? [FAKE_RUNS, ...FAKE_AI] : FAKE_AI });
   },
   async draftTests() {
     return fakeReply(FAKE_TESTS);
