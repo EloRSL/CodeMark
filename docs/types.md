@@ -339,7 +339,7 @@ type ExamStatus = {
   closesAt: IsoDateTime | null;   // null for practice; students see this as the end (no grace period)
   version: number;                // exams.current_version
   notices: Notice[];              // newer than `since`, oldest first; [] when `since` is absent
-  latestNoticeId: number;         // the newest notice id this caller may see, 0 if none
+  latestNoticeId: number;         // the exam's newest notice id, whoever it is for, 0 if none
 };
 
 /** Test-only endpoints (api.md T1, T2), in the separate testEndpoints registry. */

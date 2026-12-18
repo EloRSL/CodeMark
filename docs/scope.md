@@ -105,7 +105,7 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 
 ## Part 1 items
 
-"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; only the items with an M6 in that column, the late decisions of S18, S40's data on the deployment and S41 are still open. Whose code it is today is in `conventions.md` section 6, not here.
+"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; only the items with an M6 in that column, S40's data on the deployment and S41 are still open. Whose code it is today is in `conventions.md` section 6, not here.
 
 ### Accounts and language
 

@@ -1,6 +1,7 @@
 import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { implement } from '../../http/registry';
+import { decideLate } from './late';
 import { listSubmissions } from './list';
 import { submitRecheck } from './recheck';
 import { nextRecheck } from './recheck-next';
@@ -15,6 +16,9 @@ export function submissionRoutes(app: Hono<AppEnv>): void {
     listMyReceipts(db, examId, user.id),
   );
   implement(app, 'submissions.list', async ({ db, examId }) => listSubmissions(db, examId));
+  implement(app, 'submissions.lateDecision', async ({ db, user, params, body, now }) =>
+    decideLate(db, { submissionId: params.submissionId, professorId: user.id, body, now }),
+  );
   implement(app, 'recheck.next', async ({ db, examId, query, now }) =>
     nextRecheck(db, examId, query.limit, now),
   );
