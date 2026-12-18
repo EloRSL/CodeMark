@@ -39,4 +39,5 @@ required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GIT
 [triggers]
 crons = ["* * * * *"]
 
-# The AI binding arrives when grading needs Workers AI.
+[ai]
+binding = "AI"
