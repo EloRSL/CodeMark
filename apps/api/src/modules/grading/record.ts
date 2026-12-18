@@ -12,14 +12,15 @@ export async function recordAiCall(
   call: AiCall,
 ): Promise<string> {
   const id = crypto.randomUUID();
-  // a failed call reports no usage: it is recorded with the configured model and no Neurons
+  // a failed call reports no usage: it is recorded with the configured model, no tokens, and
+  // the Neurons it counts (0, or the estimate for a call stopped by its time limit)
   const usage =
     call.status === 'error'
       ? {
           model: provider.name === 'fake' ? 'fake' : env.AI_MODEL,
           inputTokens: 0,
           outputTokens: 0,
-          neurons: 0,
+          neurons: call.neurons,
         }
       : call.usage;
   await db.insert(aiRequests).values({

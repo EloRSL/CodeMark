@@ -1,4 +1,5 @@
 import { LIMITS, type AiProvider } from '@codemark/contracts';
+import { AiTimeLimitError } from './answer';
 import { buildMessages } from './prompt';
 
 /** Neurons per million tokens, from Cloudflare's Workers AI pricing page on 2026-12-08. */
@@ -17,6 +18,19 @@ const LOW_EFFORT_MODELS = ['@cf/openai/gpt-oss-20b', '@cf/openai/gpt-oss-120b'];
 
 // a job run makes at most two calls, and both have to end before its lock does
 const CALL_LIMIT_MS = LIMITS.jobLockMs / 4;
+
+const MAX_TOKENS = 2000;
+
+/**
+ * The Neurons a call stopped by its time limit counts (data-model.md): an upper estimate, as no
+ * token is shorter than a UTF-8 byte and the answer has at most MAX_TOKENS.
+ */
+export function stoppedCallNeurons(model: string, messages: { content: string }[]): number {
+  const price = MODEL_PRICES[model];
+  if (!price) throw new Error(`AI_MODEL '${model}' has no price in MODEL_PRICES`);
+  const inputTokens = new TextEncoder().encode(messages.map((m) => m.content).join('')).length;
+  return (inputTokens * price.input + MAX_TOKENS * price.output) / 1_000_000;
+}
 
 type Reply = {
   response?: unknown;
@@ -38,7 +52,7 @@ export function workersAiProvider(env: Env): AiProvider {
       const messages = buildMessages(request, previousError);
       const call = AI.run(model, {
         messages,
-        max_tokens: 2000,
+        max_tokens: MAX_TOKENS,
         ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
         ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
         ...(THINKING_OFF_MODELS.includes(model) && {
@@ -49,7 +63,10 @@ export function workersAiProvider(env: Env): AiProvider {
       let timer: number | null = null;
       const limit = new Promise<never>((_, reject) => {
         const message = `Workers AI: ${model} didn't answer within ${CALL_LIMIT_MS / 1000} s`;
-        timer = setTimeout(() => reject(new Error(message)), CALL_LIMIT_MS);
+        timer = setTimeout(
+          () => reject(new AiTimeLimitError(message, stoppedCallNeurons(model, messages))),
+          CALL_LIMIT_MS,
+        );
       });
       const reply = (await Promise.race([call, limit]).finally(() => clearTimeout(timer))) as
         Reply | undefined;

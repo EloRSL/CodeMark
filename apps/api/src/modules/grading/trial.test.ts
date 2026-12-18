@@ -8,9 +8,10 @@ import {
   type ExamPhase,
 } from '@codemark/contracts';
 import { buildStudentView, DEMO_USERS, expectNoHiddenData } from '@codemark/core';
+import { createExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { asc } from 'drizzle-orm';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth } from '../../../test/rows';
 import { app } from '../../app';
@@ -24,8 +25,11 @@ import {
   scoreRecords,
 } from '../../db/schema';
 import { clock } from '../../platform/clock';
+import { AiTimeLimitError } from './answer';
 import { createAiProvider, PROMPT_VERSION } from './index';
+import { buildMessages } from './prompt';
 import { aiRequests } from './schema';
+import { stoppedCallNeurons } from './workersAi';
 
 const db = createDb(env.DB);
 const HOUR = 3_600_000;
@@ -140,11 +144,11 @@ const good = (neurons: number) => ({
   usage: usage(neurons),
 });
 
-const spent = (neurons: number, createdAt: number) =>
+const spent = (neurons: number, createdAt: number, kind: 'grade' | 'trial' = 'grade') =>
   db.insert(aiRequests).values({
     id: crypto.randomUUID(),
     examId: crypto.randomUUID(),
-    kind: 'grade',
+    kind,
     model: 'fake',
     promptVersion: 1,
     attempt: 1,
@@ -307,6 +311,57 @@ describe('grading.trial', () => {
     expect(ai).toHaveBeenCalledTimes(1);
   });
 
+  it("answers 422 once today's trials reach the quota minus the grading budget", async () => {
+    const examId = await addExam();
+    const ai = spyOnAi();
+    const forTrials = LIMITS.aiDailyNeuronQuota - LIMITS.aiDailyGradingBudget;
+    await spent(forTrials, MIDNIGHT - 1, 'trial'); // yesterday
+    // grading jobs' Neurons count only for the whole quota
+    await spent(LIMITS.aiDailyGradingBudget - 1, NOW, 'grade');
+    await spent(forTrials - 1, MIDNIGHT, 'trial');
+    expect((await trial(examId)).status).toBe(200);
+    expect(ai).toHaveBeenCalledTimes(1);
+
+    await spent(1, NOW, 'trial'); // all of them together still below the quota
+
+    expect(await errorOf(await trial(examId))).toEqual([422, 'LIMIT_EXCEEDED']);
+    expect(ai).toHaveBeenCalledTimes(1);
+  });
+
+  it('records the estimate of a call stopped by its time limit, and 0 for another failure', async () => {
+    const examId = await addExam();
+    spyOnAi().mockRejectedValueOnce(new AiTimeLimitError('Workers AI stopped', 960.5));
+    expect(await errorOf(await trial(examId))).toEqual([503, 'AI_UNAVAILABLE']);
+    spyOnAi().mockRejectedValueOnce(new Error('3040: Capacity temporarily exceeded'));
+    expect(await errorOf(await trial(examId))).toEqual([503, 'AI_UNAVAILABLE']);
+
+    const rows = await db.select().from(aiRequests).orderBy(asc(aiRequests.neurons));
+    expect(rows.map((r) => [r.status, r.inputTokens, r.outputTokens, r.neurons, r.error])).toEqual([
+      ['error', 0, 0, 0, '3040: Capacity temporarily exceeded'],
+      ['error', 0, 0, 960.5, 'Workers AI stopped'],
+    ]);
+  });
+
+  it('keeps going when the browser leaves, until the call is recorded (waitUntil)', async () => {
+    const examId = await addExam();
+    const ctx = createExecutionContext();
+    const waitUntil = vi.spyOn(ctx, 'waitUntil');
+    const res = await app.request(
+      `/api${pathOf(examId)}`,
+      {
+        method: 'POST',
+        headers: { Cookie: professor.cookie, Origin: env.APP_ORIGIN },
+        body: JSON.stringify({ code }),
+      },
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    await waitUntil.mock.calls[0]![0];
+    expect((await aiRows()).map((r) => [r.kind, r.status])).toEqual([['trial', 'ok']]);
+  });
+
   it('retries once with the error attached, and counts the Neurons of both calls', async () => {
     const examId = await addExam();
     const ai = spyOnAi().mockResolvedValueOnce(bad(5)).mockResolvedValueOnce(good(7));
@@ -381,6 +436,7 @@ describe('grading.trial', () => {
         body: JSON.stringify({ code }),
       },
       { ...env, DB },
+      createExecutionContext(),
     );
 
     expect(await errorOf(res)).toEqual([500, 'INTERNAL']);
@@ -489,6 +545,25 @@ describe("grading.trial's time limit", () => {
     ]);
   });
 
+  it('counts an upper estimate for a Workers AI call it stopped', async () => {
+    const examId = await addExam();
+    const provider = createAiProvider(env) as { name: string };
+    provider.name = 'workers-ai'; // the fake's calls cost nothing, so only Workers AI's count
+    onTestFinished(() => void (provider.name = 'fake'));
+    const called = hangAtCall(1);
+    const res = trial(examId);
+    await called;
+    await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS);
+
+    expect(await errorOf(await res)).toEqual([503, 'AI_UNAVAILABLE']);
+    const [request] = vi.mocked(createAiProvider(env).suggestScores).mock.calls[0]!;
+    const neurons = stoppedCallNeurons(env.AI_MODEL, buildMessages(request));
+    expect(neurons).toBeGreaterThan(0);
+    expect((await aiRows()).map((r) => [r.status, r.inputTokens, r.neurons])).toEqual([
+      ['error', 0, neurons],
+    ]);
+  });
+
   it('gives the retry only the time the first call left', async () => {
     const examId = await addExam();
     let firstAsked = () => {};
@@ -554,6 +629,7 @@ describe("grading.trial's time limit", () => {
         duplex: 'half',
       } as RequestInit,
       env,
+      createExecutionContext(),
     );
 
     expect(await errorOf(res)).toEqual([503, 'AI_UNAVAILABLE']);
@@ -582,6 +658,7 @@ describe("grading.trial's time limit", () => {
         duplex: 'half',
       } as RequestInit,
       env,
+      createExecutionContext(),
     );
     await called;
 

@@ -13,12 +13,25 @@ import { checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
 
 export type Graded = { answer: GradingAnswer; flagged: string[] };
 
-/** One call to the AI, as it is recorded. A failed call has no usage. */
+/** One call to the AI, as it is recorded. A failed call has no usage, only the Neurons it counts. */
 export type AiCall = {
   attempt: number;
   latencyMs: number;
   error: string | null;
-} & ({ status: 'error' } | { status: 'ok' | 'invalid'; usage: AiUsage });
+} & ({ status: 'error'; neurons: number } | { status: 'ok' | 'invalid'; usage: AiUsage });
+
+/**
+ * A call stopped by its time limit. Its usage is unknown, so it counts an upper estimate of its
+ * Neurons (data-model.md, `ai_requests.neurons`): never too low, or the daily limits miss it.
+ */
+export class AiTimeLimitError extends Error {
+  constructor(
+    message: string,
+    readonly neurons: number,
+  ) {
+    super(message);
+  }
+}
 
 /** What the AI gets to see of a task and the code: no test, and nothing personal (SEC-10). */
 export function gradingRequest(
@@ -55,9 +68,16 @@ export async function askAi(
       reply = await provider.suggestScores(request, previousError);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const neurons = error instanceof AiTimeLimitError ? error.neurons : 0;
       // a recording that fails too must not hide why the call failed
-      await onCall({ attempt, status: 'error', error: message, latencyMs: latencyMs() }).catch(
-        (recordError: unknown) => console.error('recording the failed AI call failed', recordError),
+      await onCall({
+        attempt,
+        status: 'error',
+        error: message,
+        latencyMs: latencyMs(),
+        neurons,
+      }).catch((recordError: unknown) =>
+        console.error('recording the failed AI call failed', recordError),
       );
       throw error;
     }
