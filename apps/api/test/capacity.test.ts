@@ -32,6 +32,7 @@ describe('rows read as the exam grows (CAP-8)', () => {
       "from the cursor the browser keeps (the exam's newest notice)",
       (newest: number) => `?since=${newest}`,
     ],
+    ['from an older cursor', () => '?since=0'],
   ])("student1's exams.status %s doesn't read other students' notices", async (_, query) => {
     clock.set(OPEN);
     const newest = new Map<string, number>();

@@ -228,7 +228,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | CAP-1 | A cron run claims at most `LIMITS.jobsPerCronRun` (1) job. The reason: a run has 10 ms of CPU time and 50 D1 queries, and one grading job already took 24 ms of CPU time in the limits test (section 4). |
 | CAP-2 | A grading job uses at most 10 D1 queries. |
 | CAP-3 | Bulk writes go in one `db.batch()` or one `INSERT ... SELECT`, which D1 counts as one query. |
-| CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with an index on `notices(exam_id, id)`. Nothing else. |
+| CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with the indexes on `notices(exam_id, id)` and `notices(exam_id, user_id, id)`. Nothing else. |
 | CAP-5 | Frequent requests (status, submit, student exam view) MUST NOT read `exams.draft` or `exam_versions.snapshot`. The student exam view reads `exam_versions.student_view`. |
 | CAP-6 | Run at most one large exam per day. Check request and D1 usage in the Cloudflare dashboard before a real exam. |
 | CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is the quality-test runs, which any Cloudflare administrator may do (ADR-006). |

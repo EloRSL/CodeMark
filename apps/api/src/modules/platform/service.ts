@@ -8,7 +8,7 @@ import {
   type NoticeKind,
   type UserRole,
 } from '@codemark/contracts';
-import { and, asc, eq, gt, gte, isNull, lt, lte, max, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { jobs, notices } from './schema';
 
@@ -232,12 +232,14 @@ export async function listNotices(
   viewer: { examId: string; userId: string; role: UserRole },
   since: number | undefined,
 ): Promise<{ notices: Notice[]; latestNoticeId: number }> {
-  const visible = and(
-    eq(notices.examId, viewer.examId),
-    viewer.role === 'student'
-      ? or(eq(notices.userId, viewer.userId), isNull(notices.userId))
-      : eq(notices.userId, viewer.userId),
-  );
+  // One seek on (exam_id, user_id, id) per recipient, never an OR, which scans every student's notices (CAP-8).
+  const page = (recipient: SQL, from: number) =>
+    db
+      .select()
+      .from(notices)
+      .where(and(eq(notices.examId, viewer.examId), recipient, gt(notices.id, from)))
+      .orderBy(asc(notices.id))
+      .limit(LIMITS.noticesPerPoll);
   // Only a cursor: the exam's newest notice, whoever it is for, reads one row (CAP-8).
   const latest = db
     .select({ id: max(notices.id) })
@@ -247,15 +249,13 @@ export async function listNotices(
     const [row] = await latest;
     return { notices: [], latestNoticeId: row?.id ?? 0 };
   }
-  const [rows, [row]] = await db.batch([
-    db
-      .select()
-      .from(notices)
-      .where(and(visible, gt(notices.id, since)))
-      .orderBy(asc(notices.id))
-      .limit(LIMITS.noticesPerPoll),
+  // A professor gets only their own notices; a student also those for every student (userId null).
+  const [own, toAll, [row]] = await db.batch([
+    page(eq(notices.userId, viewer.userId), since),
+    page(viewer.role === 'student' ? isNull(notices.userId) : sql`0`, since),
     latest,
   ]);
+  const rows = [...own, ...toAll].sort((a, b) => a.id - b.id).slice(0, LIMITS.noticesPerPoll);
   return {
     notices: rows.map((n) =>
       Notice.parse({ ...n, createdAt: new Date(n.createdAt).toISOString() }),
