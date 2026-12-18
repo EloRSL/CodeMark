@@ -3,10 +3,11 @@ import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { ApiError } from '../../http/errors';
 import { implement } from '../../http/registry';
+import { replaceClassList } from './classList';
 import { finishSignIn, startSignIn } from './oauth';
 import { createSession, endSession, getMe, joinExam, updateMe, updateMember } from './service';
 
-/** api.md #1 to #7 and #9. The class list (#8) comes later. */
+/** api.md #1 to #9. */
 export function accountRoutes(app: Hono<AppEnv>): void {
   implement(app, 'auth.start', async ({ c, params, query }) =>
     startSignIn(c, params.provider, query.returnTo),
@@ -32,6 +33,10 @@ export function accountRoutes(app: Hono<AppEnv>): void {
   implement(app, 'me.update', async ({ db, user, body }) => updateMe(db, user.id, body));
 
   implement(app, 'exams.join', async ({ db, user, body, now }) => joinExam(db, user, body, now));
+
+  implement(app, 'exams.classList', async ({ db, examId, body }) =>
+    replaceClassList(db, examId, body),
+  );
 
   implement(app, 'members.update', async ({ db, examId, params, body }) =>
     updateMember(db, examId, params.userId, body),

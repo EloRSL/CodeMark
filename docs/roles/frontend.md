@@ -28,7 +28,7 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2026-12-20
 
-1. Finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. `apps/web/src/DESIGN.md` has its link and describes it, so butarca and both agents can compare each screen with it. When the look changes, change that file in the same pull request. The design is finished when:
+1. By 2026-12-19, finish the design of every screen: the ones that exist, the missing ones in task 4, and the Part 2 screens in task 5. `apps/web/src/DESIGN.md` has its link and describes it, so butarca and both agents can compare each screen with it. When the look changes, change that file in the same pull request. The design is finished when:
    - every screen has its normal state, its empty state, loading, an error, and the longest text in both languages;
    - every screen is drawn for a computer, and `DESIGN.md` says how it looks on a phone (375 pixels wide);
    - `DESIGN.md` has the exact values of the shared parts: colours, type, spacing, buttons, fields, tables, messages and dialogs;
@@ -73,7 +73,7 @@ A waiting screen always comes before tasks 5 and 6. If the screens leave you no 
 
 tzuntar has no tasks of their own with a date. They help where it is needed:
 
-- **Design.** Until 2026-12-20, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
+- **Design.** Until 2026-12-19, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
 - **Reviews.** When nobody on a `.github/CODEOWNERS` line can review within a working day, or when butarca has more than two screens waiting. Rok, or the one who can't keep up, asks tzuntar. The review follows the same section of `review.md` as the person they step in for. GitHub doesn't count this approval on files with another name on their line, so Rok merges those (`conventions.md` section 12, step 5).
 
 ## A redesign changes how a screen looks, never what it does
