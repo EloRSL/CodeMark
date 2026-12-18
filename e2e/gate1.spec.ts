@@ -187,15 +187,23 @@ const criterionSection = (name: string) =>
     .locator('section')
     .filter({ has: pages.professor.getByRole('heading', { name: new RegExp(`^${name}`) }) });
 
+// The real AI never gets a hidden test, so a "1" or a "9" in its reasons is only a number (GT-2).
+const withoutReasons = (key: string, value: unknown) => (key === 'reason' ? null : value);
+
 /** GT-2 for everything the students' pages received so far; `content` is the only version. */
 async function checkStudentResponses() {
-  for (const body of await Promise.all(studentBodies.splice(0))) expectNoHiddenData(body, content);
+  for (const body of await Promise.all(studentBodies.splice(0))) {
+    expectNoHiddenData(deployed ? JSON.parse(body, withoutReasons) : body, content);
+  }
 }
 
 test.describe.serial('Gate 1', () => {
   test.beforeAll(async ({ browser }) => {
     for (const user of ['professor', ...students] as const) {
-      contexts[user] = await browser.newContext();
+      // On the deployment, one video for each person, for the professor (gate1.md).
+      contexts[user] = await browser.newContext(
+        deployed ? { recordVideo: { dir: 'test-results/gate1-video' } } : {},
+      );
       pages[user] = await contexts[user].newPage();
     }
     for (const user of students) {
@@ -756,7 +764,7 @@ test.describe.serial('Gate 1', () => {
       for (const record of manual) {
         const section = criterionSection(criteria.find((c) => c.id === record.criterionId)!.name);
         await section.getByLabel(sl.review.points).fill('0');
-        await section.getByLabel(sl.review.comment).fill('Graded manually in the Gate 1 run.');
+        await section.getByLabel(sl.review.comment).fill('Graded manually in the gate run.');
         const response = page.waitForResponse((r) =>
           r.url().endsWith(`/score-records/${record.id}/confirm`),
         );

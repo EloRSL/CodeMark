@@ -7,7 +7,6 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 ### `GATE1_TARGET=deployed`: the Gate 1 script on the live site
 - Where: `e2e/playwright.config.ts` and `e2e/gate1.spec.ts`; the command is in `gate1.md`, "On the deployment (M5)". Any other value than unset or `deployed` stops the run.
 - What: runs only the Gate 1 script against `https://codemark.elorsl.workers.dev` on the real clock, without step 0 and without local servers, and prints the exam's ID. Times are checked against the server's clock (the `Date` header, then `ExamStatus.serverTime`), never the computer's.
-- Not in `gate1.md`, decided by butarca on #137: step 6 doesn't set the browser clock 5 minutes ahead and checks the countdown against the server's clock instead; step 12 fails when the AI suggested no "ai" criterion at all; step 13 gives 0 points, with a comment, to each criterion left for manual grading.
 - Added: 2026-12-17, pull request #148.
 
 ### `expectRowsGrowth(options): Promise<{ small: number; large: number }>`
