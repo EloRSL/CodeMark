@@ -7,7 +7,7 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 ### `getDraft(db: Db, examId: string): Promise<ExamContent | null>`
 - Where: `apps/api/src/modules/exams/service.ts`, exported from the module's `index.ts`.
 - What: the exam's draft, in every state, for `grading.trial`. Only for the professor's requests (CAP-5). `null` when the exam doesn't exist.
-- Added: 2026-12-17, pull request #TBD.
+- Added: 2026-12-17, pull request #159.
 
 ### The app runs in a data router, and the exam editor blocks leaving
 - Where: `apps/web/src/App.tsx` (`createBrowserRouter`), `useBlocker` in `apps/web/src/modules/exams/ExamPage.tsx`.
