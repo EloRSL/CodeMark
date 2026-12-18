@@ -170,6 +170,7 @@ async function githubGet(token: string, path: string): Promise<unknown> {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
+        // GitHub's API refuses requests without one.
         'User-Agent': 'CodeMark',
       },
     });
