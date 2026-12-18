@@ -3,6 +3,7 @@ import { numberLines } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createAiProvider } from './index';
+import { buildDraftMessages } from './draftPrompt';
 import { buildMessages } from './prompt';
 import { JSON_MODE_MODELS, MODEL_PRICES } from './workersAi';
 
@@ -174,6 +175,33 @@ describe('Workers AI provider', () => {
     });
     expect(provider.name).toBe('workers-ai');
   });
+
+  it.each(['rubric', 'tests'] as const)(
+    'drafts %s with its own prompt, the same options and the usage (S45)',
+    async (part) => {
+      const { run, provider } = provide(GEMMA, { response: '{"x":1}', usage });
+      const draft = { task: { title: 'Echo', instructions: 'Print it.' }, hasHiddenTests: false };
+      const reply = await (part === 'rubric'
+        ? provider.draftRubric(draft, 'bad')
+        : provider.draftTests(draft, 'bad'));
+
+      expect(run).toHaveBeenCalledWith(GEMMA, {
+        messages: buildDraftMessages(part, draft, 'bad'),
+        max_tokens: 2000,
+        chat_template_kwargs: { enable_thinking: false },
+      });
+      const price = MODEL_PRICES[GEMMA]!;
+      expect(reply).toEqual({
+        raw: '{"x":1}',
+        usage: {
+          model: GEMMA,
+          inputTokens: 1000,
+          outputTokens: 200,
+          neurons: (1000 * price.input + 200 * price.output) / 1_000_000,
+        },
+      });
+    },
+  );
 
   it.each([GPT_20B, GPT_120B])('asks %s for low reasoning', async (model) => {
     const { run, provider } = provide(model, { response: '{}', usage });

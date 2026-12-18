@@ -21,7 +21,7 @@ Rules:
 const OTHER_BREAKS = /[\v\f\u0085\u2028\u2029]/g;
 
 // chat templates mark turns with `<|...|>` or `<...|>`; a space keeps code from forming one
-const defuse = (code: string) =>
+export const defuse = (code: string) =>
   code.replace(OTHER_BREAKS, ' ').replaceAll('<|', '< |').replaceAll('|>', '| >');
 
 // the student chooses `errorType` (the last stderr line), so only a built-in name enters the prompt
