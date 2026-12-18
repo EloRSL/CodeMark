@@ -311,7 +311,7 @@ const PROMPT_VERSION: number;
 
 1. As `gradeSubmissionJob` step 1. Also return `done` when every score record of the submission is confirmed: no grading can change it (ADR-003).
 2. As step 2.
-3. As step 3. The next day, every due `grade.submission` job is claimed before it (`runDueJobs` step 2).
+3. Neurons used today ≥ `LIMITS.aiDailyRepeatBudget`: return `wait` until 00:05 UTC tomorrow, so the first gradings of an exam checked later that day still find at least half the budget. The next day, every due `grade.submission` job is claimed before it (`runDueJobs` step 2).
 4. As step 4, with `round` passed to `suggestScores`. Its `ai_requests` rows have `kind` `grade`.
 5. Build the points as step 5 does. Never call `review.suggest`: the score records keep the suggestion of round 1.
 6. In one batch: insert the `grading_rounds` row of this round (on conflict do nothing, G11), and, when `round` < `LIMITS.gradingRounds`, queue the next round as step 6 does. Return `done`. At most 10 D1 queries (CAP-2).
