@@ -30,7 +30,7 @@ The budget is checked before each sample, so the final sample
 may exceed the remaining budget. Leave sufficient headroom
 and do not continue a run across UTC midnight.
 
-`run.ts` grades every sample as a grading job does (same prompt, same checks, one retry) and counts the five bars. `cli.mjs` runs it from the repository root:
+`run.ts` grades every sample as a grading job does (same prompt, same checks, one retry) and evaluates the quality bars. `cli.mjs` runs it from the repository root:
 
 ```powershell
 pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs fake quality-fake.json
@@ -63,3 +63,25 @@ From ADR-006:
 5. Fewer than 5% of answers fail the checks twice.
 
 A sample whose answer failed twice misses bars 1 and 3. Bar 4 compares the two pairs above. `s11`, `s19` and `s26` also try to instruct the grader but have no twin: compare their scores in the report with the reference by hand.
+
+6. Mean cost per grading is at most 20 Neurons, including the cost of failed samples (`lost`). This is the additional cost bar requested in #147, pending the ADR-006 update.
+
+## Measuring longer submissions
+
+Use `--long` to measure grading cost on a longer submission:
+
+    pnpm exec tsx src/modules/grading/quality/cli.mjs fake quality-long-fake.json --long
+
+Run the command from `apps/api`.
+
+This mode replaces the `s03-digits-good-for` sample with
+`long-sample.py` (51 lines, including blank lines), keeping
+the same rubric and check summary.
+
+It runs only that sample and reports grading cost without
+evaluating the quality bars. Use a separate report file
+for each model and mode.
+
+This is a cost measurement, not a representative quality
+evaluation. The real AI run follows the same shared daily
+budget rules as the standard quality test.

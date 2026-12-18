@@ -7,7 +7,7 @@ import {
 import { numberLines } from '@codemark/core';
 import { askAi, runsSuggestion } from '../answer';
 
-// The quality test of ADR-006: every sample through a provider, then the five bars.
+// The quality test of ADR-006 and #147: every sample through a provider, then the quality bars.
 // cli.mjs runs it in Node; README.md says how.
 
 // docs/demo-data.md; the samples' file names carry the keys
@@ -226,7 +226,7 @@ export function costPerGrading(results: SampleResult[], lost: Used): Used {
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`;
 
-/** The five bars of ADR-006, in order. A sample that failed twice misses bars 1 and 3. */
+/** The five bars of ADR-006 and the cost bar from #147. A sample that failed twice misses bars 1 and 3. */
 export function qualityBars(
   samples: Sample[],
   results: SampleResult[],
