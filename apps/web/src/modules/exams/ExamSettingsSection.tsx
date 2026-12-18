@@ -1,5 +1,6 @@
 import { ExamSettings, UpdateSettingsBody, type ExamForProfessor } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
 import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
@@ -222,37 +223,13 @@ export function ExamSettingsSection({
             </Button>
           )}
         </div>
-        {saveFeedback.error && (
-          <p
-            role="alert"
-            className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-          >
-            {t(errorKey(saveFeedback.error))}
-          </p>
-        )}
+        {saveFeedback.error && <Alert>{t(errorKey(saveFeedback.error))}</Alert>}
         {saveFeedback.isSuccess && !changed && (
-          <p
-            role="status"
-            className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
-          >
-            {t('exams.settingsSaveSuccess')}
-          </p>
+          <Alert variant="success">{t('exams.settingsSaveSuccess')}</Alert>
         )}
-        {closeNowFeedback.error && (
-          <p
-            role="alert"
-            className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-          >
-            {t(errorKey(closeNowFeedback.error))}
-          </p>
-        )}
+        {closeNowFeedback.error && <Alert>{t(errorKey(closeNowFeedback.error))}</Alert>}
         {closeNowFeedback.isSuccess && (
-          <p
-            role="status"
-            className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
-          >
-            {t('exams.settingsSaveSuccess')}
-          </p>
+          <Alert variant="success">{t('exams.settingsSaveSuccess')}</Alert>
         )}
       </div>
     </details>

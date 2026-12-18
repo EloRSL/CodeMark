@@ -136,8 +136,8 @@ Index:
 - **Rules:**
   1. Any member may call it. Read one `exams` row, the caller's membership and the notices (CAP-4).
   2. Visible notices: `exam_id = examId` and (`user_id = caller` or (`user_id IS NULL` and the caller is a student member)).
-  3. Without `since`: `notices` is `[]`, and `latestNoticeId` is the highest visible notice id (0 if none). The browser starts polling from it.
-  4. With `since`: visible notices with `id > since`, oldest first, at most `LIMITS.noticesPerPoll`. `latestNoticeId` is the highest visible id overall.
+  3. Without `since`: `notices` is `[]`, and `latestNoticeId` is the highest notice id of the exam, whoever the notice is for (0 if none). It is only a cursor, and reading it reads one row (CAP-8). The browser starts polling from it.
+  4. With `since`: visible notices with `id > since`, oldest first, at most `LIMITS.noticesPerPoll`. `latestNoticeId` is the highest notice id of the exam, as in rule 3.
   5. `serverTime` is the request's `now`. `version` is `current_version`.
 
 ---

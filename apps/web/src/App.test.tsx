@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MutationObserver, onlineManager, QueryObserver } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/locales/en.json';
 import sl from '@/i18n/locales/sl.json';
@@ -84,6 +84,16 @@ describe('App', () => {
     expect(networkError).toContain((await screen.findByRole('alert')).textContent);
   });
 
+  it('says a page does not exist, keeps the URL and links home', async () => {
+    window.history.replaceState(null, '', '/ni-strani');
+    render(<App />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(sl.common.notFound.replace('{{path}}', '/ni-strani'));
+    expect(screen.getByRole('link', { name: sl.common.home }).getAttribute('href')).toBe('/');
+    expect(window.location.pathname).toBe('/ni-strani');
+  });
+
   it('sends a signed-out user to the sign-in page', async () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve(
@@ -94,6 +104,32 @@ describe('App', () => {
       ),
     );
     render(<App />);
+
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+  });
+
+  it('goes to the sign-in page after signing out', async () => {
+    const professor = {
+      id: crypto.randomUUID(),
+      email: 'rok@example.com',
+      name: 'Prof. Rok Novak',
+      role: 'professor',
+      enrolmentNo: null,
+      locale: 'sl',
+      demo: true,
+    };
+    vi.stubGlobal('fetch', (url: string) =>
+      Promise.resolve(
+        url.endsWith('/api/auth/logout')
+          ? Response.json({ ok: true })
+          : url.endsWith('/api/me')
+            ? Response.json(professor)
+            : Response.json({ items: [], nextCursor: null }),
+      ),
+    );
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: sl.common.signOut }));
 
     await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
   });

@@ -14,7 +14,7 @@ export const ExamStatus = z.object({
   closesAt: IsoDateTime.nullable(), // null for practice; students see this as the end (no grace period)
   version: z.number(), // exams.current_version
   notices: z.array(Notice), // newer than `since`, oldest first; [] when `since` is absent
-  latestNoticeId: z.number(), // the newest notice id this caller may see, 0 if none
+  latestNoticeId: z.number(), // the exam's newest notice id, whoever it is for, 0 if none
 });
 export type ExamStatus = z.infer<typeof ExamStatus>;
 
