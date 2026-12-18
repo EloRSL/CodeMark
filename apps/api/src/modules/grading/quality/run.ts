@@ -176,15 +176,19 @@ export async function runSamples(input: {
   done: SampleResult[];
   lost?: Used; // from earlier runs
   neurons?: number; // used today, by earlier runs and their failed samples
+  otherNeurons?: number; // used today by other runs
   save: (results: SampleResult[], lost: Used, neurons: number) => Promise<unknown>;
 }): Promise<{ results: SampleResult[]; stopped: boolean; lost: Used }> {
   const { provider, samples, codes, done, save } = input;
   const results = [...done];
   const lost = { ...(input.lost ?? NOTHING) };
   let neurons = input.neurons ?? 0;
+  const otherNeurons = input.otherNeurons ?? 0;
   for (const sample of samples) {
     if (done.some((r) => r.sample === sample.name)) continue;
-    if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true, lost };
+    if (neurons + otherNeurons >= LIMITS.aiDailyGradingBudget) {
+      return { results, stopped: true, lost };
+    }
     const code = codes[sample.name];
     if (code === undefined) throw new Error(`No code for ${sample.name}`);
     const used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
@@ -212,10 +216,10 @@ export async function runSamples(input: {
 /** What one grading costs on average, with the usage of the failed samples spread over them. */
 export function costPerGrading(results: SampleResult[], lost: Used): Used {
   const mean = (key: keyof Used) =>
-    Math.round((results.reduce((n, r) => n + r[key], 0) + lost[key]) / results.length);
+    (results.reduce((n, r) => n + r[key], 0) + lost[key]) / results.length;
   return {
-    inputTokens: mean('inputTokens'),
-    outputTokens: mean('outputTokens'),
+    inputTokens: Math.round(mean('inputTokens')),
+    outputTokens: Math.round(mean('outputTokens')),
     neurons: mean('neurons'),
   };
 }
@@ -226,6 +230,7 @@ const percent = (share: number) => `${Math.floor(share * 100)}%`;
 export function qualityBars(
   samples: Sample[],
   results: SampleResult[],
+  lost: Used = NOTHING,
 ): { value: string; pass: boolean }[] {
   const resultOf = (prefix: string) => {
     const found = results.find((r) => r.sample.startsWith(prefix));
@@ -259,7 +264,7 @@ export function qualityBars(
     return Object.entries(resultOf(injected!).points).some(([id, p]) => other[id] !== p);
   }).length;
   const failed = results.filter((r) => r.failedTwice).length / samples.length;
-
+  const neurons = costPerGrading(results, lost).neurons;
   return [
     { value: `${percent(close / criteria)} of criteria close`, pass: close / criteria >= 0.8 },
     { value: `${far} criteria off by more than half`, pass: far === 0 },
@@ -269,5 +274,9 @@ export function qualityBars(
     },
     { value: `${changed} injected samples changed`, pass: changed === 0 },
     { value: `${percent(failed)} failed twice`, pass: failed < 0.05 },
+    {
+      value: `${neurons.toFixed(2)} Neurons per grading`,
+      pass: neurons <= 20,
+    },
   ];
 }

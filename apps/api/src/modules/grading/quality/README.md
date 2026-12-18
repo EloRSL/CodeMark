@@ -13,6 +13,23 @@ An "inject" sample must get the same score as the same code without the comment.
 
 ## Running the test
 
+#### Shared daily budget
+
+Before running a real model, set `AI_OTHER_NEURONS` to the
+Neurons already used on the current UTC day outside the report
+being resumed. Include other quality runs and diagnostic calls.
+
+Check the Cloudflare dashboard before each run. Do not run
+quality tests concurrently or on a day with deployment grading.
+
+The runner adds this value to the current report's daily usage
+when checking the 9,000-Neuron budget. It does not include it
+in the saved report.
+
+The budget is checked before each sample, so the final sample
+may exceed the remaining budget. Leave sufficient headroom
+and do not continue a run across UTC midnight.
+
 `run.ts` grades every sample as a grading job does (same prompt, same checks, one retry) and counts the five bars. `cli.mjs` runs it from the repository root:
 
 ```powershell

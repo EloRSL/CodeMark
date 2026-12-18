@@ -13,6 +13,14 @@ import { costPerGrading, parseScores, qualityBars, resumeFrom, runSamples } from
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const [model, out] = process.argv.slice(2);
+const rawOtherNeurons = process.env.AI_OTHER_NEURONS;
+if (model !== 'fake' && !rawOtherNeurons?.trim()) {
+  throw new Error('Set AI_OTHER_NEURONS before running a real AI model');
+}
+const otherNeurons = Number(rawOtherNeurons ?? 0);
+if (!Number.isFinite(otherNeurons) || otherNeurons < 0) {
+  throw new Error('AI_OTHER_NEURONS must be a non-negative number');
+}
 if (!model || !out || (model !== 'fake' && !MODEL_PRICES[model])) {
   console.error(`Usage: cli.mjs <fake or model> <report.json>\n${Object.keys(MODEL_PRICES)}`);
   process.exit(1);
@@ -62,6 +70,7 @@ try {
     samples,
     codes,
     ...resumed,
+    otherNeurons,
     save: async (results, lost, neurons) => {
       writeFileSync(report, `${JSON.stringify({ ...now, neurons, results, lost }, null, 2)}\n`);
       console.log(`${results.length}/${samples.length} ${results.at(-1)?.sample ?? ''}`);
@@ -71,7 +80,7 @@ try {
     console.log('The daily grading budget is used up. Run the same command on the next UTC day.');
   } else {
     const cost = costPerGrading(results, lost);
-    qualityBars(samples, results).forEach((bar, i) =>
+    qualityBars(samples, results, lost).forEach((bar, i) =>
       console.log(`Bar ${i + 1}: ${bar.pass ? 'pass' : 'FAIL'} (${bar.value})`),
     );
     console.log(
