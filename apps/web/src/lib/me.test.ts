@@ -1,5 +1,5 @@
 import type { Me } from '@codemark/contracts';
-import { QueryClient } from '@tanstack/react-query';
+import { hashKey, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiClientError } from './api';
 import { fetchMe, keepOneUserAcrossTabs, ME_QUERY_KEY } from './me';
@@ -54,7 +54,7 @@ function openTab() {
     },
     signOut: () => {
       cookie = null;
-      client.clear(); // as SignedInLayout's sign-out does
+      client.removeQueries({ predicate: (q) => q.queryHash !== hashKey(ME_QUERY_KEY) }); // as AppFrame's sign-out does
       client.setQueryData(ME_QUERY_KEY, null);
     },
   };
