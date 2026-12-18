@@ -31,5 +31,9 @@ export const notices = sqliteTable(
     payload: text('payload', { mode: 'json' }).$type<Notice['payload']>().notNull(),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('notices_exam_id_id_idx').on(t.examId, t.id)],
+  (t) => [
+    index('notices_exam_id_id_idx').on(t.examId, t.id),
+    // A status check reads only its viewer's notices and the exam-wide ones (CAP-8).
+    index('notices_exam_id_user_id_id_idx').on(t.examId, t.userId, t.id),
+  ],
 );

@@ -285,18 +285,18 @@ describe('listNotices', () => {
     return { ids: list.map((n) => n.id), latestNoticeId };
   };
 
-  it('starts with no notices and the newest visible id', async () => {
+  it("starts with no notices and the exam's newest id, whoever it is for", async () => {
     const first = (await db.select({ id: notices.id }).from(notices))[0]!.id;
-    expect(await ids(student)).toEqual({ ids: [], latestNoticeId: first + 2 });
-    expect(await ids(professor)).toEqual({ ids: [], latestNoticeId: first + 1 });
+    expect(await ids(student)).toEqual({ ids: [], latestNoticeId: first + 3 });
+    expect(await ids(professor)).toEqual({ ids: [], latestNoticeId: first + 3 });
     expect(await ids({ ...student, examId: 'none' })).toEqual({ ids: [], latestNoticeId: 0 });
   });
 
   it('shows a student their own and the all-student notices after since', async () => {
     const first = (await db.select({ id: notices.id }).from(notices))[0]!.id;
-    expect(await ids(student, 0)).toEqual({ ids: [first, first + 2], latestNoticeId: first + 2 });
-    expect(await ids(student, first)).toEqual({ ids: [first + 2], latestNoticeId: first + 2 });
-    expect(await ids(professor, 0)).toEqual({ ids: [first + 1], latestNoticeId: first + 1 });
+    expect(await ids(student, 0)).toEqual({ ids: [first, first + 2], latestNoticeId: first + 3 });
+    expect(await ids(student, first)).toEqual({ ids: [first + 2], latestNoticeId: first + 3 });
+    expect(await ids(professor, 0)).toEqual({ ids: [first + 1], latestNoticeId: first + 3 });
   });
 
   it('returns at most 50, oldest first, with the full shape', async () => {

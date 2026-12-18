@@ -186,9 +186,10 @@ describe('exams.status', () => {
     const ids = (await db.select({ id: notices.id }).from(notices).where(eq(notices.examId, id)))
       .map((n) => n.id)
       .sort((a, b) => a - b);
-    const [all, prof, own] = ids as [number, number, number];
+    const [all, prof, own, other] = ids as [number, number, number, number];
 
-    expect(await status(student)).toMatchObject({ notices: [], latestNoticeId: own });
+    // latestNoticeId is the exam's newest notice, also when it is for someone else (#132).
+    expect(await status(student)).toMatchObject({ notices: [], latestNoticeId: other });
     const fromZero = await status(student, 0);
     expect(fromZero.notices.map((n) => n.id)).toEqual([all, own]);
     expect(fromZero.notices[0]).toEqual({
@@ -198,8 +199,8 @@ describe('exams.status', () => {
       createdAt: iso(T0),
     });
     expect((await status(student, all)).notices.map((n) => n.id)).toEqual([own]);
-    expect(await status(student, own)).toMatchObject({ notices: [], latestNoticeId: own });
-    expect(await status(professor)).toMatchObject({ notices: [], latestNoticeId: prof });
+    expect(await status(student, own)).toMatchObject({ notices: [], latestNoticeId: other });
+    expect(await status(professor)).toMatchObject({ notices: [], latestNoticeId: other });
     expect((await status(professor, 0)).notices.map((n) => n.id)).toEqual([prof]);
   });
 

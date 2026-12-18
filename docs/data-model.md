@@ -116,7 +116,7 @@ Index `(status, run_after)`. Readers: grading (the job counts for `ai-status`).
 | payload | text (JSON) | validated with `NoticePayloads[kind]` |
 | created_at | integer | not null |
 
-Index `(exam_id, id)`.
+Index `(exam_id, id)` for the newest notice, and `(exam_id, user_id, id)` for the notices of one recipient, read once for the user and once for every student (`user_id` null), never with an `OR`, which would read every student's notices (CAP-8).
 
 ## exams (bjaksic84)
 
