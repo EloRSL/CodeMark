@@ -180,7 +180,10 @@ describe('CodeEditor look', () => {
 
   it('colours Python as DESIGN.md section 2 says', () => {
     const { container } = render(
-      <CodeEditor value={'# note\nif x:\n    print("a", 7, True)'} autocomplete={false} />,
+      <CodeEditor
+        value={'# note\nif x:\n    print("a", 7, True)\nn = input().split()'}
+        autocomplete={false}
+      />,
     );
 
     expect(colourOf(container, '# note')).toBe('rgb(85, 101, 93)');
@@ -189,6 +192,7 @@ describe('CodeEditor look', () => {
     expect(colourOf(container, '7')).toBe('rgb(138, 75, 0)');
     expect(colourOf(container, 'True')).toBe('rgb(138, 75, 0)');
     expect(colourOf(container, 'print')).toBe('rgb(29, 95, 167)');
+    expect(colourOf(container, 'split')).toBe('rgb(29, 95, 167)'); // a method call too
   });
 
   // The base theme also sets these, and which rule wins differs in jsdom; ours must be among the rules.
@@ -200,8 +204,10 @@ describe('CodeEditor look', () => {
       .map((rule) => rule.style[property]);
 
   it('uses the page code font at 13 px, and the warning colour for highlighted lines', () => {
-    render(<CodeEditor value={'x = 1'} autocomplete={false} />);
+    const { container } = render(<CodeEditor value={'x = 1'} autocomplete={false} />);
 
+    // `inherit` takes the font of the wrapper, so the wrapper must have the code font
+    expect(container.firstElementChild!.classList).toContain('font-mono');
     expect(injected('.cm-scroller', 'fontFamily')).toContain('inherit');
     expect(injected('.cm-scroller', 'fontSize')).toContain('13px');
     expect(injected('.cm-highlighted-code-line', 'backgroundColor')).toContain('var(--warning-bg)');

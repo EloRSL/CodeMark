@@ -56,7 +56,7 @@ const pythonColours = syntaxHighlighting(
     { tag: tags.string, color: '#17663f' },
     { tag: tags.keyword, color: '#7a3e9d' },
     { tag: [tags.number, tags.bool, tags.null], color: '#8a4b00' },
-    { tag: tags.function(tags.variableName), color: '#1d5fa7' },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#1d5fa7' },
   ]),
 );
 

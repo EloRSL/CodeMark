@@ -10,7 +10,7 @@ import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
-import { api, errorKey } from '@/lib/api';
+import { api, ApiClientError, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 
@@ -18,7 +18,7 @@ import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 const HeaderSlotsContext = createContext<{
   title: HTMLElement | null;
   actions: HTMLElement | null;
-}>({ title: null, actions: null });
+} | null>(null);
 
 /** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page. */
 function Logo() {
@@ -74,15 +74,23 @@ export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
   const client = useQueryClient();
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const forgetUser = async () => {
+    // a `me` request still running would bring the user back once it answers
+    await client.cancelQueries({ queryKey: ME_QUERY_KEY, exact: true });
+    // Drop every query of this user but keep the `me` query itself: its observer is in
+    // SignedInLayout, above this component, and only a query it still watches tells it to go to
+    // the sign-in page. (client.clear() would remove that query and leave the page signed in.)
+    client.removeQueries({ predicate: (query) => query.queryHash !== hashKey(ME_QUERY_KEY) });
+    client.setQueryData(ME_QUERY_KEY, null);
+  };
   const signOut = useMutation({
     mutationFn: () => api('auth.logout', {}),
-    onSuccess: () => {
-      // Drop everything cached for this user but keep the `me` query itself: its observer is in
-      // SignedInLayout, above this component, and only a query it still watches tells it to go to
-      // the sign-in page. (client.clear() would remove that query and leave the page signed in.)
-      client.removeQueries({ predicate: (query) => query.queryHash !== hashKey(ME_QUERY_KEY) });
-      client.setQueryData(ME_QUERY_KEY, null);
-    },
+    onSuccess: forgetUser,
+    // auth.logout needs a session: when it has expired, the user is signed out already
+    onError: (error) =>
+      error instanceof ApiClientError && error.code === 'UNAUTHENTICATED'
+        ? forgetUser()
+        : undefined,
   });
 
   return (
@@ -116,17 +124,20 @@ export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
   );
 }
 
-/** Puts a page's back link, title and buttons into the header of `AppFrame`. */
+/** Puts a page's back link (to `back`), title and buttons into the header of `AppFrame`. */
 export function HeaderSlot({
   back,
   title,
   actions,
 }: {
-  back?: { to: string; label: string };
+  back?: string;
   title?: ReactNode;
   actions?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const slots = useContext(HeaderSlotsContext);
+  // outside AppFrame the page's title and buttons would just be missing (G21)
+  if (!slots) throw new Error('HeaderSlot needs an AppFrame above it');
   return (
     <>
       {slots.title &&
@@ -134,9 +145,9 @@ export function HeaderSlot({
           <>
             {back && (
               <Button asChild variant="ghost" size="sm">
-                <Link to={back.to}>
+                <Link to={back}>
                   <ArrowLeftIcon aria-hidden="true" />
-                  {back.label}
+                  {t('common.back')}
                 </Link>
               </Button>
             )}

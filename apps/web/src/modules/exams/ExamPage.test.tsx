@@ -431,6 +431,37 @@ describe('ExamPage', () => {
     client.clear();
   });
 
+  it('marks the open task, and only that one, in the task list', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(<Route path="/exams/:examId" element={<ExamPage />} />),
+            { initialEntries: ['/exams/00000000-0000-4000-8000-000000000057'] },
+          )}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'exams.addTask' }));
+    fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
+    // the open task has the outline (primary) look, the others the neutral one
+    const looks = () =>
+      screen
+        .getAllByRole('tab')
+        .map((tab) => [tab.getAttribute('aria-selected'), tab.dataset.variant]);
+
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(2));
+    const [first] = screen.getAllByRole('tab');
+    fireEvent.click(first!);
+
+    expect(looks()).toEqual([
+      ['true', 'outline'],
+      ['false', 'secondary'],
+    ]);
+    client.clear();
+  });
+
   it('opens the students page once the exam is published', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const renderIn = (state: 'draft' | 'open' | 'closed') => {

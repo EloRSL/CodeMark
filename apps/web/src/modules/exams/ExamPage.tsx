@@ -471,7 +471,7 @@ export function ExamPage() {
                   type="button"
                   role="tab"
                   aria-selected={task.id === activeTaskId}
-                  variant={task.id === activeTaskId ? 'secondary' : 'outline'}
+                  variant={task.id === activeTaskId ? 'outline' : 'secondary'}
                   className="h-auto min-h-9 w-full justify-start whitespace-normal text-left"
                   onClick={() => setActiveTaskId(task.id)}
                 >

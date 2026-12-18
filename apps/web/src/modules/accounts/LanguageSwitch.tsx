@@ -23,6 +23,8 @@ export function LanguageSwitch() {
   function choose(locale: Locale) {
     setLocale(locale);
     if (me && me.locale !== locale) save.mutate(locale);
+    // back on the saved language: an old error would stay over the page for no reason
+    else save.reset();
   }
 
   return (
