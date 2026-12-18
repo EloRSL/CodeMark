@@ -37,10 +37,11 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | OAuth | `arctic` | Google and GitHub with PKCE |
 | Frontend | `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `react-router` | the plugin gives live reload of React components |
 | Data fetching | `@tanstack/react-query` | polling and retries |
-| Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `lucide-react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
+| Fonts and icons | `@fontsource-variable/figtree` (text), `@fontsource/ibm-plex-mono` (code) and `@phosphor-icons/react` (the design's icons, one import per icon file: `@phosphor-icons/react/dist/csr/<Name>`), from the build, never from another site (Rok, #141 and #150) | none |
+| Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `@phosphor-icons/react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
 | Markdown | `react-markdown` | raw HTML stays disabled (SEC-9) |
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |
-| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view` | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
+| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
 | Python in the browser | `pyodide`, one pinned version | files served from the runner site, never from a CDN |
 | Unit and Worker tests | `vitest`, `@cloudflare/vitest-plugin` | the renamed successor of `@cloudflare/vitest-pool-workers`, which is deprecated; use the `vitest` version it supports |
 | Browser tests | `@playwright/test` | Chromium |
@@ -197,7 +198,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
 - The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set.
-- Not set up yet: the `AI` binding, which goes into `wrangler.toml` before Gate 1 (issue #91; `AI_PROVIDER` stays `fake` until then).
+- The `AI` binding is in `wrangler.toml`. `AI_PROVIDER` stays `fake` until the quality test has picked the model (issue #91).
 - The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #91. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed keeps demo users that are already there, but its other rows can be added only once: running it again fails on the first exam.
 
 ## 6. Security rules

@@ -19,6 +19,7 @@ Object.assign(process.env, oauthSecrets);
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
+      remoteBindings: false,
       wrangler: { configPath: './wrangler.toml' },
       miniflare: {
         bindings: {

@@ -44,7 +44,7 @@ export default defineConfig({
             `pnpm exec wrangler d1 migrations apply codemark-db --local --persist-to ${db}`,
             'pnpm exec tsx seed/generate.ts',
             `pnpm exec wrangler d1 execute codemark-db --local --persist-to ${db} --file=seed/demo.sql`,
-            `pnpm exec wrangler dev --port 8787 --persist-to ${db} --var APP_ENV:test`,
+            `pnpm exec wrangler dev --local --port 8787 --persist-to ${db} --var APP_ENV:test`,
           ].join(' && '),
           cwd: '../apps/api',
           url: 'http://localhost:8787/api/me',
