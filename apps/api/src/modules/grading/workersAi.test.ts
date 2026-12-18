@@ -39,7 +39,7 @@ function provide(model: string, reply: unknown) {
     ...env,
     AI_PROVIDER: 'workers-ai',
     AI_MODEL: model,
-    AI: { run },
+    AI: { run } as unknown as Env['AI'],
   } as Env);
   return { run, provider };
 }
@@ -276,7 +276,7 @@ describe('Workers AI provider', () => {
         ...env,
         AI_PROVIDER: 'workers-ai',
         AI_MODEL: GEMMA,
-        AI: undefined,
+        AI: undefined as unknown as Env['AI'],
       } as Env),
     ).toThrow('AI_PROVIDER is workers-ai, but the Worker has no AI binding');
   });
