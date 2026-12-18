@@ -158,10 +158,12 @@ IDs never change between versions. The editor keeps every existing ID and makes 
 ## jobs.ts
 
 ```ts
-type JobType = 'grade.submission';
+type JobType = 'grade.submission' | 'grade.repeat';
 
 const JobPayloads = {
   'grade.submission': z.object({ submissionId: z.uuid() }).strict(),
+  // S46: the AI grades the submission again; round 1 is grade.submission
+  'grade.repeat': z.object({ submissionId: z.uuid(), round: z.int().min(2).max(LIMITS.gradingRounds) }).strict(),
 };
 type JobPayload<T extends JobType> = z.infer<(typeof JobPayloads)[T]>;
 
@@ -276,7 +278,8 @@ type AiUsage = { model: string; inputTokens: number; outputTokens: number; neuro
 interface AiProvider {
   readonly name: string;     // 'fake' or 'workers-ai'
   /** Returns the model's raw text and its usage. Throws when the call fails. */
-  suggestScores(request: GradingRequest, previousError?: string): Promise<{ raw: string; usage: AiUsage }>;
+  /** round: 1 for the first grading, up to LIMITS.gradingRounds for the repeats (S46); only the fake reads it. */
+  suggestScores(request: GradingRequest, previousError?: string, round?: number): Promise<{ raw: string; usage: AiUsage }>;
 }
 ```
 
@@ -519,6 +522,7 @@ type ReviewQueueItem = {
   ai: 'waiting' | 'done' | 'manual';
   confirmed: number;              // confirmed records
   criteria: number;               // criteria of the task in the final version
+  disagrees: boolean;             // the AI's grading rounds disagree on a criterion (S46)
 };
 type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
@@ -544,12 +548,21 @@ type HistoryEntry = {
   note: string | null;
 };
 
+/** One grading of a submission by the AI (S46): round 1, then the repeats. */
+type GradingRound = {
+  round: number;                  // 1 to LIMITS.gradingRounds
+  points: { criterionId: Uuid; points: number }[] | null;   // null: the answer failed the checks twice
+  at: IsoDateTime;
+};
+
 type SubmissionReview = {
   submission: Receipt & { code: string; studentName: string; enrolmentNo: EnrolmentNo | null };
   task: Task;                     // from the final version, with expected outputs (professor only)
   check: CheckResult | null;
   scoreRecords: ScoreRecord[];    // in the task's criterion order
   history: HistoryEntry[];        // newest first
+  rounds: GradingRound[];         // oldest first (S46)
+  disagreeing: Uuid[];            // criteria the rounds disagree on, in the task's order (S46)
 };
 
 type ConfirmBody = {

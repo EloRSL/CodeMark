@@ -302,12 +302,13 @@ Index:
   3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything.
   4. Order: task position in the final version, then enrolment number, then `submissionId`. `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
   5. `notChecked` counts the whole exam, whatever the filter.
+  6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds a criterion of the final version in the item's `grading_rounds` (S46). It reads only the rounds of the page's items.
 
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`
 
 - **Response:** `SubmissionReview`.
 - **Errors:** `404 NOT_FOUND` when the submission's task isn't in the final version. The queue never lists such a submission, so only a typed URL reaches it.
-- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`).
+- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`). `rounds` are the submission's `grading_rounds`, and `disagreeing` is `disagreeing` over them for the task's criteria (S46).
 
 ### 30. `review.confirm`: POST `/api/score-records/{scoreRecordId}/confirm`
 

@@ -96,6 +96,30 @@ describe('AI fake', () => {
     expect(answer.runs.smallTypo).toBe(false);
   });
 
+  it('disagrees in a repeat when the code says so, from both ends of the scale (S46)', async () => {
+    const told = `# fake: disagree\n${ana}`;
+    const points = async (code: string, round?: number) =>
+      JSON.parse(
+        (await provider.suggestScores(request(code, null), undefined, round)).raw,
+      ).criteria.map((c: { points: number }) => c.points);
+    // usual points without a check: half, floored; 0 for a criterion of 0.5
+    const half = { id: C(304), name: 'Tiny', description: '', maxPoints: 0.5 };
+    const withHalf = (code: string, round: number) =>
+      provider.suggestScores(
+        { ...request(code, null), criteria: [...criteria, half] },
+        undefined,
+        round,
+      );
+
+    expect(await points(told)).toEqual([0.5, 1, 0.5]);
+    expect(await points(told, 1)).toEqual([0.5, 1, 0.5]);
+    expect(await points(told, 2)).toEqual([0, 0, 0]);
+    expect(await points(ana, 2)).toEqual([0.5, 1, 0.5]);
+    const tiny = (raw: string) => JSON.parse(raw).criteria[3].points;
+    expect(tiny((await withHalf(told, 1)).raw)).toBe(0);
+    expect(tiny((await withHalf(told, 3)).raw)).toBe(0.5);
+  });
+
   it('is named fake', () => {
     expect(provider.name).toBe('fake');
   });

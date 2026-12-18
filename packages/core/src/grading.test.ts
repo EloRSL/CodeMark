@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCheckSummary,
   checkGradingAnswer,
+  disagreeing,
   floorToHalf,
   numberLines,
   runsPoints,
@@ -235,5 +236,41 @@ describe('checkGradingAnswer', () => {
       answer: { criteria: [c1, { ...c2, quotes: [{ line: 5, text: 'print(total)' }] }], runs },
       flagged: [C2],
     });
+  });
+});
+
+describe('disagreeing', () => {
+  const round = (...points: [string, number][]) =>
+    points.map(([criterionId, p]) => ({ criterionId, points: p }));
+  // margins: a 0.5 (max 1), b 1 (max 4), c 2.5 (max 10)
+  const criteria = [
+    { id: 'a', maxPoints: 1 },
+    { id: 'b', maxPoints: 4 },
+    { id: 'c', maxPoints: 10 },
+  ];
+
+  it('lists the criteria whose spread is over the margin, in the given order', () => {
+    const rounds = [round(['c', 2], ['b', 1], ['a', 0]), round(['a', 1], ['b', 2], ['c', 5])];
+    // a: 1 > 0.5; b: 1, not over 1; c: 3 > 2.5
+    expect(disagreeing(rounds, criteria)).toEqual(['a', 'c']);
+  });
+
+  it('takes the highest and lowest of all rounds', () => {
+    const rounds = [round(['b', 2]), round(['b', 3]), round(['b', 1.5])];
+    expect(disagreeing(rounds, criteria)).toEqual(['b']); // 3 - 1.5 = 1.5 > 1
+    expect(disagreeing(rounds.slice(0, 2), criteria)).toEqual([]); // 1, not over 1
+  });
+
+  it('keeps the margin at 0.5 for small criteria', () => {
+    expect(disagreeing([round(['a', 0.5]), round(['a', 1])], criteria)).toEqual([]);
+    expect(disagreeing([round(['a', 0]), round(['a', 0.5])], criteria)).toEqual([]);
+  });
+
+  it('needs points from two rounds, and skips failed rounds', () => {
+    expect(disagreeing([], criteria)).toEqual([]);
+    expect(disagreeing([round(['a', 0])], criteria)).toEqual([]);
+    expect(disagreeing([round(['a', 0]), null], criteria)).toEqual([]);
+    expect(disagreeing([round(['a', 0]), null, round(['a', 1])], criteria)).toEqual(['a']);
+    expect(disagreeing([round(['a', 0]), round(['b', 4])], criteria)).toEqual([]);
   });
 });

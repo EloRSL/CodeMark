@@ -123,8 +123,11 @@ export async function runDueJobs(
       .set({ ...fields, lockedUntil: null, updatedAt: now })
       .where(eq(jobs.id, id));
 
+  // JobPayloads[type] parses what handlers[type] takes; TypeScript can't relate the two lookups
+  const handlerOf = (type: JobType) => handlers[type] as JobHandlerDef<JobType>;
+
   const failed = async (job: JobRow) => {
-    const onFailed = handlers[job.type].onFailed;
+    const onFailed = handlerOf(job.type).onFailed;
     const payload = JobPayloads[job.type].safeParse(job.payload);
     if (!onFailed || !payload.success) return;
     try {
@@ -198,7 +201,12 @@ export async function runDueJobs(
     // 5. and 6.
     let outcome: JobOutcome;
     try {
-      outcome = await handlers[job.type].run(payload.data, { db, env, now, attempt: job.attempts });
+      outcome = await handlerOf(job.type).run(payload.data, {
+        db,
+        env,
+        now,
+        attempt: job.attempts,
+      });
     } catch (error) {
       // last_error keeps only the message; the log keeps the stack.
       console.error(`job ${job.id} (${job.type}) failed on attempt ${job.attempts}`, error);

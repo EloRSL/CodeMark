@@ -43,6 +43,13 @@
       "when": 1797597632882,
       "tag": "0005_goofy_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797604088189,
+      "tag": "0006_mute_bill_hollister",
+      "breakpoints": true
     }
   ]
 }

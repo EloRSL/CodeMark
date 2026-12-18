@@ -54,6 +54,7 @@ export const ReviewQueueItem = z.object({
   ai: z.enum(['waiting', 'done', 'manual']),
   confirmed: z.number(), // confirmed records
   criteria: z.number(), // criteria of the task in the final version
+  disagrees: z.boolean(), // the AI's grading rounds disagree on a criterion (S46)
 });
 export type ReviewQueueItem = z.infer<typeof ReviewQueueItem>;
 
@@ -84,6 +85,15 @@ export const HistoryEntry = z.object({
 });
 export type HistoryEntry = z.infer<typeof HistoryEntry>;
 
+/** One grading of a submission by the AI (S46): round 1, then the repeats. */
+export const GradingRound = z.object({
+  round: z.int().min(1).max(LIMITS.gradingRounds),
+  // null: the answer failed the checks twice
+  points: z.array(z.object({ criterionId: Uuid, points: z.number() })).nullable(),
+  at: IsoDateTime,
+});
+export type GradingRound = z.infer<typeof GradingRound>;
+
 export const SubmissionReview = z.object({
   submission: Receipt.extend({
     code: z.string(),
@@ -94,6 +104,8 @@ export const SubmissionReview = z.object({
   check: CheckResult.nullable(),
   scoreRecords: z.array(ScoreRecord), // in the task's criterion order
   history: z.array(HistoryEntry), // newest first
+  rounds: z.array(GradingRound), // oldest first (S46)
+  disagreeing: z.array(Uuid), // criteria the rounds disagree on, in the task's order (S46)
 });
 export type SubmissionReview = z.infer<typeof SubmissionReview>;
 

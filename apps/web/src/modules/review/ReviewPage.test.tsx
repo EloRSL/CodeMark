@@ -99,6 +99,7 @@ const item = (
   ai: 'done',
   confirmed: 0,
   criteria: 3,
+  disagrees: false,
   ...fields,
 });
 // The two rows differ in every field, so a value shown in the wrong row fails a test.
@@ -182,6 +183,8 @@ const review: SubmissionReview = {
     },
   ],
   history: [],
+  rounds: [],
+  disagreeing: [],
 };
 
 // The routes as App.tsx has them.

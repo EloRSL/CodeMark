@@ -36,7 +36,7 @@ function spyHandlers(run?: (ctx: JobContext) => Promise<JobOutcome>) {
     ),
     onFailed: vi.fn<(payload: unknown, ctx: JobContext) => Promise<void>>(async () => {}),
   };
-  const handlers: JobHandlers = { 'grade.submission': spies };
+  const handlers: JobHandlers = { 'grade.submission': spies, 'grade.repeat': spies };
   return { handlers, ...spies };
 }
 

@@ -20,7 +20,7 @@ Conventions:
 | timursic2 | platform | `jobs`, `notices` |
 | bjaksic84 | exams | `exams`, `exam_versions`, `task_adjustments` |
 | timursic2 | submissions | `submissions`, `hidden_results` |
-| bjaksic84 | grading | `ai_requests` |
+| bjaksic84 | grading | `ai_requests`, `grading_rounds` |
 | bjaksic84 | review | `score_records`, `score_history` |
 
 ## accounts (bjaksic84)
@@ -230,6 +230,21 @@ Written only by `POST /api/exams/{examId}/recheck` (S22). Readers: review (check
 | created_at | integer | not null |
 
 Index `(created_at)`. Neurons used today is the sum of `neurons` over all rows with `created_at >=` 00:00 UTC today, for all exams together.
+
+### grading_rounds
+
+One grading of a submission by the AI (S46): round 1 by `grade.submission`, the repeats by `grade.repeat`.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| id | text | primary key |
+| submission_id | text | not null |
+| round | integer | not null; 1 to `LIMITS.gradingRounds` |
+| points | text (JSON) | null when the answer failed the checks twice; otherwise `{ criterionId, points }[]`, the points the grading suggested for each criterion, "ai" and "runs" |
+| ai_request_id | text | null; the call whose answer it holds |
+| created_at | integer | not null |
+
+Unique `(submission_id, round)`. Rows are never changed. Readers: review, for the warning (`api.md` #28 and #29).
 
 ## review (bjaksic84)
 

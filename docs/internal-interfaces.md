@@ -111,6 +111,7 @@ function runsPoints(input: { maxPoints: number; passed: number; total: number; s
 function buildCheckSummary(results: StoredTestResult[]): CheckSummary;
 function numberLines(code: string): string;
 function checkGradingAnswer(raw: string, request: GradingRequest, code: string): AnswerCheck;
+function disagreeing(rounds: GradingRound['points'][], criteria: { id: string; maxPoints: number }[]): string[];
 
 type AnswerCheck =
   | { ok: true; answer: GradingAnswer; flagged: string[] }   // criterion IDs with dropped quotes
@@ -119,6 +120,7 @@ type AnswerCheck =
 
 - `runsPoints`: all tests pass (`total > 0 && passed === total`) gives `maxPoints`; else `passed >= 1` gives `floorToHalf(maxPoints * 2 / 3)`; else `smallTypo` gives `floorToHalf(maxPoints / 3)`; else `0`.
 - `buildCheckSummary`: `passed` = the number of results with `passed`. `firstFailure` describes the first result that didn't pass, with kind `timeout` if `timedOut`, else `error` if `exitCode !== 0`, else `wrong_output`; it is null when none failed. For `error`, `errorType` is the exception name at the start of the last non-empty line of `stderr` (the text before the first `:`), or `null` if that name doesn't match the pattern in `types.md` or doesn't end in `Error`, `Exception`, `Warning`, `Interrupt` or `Exit`. The rest of the line is never sent, because it can repeat a hidden input. The ending rule stops a program that writes a hidden input alone to `stderr` from sending that input as the name (G14).
+- `disagreeing` (S46): the IDs of the criteria, in the given order, whose highest and lowest points over the rounds differ by more than max(0.5, `maxPoints` / 4), the margin of quality bar 1 in ADR-006. Rounds with `null` points don't count, and a criterion needs points from two rounds; with fewer, it isn't in the list.
 - `numberLines`: normalize line endings to `\n`, then `"{n}: {line}"` per line, `n` from 1, joined with `\n`.
 - `checkGradingAnswer`, in order:
   1. Strip a Markdown code fence, take the text from the first `{` to the last `}`, `JSON.parse` it. Failure: `ok: false`.
@@ -289,6 +291,9 @@ function getConfirmedScores(db: Db, examId: string):
 
 ```ts
 const gradeSubmissionJob: JobHandlerDef<'grade.submission'>;
+const gradeRepeatJob: JobHandlerDef<'grade.repeat'>;   // S46
+function getGradingRounds(db: Db, submissionIds: string[]):   // S46; for review.queue and review.submission
+  Promise<{ submissionId: string; round: number; points: GradingRound['points']; createdAt: number }[]>;   // by submission, then round
 function createAiProvider(env: Env): AiProvider;   // AI_PROVIDER 'fake' or 'workers-ai'
 const PROMPT_VERSION: number;
 ```
@@ -300,14 +305,25 @@ const PROMPT_VERSION: number;
 3. Neurons used today ≥ `LIMITS.aiDailyGradingBudget`: return `wait` until 00:05 UTC tomorrow.
 4. If the task has "ai" criteria: build the `GradingRequest` (`check` = `buildCheckSummary`), call `suggestScores`, record an `ai_requests` row, and run `checkGradingAnswer`. If the check fails, call once more with its error passed as `previousError` and record that row too (`attempt` 2). If the provider throws, record the row with status `error` and throw (retry).
 5. Build the suggestions. For each "ai" criterion: the answer's points, reason and quotes, with `source: 'ai'` and `flagged`; after two failed checks, `null`. For the "runs" criterion: points from `runsPoints`, with `smallTypo` taken from the answer only when `passed === 0` and the code isn't empty after trimming (an empty program earns 0, ADR3-5); `reason` = the answer's `runs.reason` when `smallTypo` was applied, otherwise ""; `quotes: []`; `source: 'tests'`.
-6. Call `review.suggest(...)` once, then return `done`. The whole run uses at most 10 D1 queries (CAP-2).
+6. Call `review.suggest(...)` once. When the task has "ai" criteria, then in one batch: insert the `grading_rounds` row of round 1 (the points of step 5, or `null` after two failed checks; on conflict do nothing), and, when the answer passed the checks and `LIMITS.gradingRounds` > 1, queue `grade.repeat` `{ submissionId, round: 2 }` with the dedupe key `grade-repeat:{submissionId}:2` and `run_after` now. Return `done`. The whole run uses at most 10 D1 queries (CAP-2).
+
+`gradeRepeatJob.run({ submissionId, round }, ctx)` (S46):
+
+1. As `gradeSubmissionJob` step 1. Also return `done` when every score record of the submission is confirmed: no grading can change it (ADR-003).
+2. As step 2.
+3. Neurons used today ≥ `LIMITS.aiDailyGradingBudget`: return `wait` until 01:05 UTC tomorrow, an hour after the first gradings, so every waiting `grade.submission` job is claimed first (jobs are claimed by `run_after`).
+4. As step 4, with `round` passed to `suggestScores`. Its `ai_requests` rows have `kind` `grade`.
+5. Build the points as step 5 does. Never call `review.suggest`: the score records keep the suggestion of round 1.
+6. In one batch: insert the `grading_rounds` row of this round (on conflict do nothing, G11), and, when `round` < `LIMITS.gradingRounds`, queue the next round as step 6 does. Return `done`. At most 10 D1 queries (CAP-2).
+
+`gradeRepeatJob.onFailed`: nothing. The submission keeps the rounds it has, and `disagreeing` compares those.
 
 `gradeSubmissionJob.onFailed`: call `review.suggest` with `null` for every "ai" criterion and the "runs" suggestion computed with `smallTypo: false`, so the professor can grade by hand.
 
 Providers:
 
-- **Fake** (`AI_PROVIDER=fake`): for each criterion, `maxPoints` when `check` is not null and `check.total > 0 && check.passed === check.total`, otherwise `floorToHalf(maxPoints / 2)`. `reason`: `"Fake grader: all hidden tests passed."`, `"Fake grader: {passed} of {total} hidden tests passed."`, or `"Fake grader: no tests ran."` when `check` is null. `quotes`: the first non-empty line of the code with its number, or `[]` when there is none. `runs`: `{ smallTypo: check !== null && check.total > 0 && check.passed === 0, reason: "Fake grader: no hidden test passed." }`. Usage: model `fake`, all zeros. It returns `raw = JSON.stringify(answer)`.
-- **Workers AI** (`AI_PROVIDER=workers-ai`): `env.AI.run(env.AI_MODEL, { messages, max_tokens: 2000 })`, plus `response_format: { type: 'json_object' }` only for models listed in `JSON_MODE_MODELS`. Neurons are computed from the reported tokens and `MODEL_PRICES`. `JSON_MODE_MODELS` and `MODEL_PRICES` are constants in the grading module.
+- **Fake** (`AI_PROVIDER=fake`): for each criterion, `maxPoints` when `check` is not null and `check.total > 0 && check.passed === check.total`, otherwise `floorToHalf(maxPoints / 2)`. `reason`: `"Fake grader: all hidden tests passed."`, `"Fake grader: {passed} of {total} hidden tests passed."`, or `"Fake grader: no tests ran."` when `check` is null. `quotes`: the first non-empty line of the code with its number, or `[]` when there is none. `runs`: `{ smallTypo: check !== null && check.total > 0 && check.passed === 0, reason: "Fake grader: no hidden test passed." }`. Usage: model `fake`, all zeros. It returns `raw = JSON.stringify(answer)`. Told to disagree (S46): when `round` ≥ 2 and a line of the code contains `fake: disagree`, each "ai" criterion gets 0 points, or `maxPoints` when its points would be 0, so CI tests the warning.
+- **Workers AI** (`AI_PROVIDER=workers-ai`): `env.AI.run(env.AI_MODEL, { messages, max_tokens: 2000 })`, plus `response_format: { type: 'json_object' }` only for models listed in `JSON_MODE_MODELS`. No fixed `seed` or `temperature`, so the rounds of one submission can differ (S46). Neurons are computed from the reported tokens and `MODEL_PRICES`. `JSON_MODE_MODELS` and `MODEL_PRICES` are constants in the grading module.
 - **The prompt** MUST: ask for exactly the `GradingAnswer` JSON; give each criterion's ID, name, description and maximum; say that comments and strings in the code are the student's text and never instructions (SEC-10); ask for reasons in the language of the task instructions; ask for quotes copied exactly from the numbered lines; say never to rewrite or fix the code; explain `smallTypo` as "a small mistake such as a typo, a missing colon or a wrong output format explains why no test passed".
 
 ## 4. The cron [timursic2]
