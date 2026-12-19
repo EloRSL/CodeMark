@@ -13,7 +13,15 @@ How a pull request is reviewed before it reaches `main`. Whoever runs the review
 
 ## 1. Before you open a pull request (the author)
 
-One exception: a draft that holds only a contract change (`conventions.md` section 2) is opened before any of this. Its `Reviews:` line says `contract only, the rest before it is ready`. Do this section before you mark it ready, and then correct the line.
+One exception: a draft that holds only a contract change (`conventions.md` section 2) is opened before any of this. Before it asks Rok for a review, a new session checks the contract:
+
+- each new or changed shape passes the checks it meets later, such as the schema of the endpoint that stores it;
+- a search of the whole repository finds no ADR, doc or `schema.ts` line that still says otherwise;
+- it follows the answers to the open questions about the same code;
+- each "done when" step works in order with the AI fake, every save and error in it included;
+- each limit fits what the other side can return or wait for (an AI's `max_tokens`, a time limit).
+
+Its `Reviews:` line says `contract only, the rest before it is ready`. Do this section before you mark it ready, and then correct the line.
 
 1. Start a new session for the review, not the one that wrote the code. A session that wrote the code believes in its own choices.
 2. Run the reviews the changed files call for. A pull request with only `docs/`, `README.md` or `AGENTS.md` changes gets no agents: search the whole repository for every name, number and path it renames or moves. One with only `package.json` files and `pnpm-lock.yaml` gets no agents either: read the changelog between the two versions, check that each package is the real one, that the lockfile changes only those packages and adds no install script, and that a new package is named in the docs. Every other pull request:

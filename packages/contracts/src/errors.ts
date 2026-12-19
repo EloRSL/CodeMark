@@ -15,7 +15,7 @@ export const ErrorCode = z.enum([
   'LIMIT_EXCEEDED', // 422 a count or budget limit checked outside the schema
   'RELEASE_NOT_READY', // 409 release preconditions not met (ADR-002)
   'DEMO_DISABLED', // 403 demo sign-in while DEMO_MODE isn't "true"
-  'AI_UNAVAILABLE', // 503 the AI provider failed during trial grading
+  'AI_UNAVAILABLE', // 503 the AI provider failed during trial grading or an AI draft
   'NOT_IMPLEMENTED', // 501 a registered endpoint whose handler isn't built yet
   'INTERNAL', // 500 anything unexpected
 ]);
