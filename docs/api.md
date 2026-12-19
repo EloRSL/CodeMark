@@ -271,11 +271,11 @@ Index:
 ### 26. `grading.trial`: POST `/api/exams/{examId}/tasks/{taskId}/trial-grade`
 
 - **Body:** `TrialGradeBody`. **Response:** `TrialGradeResponse`.
-- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task has no "ai" criterion); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
+- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task has no "ai" criterion); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
 - **Rules:**
   1. Allowed in every state. Uses the task from the **draft**, so it works before publishing.
   2. `GradingRequest` with `check: null`. Same checks and one retry as a grading job (`internal-interfaces.md` section 3, grading).
-  3. Record each AI call in `ai_requests` with `kind` `trial` and `submission_id` null.
+  3. Record each AI call in `ai_requests` with `kind` `trial` and `submission_id` null. Record them also when the browser leaves before the answer (`waitUntil`).
   4. Stores no score records.
   5. The response MUST arrive within `LIMITS.requestMs`, after which the app's `api()` gives up. So stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`.
 
