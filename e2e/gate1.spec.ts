@@ -202,7 +202,9 @@ test.describe.serial('Gate 1', () => {
     for (const user of ['professor', ...students] as const) {
       // On the deployment, one video for each person, for the professor (gate1.md).
       contexts[user] = await browser.newContext(
-        deployed ? { recordVideo: { dir: 'test-results/gate1-video' } } : {},
+        deployed
+          ? { recordVideo: { dir: 'test-results/gate1-video', size: { width: 1280, height: 720 } } }
+          : {},
       );
       pages[user] = await contexts[user].newPage();
     }
