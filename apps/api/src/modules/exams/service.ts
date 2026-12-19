@@ -76,6 +76,11 @@ export async function getExamState(db: Db, examId: string, now: number) {
   return stateOf(exam, now);
 }
 
+export async function getDraft(db: Db, examId: string): Promise<ExamContent | null> {
+  const row = await db.select({ draft: exams.draft }).from(exams).where(eq(exams.id, examId)).get();
+  return row?.draft ?? null;
+}
+
 export async function getVersion(
   db: Db,
   examId: string,

@@ -1,5 +1,5 @@
 import { Me, type DemoUser } from '@codemark/contracts';
-import { createScheduledController } from 'cloudflare:test';
+import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import type { Hono } from 'hono';
 import worker, { app as defaultApp } from '../src/app';
@@ -40,6 +40,7 @@ export async function signIn(
         body: body === undefined ? undefined : JSON.stringify(body),
       },
       env,
+      createExecutionContext(), // for waitUntil (grading.trial)
     );
   return { me, cookie, request };
 }

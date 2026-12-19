@@ -223,7 +223,7 @@ Written only by `POST /api/exams/{examId}/recheck` (S22). Readers: review (check
 | attempt | integer | not null; 1, or 2 for the retry with the error attached |
 | input_tokens | integer | not null, 0 if unknown |
 | output_tokens | integer | not null, 0 if unknown |
-| neurons | real | not null; 0 for the fake |
+| neurons | real | not null; 0 for the fake; for a call stopped by its time limit, the estimate of `docs/log/grading.md` |
 | status | text | `ok` (answer passed the checks), `invalid` (answer failed the checks), `error` (the call failed) |
 | error | text | null |
 | latency_ms | integer | not null |

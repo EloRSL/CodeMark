@@ -5,7 +5,7 @@ Part 1 is done when this script runs without help on the deployed platform with 
 Rules:
 
 - **GT-1.** The script uses the UI wherever the screen exists. Until a step's screen exists, that step calls the API instead and is marked `// stand-in` in the test. The pull request that gives the screen what the step needs replaces its stand-in.
-- **GT-2.** Every response a student receives during the script is checked with `expectNoHiddenData` (SEC-1).
+- **GT-2.** Every response a student receives during the script is checked with `expectNoHiddenData` (SEC-1). On the deployment, the AI's reasons are left out: the AI never gets a hidden test, and a number in its text can match one by chance.
 - **GT-3.** In CI, the clock is fake and starts at T0 = `2026-12-01T09:00:00.000Z`. Expected numbers below are for the AI fake. On the deployment, the AI is real, so the script checks shapes and rules instead of exact points (last section, "On the deployment (M5)").
 - **GT-4.** A change that breaks this script is not merged (definition of done, `conventions.md` section 8). A step that fails on the deployment goes to butarca when the screen is wrong, and to the module's owner (`conventions.md` section 6) when the server is. Both come before any other work.
 
@@ -53,10 +53,15 @@ Each "ai" suggestion quotes line 1 (`n = int(input())`), the first non-empty lin
 
 butarca writes the deployed mode and tries it once. EloRSL then does the Gate 1 run on 2026-12-30 with `GATE1_TARGET=deployed`, on the real clock and `AI_PROVIDER=workers-ai`:
 
+- To start it, run `GATE1_TARGET=deployed pnpm e2e` from the repository root in bash, or `$env:GATE1_TARGET='deployed'; try { pnpm e2e } finally { Remove-Item Env:GATE1_TARGET }` in PowerShell (so that after Ctrl+C the next `pnpm e2e` in that window runs locally again). It runs only `e2e/gate1.spec.ts`, against `https://codemark.elorsl.workers.dev`, starts no local servers and prints the exam's ID. It takes 10 to 25 minutes, mostly waiting for the opening, the cron and the AI. Nobody merges meanwhile (`conventions.md` section 12).
+- It records one video for each person (the professor and the three students) in `e2e/test-results/gate1-video/`, for the professor. The next run deletes them, so copy them out first.
+
 - Step 0 is skipped. Nobody resets the deployed database. The script needs only the four demo accounts, which are there; it makes its own exam and doesn't use the exams of the full demo seed.
 - Every run leaves one more exam called "Gate exam" on the deployment. That is fine until the hand-in. A run works only with the exam it made (by its ID), never with one it finds by its title.
 - Before the hand-in, on 2027-01-03, a Cloudflare administrator makes a backup and removes every "Gate exam" and the other test exams with everything that belongs to them, so that the demo shows only the exams of the demo seed.
-- In step 2, the exam opens 2 minutes from now. Step 6 waits for the opening. Step 10 waits for the cron: up to 2 minutes after "close now" (the 60-second grace period, then up to one minute until the next cron run). Step 12 waits until `grading.aiStatus` shows `jobsQueued: 0` (up to 15 minutes).
-- Step 12 checks shapes, not numbers: every "ai" record has a suggestion with points in range and a reason, or is marked for manual grading; "runs" points are Ana 3, Bor 2, and Cvetka 1 or 0.
+- In step 2, the exam opens 2 minutes from now. Step 6 waits for the opening. Step 10 waits for the cron: up to 3 minutes after "Close now" (the 60-second grace period, up to one minute until the next cron run, and a minute more for a late trigger). Step 12 waits until `grading.aiStatus` shows `jobsQueued: 0` (up to 15 minutes).
+- Step 6 doesn't set the students' browser clocks 5 minutes ahead; the browser keeps the computer's clock, and the countdown is checked against the server's clock.
+- Step 12 checks shapes, not numbers: every "ai" record has a suggestion with points in range and a reason, or is left for manual grading because the AI's answer for that submission failed; "runs" points are Ana 3, Bor 2, and Cvetka 1 or 0. It fails when the AI suggested no "ai" criterion at all: that run had no AI.
+- Step 13 gives 0 points, with a comment, to each criterion left for manual grading, then **Accept all** as in the table.
 - Step 15 checks that each grade equals `grade()` of the confirmed points.
 - Afterwards, check request and D1 usage in the Cloudflare dashboard (ADR-005).
