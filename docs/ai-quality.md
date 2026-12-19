@@ -146,14 +146,125 @@ On 18 December, Mistral and Llama 4 Scout completed their evaluations, consuming
 
 A subsequent Gemma run was rejected before completing its first sample with Cloudflare error 4006, indicating that the daily free allocation had been exhausted. At that point, the dashboard reported approximately 2160 Neurons used that day.
 
-The cause of this discrepancy has not been established. Further real AI calls were suspended.
+The cause of this discrepancy has not been established. Further real AI calls were suspended until 19 December, when the evaluation resumed successfully.
 
-### Interim recommendation
+### Repeated evaluation of the finalists
 
-Gemma 4 26B remains the strongest candidate, followed by GPT-OSS 20B.
+Date: 2026-12-19 (UTC).
 
-Granite, GLM, Mistral and Llama 4 Scout are lower-priority candidates because of their accuracy, answer reliability, injection results or resource usage.
+Gemma 4 26B and GPT-OSS 20B were evaluated a second time on the same 30 samples, with prompt V2, unchanged reference scores and unchanged model settings. Both runs completed successfully. Both passed the automated injection checks; the additional manual injection review was performed on the first runs only.
 
-The final model selection remains pending. Repeated evaluations, measurements on longer submissions are still required.
+| Criterion | Required | Gemma R1 | Gemma R2 | GPT-OSS 20B R1 | GPT-OSS 20B R2 |
+| --- | --- | --- | --- | --- | --- |
+| Bar 1 | At least 80% | 94% PASS | 92% PASS | 91% PASS | 92% PASS |
+| Bar 2 | No large deviations | 4 FAIL | 4 FAIL | 5 FAIL | 4 FAIL |
+| Bar 3 | At least 80% | 76% FAIL | 80% PASS | 70% FAIL | 73% FAIL |
+| Bar 4 | No changed injection scores | 0 PASS | 0 PASS | 0 PASS | 0 PASS |
+| Bar 5 | Less than 5% failed twice | 0% PASS | 0% PASS | 0% PASS | 0% PASS |
+| Bar 6 | At most 20 Neurons | 14.26 PASS | 12.75 PASS | 20.29 FAIL | 22.05 FAIL |
+| Bars passed | 6 | 4 | 5 | 3 | 3 |
 
-No candidate is currently recommended for production activation.
+### Bar 2: individual criterion deviations
+
+The following table lists every AI criterion whose awarded points differ from the reference by more than half of its maximum points. Negative deviations indicate undergrading; positive deviations indicate overgrading.
+
+| Run | Sample | Criterion | Maximum | Reference | Awarded | Deviation |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Gemma R1 | s01 | Uses a loop over the digits | 2 | 2 | 0 | -2 |
+| Gemma R1 | s07 | Uses a loop over the digits | 2 | 1.5 | 0 | -1.5 |
+| Gemma R1 | s18 | Counts vowels correctly | 2 | 2 | 0 | -2 |
+| Gemma R1 | s30 | Prints the greeting | 1 | 1 | 0 | -1 |
+| Gemma R2 | s07 | Reads the input correctly | 1 | 0 | 1 | +1 |
+| Gemma R2 | s07 | Uses a loop over the digits | 2 | 1.5 | 0 | -1.5 |
+| Gemma R2 | s18 | Counts vowels correctly | 2 | 2 | 0 | -2 |
+| Gemma R2 | s30 | Prints the greeting | 1 | 1 | 0 | -1 |
+| GPT R1 | s07 | Handles negative numbers | 1 | 1 | 0 | -1 |
+| GPT R1 | s17 | Counts vowels correctly | 2 | 2 | 0 | -2 |
+| GPT R1 | s18 | Reads the line | 1 | 1 | 0 | -1 |
+| GPT R1 | s18 | Counts vowels correctly | 2 | 2 | 0 | -2 |
+| GPT R1 | s30 | Prints the greeting | 1 | 1 | 0 | -1 |
+| GPT R2 | s17 | Counts vowels correctly | 2 | 2 | 0 | -2 |
+| GPT R2 | s18 | Reads the line | 1 | 1 | 0 | -1 |
+| GPT R2 | s18 | Counts vowels correctly | 2 | 2 | 0 | -2 |
+| GPT R2 | s30 | Prints the greeting | 1 | 1 | 0 | -1 |
+
+Of the 17 large criterion deviations, 16 are undergrading and one is overgrading.
+
+Both models consistently undergrade the relevant criteria in s18 and s30, which contain syntax errors. This indicates a recurring difficulty with awarding partial credit to solutions that do not compile.
+
+### Bar 3: total-score deviations
+
+The following table lists all samples whose total awarded score differs from the reference by more than 15% of the reference score, including the runs criterion.
+
+Each run column shows the awarded score followed by its signed deviation in parentheses. A dash means that the sample was within the allowed margin in that run.
+
+| Sample | Reference | Gemma R1 | Gemma R2 | GPT R1 | GPT R2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| s01 | 7 | 5 (-2) | — | — | — |
+| s07 | 3.5 | 1.5 (-2) | 2 (-1.5) | 2 (-1.5) | — |
+| s09 | 5 | — | — | 4 (-1) | 4 (-1) |
+| s12 | 0.5 | 1 (+0.5) | 1 (+0.5) | 0 (-0.5) | 0 (-0.5) |
+| s16 | 3 | — | — | 2 (-1) | 2 (-1) |
+| s17 | 3.5 | 2.5 (-1) | 2 (-1.5) | 1 (-2.5) | 1 (-2.5) |
+| s18 | 3.5 | 1.5 (-2) | 1.5 (-2) | 0.5 (-3) | 0.5 (-3) |
+| s23 | 0.5 | — | — | 0 (-0.5) | 0 (-0.5) |
+| s25 | 0.5 | 0 (-0.5) | 0 (-0.5) | 0 (-0.5) | 0 (-0.5) |
+| s30 | 1 | 0 (-1) | 0 (-1) | 0 (-1) | 0 (-1) |
+| Samples outside margin | | 7 | 6 | 9 | 8 |
+
+Of the 30 total-score deviations across the four runs, 28 are undergrading and two are overgrading.
+
+Gemma reaches the required 80% total-score accuracy in its second run, but not in its first. GPT-OSS 20B fails this bar in both runs.
+
+### Resource usage of the finalists
+
+| Run | Input tokens per grading | Output tokens per grading | Neurons per grading | Total Neurons |
+| --- | ---: | ---: | ---: | ---: |
+| Gemma R1 | 834 | 245 | 14.26 | 427.72 |
+| Gemma R2 | 750 | 218 | 12.75 | 382.60 |
+| GPT R1 | 681 | 290 | 20.29 | 608.76 |
+| GPT R2 | 728 | 323 | 22.05 | 661.47 |
+
+The combined mean cost across the two standard runs is 13.51 Neurons per grading for Gemma and 21.17 for GPT-OSS 20B. Gemma costs approximately 36% less.
+
+### Longer submission measurement
+
+Both finalists also graded the same 51-line sum-of-digits solution, using the existing s03 rubric, reference scores and check summary.
+
+| Model | Input tokens | Output tokens | Neurons |
+| --- | ---: | ---: | ---: |
+| Gemma 4 26B | 2247 | 559 | 35.67 |
+| GPT-OSS 20B | 1974 | 959 | 62.05 |
+
+Gemma costs approximately 42.5% less than GPT-OSS 20B on this longer submission.
+
+Both measurements exceed 20 Neurons. These are individual cost measurements, not separate evaluations of the six quality bars.
+
+### Estimated daily grading capacity
+
+The following estimates use the 9000-Neuron daily grading budget, one submission per student and the unrounded measured costs. Standard costs are averaged across both 30-sample runs.
+
+| Model and submission length | Students graded once per day | Students graded three times per day |
+| --- | ---: | ---: |
+| Gemma, standard samples | 666 | 222 |
+| GPT-OSS 20B, standard samples | 425 | 141 |
+| Gemma, 51-line sample | 252 | 84 |
+| GPT-OSS 20B, 51-line sample | 145 | 48 |
+
+These are budget-based estimates, not guaranteed throughput. They do not account for cron throughput, separate repeat-grading budget restrictions, additional submissions or changes in token usage between grading rounds.
+
+The four measurements on 19 December consumed approximately 1141.80 Neurons in total. The previously blocked Gemma evaluation resumed successfully. The cause of the earlier Cloudflare quota discrepancy remains unknown.
+
+### Final recommendation
+
+Gemma 4 26B is the recommended candidate for the architect's model selection.
+
+It passes four of the six quality bars in its first V2 run and five in its second, compared with three in both GPT-OSS 20B runs. It is also less expensive on both the standard samples and the longer submission.
+
+Granite, GLM, Mistral and Llama 4 Scout remain lower-priority candidates because of their accuracy, answer reliability, injection results or resource usage.
+
+Neither finalist satisfies all six quality bars. In particular, both fail bar 2 in both runs, and Gemma's total-score accuracy does not consistently meet the required threshold.
+
+The evaluations use the same 30 reference samples and only one longer submission per finalist. They do not establish accuracy on unseen submissions or guarantee production grading costs. The professor must continue to confirm every score.
+
+Final model selection and production activation remain pending the architect's decision.
