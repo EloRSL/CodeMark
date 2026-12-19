@@ -283,7 +283,7 @@ Index:
 
 - **Response:** `AiStatus`.
 - **Rules:**
-  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`).
+  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
@@ -302,12 +302,13 @@ Index:
   3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything.
   4. Order: task position in the final version, then enrolment number, then `submissionId`. `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
   5. `notChecked` counts the whole exam, whatever the filter.
+  6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds an "ai" criterion of the final version in the item's `grading_rounds`, and `rounds` counts them (S46). It reads only the rounds of the page's items. The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning, so a warning still to come doesn't look like rounds that agree.
 
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`
 
 - **Response:** `SubmissionReview`.
 - **Errors:** `404 NOT_FOUND` when the submission's task isn't in the final version. The queue never lists such a submission, so only a typed URL reaches it.
-- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`).
+- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`). `rounds` are the submission's `grading_rounds`, and `disagreeing` is `disagreeing` over them for the task's "ai" criteria (S46). The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning.
 
 ### 30. `review.confirm`: POST `/api/score-records/{scoreRecordId}/confirm`
 

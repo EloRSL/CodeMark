@@ -2,6 +2,7 @@ import {
   GradingAnswer,
   type CheckSummary,
   type GradingRequest,
+  type GradingRound,
   type StoredTestResult,
 } from '@codemark/contracts';
 
@@ -100,4 +101,24 @@ export function checkGradingAnswer(
     return { ...c, quotes };
   });
   return { ok: true, answer: { ...answer, criteria }, flagged };
+}
+
+/**
+ * The criteria, in the given order, whose highest and lowest points over the rounds differ by more
+ * than max(0.5, maxPoints / 4), the margin of ADR-006's quality bar 1 (S46). A failed round (null)
+ * doesn't count, and a criterion needs points from two rounds.
+ */
+export function disagreeing(
+  rounds: GradingRound['points'][],
+  criteria: { id: string; maxPoints: number }[],
+): string[] {
+  return criteria
+    .filter(({ id, maxPoints }) => {
+      const points = rounds.flatMap((r) => r?.filter((p) => p.criterionId === id) ?? []);
+      if (points.length < 2) return false;
+      const spread =
+        Math.max(...points.map((p) => p.points)) - Math.min(...points.map((p) => p.points));
+      return spread > Math.max(0.5, maxPoints / 4);
+    })
+    .map((c) => c.id);
 }

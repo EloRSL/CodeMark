@@ -68,9 +68,15 @@ const sameSuggestion = (a: SuggestionColumns, b: SuggestionColumns) =>
  * no history row, so a grading job that runs twice adds nothing (G11). A confirmed record
  * keeps its points and state, and gets newSuggestion instead (ADR3-2).
  * Throws before writing anything when a suggestion fails its schema or a criterion repeats.
- * The caller keeps points within the criterion's maxPoints.
+ * The caller keeps points within the criterion's maxPoints. `also` goes into the same batch, also
+ * when no record changes, so the caller's writes and the records land together or not at all (S46).
  */
-export async function suggest(db: Db, input: SuggestInput, now: number): Promise<void> {
+export async function suggest(
+  db: Db,
+  input: SuggestInput,
+  now: number,
+  also: BatchItem[] = [],
+): Promise<void> {
   const criterionIds = new Set(input.suggestions.map((s) => s.criterionId));
   if (criterionIds.size !== input.suggestions.length) {
     throw new Error(`suggest got the same criterion twice for submission ${input.submissionId}`);
@@ -79,7 +85,7 @@ export async function suggest(db: Db, input: SuggestInput, now: number): Promise
     criterionId,
     columns: toColumns(suggestion, input.aiRequestId),
   }));
-  if (next.length === 0) return;
+  if (next.length === 0 && also.length === 0) return;
 
   const rows = await db
     .select({
@@ -154,7 +160,7 @@ export async function suggest(db: Db, input: SuggestInput, now: number): Promise
         }),
     );
   }
-  const [first, ...rest] = writes;
+  const [first, ...rest] = [...writes, ...also];
   if (first) await db.batch([first, ...rest]);
 }
 

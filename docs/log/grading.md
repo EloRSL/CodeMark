@@ -36,6 +36,12 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Changed
 
+### `internal-interfaces.md` section 3, `grade.repeat` and round 1 (S46)
+- Docs: `gradeSubmissionJob` stores round 1 and queues `grade.repeat`, which grades again up to `LIMITS.gradingRounds`.
+- Code: nothing writes `grading_rounds` or queues `grade.repeat` yet, and the registered handler (`repeat.ts`) throws, so `review.queue` shows `rounds: 0` and no warning.
+- Why: the job needs the request and `ai_requests` functions that #159 moves into shared code; it follows in its own pull request after #159.
+- Added: 2026-12-19, pull request #161.
+
 ### `internal-interfaces.md` section 3, the Workers AI call
 - Docs: `{ messages, max_tokens: 2000 }`, plus `response_format` for JSON-mode models.
 - Code: the gpt-oss models also get `reasoning_effort: 'low'`, and Gemma 4 gets `chat_template_kwargs: { enable_thinking: false }`.
