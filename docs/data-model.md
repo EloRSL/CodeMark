@@ -116,7 +116,7 @@ Index `(status, run_after)`. Readers: grading (the job counts for `ai-status`).
 | payload | text (JSON) | validated with `NoticePayloads[kind]` |
 | created_at | integer | not null |
 
-Index `(exam_id, id)`.
+Index `(exam_id, id)` for the newest notice, and `(exam_id, user_id, id)` for the notices of one recipient, read once for the user and once for every student (`user_id` null), never with an `OR`, which would read every student's notices (CAP-8).
 
 ## exams (bjaksic84)
 
@@ -223,7 +223,7 @@ Written only by `POST /api/exams/{examId}/recheck` (S22). Readers: review (check
 | attempt | integer | not null; 1, or 2 for the retry with the error attached |
 | input_tokens | integer | not null, 0 if unknown |
 | output_tokens | integer | not null, 0 if unknown |
-| neurons | real | not null; 0 for the fake |
+| neurons | real | not null; 0 for the fake; for a call stopped by its time limit, the estimate of `docs/log/grading.md` |
 | status | text | `ok` (answer passed the checks), `invalid` (answer failed the checks), `error` (the call failed) |
 | error | text | null |
 | latency_ms | integer | not null |

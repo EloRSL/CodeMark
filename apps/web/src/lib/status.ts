@@ -10,9 +10,14 @@ export function serverOffset(serverTime: string, sentAt: number, receivedAt: num
   return Date.parse(serverTime) - (sentAt + receivedAt) / 2;
 }
 
-/** The first answer starts at latestNoticeId; later ones advance to the newest notice received. */
+/**
+ * The first answer starts at latestNoticeId. A full page advances to the newest notice received,
+ * because more may follow; a shorter one had them all, so it skips to latestNoticeId, past other
+ * students' notices the server would otherwise read again on every poll (CAP-8).
+ */
 export function nextCursor(cursor: number | null, status: ExamStatus): number {
   if (cursor === null) return status.latestNoticeId;
+  if (status.notices.length < LIMITS.noticesPerPoll) return Math.max(cursor, status.latestNoticeId);
   return Math.max(cursor, status.notices.at(-1)?.id ?? cursor);
 }
 

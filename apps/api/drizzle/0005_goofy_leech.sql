@@ -1,0 +1,1 @@
+CREATE INDEX `notices_exam_id_user_id_id_idx` ON `notices` (`exam_id`,`user_id`,`id`);
