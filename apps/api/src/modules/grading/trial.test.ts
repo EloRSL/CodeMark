@@ -144,7 +144,7 @@ const good = (neurons: number) => ({
   usage: usage(neurons),
 });
 
-const spent = (neurons: number, createdAt: number, kind: 'grade' | 'trial' = 'grade') =>
+const spent = (neurons: number, createdAt: number, kind: 'grade' | 'trial' | 'draft' = 'grade') =>
   db.insert(aiRequests).values({
     id: crypto.randomUUID(),
     examId: crypto.randomUUID(),
@@ -311,7 +311,7 @@ describe('grading.trial', () => {
     expect(ai).toHaveBeenCalledTimes(1);
   });
 
-  it("answers 422 once today's trials reach the quota minus the grading budget", async () => {
+  it("answers 422 once today's trials and drafts reach the quota minus the grading budget", async () => {
     const examId = await addExam();
     const ai = spyOnAi();
     const forTrials = LIMITS.aiDailyNeuronQuota - LIMITS.aiDailyGradingBudget;
@@ -322,7 +322,7 @@ describe('grading.trial', () => {
     expect((await trial(examId)).status).toBe(200);
     expect(ai).toHaveBeenCalledTimes(1);
 
-    await spent(1, NOW, 'trial'); // all of them together still below the quota
+    await spent(1, NOW, 'draft'); // AI drafts share the trials' Neurons; all still below the quota
 
     expect(await errorOf(await trial(examId))).toEqual([422, 'LIMIT_EXCEEDED']);
     expect(ai).toHaveBeenCalledTimes(1);
