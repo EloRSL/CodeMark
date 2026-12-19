@@ -357,6 +357,22 @@ describe('suggest', () => {
     expect(batch).not.toHaveBeenCalled();
   });
 
+  it("still writes the caller's statements for an empty list (S46)", async () => {
+    const batch = vi.spyOn(db, 'batch');
+    const failedRound = db.insert(gradingRounds).values({
+      id: id(710),
+      submissionId: SUBMISSION,
+      round: 2,
+      points: null,
+      aiRequestId: null,
+      createdAt: T,
+    });
+    await suggest(db, input([]), T, [failedRound]);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(gradingRounds)).toMatchObject([{ id: id(710), round: 2 }]);
+    expect(await db.select().from(scoreRecords)).toHaveLength(0);
+  });
+
   it('keeps a confirm that lands before the write, in the record and its history', async () => {
     await suggest(db, firstGrading, T);
     const racing = new Proxy(db, {
