@@ -5,9 +5,17 @@ import { ApiError } from '../../http/errors';
 import { implement } from '../../http/registry';
 import { replaceClassList } from './classList';
 import { finishSignIn, startSignIn } from './oauth';
-import { createSession, endSession, getMe, joinExam, updateMe, updateMember } from './service';
+import {
+  createSession,
+  endSession,
+  finishExam,
+  getMe,
+  joinExam,
+  updateMe,
+  updateMember,
+} from './service';
 
-/** api.md #1 to #9. */
+/** api.md #1 to #9 and #34. */
 export function accountRoutes(app: Hono<AppEnv>): void {
   implement(app, 'auth.start', async ({ c, params, query }) =>
     startSignIn(c, params.provider, query.returnTo),
@@ -40,5 +48,9 @@ export function accountRoutes(app: Hono<AppEnv>): void {
 
   implement(app, 'members.update', async ({ db, examId, params, body }) =>
     updateMember(db, examId, params.userId, body),
+  );
+
+  implement(app, 'exams.finish', async ({ db, membership, now }) =>
+    finishExam(db, membership, now),
   );
 }

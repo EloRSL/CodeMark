@@ -9,8 +9,8 @@ import { createSubmission, listMyReceipts } from './service';
 
 export function submissionRoutes(app: Hono<AppEnv>): void {
   // 6. The response is only the receipt (S20).
-  implement(app, 'submissions.create', async ({ db, user, examId, params, body, now }) =>
-    createSubmission(db, { examId, taskId: params.taskId, studentId: user.id, body, now }),
+  implement(app, 'submissions.create', async ({ db, membership, params, body, now }) =>
+    createSubmission(db, { membership, taskId: params.taskId, body, now }),
   );
   implement(app, 'submissions.mine', async ({ db, user, examId }) =>
     listMyReceipts(db, examId, user.id),
