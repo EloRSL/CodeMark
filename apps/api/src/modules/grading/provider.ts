@@ -1,4 +1,10 @@
-import type { AiProvider, GradingAnswer, GradingRequest } from '@codemark/contracts';
+import type {
+  AiProvider,
+  GradingAnswer,
+  GradingRequest,
+  RubricDraftAnswer,
+  TestsDraftAnswer,
+} from '@codemark/contracts';
 import { floorToHalf } from '@codemark/core';
 import { workersAiProvider } from './workersAi';
 
@@ -32,14 +38,51 @@ function fakeAnswer({ criteria, check, numberedCode }: GradingRequest, round = 1
   };
 }
 
+// The fake's drafts (internal-interfaces.md section 3): fixed, and valid for every task.
+const FAKE_RUNS: RubricDraftAnswer['criteria'][number] = {
+  name: 'Correct result',
+  description: 'Fake draft: the program passes the hidden tests.',
+  maxPoints: 2,
+  kind: 'runs',
+};
+const FAKE_AI: RubricDraftAnswer['criteria'] = [
+  {
+    name: 'Clear code',
+    description: 'Fake draft: readable names and structure.',
+    maxPoints: 1,
+    kind: 'ai',
+  },
+  {
+    name: 'Reads the input',
+    description: 'Fake draft: reads the input as the instructions say.',
+    maxPoints: 1,
+    kind: 'ai',
+  },
+];
+const FAKE_TESTS: TestsDraftAnswer = {
+  tests: [
+    { visibility: 'public', input: '1\n', expectedOutput: '1\n' },
+    { visibility: 'hidden', input: '2\n', expectedOutput: '2\n' },
+    { visibility: 'hidden', input: '3\n', expectedOutput: '3\n' },
+  ],
+};
+
+const fakeReply = (answer: unknown) => ({
+  raw: JSON.stringify(answer),
+  usage: { model: 'fake', inputTokens: 0, outputTokens: 0, neurons: 0 },
+});
+
 const fakeProvider: AiProvider = {
   name: 'fake',
   async suggestScores(request, _previousError, round) {
-    const answer = fakeAnswer(request, round);
-    return {
-      raw: JSON.stringify(answer),
-      usage: { model: 'fake', inputTokens: 0, outputTokens: 0, neurons: 0 },
-    };
+    return fakeReply(fakeAnswer(request, round));
+  },
+  // a 'runs' criterion only when the task has a hidden test, which it needs (Task)
+  async draftRubric({ hasHiddenTests }) {
+    return fakeReply({ criteria: hasHiddenTests ? [FAKE_RUNS, ...FAKE_AI] : FAKE_AI });
+  },
+  async draftTests() {
+    return fakeReply(FAKE_TESTS);
   },
 };
 

@@ -14,12 +14,12 @@ export const budgetResumesAt = (now: number) => startOfDay(now) + DAY_MS + 5 * 6
 /** SQL over ai_requests rows: their Neurons together, 0 for none. */
 export const neuronSum = sql<number>`coalesce(sum(${aiRequests.neurons}), 0)`;
 
-/** The Neurons used today, for all exams together, and those of trial grading alone. */
+/** The Neurons used today, for all exams together, and those of trial grading and AI drafts. */
 export const neuronsToday = (db: Db, now: number) =>
   db
     .select({
       neurons: neuronSum,
-      trialNeurons: sql<number>`coalesce(sum(case when ${aiRequests.kind} = ${'trial'} then ${aiRequests.neurons} end), 0)`,
+      trialDraftNeurons: sql<number>`coalesce(sum(case when ${aiRequests.kind} <> ${'grade'} then ${aiRequests.neurons} end), 0)`,
     })
     .from(aiRequests)
     .where(gte(aiRequests.createdAt, startOfDay(now)));

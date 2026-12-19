@@ -92,7 +92,7 @@ export function parseScores(csv: string): Sample[] {
 }
 
 async function gradeSample(
-  provider: AiProvider,
+  provider: Pick<AiProvider, 'name' | 'suggestScores'>,
   sample: Sample,
   code: string,
   used: Used,
@@ -170,7 +170,7 @@ export function resumeFrom(
  * of the calls before it in that sample is added to `lost` and saved, then the error is thrown.
  */
 export async function runSamples(input: {
-  provider: AiProvider;
+  provider: Pick<AiProvider, 'name' | 'suggestScores'>;
   samples: Sample[];
   codes: Record<string, string>; // by sample name
   done: SampleResult[];

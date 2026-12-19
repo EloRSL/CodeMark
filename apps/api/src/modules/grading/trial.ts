@@ -29,8 +29,8 @@ export async function trialGrade(
   if (used.neurons >= LIMITS.aiDailyNeuronQuota) {
     throw new ApiError('LIMIT_EXCEEDED', "Today's Neurons are used up");
   }
-  // ADR6-5 keeps the rest of the quota for trials, so they never take the grading jobs' budget
-  if (used.trialNeurons >= LIMITS.aiDailyNeuronQuota - LIMITS.aiDailyGradingBudget) {
+  // ADR6-5 keeps the rest of the quota for trials and AI drafts, so they never take the grading jobs' budget
+  if (used.trialDraftNeurons >= LIMITS.aiDailyNeuronQuota - LIMITS.aiDailyGradingBudget) {
     throw new ApiError('LIMIT_EXCEEDED', "Today's Neurons for trial grading are used up");
   }
 
@@ -38,7 +38,7 @@ export async function trialGrade(
   // each call gets the time left since the request arrived (`now`), so the retry only what the
   // first call and its recording left
   let aiError: unknown;
-  const limited: AiProvider = {
+  const limited: Pick<AiProvider, 'name' | 'suggestScores'> = {
     name: provider.name,
     async suggestScores(...args) {
       let timer: number | null = null;

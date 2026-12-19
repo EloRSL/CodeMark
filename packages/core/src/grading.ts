@@ -1,13 +1,25 @@
 import {
   GradingAnswer,
+  LIMITS,
+  RubricDraftAnswer,
+  TestsDraftAnswer,
   type CheckSummary,
+  type Criterion,
+  type DraftPart,
+  type DraftRequest,
   type GradingRequest,
   type GradingRound,
   type StoredTestResult,
+  type TestCase,
 } from '@codemark/contracts';
 
 export type AnswerCheck =
   { ok: true; answer: GradingAnswer; flagged: string[] } | { ok: false; error: string };
+
+export type DraftCheck =
+  | { ok: true; part: 'rubric'; criteria: Criterion[] }
+  | { ok: true; part: 'tests'; tests: TestCase[] }
+  | { ok: false; error: string }; // English, sent back to the AI on retry
 
 export function floorToHalf(x: number): number {
   return Math.floor(x * 2 + 1e-9) / 2;
@@ -53,11 +65,13 @@ export function numberLines(code: string): string {
     .join('\n');
 }
 
-export function checkGradingAnswer(
+/** Steps 1 and 2 of checkGradingAnswer: the JSON object in the answer, parsed with its schema. */
+function parseAnswer<T>(
   raw: string,
-  request: GradingRequest,
-  code: string,
-): AnswerCheck {
+  schema: {
+    safeParse(json: unknown): { success: true; data: T } | { success: false; error: Error };
+  },
+): { ok: true; answer: T } | { ok: false; error: string } {
   // the slice from the first '{' to the last '}' also drops a Markdown fence around the JSON
   let json: unknown;
   try {
@@ -65,10 +79,20 @@ export function checkGradingAnswer(
   } catch {
     return { ok: false, error: 'The answer is not valid JSON.' };
   }
+  const parsed = schema.safeParse(json);
+  return parsed.success
+    ? { ok: true, answer: parsed.data }
+    : { ok: false, error: parsed.error.message };
+}
 
-  const parsed = GradingAnswer.safeParse(json);
-  if (!parsed.success) return { ok: false, error: parsed.error.message };
-  const answer = parsed.data;
+export function checkGradingAnswer(
+  raw: string,
+  request: GradingRequest,
+  code: string,
+): AnswerCheck {
+  const parsed = parseAnswer(raw, GradingAnswer);
+  if (!parsed.ok) return parsed;
+  const answer = parsed.answer;
 
   const ids = answer.criteria.map((c) => c.criterionId);
   for (const criterion of request.criteria) {
@@ -121,4 +145,64 @@ export function disagreeing(
       return spread > Math.max(0.5, maxPoints / 4);
     })
     .map((c) => c.id);
+}
+
+const fits = (n: number, { min, max }: { min: number; max: number }) => n >= min && n <= max;
+const tooLong = (text: string) => text.length > LIMITS.draftTextChars;
+
+/**
+ * An AI draft (api.md #34 rule 2): its JSON, the draft counts and text limit, and no "runs"
+ * criterion without a hidden test, which Task would refuse. Gives each item a new ID.
+ */
+export function checkDraftAnswer(raw: string, part: DraftPart, request: DraftRequest): DraftCheck {
+  if (part === 'rubric') {
+    const parsed = parseAnswer(raw, RubricDraftAnswer);
+    if (!parsed.ok) return parsed;
+    const { criteria } = parsed.answer;
+    const { min, max } = LIMITS.draftCriteria;
+    if (!fits(criteria.length, LIMITS.draftCriteria)) {
+      return { ok: false, error: `Give ${min} to ${max} criteria, got ${criteria.length}.` };
+    }
+    const runs = criteria.filter((c) => c.kind === 'runs').length;
+    if (runs > (request.hasHiddenTests ? 1 : 0)) {
+      return {
+        ok: false,
+        error: request.hasHiddenTests
+          ? 'Give at most one criterion of kind "runs".'
+          : 'The task has no hidden test, so give no criterion of kind "runs".',
+      };
+    }
+    const long = criteria.find((c) => tooLong(c.description));
+    if (long) {
+      return {
+        ok: false,
+        error: `The description of "${long.name}" is longer than ${LIMITS.draftTextChars} characters.`,
+      };
+    }
+    return { ok: true, part, criteria: criteria.map((c) => ({ ...c, id: crypto.randomUUID() })) };
+  }
+
+  const parsed = parseAnswer(raw, TestsDraftAnswer);
+  if (!parsed.ok) return parsed;
+  const { tests } = parsed.answer;
+  for (const [visibility, limit] of [
+    ['public', LIMITS.draftPublicTests],
+    ['hidden', LIMITS.draftHiddenTests],
+  ] as const) {
+    const count = tests.filter((t) => t.visibility === visibility).length;
+    if (!fits(count, limit)) {
+      return {
+        ok: false,
+        error: `Give ${limit.min} to ${limit.max} ${visibility} tests, got ${count}.`,
+      };
+    }
+  }
+  const long = tests.findIndex((t) => tooLong(t.input) || tooLong(t.expectedOutput));
+  if (long !== -1) {
+    return {
+      ok: false,
+      error: `Test ${long + 1} has an input or expected output longer than ${LIMITS.draftTextChars} characters.`,
+    };
+  }
+  return { ok: true, part, tests: tests.map((t) => ({ ...t, id: crypto.randomUUID() })) };
 }
