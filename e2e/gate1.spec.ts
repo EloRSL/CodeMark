@@ -394,6 +394,7 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('7a. Signing out stops a pending submission retry', async ({ page }) => {
+    test.skip(deployed, 'The fixed clock and aborted requests are only for local runs');
     await page.clock.setFixedTime(T0 + 16 * MIN);
     await page.goto(`${app}/exams/${examId}`);
 
