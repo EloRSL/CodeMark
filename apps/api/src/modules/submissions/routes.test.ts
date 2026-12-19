@@ -16,6 +16,7 @@ import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, submissions } from '../../db/schema';
 import { clock } from '../../platform/clock';
+import { getMembership } from '../accounts';
 import { createSubmission } from './service';
 
 const db = createDb(env.DB);
@@ -132,6 +133,58 @@ async function errorOf(res: Response) {
 async function rowsFor(examId: string) {
   return db.select().from(submissions).where(eq(submissions.examId, examId));
 }
+
+/** Stores `count` submissions by student1 for the task. */
+async function storeSubmissions(examId: string, taskId: string, count: number) {
+  // One statement per row: D1 allows at most 100 bound parameters per statement.
+  const [first, ...rest] = Array.from({ length: count }, (_, i) =>
+    db.insert(submissions).values({
+      id: crypto.randomUUID(),
+      examId,
+      taskId,
+      studentId: student.me.id,
+      version: 1,
+      code: '',
+      sha256: '0'.repeat(64),
+      arrivedAt: T0 + i,
+      late: false,
+      retryKey: crypto.randomUUID(),
+    }),
+  );
+  await db.batch([first!, ...rest]);
+}
+
+/**
+ * Submits as student1, who is sent through `meanwhile` after createSubmission's checks and just
+ * before its insert (its only `db.all`).
+ */
+async function submitWhile(
+  examId: string,
+  taskId: string,
+  sent: ReturnType<typeof body>,
+  meanwhile: () => Promise<void>,
+) {
+  let ran = false;
+  const racing = new Proxy(db, {
+    get: (target, key, receiver) =>
+      key === 'all'
+        ? async (query: Parameters<typeof db.all>[0]) => {
+            await meanwhile();
+            ran = true;
+            return target.all(query);
+          }
+        : Reflect.get(target, key, receiver),
+  });
+  const membership = (await getMembership(db, examId, student.me.id))!;
+  const input = { membership, taskId, body: sent, now: T0 + 600000 };
+  try {
+    return await createSubmission(racing, input);
+  } finally {
+    expect(ran).toBe(true);
+  }
+}
+const finishExam = async (examId: string) =>
+  expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
 
 describe('submissions.create', () => {
   it('stores the submission and returns only the receipt', async () => {
@@ -387,14 +440,22 @@ describe('submissions.create', () => {
     const first = Receipt.parse(
       await (await student.request('POST', path(examId, taskId), sent)).json(),
     );
-    expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
+    await finishExam(examId);
 
-    // Before the version check, as rule 2 orders them.
-    for (const refused of [body(), body({ version: 9 })]) {
-      expect(
-        await errorOf(await student.request('POST', path(examId, taskId), refused)),
-      ).toMatchObject({ status: 409, code: 'EXAM_CLOSED', message: 'You have finished this exam' });
+    // Before the version check, as rule 2 orders them, and no late work after the exam closes.
+    for (const at of [T0 + 600000, T0 + 2 * HOUR]) {
+      clock.set(at);
+      for (const refused of [body(), body({ version: 9 })]) {
+        expect(
+          await errorOf(await student.request('POST', path(examId, taskId), refused)),
+        ).toMatchObject({
+          status: 409,
+          code: 'EXAM_CLOSED',
+          message: 'You have finished this exam',
+        });
+      }
     }
+    clock.set(T0 + 600000);
     // A resend of a submission that arrived before still gets its receipt (rule 1).
     const resend = await student.request('POST', path(examId, taskId), sent);
     expect(Receipt.parse(await resend.json())).toEqual(first);
@@ -409,48 +470,30 @@ describe('submissions.create', () => {
   it('stores nothing when the student finishes the exam while the submission runs', async () => {
     const { examId, taskId } = await makeExam();
     clock.set(T0 + 600000);
-    expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
-    // The membership as the access check read it, just before they finished.
-    const membership = {
-      examId,
-      userId: student.me.id,
-      role: 'student' as const,
-      enrolmentNo: '63240001',
-      joinedAt: T0,
-      finishedAt: null,
-    };
     await expect(
-      createSubmission(db, { membership, taskId, body: body(), now: T0 + 600000 }),
+      submitWhile(examId, taskId, body(), () => finishExam(examId)),
     ).rejects.toMatchObject({ code: 'EXAM_CLOSED', message: 'You have finished this exam' });
     expect(await rowsFor(examId)).toHaveLength(0);
+  });
+
+  it('says that the student finished, not that the limit is reached, when both are true', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    await storeSubmissions(examId, taskId, LIMITS.submissionsPerTask);
+    await expect(
+      submitWhile(examId, taskId, body(), () => finishExam(examId)),
+    ).rejects.toMatchObject({ code: 'EXAM_CLOSED', message: 'You have finished this exam' });
   });
 
   it('returns the receipt of a resend whose first copy was stored just before the finish', async () => {
     const { examId, taskId } = await makeExam();
     clock.set(T0 + 600000);
-    const membership = {
-      examId,
-      userId: student.me.id,
-      role: 'student' as const,
-      enrolmentNo: '63240001',
-      joinedAt: T0,
-      finishedAt: null,
-    };
-    const input = { membership, taskId, body: body(), now: T0 + 600000 };
-    let first: Receipt | undefined;
-    // The first copy is stored and the student finishes after the resend's checks, before its insert.
-    const racing = new Proxy(db, {
-      get: (target, key, receiver) =>
-        key === 'all'
-          ? async (query: Parameters<typeof db.all>[0]) => {
-              first = await createSubmission(db, input);
-              expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
-              return target.all(query);
-            }
-          : Reflect.get(target, key, receiver),
+    const sent = body();
+    let first: unknown;
+    const resend = await submitWhile(examId, taskId, sent, async () => {
+      first = await (await student.request('POST', path(examId, taskId), sent)).json();
+      await finishExam(examId);
     });
-    const resend = await createSubmission(racing, input);
-    expect(first).toBeDefined();
     expect(resend).toEqual(first);
     expect(await rowsFor(examId)).toHaveLength(1);
   });
@@ -501,22 +544,7 @@ describe('submissions.create', () => {
     const taskId = crypto.randomUUID();
     const { examId } = await makeExam({ versions: [[taskId, otherTask]] });
     clock.set(T0 + 600000);
-    // One statement per row: D1 allows at most 100 bound parameters per statement.
-    const [first, ...rest] = Array.from({ length: LIMITS.submissionsPerTask - 1 }, (_, i) =>
-      db.insert(submissions).values({
-        id: crypto.randomUUID(),
-        examId,
-        taskId,
-        studentId: student.me.id,
-        version: 1,
-        code: '',
-        sha256: '0'.repeat(64),
-        arrivedAt: T0 + i,
-        late: false,
-        retryKey: crypto.randomUUID(),
-      }),
-    );
-    await db.batch([first!, ...rest]);
+    await storeSubmissions(examId, taskId, LIMITS.submissionsPerTask - 1);
     expect((await student.request('POST', path(examId, taskId), body())).status).toBe(200);
     expect(
       await errorOf(await student.request('POST', path(examId, taskId), body())),

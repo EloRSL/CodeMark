@@ -18,7 +18,7 @@ import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { classList, examMembers, exams, sessions, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
-import { addMemberQuery } from './index';
+import { addMemberQuery, getMembership } from './index';
 import { finishExam } from './service';
 
 const db = createDb(env.DB);
@@ -453,17 +453,31 @@ describe('exams.finish', () => {
 
   it('returns the first time when another request finished the exam meanwhile', async () => {
     const examId = await makeExam();
-    // As both requests read it before either one wrote.
-    const membership = {
-      examId,
-      userId: ana.id,
-      role: 'student' as const,
-      enrolmentNo: '63240001',
-      joinedAt: T0,
-      finishedAt: null,
-    };
-    await finishExam(db, membership, T0 + 1000);
-    expect(await finishExam(db, membership, T0 + 2000)).toEqual({
+    const membership = (await getMembership(db, examId, ana.id))!;
+    // The other request finishes after this one's checks, just before its update runs.
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'prepare') {
+          return (query: string) =>
+            query.startsWith('update "exam_members"')
+              ? {
+                  bind: (...values: unknown[]) => ({
+                    raw: async () => {
+                      await finishExam(db, membership, T0 + 1000);
+                      return target
+                        .prepare(query)
+                        .bind(...values)
+                        .raw();
+                    },
+                  }),
+                }
+              : target.prepare(query);
+        }
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    expect(await finishExam(createDb(DB), membership, T0 + 2000)).toEqual({
       finishedAt: new Date(T0 + 1000).toISOString(),
     });
     expect(await finishedAtOf(examId)).toEqual({ [ana.id]: T0 + 1000, [bor.id]: null });
@@ -475,6 +489,14 @@ describe('exams.finish', () => {
     ['closed', {}, T0 + HOUR + LIMITS.graceMs, 409, 'EXAM_CLOSED', 'The exam has closed'],
     ['released', { phase: 'released' }, T0, 409, 'EXAM_CLOSED', 'The exam has closed'],
     ['practice', { practice: true }, T0, 400, 'BAD_REQUEST', 'A practice exam cannot be finished'],
+    [
+      'scheduled practice',
+      { practice: true },
+      T0 - 1,
+      400,
+      'BAD_REQUEST',
+      'A practice exam cannot be finished',
+    ],
   ] as const)('refuses a %s exam', async (_, options, at, status, code, message) => {
     const examId = await makeExam(options);
     clock.set(at);
