@@ -1,5 +1,6 @@
 import { LIMITS, type AiProvider } from '@codemark/contracts';
 import { AiTimeLimitError, AiUnavailableError } from './answer';
+import { buildDraftMessages } from './draftPrompt';
 import { buildMessages } from './prompt';
 
 /** Neurons per million tokens, from Cloudflare's Workers AI pricing page on 2026-12-08. */
@@ -50,53 +51,59 @@ export function workersAiProvider(env: Env): AiProvider {
   // without a price the daily budget can't count the call (ADR6-5)
   if (!price) throw new Error(`AI_MODEL '${model}' has no price in MODEL_PRICES`);
 
+  // one call for grading and for drafts: the same model, limits and usage
+  const ask = async (messages: { role: string; content: string }[]) => {
+    const call = (async () =>
+  AI.run(model, {
+    messages,
+    max_tokens: MAX_TOKENS,
+    ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
+    ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
+    ...(THINKING_OFF_MODELS.includes(model) && {
+      chat_template_kwargs: { enable_thinking: false },
+    }),
+  }))().catch((error: unknown) => {
+    if (error instanceof Error && /^(3036|4006):/.test(error.message)) {
+      throw new AiUnavailableError(error);
+    }
+    throw error;
+  });
+    // AI.run has no time limit of its own, and its `signal` option can't pass getPlatformProxy
+    let timer: number | null = null;
+    const limit = new Promise<never>((_, reject) => {
+      const message = `Workers AI: ${model} didn't answer within ${CALL_LIMIT_MS / 1000} s`;
+      timer = setTimeout(
+        () => reject(new AiTimeLimitError(message, stoppedCallNeurons(model, messages))),
+        CALL_LIMIT_MS,
+      );
+    });
+    const reply = (await Promise.race([call, limit]).finally(() => clearTimeout(timer))) as
+      Reply | undefined;
+
+    // JSON mode answers with a parsed object; an empty chat answer fails the answer checks
+    const text = reply?.choices
+      ? (reply.choices[0]?.message?.content ?? '')
+      : typeof reply?.response === 'object'
+        ? JSON.stringify(reply.response)
+        : reply?.response;
+    const inputTokens = reply?.usage?.prompt_tokens;
+    const outputTokens = reply?.usage?.completion_tokens;
+    // a paid call never has 0 tokens, so 0 or null is a broken reply
+    if (typeof text !== 'string' || !inputTokens || !outputTokens) {
+      throw new Error(
+        `Workers AI: ${model} sent no text or no token counts, usage ${JSON.stringify(reply?.usage)}`,
+      );
+    }
+    const neurons = (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
+    return { raw: text, usage: { model, inputTokens, outputTokens, neurons } };
+   };
+
   return {
     name: 'workers-ai',
-    async suggestScores(request, previousError) {
-      const messages = buildMessages(request, previousError);
-      const call = (async () =>
-        AI.run(model, {
-          messages,
-          max_tokens: MAX_TOKENS,
-          ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
-          ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
-          ...(THINKING_OFF_MODELS.includes(model) && {
-            chat_template_kwargs: { enable_thinking: false },
-          }),
-        }))().catch((error: unknown) => {
-        if (error instanceof Error && /^(3036|4006):/.test(error.message)) {
-          throw new AiUnavailableError(error);
-        }
-        throw error;
-      });
-      // AI.run has no time limit of its own, and its `signal` option can't pass getPlatformProxy
-      let timer: number | null = null;
-      const limit = new Promise<never>((_, reject) => {
-        const message = `Workers AI: ${model} didn't answer within ${CALL_LIMIT_MS / 1000} s`;
-        timer = setTimeout(
-          () => reject(new AiTimeLimitError(message, stoppedCallNeurons(model, messages))),
-          CALL_LIMIT_MS,
-        );
-      });
-      const reply = (await Promise.race([call, limit]).finally(() => clearTimeout(timer))) as
-        Reply | undefined;
-
-      // JSON mode answers with a parsed object; an empty chat answer fails the answer checks
-      const text = reply?.choices
-        ? (reply.choices[0]?.message?.content ?? '')
-        : typeof reply?.response === 'object'
-          ? JSON.stringify(reply.response)
-          : reply?.response;
-      const inputTokens = reply?.usage?.prompt_tokens;
-      const outputTokens = reply?.usage?.completion_tokens;
-      // a paid call never has 0 tokens, so 0 or null is a broken reply
-      if (typeof text !== 'string' || !inputTokens || !outputTokens) {
-        throw new Error(
-          `Workers AI: ${model} sent no text or no token counts, usage ${JSON.stringify(reply?.usage)}`,
-        );
-      }
-      const neurons = (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
-      return { raw: text, usage: { model, inputTokens, outputTokens, neurons } };
-    },
+    suggestScores: (request, previousError) => ask(buildMessages(request, previousError)),
+    draftRubric: (request, previousError) =>
+      ask(buildDraftMessages('rubric', request, previousError)),
+    draftTests: (request, previousError) =>
+      ask(buildDraftMessages('tests', request, previousError)),
   };
 }

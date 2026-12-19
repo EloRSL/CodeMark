@@ -92,7 +92,7 @@ export function parseScores(csv: string): Sample[] {
 }
 
 async function gradeSample(
-  provider: AiProvider,
+  provider: Pick<AiProvider, 'name' | 'suggestScores'>,
   sample: Sample,
   code: string,
   used: Used,
@@ -174,7 +174,7 @@ export function resumeFrom(
  * then the error is thrown.
  */
 export async function runSamples(input: {
-  provider: AiProvider;
+  provider: Pick<AiProvider, 'name' | 'suggestScores'>;
   samples: Sample[];
   codes: Record<string, string>; // by sample name
   done: SampleResult[];

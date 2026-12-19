@@ -59,7 +59,7 @@ export function gradingRequest(
  * (ADR6-3). Null after two bad answers. Throws, after reporting the call, when the call fails.
  */
 export async function askAi(
-  provider: AiProvider,
+  provider: Pick<AiProvider, 'suggestScores'>,
   request: GradingRequest,
   code: string,
   onCall: (call: AiCall) => Promise<unknown>,

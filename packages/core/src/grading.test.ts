@@ -1,7 +1,13 @@
-import type { GradingRequest, StoredTestResult } from '@codemark/contracts';
+import {
+  AiDraftResponse,
+  LIMITS,
+  type GradingRequest,
+  type StoredTestResult,
+} from '@codemark/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   buildCheckSummary,
+  checkDraftAnswer,
   checkGradingAnswer,
   floorToHalf,
   numberLines,
@@ -235,5 +241,133 @@ describe('checkGradingAnswer', () => {
       answer: { criteria: [c1, { ...c2, quotes: [{ line: 5, text: 'print(total)' }] }], runs },
       flagged: [C2],
     });
+  });
+});
+
+describe('checkDraftAnswer', () => {
+  const task = { title: 'Echo', instructions: 'Print the input.' };
+  const withTests = { task, hasHiddenTests: true };
+  const without = { task, hasHiddenTests: false };
+  const criterion = (name: string, kind: 'ai' | 'runs' = 'ai', description = 'Fine.') => ({
+    name,
+    description,
+    maxPoints: 1.5,
+    kind,
+  });
+  const test = (visibility: 'public' | 'hidden', input = '1\n', expectedOutput = '1\n') => ({
+    visibility,
+    input,
+    expectedOutput,
+  });
+  const tests = (pub: number, hidden: number) => [
+    ...Array.from({ length: pub }, (_, i) => test('public', `${i}\n`)),
+    ...Array.from({ length: hidden }, (_, i) => test('hidden', `${i + 10}\n`)),
+  ];
+  const rubric = (criteria: object[], request = withTests) =>
+    checkDraftAnswer(JSON.stringify({ criteria }), 'rubric', request);
+  const testsDraft = (list: object[]) =>
+    checkDraftAnswer(JSON.stringify({ tests: list }), 'tests', without);
+  const error = (check: ReturnType<typeof checkDraftAnswer>) => (check.ok ? null : check.error);
+
+  it('gives a rubric new IDs, keeps the rest, and passes AiDraftResponse', () => {
+    const answer = [criterion('Correct', 'runs'), criterion('Reads'), criterion('Loop')];
+    const check = rubric(answer);
+    if (!check.ok || check.part !== 'rubric') throw new Error(JSON.stringify(check));
+    expect(check.criteria).toEqual(answer.map((c) => ({ ...c, id: expect.any(String) })));
+    const ids = check.criteria.map((c) => c.id);
+    expect(new Set(ids).size).toBe(3);
+    AiDraftResponse.parse({ ...check, neuronsUsed: 0, model: 'fake' });
+  });
+
+  it('gives tests new IDs, keeps the rest, and passes AiDraftResponse', () => {
+    const answer = tests(2, 3);
+    const check = testsDraft(answer);
+    if (!check.ok || check.part !== 'tests') throw new Error(JSON.stringify(check));
+    expect(check.tests).toEqual(answer.map((t) => ({ ...t, id: expect.any(String) })));
+    expect(new Set(check.tests.map((t) => t.id)).size).toBe(5);
+    AiDraftResponse.parse({ ...check, neuronsUsed: 0, model: 'fake' });
+  });
+
+  it('takes the JSON out of a Markdown fence, and refuses what is not JSON', () => {
+    const fenced =
+      '```json\n' + JSON.stringify({ criteria: [criterion('A'), criterion('B')] }) + '\n```';
+    expect(checkDraftAnswer(fenced, 'rubric', withTests).ok).toBe(true);
+    expect(error(checkDraftAnswer('Here is a rubric.', 'rubric', withTests))).toBe(
+      'The answer is not valid JSON.',
+    );
+  });
+
+  it('refuses a missing field and a value its schema refuses', () => {
+    const noPoints = { name: 'A', description: '', kind: 'ai' };
+    expect(error(rubric([noPoints, criterion('B')]))).toContain('maxPoints');
+    expect(error(rubric([{ ...criterion('A'), maxPoints: 0.3 }, criterion('B')]))).toContain(
+      'maxPoints',
+    );
+    expect(error(testsDraft([{ ...test('public'), visibility: 'secret' }]))).toContain(
+      'visibility',
+    );
+    // the tests part takes no criteria, and the rubric part no tests
+    expect(checkDraftAnswer(JSON.stringify({ criteria: [] }), 'tests', without).ok).toBe(false);
+  });
+
+  it('takes LIMITS.draftCriteria criteria', () => {
+    const { min, max } = LIMITS.draftCriteria;
+    const many = (n: number) => Array.from({ length: n }, (_, i) => criterion(`C${i}`));
+    expect(rubric(many(min)).ok).toBe(true);
+    expect(rubric(many(max)).ok).toBe(true);
+    expect(error(rubric(many(min - 1)))).toBe(`Give ${min} to ${max} criteria, got ${min - 1}.`);
+    expect(error(rubric(many(max + 1)))).toBe(`Give ${min} to ${max} criteria, got ${max + 1}.`);
+  });
+
+  it('takes one "runs" criterion only when the task has a hidden test', () => {
+    const one = [criterion('Correct', 'runs'), criterion('Reads')];
+    expect(rubric(one).ok).toBe(true);
+    expect(error(rubric(one, without))).toBe(
+      'The task has no hidden test, so give no criterion of kind "runs".',
+    );
+    expect(rubric([criterion('A'), criterion('B')], without).ok).toBe(true);
+    expect(error(rubric([criterion('A', 'runs'), criterion('B', 'runs')]))).toBe(
+      'Give at most one criterion of kind "runs".',
+    );
+  });
+
+  it('takes descriptions of at most LIMITS.draftTextChars characters', () => {
+    const n = LIMITS.draftTextChars;
+    expect(rubric([criterion('A', 'ai', 'x'.repeat(n)), criterion('B')]).ok).toBe(true);
+    expect(error(rubric([criterion('A'), criterion('Long', 'ai', 'x'.repeat(n + 1))]))).toBe(
+      `The description of "Long" is longer than ${n} characters.`,
+    );
+  });
+
+  it('takes LIMITS.draftPublicTests public and LIMITS.draftHiddenTests hidden tests', () => {
+    const pub = LIMITS.draftPublicTests;
+    const hid = LIMITS.draftHiddenTests;
+    expect(testsDraft(tests(pub.min, hid.min)).ok).toBe(true);
+    expect(testsDraft(tests(pub.max, hid.max)).ok).toBe(true);
+    expect(error(testsDraft(tests(pub.min - 1, hid.min)))).toBe(
+      `Give ${pub.min} to ${pub.max} public tests, got ${pub.min - 1}.`,
+    );
+    expect(error(testsDraft(tests(pub.max + 1, hid.min)))).toBe(
+      `Give ${pub.min} to ${pub.max} public tests, got ${pub.max + 1}.`,
+    );
+    expect(error(testsDraft(tests(pub.min, hid.min - 1)))).toBe(
+      `Give ${hid.min} to ${hid.max} hidden tests, got ${hid.min - 1}.`,
+    );
+    expect(error(testsDraft(tests(pub.min, hid.max + 1)))).toBe(
+      `Give ${hid.min} to ${hid.max} hidden tests, got ${hid.max + 1}.`,
+    );
+  });
+
+  it('takes inputs and expected outputs of at most LIMITS.draftTextChars characters', () => {
+    const n = LIMITS.draftTextChars;
+    const at = (input: string, output: string) => [
+      test('public'),
+      test('hidden'),
+      test('hidden', input, output),
+    ];
+    expect(testsDraft(at('x'.repeat(n), 'y'.repeat(n))).ok).toBe(true);
+    const message = `Test 3 has an input or expected output longer than ${n} characters.`;
+    expect(error(testsDraft(at('x'.repeat(n + 1), '1')))).toBe(message);
+    expect(error(testsDraft(at('1', 'y'.repeat(n + 1))))).toBe(message);
   });
 });
