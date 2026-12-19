@@ -1,5 +1,6 @@
 import {
   GradingRequest,
+  LIMITS,
   type ExamContent,
   type LateDecision,
   type StoredTestResult,
@@ -19,6 +20,7 @@ import {
 } from '../../db/schema';
 import { createAiProvider, gradeSubmissionJob, PROMPT_VERSION } from './index';
 import { aiRequests } from './schema';
+import { stoppedCallNeurons } from './workersAi';
 
 const db = createDb(env.DB);
 const T = Date.parse('2026-12-01T10:00:00Z');
@@ -390,10 +392,13 @@ describe('gradeSubmissionJob', () => {
       [null, null],
       [2, 'tests'],
     ]);
-    expect((await aiRows()).map((r) => [r.attempt, r.status])).toEqual([
+    const rows = await aiRows();
+    expect(rows.map((r) => [r.attempt, r.status])).toEqual([
       [1, 'invalid'],
       [2, 'invalid'],
     ]);
+    // every record points to the last call the AI answered, also after two bad answers
+    expect(records.map((r) => r.aiRequestId)).toEqual(Array(4).fill(rows[1]!.id));
   });
 
   it.each([
@@ -591,5 +596,31 @@ describe('gradeSubmissionJob.onFailed', () => {
     ]);
     expect(aiRun.mock.calls[1]![1].messages[1].content).toContain('The answer is not valid JSON.');
     expect((await recordsOf(submissionId)).map((r) => r.suggestedPoints)).toEqual([0, 0.5, 1, 2]);
+  });
+
+  it('records an upper estimate for a Workers AI call stopped after 150 s, and retries', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const aiRun = vi.fn().mockReturnValue(new Promise(() => {}));
+    const workersAi = {
+      ...env,
+      AI_PROVIDER: 'workers-ai',
+      AI: { run: aiRun } as unknown as Env['AI'],
+    };
+    const run = gradeSubmissionJob
+      .run({ submissionId }, { ...ctx(T), env: workersAi })
+      .catch((error: unknown) => error);
+    await vi.waitFor(() => expect(aiRun).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(LIMITS.jobLockMs / 4);
+
+    expect(await run).toBeInstanceOf(Error); // the job runs again later
+    const neurons = stoppedCallNeurons(env.AI_MODEL, aiRun.mock.calls[0]![1].messages);
+    expect(neurons).toBeGreaterThan(0);
+    expect(
+      (await aiRows()).map((r) => [r.status, r.inputTokens, r.outputTokens, r.neurons]),
+    ).toEqual([['error', 0, 0, neurons]]);
   });
 });
