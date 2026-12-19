@@ -58,6 +58,7 @@ export async function askAi(
   request: GradingRequest,
   code: string,
   onCall: (call: AiCall) => Promise<unknown>,
+  round = 1, // S46: the fake disagrees in a repeat
 ): Promise<Graded | null> {
   let previousError: string | undefined;
   for (const attempt of [1, 2]) {
@@ -65,7 +66,7 @@ export async function askAi(
     const latencyMs = () => Math.round(performance.now() - started);
     let reply: Awaited<ReturnType<AiProvider['suggestScores']>>;
     try {
-      reply = await provider.suggestScores(request, previousError);
+      reply = await provider.suggestScores(request, previousError, round);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const neurons = error instanceof AiTimeLimitError ? error.neurons : 0;
