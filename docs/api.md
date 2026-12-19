@@ -1,6 +1,6 @@
 # API
 
-All 34 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 35 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -56,13 +56,14 @@ Index:
 | 31 | `review.confirmAll` | POST `/api/submissions/{submissionId}/confirm-all` | professor, submission | review | bjaksic84 |
 | 32 | `review.release` | POST `/api/exams/{examId}/release` | professor, exam | review | bjaksic84 |
 | 33 | `review.myResults` | GET `/api/exams/{examId}/my-results` | student, exam | review | bjaksic84 |
-| 34 | `exams.finish` | POST `/api/exams/{examId}/finish` | student, exam | accounts | butarca |
+| 34 | `grading.draft` | POST `/api/exams/{examId}/tasks/{taskId}/ai-draft` | professor, exam | grading | bjaksic84 |
+| 35 | `exams.finish` | POST `/api/exams/{examId}/finish` | student, exam | accounts | butarca |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
 ---
 
-## accounts (bjaksic84; #34 butarca)
+## accounts (bjaksic84; #35 butarca)
 
 ### 1. `auth.start`: GET `/api/auth/{provider}/start`
 
@@ -127,7 +128,7 @@ Index:
 - **Errors:** `404 NOT_FOUND` (`userId` isn't a student member of this exam); `409 ENROLMENT_TAKEN`.
 - **Rules:** the professor may set a number that isn't on the class list. Allowed in every state.
 
-### 34. `exams.finish`: POST `/api/exams/{examId}/finish`
+### 35. `exams.finish`: POST `/api/exams/{examId}/finish`
 
 - **Response:** `FinishExamResponse`.
 - **Errors:** `400 BAD_REQUEST` (a practice exam); `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `closed` or `released`).
@@ -173,7 +174,7 @@ Index:
 - **Response:** `ExamDetail`, chosen by the caller's role in the exam.
 - **Rules:**
   1. Professor: `ExamForProfessor`, including `draft` with hidden tests and expected outputs.
-  2. Student: `ExamForStudent`. `view` is null in state `draft` or `scheduled`, otherwise the `student_view` of `current_version`. `autocomplete` comes from the settings. `finishedAt` is the caller's `exam_members.finished_at`, null until they finish the exam (#34).
+  2. Student: `ExamForStudent`. `view` is null in state `draft` or `scheduled`, otherwise the `student_view` of `current_version`. `autocomplete` comes from the settings. `finishedAt` is the caller's `exam_members.finished_at`, null until they finish the exam (#35).
   3. Building a student response MUST NOT read `draft` or `snapshot` (CAP-5, SEC-1).
 
 ### 14. `exams.saveDraft`: PUT `/api/exams/{examId}/draft`
@@ -232,7 +233,7 @@ Index:
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 
 - **Body:** `SubmitBody`. **Response:** `Receipt`.
-- **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`, or the caller has finished the exam, #34); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task); `409 CONFLICT` (the caller's submission with this `retryKey` is for another exam or task).
+- **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`, or the caller has finished the exam, #35); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task); `409 CONFLICT` (the caller's submission with this `retryKey` is for another exam or task).
 - **Rules:** in this order:
   1. If the caller already has a submission with this `retryKey`, return its receipt when it is for this exam and task, and answer `409 CONFLICT` when it isn't. Either way, stop: no other check runs.
   2. Check the state, whether the caller has finished the exam, the version and the task, with the errors above.
@@ -248,7 +249,7 @@ Index:
 ### 22. `submissions.list`: GET `/api/exams/{examId}/submissions`
 
 - **Response:** `SubmissionListResponse`: every student member, sorted by enrolment number, with one entry per task of the current version.
-- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#34), so the live list shows who has finished (S31).
+- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#35), so the live list shows who has finished (S31).
 
 ### 23. `submissions.lateDecision`: POST `/api/submissions/{submissionId}/late-decision`
 
@@ -283,7 +284,7 @@ Index:
 ### 26. `grading.trial`: POST `/api/exams/{examId}/tasks/{taskId}/trial-grade`
 
 - **Body:** `TrialGradeBody`. **Response:** `TrialGradeResponse`.
-- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task has no "ai" criterion); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
+- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task has no "ai" criterion); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials and drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
 - **Rules:**
   1. Allowed in every state. Uses the task from the **draft**, so it works before publishing.
   2. `GradingRequest` with `check: null`. Same checks and one retry as a grading job (`internal-interfaces.md` section 3, grading).
@@ -299,6 +300,18 @@ Index:
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
+
+### 34. `grading.draft`: POST `/api/exams/{examId}/tasks/{taskId}/ai-draft`
+
+- **Body:** `AiDraftBody`. **Response:** `AiDraftResponse`.
+- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task's instructions are empty after trimming: there is nothing to draft from); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials and drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
+- **Rules:**
+  1. Allowed in every state. Uses the task's title and instructions from the **draft**, as #26 does, so the editor saves the draft first, and `hasHiddenTests`: whether the draft's task has a hidden test. Nothing else goes to the AI: no criterion, no test and no expected output (G7), in a strict `DraftRequest`.
+  2. `part` `rubric` calls `draftRubric`, `tests` calls `draftTests`. Every answer goes through `checkDraftAnswer` (`internal-interfaces.md` section 3). When the check fails, call once more with its error as `previousError`; a second failure answers `503 AI_UNAVAILABLE`, so an answer that breaks the task's schema is never shown as a draft (S45). The prompt asks for, and the check takes, a small draft that fits the AI's `max_tokens` and the time limit: a rubric of `LIMITS.draftCriteria` criteria, with a `runs` criterion only when `hasHiddenTests` is true, because `Task` refuses one without a hidden test; or `LIMITS.draftPublicTests` public and `LIMITS.draftHiddenTests` hidden tests; each description, input and expected output at most `LIMITS.draftTextChars` characters.
+  3. Record each AI call as #26 rule 3 does, with `kind` `draft` and `prompt_version` `DRAFT_PROMPT_VERSION`.
+  4. Stores nothing else. The draft reaches the exam only when the professor changes and accepts it in the editor, which then saves the draft with `exams.saveDraft` (#14): what the professor accepts goes through that endpoint's checks like any edit. Accepting a rubric replaces the task's criteria, and accepting tests replaces its tests, so the task keeps within its limits.
+  5. The response has the draft with new IDs from `crypto.randomUUID()`, `neuronsUsed` (both calls together when there was a retry) and `model`.
+  6. The time limit of #26, rule 5: stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`.
 
 ---
 
@@ -359,7 +372,7 @@ Index:
 
 ## Test-only endpoints (timursic2)
 
-The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 34 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
+The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 35 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
 
 ### T1. `test.clock`: POST `/api/test/clock`
 

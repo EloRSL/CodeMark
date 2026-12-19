@@ -217,10 +217,10 @@ Written only by `POST /api/exams/{examId}/recheck` (S22). Readers: review (check
 | --- | --- | --- |
 | id | text | primary key |
 | exam_id | text | not null |
-| submission_id | text | null for trial grading |
-| kind | text | `grade` or `trial` |
+| submission_id | text | null for trial grading and AI drafts |
+| kind | text | `grade`, `trial` or `draft` (S45) |
 | model | text | not null; `fake` for the fake |
-| prompt_version | integer | not null |
+| prompt_version | integer | not null; `PROMPT_VERSION`, or `DRAFT_PROMPT_VERSION` for `kind` `draft` |
 | attempt | integer | not null; 1, or 2 for the retry with the error attached |
 | input_tokens | integer | not null, 0 if unknown |
 | output_tokens | integer | not null, 0 if unknown |

@@ -80,8 +80,9 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Cron run | `scheduled()` | Runs every minute: closes due exams, then runs one due job (`LIMITS.jobsPerCronRun`). |
 | Notice | `notices` row, `Notice` | A message to the browser, picked up by the next status poll. There are five kinds; their payloads and recipients are in `docs/types.md`. |
 | Status poll | `GET /api/exams/{examId}/status` | The exam page asks every 60 seconds for the state, times, version and new notices. It pauses in hidden tabs. |
-| Neuron | `neurons` | Workers AI's unit of usage. 10,000 a day are free; grading stops at 9,000 and keeps 1,000 for trial grading. |
+| Neuron | `neurons` | Workers AI's unit of usage. 10,000 a day are free; grading stops at 9,000 and keeps 1,000 for trial grading and AI drafts. |
 | Trial grading | `grading.trial` | The professor tries the AI grading on sample code in the preview. It stores no score records. |
+| AI draft | `grading.draft` | A rubric or tests the AI proposes for one task (S45). Nothing is stored: it reaches the exam's draft only when the professor accepts it in the editor. Not the exam's draft (`exams.draft`). |
 
 ## Planning
 

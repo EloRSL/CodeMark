@@ -166,7 +166,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 | `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
 | `docs/data-model.md` | every table, column, constraint and owner |
 | `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |
-| `docs/api.md` | all 34 endpoints: access, body, response, errors and rules |
+| `docs/api.md` | all 35 endpoints: access, body, response, errors and rules |
 | `docs/internal-interfaces.md` | the functions modules call on each other, job and notice rules, the runner protocol, the AI interface, the cron |
 | `docs/flows.md` | the exam lifecycle and every main flow as numbered steps |
 | `docs/adr/` | the six architecture decisions and the rules that follow from them |

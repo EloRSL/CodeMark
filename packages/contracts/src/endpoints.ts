@@ -25,7 +25,13 @@ import {
   UpdateSettingsBody,
   VersionResponse,
 } from './api/exams';
-import { AiStatus, TrialGradeBody, TrialGradeResponse } from './api/grading';
+import {
+  AiDraftBody,
+  AiDraftResponse,
+  AiStatus,
+  TrialGradeBody,
+  TrialGradeResponse,
+} from './api/grading';
 import {
   ExamStatus,
   StatusQuery,
@@ -87,7 +93,7 @@ export type EndpointDef = {
   response: ResponseKind;
 };
 
-/** The 34 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
+/** The 35 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
 export const endpoints = {
   'auth.start': {
     method: 'GET',
@@ -348,6 +354,16 @@ export const endpoints = {
     scope: 'exam',
     summary: 'Grading progress and the AI budget',
     response: AiStatus,
+  },
+  'grading.draft': {
+    method: 'POST',
+    path: '/exams/:examId/tasks/:taskId/ai-draft',
+    module: 'grading',
+    access: 'professor',
+    scope: 'exam',
+    summary: "Draft a task's rubric or tests with the AI",
+    body: AiDraftBody,
+    response: AiDraftResponse,
   },
   'review.queue': {
     method: 'GET',

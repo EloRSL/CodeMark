@@ -1,4 +1,4 @@
-import { OAuthProvider, safeReturnTo, type UserRole } from '@codemark/contracts';
+import { LIMITS, OAuthProvider, safeReturnTo, type UserRole } from '@codemark/contracts';
 import { decodeIdToken, generateCodeVerifier, generateState, GitHub, Google } from 'arctic';
 import { and, eq } from 'drizzle-orm';
 import type { Context } from 'hono';
@@ -102,6 +102,24 @@ function readCookie(value: string | undefined): OAuthCookie {
   return { state, codeVerifier, returnTo };
 }
 
+async function withRequestTimeout<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('OAuth provider request timed out');
+      reject(error);
+      controller.abort(error);
+    }, LIMITS.requestMs);
+  });
+
+  try {
+    return await Promise.race([request(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Rules 2 to 4 for Google: the verified email from the ID token. */
 async function googleProfile(
   c: Context<AppEnv>,
@@ -110,7 +128,9 @@ async function googleProfile(
 ): Promise<Profile> {
   // Stryker disable next-line StringLiteral: finishSignIn's redirect shows only the error code
   if (!codeVerifier) throw new ApiError('BAD_REQUEST', 'The sign-in cookie has no code verifier');
-  const tokens = await google(c).validateAuthorizationCode(code, codeVerifier);
+  const tokens = await withRequestTimeout(() =>
+    google(c).validateAuthorizationCode(code, codeVerifier),
+  );
   // The token came straight from Google over TLS, so its signature needs no check (OIDC 3.1.3.7).
   const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;
   if (typeof claims.sub !== 'string') throw new Error("Google's ID token has no sub");
@@ -125,7 +145,9 @@ async function googleProfile(
 
 /** Rules 2 to 4 for GitHub: the primary verified email from /user/emails. */
 async function githubProfile(c: Context<AppEnv>, code: string): Promise<Profile> {
-  const token = (await github(c).validateAuthorizationCode(code)).accessToken();
+  const token = (
+    await withRequestTimeout(() => github(c).validateAuthorizationCode(code))
+  ).accessToken();
   const user = (await githubGet(token, '/user')) as Record<string, unknown>;
   if (typeof user.id !== 'number' || typeof user.login !== 'string') {
     throw new Error('GitHub /user has no id or login');
@@ -142,15 +164,19 @@ async function githubProfile(c: Context<AppEnv>, code: string): Promise<Profile>
 }
 
 async function githubGet(token: string, path: string): Promise<unknown> {
-  const res = await fetch(`https://api.github.com${path}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'CodeMark', // GitHub's API refuses requests without one
-    },
+  return withRequestTimeout(async (signal) => {
+    const res = await fetch(`https://api.github.com${path}`, {
+      signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        // GitHub's API refuses requests without one.
+        'User-Agent': 'CodeMark',
+      },
+    });
+    if (!res.ok) throw new Error(`GitHub ${path} answered ${res.status}: ${await res.text()}`);
+    return res.json();
   });
-  if (!res.ok) throw new Error(`GitHub ${path} answered ${res.status}: ${await res.text()}`);
-  return res.json();
 }
 
 /** Rules 3 and 4: find or create the user, then set the role. The name is set only on creation. */

@@ -226,7 +226,7 @@ export async function updateMember(
   return { userId, ...user, role: 'student', enrolmentNo };
 }
 
-/** api.md #34: ends the exam for the caller only (S53). */
+/** api.md #35: ends the exam for the caller only (S53). */
 export async function finishExam(
   db: Db,
   { examId, userId, finishedAt }: Membership,

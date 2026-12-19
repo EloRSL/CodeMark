@@ -15,7 +15,7 @@ import {
   updateMember,
 } from './service';
 
-/** api.md #1 to #9 and #34. */
+/** api.md #1 to #9 and #35. */
 export function accountRoutes(app: Hono<AppEnv>): void {
   implement(app, 'auth.start', async ({ c, params, query }) =>
     startSignIn(c, params.provider, query.returnTo),

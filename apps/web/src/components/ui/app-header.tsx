@@ -82,6 +82,8 @@ export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
     // the sign-in page. (client.clear() would remove that query and leave the page signed in.)
     client.removeQueries({ predicate: (query) => query.queryHash !== hashKey(ME_QUERY_KEY) });
     client.setQueryData(ME_QUERY_KEY, null);
+    // Stop pending submission retries from crossing user sessions (#122).
+    window.location.reload();
   };
   const signOut = useMutation({
     mutationFn: () => api('auth.logout', {}),
