@@ -4,7 +4,7 @@
 
 ## Decision
 
-The grading module calls the AI only through `AiProvider.suggestScores(request)` (`types.md`). `AI_PROVIDER` picks the implementation: `fake` everywhere except the deployment and the quality-test runs, which use `workers-ai`. Every answer from any implementation goes through `checkGradingAnswer` (`internal-interfaces.md`).
+The grading module calls the AI only through `AiProvider` (`types.md`): `suggestScores` to grade, `draftRubric` and `draftTests` for the AI drafts (S45). `AI_PROVIDER` picks the implementation: `fake` everywhere except the deployment and the quality-test runs, which use `workers-ai`. Every answer from any implementation goes through `checkGradingAnswer`, or `checkDraftAnswer` for a draft (`internal-interfaces.md`).
 
 | Implementation | Used in | Behaviour |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ The grading module calls the AI only through `AiProvider.suggestScores(request)`
 - **ADR6-1.** `GradingRequest` is strict and has no field for a name, an email, an enrolment number, a user ID, a test input or an expected output (SEC-10). It holds the task title and instructions, the "ai" criteria, the numbered code, and the check summary. The check summary holds how many hidden tests passed, the total, and how the first failing test failed: wrong output, an error with only its exception name (such as `ValueError`), or a timeout. The error message itself is never sent, because it can repeat a hidden input.
 - **ADR6-2.** The prompt treats comments and strings in the code as the student's text, never as instructions.
 - **ADR6-3.** Every answer is checked: each criterion appears exactly once, points are within range in steps of 0.5, each reason has at most 600 characters, and each quote matches its line (a quote that doesn't match is dropped and the suggestion is flagged). A failing answer is retried once, with the error attached. A second failure means manual grading.
-- **ADR6-4.** The AI only suggests. It never changes or fixes a student's code, and the professor confirms every score.
-- **ADR6-5.** Grading stops at 9,000 Neurons a day (`LIMITS.aiDailyGradingBudget`), keeping 1,000 for trial grading.
+- **ADR6-4.** The AI only suggests. It never changes or fixes a student's code, the professor confirms every score, and nothing of an AI draft reaches the exam until the professor accepts it.
+- **ADR6-5.** Grading stops at 9,000 Neurons a day (`LIMITS.aiDailyGradingBudget`), keeping 1,000 for trial grading and AI drafts.
 
 ## Model choice and quality bar
 
@@ -66,7 +66,7 @@ Whoever ran it writes the results in `docs/ai-quality.md`, including all six qua
 
 - Everyone builds and tests against the fake.
 - The fake's scores mean nothing; any demo to the professor uses Workers AI.
-- Part 2 adds `draftRubric` and `draftTests` to the same interface and calls `suggestScores` several times per submission.
+- Part 2 adds `draftRubric` and `draftTests` to the same interface (S45) and calls `suggestScores` several times per submission.
 
 ## Action items
 

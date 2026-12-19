@@ -1,6 +1,6 @@
 # API
 
-All 33 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 34 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -56,6 +56,7 @@ Index:
 | 31 | `review.confirmAll` | POST `/api/submissions/{submissionId}/confirm-all` | professor, submission | review | bjaksic84 |
 | 32 | `review.release` | POST `/api/exams/{examId}/release` | professor, exam | review | bjaksic84 |
 | 33 | `review.myResults` | GET `/api/exams/{examId}/my-results` | student, exam | review | bjaksic84 |
+| 34 | `grading.draft` | POST `/api/exams/{examId}/tasks/{taskId}/ai-draft` | professor, exam | grading | bjaksic84 |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
@@ -136,8 +137,8 @@ Index:
 - **Rules:**
   1. Any member may call it. Read one `exams` row, the caller's membership and the notices (CAP-4).
   2. Visible notices: `exam_id = examId` and (`user_id = caller` or (`user_id IS NULL` and the caller is a student member)).
-  3. Without `since`: `notices` is `[]`, and `latestNoticeId` is the highest visible notice id (0 if none). The browser starts polling from it.
-  4. With `since`: visible notices with `id > since`, oldest first, at most `LIMITS.noticesPerPoll`. `latestNoticeId` is the highest visible id overall.
+  3. Without `since`: `notices` is `[]`, and `latestNoticeId` is the highest notice id of the exam, whoever the notice is for (0 if none). It is only a cursor, and reading it reads one row (CAP-8). The browser starts polling from it.
+  4. With `since`: visible notices with `id > since`, oldest first, at most `LIMITS.noticesPerPoll`. `latestNoticeId` is the highest notice id of the exam, as in rule 3.
   5. `serverTime` is the request's `now`. `version` is `current_version`.
 
 ---
@@ -271,11 +272,11 @@ Index:
 ### 26. `grading.trial`: POST `/api/exams/{examId}/tasks/{taskId}/trial-grade`
 
 - **Body:** `TrialGradeBody`. **Response:** `TrialGradeResponse`.
-- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task has no "ai" criterion); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
+- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task has no "ai" criterion); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials and drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
 - **Rules:**
   1. Allowed in every state. Uses the task from the **draft**, so it works before publishing.
   2. `GradingRequest` with `check: null`. Same checks and one retry as a grading job (`internal-interfaces.md` section 3, grading).
-  3. Record each AI call in `ai_requests` with `kind` `trial` and `submission_id` null.
+  3. Record each AI call in `ai_requests` with `kind` `trial` and `submission_id` null. Record them also when the browser leaves before the answer (`waitUntil`).
   4. Stores no score records.
   5. The response MUST arrive within `LIMITS.requestMs`, after which the app's `api()` gives up. So stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`.
 
@@ -287,6 +288,18 @@ Index:
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
+
+### 34. `grading.draft`: POST `/api/exams/{examId}/tasks/{taskId}/ai-draft`
+
+- **Body:** `AiDraftBody`. **Response:** `AiDraftResponse`.
+- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task's instructions are empty after trimming: there is nothing to draft from); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials and drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
+- **Rules:**
+  1. Allowed in every state. Uses the task's title and instructions from the **draft**, as #26 does, so the editor saves the draft first, and `hasHiddenTests`: whether the draft's task has a hidden test. Nothing else goes to the AI: no criterion, no test and no expected output (G7), in a strict `DraftRequest`.
+  2. `part` `rubric` calls `draftRubric`, `tests` calls `draftTests`. Every answer goes through `checkDraftAnswer` (`internal-interfaces.md` section 3). When the check fails, call once more with its error as `previousError`; a second failure answers `503 AI_UNAVAILABLE`, so an answer that breaks the task's schema is never shown as a draft (S45). The prompt asks for, and the check takes, a small draft that fits the AI's `max_tokens` and the time limit: a rubric of `LIMITS.draftCriteria` criteria, with a `runs` criterion only when `hasHiddenTests` is true, because `Task` refuses one without a hidden test; or `LIMITS.draftPublicTests` public and `LIMITS.draftHiddenTests` hidden tests; each description, input and expected output at most `LIMITS.draftTextChars` characters.
+  3. Record each AI call as #26 rule 3 does, with `kind` `draft` and `prompt_version` `DRAFT_PROMPT_VERSION`.
+  4. Stores nothing else. The draft reaches the exam only when the professor changes and accepts it in the editor, which then saves the draft with `exams.saveDraft` (#14): what the professor accepts goes through that endpoint's checks like any edit. Accepting a rubric replaces the task's criteria, and accepting tests replaces its tests, so the task keeps within its limits.
+  5. The response has the draft with new IDs from `crypto.randomUUID()`, `neuronsUsed` (both calls together when there was a retry) and `model`.
+  6. The time limit of #26, rule 5: stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`.
 
 ---
 

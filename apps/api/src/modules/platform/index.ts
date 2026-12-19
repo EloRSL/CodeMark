@@ -1,4 +1,12 @@
-export { enqueue, enqueueQuery, notify, notifyOnceQuery, notifyQuery, runDueJobs } from './service';
+export {
+  enqueue,
+  enqueueQuery,
+  notify,
+  notifyIfQuery,
+  notifyOnceQuery,
+  notifyQuery,
+  runDueJobs,
+} from './service';
 export type {
   JobContext,
   JobHandlerDef,

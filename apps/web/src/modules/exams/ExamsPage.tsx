@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
@@ -129,22 +130,8 @@ export function ExamsPage() {
             >
               {t('exams.create')}
             </Button>
-            {create.isError && (
-              <p
-                role="alert"
-                className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-              >
-                {t(errorKey(create.error))}
-              </p>
-            )}
-            {create.isSuccess && (
-              <p
-                role="status"
-                className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
-              >
-                {t('exams.createSuccess')}
-              </p>
-            )}
+            {create.isError && <Alert>{t(errorKey(create.error))}</Alert>}
+            {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
           </form>
         </details>
       )}

@@ -26,8 +26,10 @@ const codes = Object.fromEntries(
 );
 const samples = parseScores(csv);
 const fake = createAiProvider(env);
+// The quality test only grades, so its providers need no drafts.
+type Grader = Pick<AiProvider, 'name' | 'suggestScores'>;
 
-const run = (provider: AiProvider, done: SampleResult[] = [], neurons = 0) => {
+const run = (provider: Grader, done: SampleResult[] = [], neurons = 0) => {
   const save = vi.fn<(results: SampleResult[], lost: Used, neurons: number) => Promise<void>>(
     async () => {},
   );
@@ -236,7 +238,7 @@ describe('runSamples', () => {
   it('throws when the call fails, keeping the saved samples', async () => {
     let calls = 0;
     const save = vi.fn(async () => {});
-    const provider: AiProvider = {
+    const provider: Grader = {
       name: 'workers-ai',
       async suggestScores(request) {
         if (++calls === 3) throw new Error('capacity');
@@ -253,7 +255,7 @@ describe('runSamples', () => {
     const usage = { model: 'm', inputTokens: 10, outputTokens: 5, neurons: 2 };
     let calls = 0;
     const save = vi.fn(async () => {});
-    const provider: AiProvider = {
+    const provider: Grader = {
       name: 'workers-ai',
       async suggestScores() {
         if (++calls === 2) throw new Error('capacity');
@@ -272,7 +274,7 @@ describe('runSamples', () => {
   it('keeps lost as it was when only other samples used Neurons', async () => {
     let calls = 0;
     const saved: unknown[] = [];
-    const provider: AiProvider = {
+    const provider: Grader = {
       name: 'workers-ai',
       async suggestScores(request) {
         if (++calls === 3) throw new Error('capacity');
@@ -289,7 +291,7 @@ describe('runSamples', () => {
   });
 
   it('names the failed sample, with both errors, when the report cannot be saved either', async () => {
-    const provider: AiProvider = {
+    const provider: Grader = {
       name: 'workers-ai',
       suggestScores: async () => {
         throw new Error('capacity');

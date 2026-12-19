@@ -15,6 +15,9 @@ catalogs:
     '@codemirror/lang-python':
       specifier: 6.2.1
       version: 6.2.1
+    '@codemirror/language':
+      specifier: 6.13.1
+      version: 6.13.1
     '@codemirror/state':
       specifier: 6.7.6
       version: 6.7.6
@@ -24,9 +27,18 @@ catalogs:
     '@eslint/js':
       specifier: 10.0.1
       version: 10.0.1
-    '@fontsource-variable/geist':
-      specifier: 5.3.0
-      version: 5.3.0
+    '@fontsource-variable/figtree':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource/ibm-plex-mono':
+      specifier: 5.3.2
+      version: 5.3.2
+    '@lezer/highlight':
+      specifier: 1.2.5
+      version: 1.2.5
+    '@phosphor-icons/react':
+      specifier: 2.1.10
+      version: 2.1.10
     '@playwright/test':
       specifier: 1.65.1
       version: 1.65.1
@@ -96,9 +108,6 @@ catalogs:
     jsdom:
       specifier: 31.0.1
       version: 31.0.1
-    lucide-react:
-      specifier: 1.76.0
-      version: 1.76.0
     prettier:
       specifier: 3.10.1
       version: 3.10.1
@@ -262,15 +271,27 @@ importers:
       '@codemirror/lang-python':
         specifier: 'catalog:'
         version: 6.2.1
+      '@codemirror/language':
+        specifier: 'catalog:'
+        version: 6.13.1
       '@codemirror/state':
         specifier: 'catalog:'
         version: 6.7.6
       '@codemirror/view':
         specifier: 'catalog:'
         version: 6.44.2
-      '@fontsource-variable/geist':
+      '@fontsource-variable/figtree':
         specifier: 'catalog:'
-        version: 5.3.0
+        version: 5.3.1
+      '@fontsource/ibm-plex-mono':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@lezer/highlight':
+        specifier: 'catalog:'
+        version: 1.2.5
+      '@phosphor-icons/react':
+        specifier: 'catalog:'
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.0(@types/react@19.3.0)(react@19.3.1)
@@ -286,9 +307,6 @@ importers:
       i18next:
         specifier: 'catalog:'
         version: 27.2.1(typescript@6.0.3)
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.76.0(@types/react@19.3.0)(react@19.3.1)
       radix-ui:
         specifier: 'catalog:'
         version: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1355,8 +1373,11 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource-variable/geist@5.3.0':
-    resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
+  '@fontsource-variable/figtree@5.3.1':
+    resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
+
+  '@fontsource/ibm-plex-mono@5.3.2':
+    resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1778,6 +1799,13 @@ packages:
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
+
+  '@phosphor-icons/react@2.1.10':
+    resolution: {integrity: sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      react: '>= 16.8'
+      react-dom: '>= 16.8'
 
   '@playwright/test@1.65.1':
     resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
@@ -4039,15 +4067,6 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.76.0:
-    resolution: {integrity: sha512-wRVHt2Xf64GXndB4rQOY9+3Wy9oJ59HDMYv6vwhT0hpSwUxQhG/RM9YijnOmvmIQ+VI/n+1V/FKd6gP4XL2aBQ==}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -6029,7 +6048,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/geist@5.3.0': {}
+  '@fontsource-variable/figtree@5.3.1': {}
+
+  '@fontsource/ibm-plex-mono@5.3.2': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -6380,6 +6401,11 @@ snapshots:
       '@oslojs/encoding': 0.4.1
 
   '@oxc-project/types@0.156.0': {}
+
+  '@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@playwright/test@1.65.1':
     dependencies:
@@ -8606,12 +8632,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  lucide-react@1.76.0(@types/react@19.3.0)(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.0
 
   lz-string@1.5.0: {}
 

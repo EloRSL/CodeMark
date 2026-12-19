@@ -2,7 +2,9 @@ import { GradingAnswer, LIMITS, type GradingRequest } from '@codemark/contracts'
 import { numberLines } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { AiTimeLimitError } from './answer';
 import { createAiProvider } from './index';
+import { buildDraftMessages } from './draftPrompt';
 import { buildMessages } from './prompt';
 import { JSON_MODE_MODELS, MODEL_PRICES } from './workersAi';
 
@@ -175,6 +177,33 @@ describe('Workers AI provider', () => {
     expect(provider.name).toBe('workers-ai');
   });
 
+  it.each(['rubric', 'tests'] as const)(
+    'drafts %s with its own prompt, the same options and the usage (S45)',
+    async (part) => {
+      const { run, provider } = provide(GEMMA, { response: '{"x":1}', usage });
+      const draft = { task: { title: 'Echo', instructions: 'Print it.' }, hasHiddenTests: false };
+      const reply = await (part === 'rubric'
+        ? provider.draftRubric(draft, 'bad')
+        : provider.draftTests(draft, 'bad'));
+
+      expect(run).toHaveBeenCalledWith(GEMMA, {
+        messages: buildDraftMessages(part, draft, 'bad'),
+        max_tokens: 2000,
+        chat_template_kwargs: { enable_thinking: false },
+      });
+      const price = MODEL_PRICES[GEMMA]!;
+      expect(reply).toEqual({
+        raw: '{"x":1}',
+        usage: {
+          model: GEMMA,
+          inputTokens: 1000,
+          outputTokens: 200,
+          neurons: (1000 * price.input + 200 * price.output) / 1_000_000,
+        },
+      });
+    },
+  );
+
   it.each([GPT_20B, GPT_120B])('asks %s for low reasoning', async (model) => {
     const { run, provider } = provide(model, { response: '{}', usage });
     await provider.suggestScores(request);
@@ -242,11 +271,24 @@ describe('Workers AI provider', () => {
     onTestFinished(() => void vi.useRealTimers());
     const { run, provider } = provide(GEMMA, undefined);
     run.mockReturnValue(new Promise(() => {}));
-    const failed = expect(provider.suggestScores(request)).rejects.toThrow(
-      `Workers AI: ${GEMMA} didn't answer within 150 s`,
-    );
+    // "š" is two UTF-8 bytes, so a count of characters would be too low
+    const slovene = { ...request, task: { ...request.task, instructions: 'Izpiši vsoto števk.' } };
+    const failed = provider
+      .suggestScores(slovene, 'The answer is not valid JSON.')
+      .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(LIMITS.jobLockMs / 4);
-    await failed;
+    const error = await failed;
+    expect(error).toBeInstanceOf(AiTimeLimitError);
+    expect((error as Error).message).toBe(`Workers AI: ${GEMMA} didn't answer within 150 s`);
+    // an upper estimate: every UTF-8 byte sent (the system message and the error included) as an
+    // input token, and max_tokens as output tokens
+    const sent = buildMessages(slovene, 'The answer is not valid JSON.');
+    const bytes = new TextEncoder().encode(sent.map((m) => m.content).join('')).length;
+    const { input, output } = MODEL_PRICES[GEMMA]!;
+    expect((error as AiTimeLimitError).neurons).toBeCloseTo(
+      (bytes * input + 2000 * output) / 1_000_000,
+      9,
+    );
     expect(vi.getTimerCount()).toBe(0);
   });
 

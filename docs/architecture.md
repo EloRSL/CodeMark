@@ -37,10 +37,11 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | OAuth | `arctic` | Google and GitHub with PKCE |
 | Frontend | `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `react-router` | the plugin gives live reload of React components |
 | Data fetching | `@tanstack/react-query` | polling and retries |
-| Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `lucide-react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
+| Fonts and icons | `@fontsource-variable/figtree` (text), `@fontsource/ibm-plex-mono` (code) and `@phosphor-icons/react` (the design's icons, one import per icon file: `@phosphor-icons/react/dist/csr/<Name>`), from the build, never from another site (Rok, #141 and #150) | none |
+| Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `@phosphor-icons/react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
 | Markdown | `react-markdown` | raw HTML stays disabled (SEC-9) |
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |
-| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view` | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
+| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
 | Python in the browser | `pyodide`, one pinned version | files served from the runner site, never from a CDN |
 | Unit and Worker tests | `vitest`, `@cloudflare/vitest-plugin` | the renamed successor of `@cloudflare/vitest-pool-workers`, which is deprecated; use the `vitest` version it supports |
 | Browser tests | `@playwright/test` | Chromium |
@@ -112,7 +113,11 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
-| `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading |
+| `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading and AI drafts |
+| `draftCriteria` | `{ min: 2, max: 6 }` | criteria in an AI draft of a rubric (S45) |
+| `draftPublicTests` | `{ min: 1, max: 3 }` | public tests in an AI draft of tests (S45) |
+| `draftHiddenTests` | `{ min: 2, max: 8 }` | hidden tests in an AI draft of tests (S45) |
+| `draftTextChars` | 200 | each description, input and expected output in an AI draft, so the draft fits the AI's `max_tokens` and the time limit (S45) |
 | `jobMaxAttempts` | 5 | |
 | `jobRetryDelaysMs` | `[60000, 300000, 900000, 3600000]` | wait after attempts 1, 2, 3 and 4 |
 | `jobsPerCronRun` | 1 | |
@@ -228,7 +233,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | CAP-1 | A cron run claims at most `LIMITS.jobsPerCronRun` (1) job. The reason: a run has 10 ms of CPU time and 50 D1 queries, and one grading job already took 24 ms of CPU time in the limits test (section 4). |
 | CAP-2 | A grading job uses at most 10 D1 queries. |
 | CAP-3 | Bulk writes go in one `db.batch()` or one `INSERT ... SELECT`, which D1 counts as one query. |
-| CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with an index on `notices(exam_id, id)`. Nothing else. |
+| CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with the indexes on `notices(exam_id, id)` and `notices(exam_id, user_id, id)`. Nothing else. |
 | CAP-5 | Frequent requests (status, submit, student exam view) MUST NOT read `exams.draft` or `exam_versions.snapshot`. The student exam view reads `exam_versions.student_view`. |
 | CAP-6 | Run at most one large exam per day. Check request and D1 usage in the Cloudflare dashboard before a real exam. |
 | CAP-7 | Local development and CI use the AI fake, which spends no Neurons. The only exception is the quality-test runs, which any Cloudflare administrator may do (ADR-006). |

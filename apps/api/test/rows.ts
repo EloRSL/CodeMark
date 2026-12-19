@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, LIMITS, type DemoUser, type ExamContent } from '@codemark/contracts';
 import { buildStudentView, DEMO_USERS } from '@codemark/core';
+import { createExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { getTableColumns, type Table } from 'drizzle-orm';
 import { app } from '../src/app';
@@ -227,6 +228,7 @@ export async function expectRowsGrowth(options: {
         body: body === undefined ? undefined : JSON.stringify(body),
       },
       counted.env,
+      createExecutionContext(), // for waitUntil (grading.trial)
     );
     if (!res.ok) {
       throw new Error(

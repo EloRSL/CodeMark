@@ -37,10 +37,17 @@ describe('useExamStatus helpers', () => {
     expect(nextCursor(null, status(0))).toBe(0);
   });
 
-  it('advances to the newest notice received, not past what is still to come', () => {
-    expect(nextCursor(7, status(9, [8, 9]))).toBe(9);
+  it('advances to the newest notice received while a full page means more may follow', () => {
+    const page = Array.from({ length: LIMITS.noticesPerPoll }, (_, i) => i + 1);
+    expect(nextCursor(0, status(80, page))).toBe(LIMITS.noticesPerPoll);
+  });
+
+  it("skips to latestNoticeId after a shorter page, past other students' notices", () => {
+    expect(nextCursor(7, status(12, [8, 9]))).toBe(12);
+    expect(nextCursor(7, status(30))).toBe(30);
     expect(nextCursor(7, status(7))).toBe(7);
-    expect(nextCursor(0, status(60, [1, 2, 50]))).toBe(50);
+    // An older answer never moves the cursor back.
+    expect(nextCursor(30, status(12))).toBe(30);
   });
 });
 

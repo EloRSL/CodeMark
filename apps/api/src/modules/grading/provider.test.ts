@@ -1,4 +1,10 @@
-import type { CheckSummary, GradingRequest } from '@codemark/contracts';
+import {
+  AiDraftResponse,
+  LIMITS,
+  Task,
+  type CheckSummary,
+  type GradingRequest,
+} from '@codemark/contracts';
 import { checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
@@ -103,6 +109,82 @@ describe('AI fake', () => {
   it('quotes the first non-empty line with its number', async () => {
     const { raw } = await provider.suggestScores(request('\n\n  x = 1\n', null));
     expect(JSON.parse(raw).criteria[0].quotes).toEqual([{ line: 3, text: '  x = 1' }]);
+  });
+});
+
+describe('AI fake drafts (S45)', () => {
+  const provider = createAiProvider(env);
+  const draftTask = { title: 'Echo', instructions: 'Print the input.' };
+  const withIds = <T extends object>(items: T[]) =>
+    items.map((item) => ({ ...item, id: crypto.randomUUID() }));
+  const rubric = async (hasHiddenTests: boolean) =>
+    withIds<{ kind: string }>(
+      JSON.parse((await provider.draftRubric({ task: draftTask, hasHiddenTests })).raw).criteria,
+    );
+  const tests = async () =>
+    withIds(
+      JSON.parse((await provider.draftTests({ task: draftTask, hasHiddenTests: false })).raw).tests,
+    );
+  const response = (draft: object) =>
+    AiDraftResponse.parse({ ...draft, neuronsUsed: 0, model: 'fake' });
+  const task = (criteria: unknown[], testCases: unknown[]) =>
+    Task.parse({
+      id: crypto.randomUUID(),
+      ...draftTask,
+      tips: '',
+      starterCode: '',
+      timeLimitMs: LIMITS.timeLimitMs.default,
+      criteria,
+      tests: testCases,
+    });
+
+  it('drafts what a new task can save, in the order of the description', async () => {
+    // 1. A task with only instructions: no 'runs' criterion, and the task saves without tests.
+    const first = await rubric(false);
+    response({ part: 'rubric', criteria: first });
+    expect(first.map((c) => c.kind)).toEqual(['ai', 'ai']);
+    task(first, []);
+    // 2. Tests within the draft counts; the task saves with them.
+    const drafted = await tests();
+    response({ part: 'tests', tests: drafted });
+    task(first, drafted);
+    // 3. With hidden tests, the rubric adds 'runs', and the task still saves.
+    const second = await rubric(true);
+    response({ part: 'rubric', criteria: second });
+    expect(second.map((c) => c.kind)).toEqual(['runs', 'ai', 'ai']);
+    task(second, drafted);
+  });
+
+  it('refuses a draft outside its counts', () => {
+    const criterion = { id: crypto.randomUUID(), name: 'A', description: '', maxPoints: 1 };
+    const runs = { ...criterion, kind: 'runs' as const };
+    const ai = { ...criterion, kind: 'ai' as const };
+    const test = (visibility: 'public' | 'hidden') => ({
+      id: crypto.randomUUID(),
+      visibility,
+      input: '',
+      expectedOutput: '',
+    });
+    const ok = (draft: object) =>
+      AiDraftResponse.safeParse({ ...draft, neuronsUsed: 0, model: 'fake' }).success;
+    expect(ok({ part: 'rubric', criteria: [ai] })).toBe(false);
+    expect(ok({ part: 'rubric', criteria: [runs, runs] })).toBe(false);
+    expect(ok({ part: 'rubric', criteria: Array(7).fill(ai) })).toBe(false);
+    expect(ok({ part: 'rubric', criteria: [runs, ...Array(5).fill(ai)] })).toBe(true);
+    const of = (pub: number, hidden: number) => [
+      ...Array.from({ length: pub }, () => test('public')),
+      ...Array.from({ length: hidden }, () => test('hidden')),
+    ];
+    expect(ok({ part: 'tests', tests: of(1, 2) })).toBe(true);
+    expect(ok({ part: 'tests', tests: of(3, 8) })).toBe(true);
+    for (const [pub, hidden] of [
+      [0, 2],
+      [4, 2],
+      [1, 1],
+      [1, 9],
+    ] as const) {
+      expect(ok({ part: 'tests', tests: of(pub, hidden) })).toBe(false);
+    }
   });
 });
 

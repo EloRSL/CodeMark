@@ -9,6 +9,7 @@ How every screen of `apps/web` looks. Read it before you build or change a scree
 - **Page "A : NEW"** is the design. The other pages ("A : MAIN", "B, C") are older drafts: don't build from them.
 - **One frame per screen state.** Frame names start with the screen's code and say the state, for example `A3 · Študentski izpit (pred preverjanjem)` and `A3 · Študentski izpit (po preverjanju)`. A0 is the exam list, A1 sign-in, A2 the exam editor and the professor's live exam, A3 the student's exam, A4 review, A5 the student's home and results, A6 members, A7 the shared states (loading, empty, error, warnings).
 - **Frames are 1440 wide (most 900 high) and 1 Figma pixel is 1 CSS pixel.** Read sizes, gaps and colours in Dev Mode (or select a layer and read the right panel); don't measure from a screenshot.
+- **Frame A1 has a GIF.** The "Animacija (GIF)" layer in `A1 · Prijava` is only a preview of the sign-in demo, so the design shows it. Don't build the GIF: the app builds the animation itself (section 8). Keep the layer in Figma.
 - **Texts in Figma are examples.** The app's texts come from `src/i18n/locales/sl.json` and `en.json`. Where the two differ, the locale files win.
 - **Arrows between frames** (Prototype tab) show where each button leads.
 - The link opens for everyone with view access. If it asks you for access, tell lukaazman.
@@ -41,18 +42,22 @@ No dark mode. The `.dark` block in `index.css` stays unused.
 - **Figtree** for all text (`font-sans`), **IBM Plex Mono** for code, test input and output, IDs and hashes (`font-mono`). Both come from `@fontsource` packages in the build; never a font from another site.
 - Weights: 400, 600 and 700 for Figtree; 400 and 500 for IBM Plex Mono.
 
-| Role                                          | Size / weight        |
-| --------------------------------------------- | -------------------- |
-| Sign-in title                                 | 32 / 700             |
-| Page title ("Izpiti")                         | 28 / 700             |
-| Exam header, task title                       | 24 to 26 / 700       |
-| Dialog title                                  | 20 / 700             |
-| Section title in a card                       | 18 / 700             |
-| Row title (an exam in the list), test summary | 16 / 600 or 700      |
-| Body text, field, button                      | 14 / 400, button 600 |
-| Field label, table head, small button, hint   | 13 / 600 or 400      |
-| Code, test input                              | 13 mono / 400 or 500 |
-| Test output                                   | 12 mono / 400        |
+| Role                                                              | Size / weight        |
+| ----------------------------------------------------------------- | -------------------- |
+| Sign-in title                                                     | 32 / 700             |
+| Page title ("Izpiti")                                             | 28 / 700             |
+| Exam header, task title                                           | 24 to 26 / 700       |
+| Dialog title                                                      | 20 / 700             |
+| Section title in a card                                           | 18 / 700             |
+| Row title (an exam in the list), test summary                     | 16 / 600 or 700      |
+| Task instructions on the student's exam page                      | 15 / 400             |
+| Body text, field, button                                          | 14 / 400, button 600 |
+| Field label, table head, small button, hint                       | 13 / 600 or 400      |
+| Meta text (points and test counts, saved-at time, toolbar labels) | 12 / 400             |
+| Review marks ("Ocenjene: 1 od 3", "iz testov")                    | 11 / 400             |
+| Code, test input                                                  | 13 mono / 400 or 500 |
+| Test output                                                       | 12 mono / 400        |
+| Submission ID                                                     | 11 mono / 400        |
 
 No uppercase labels with letter spacing, no italics for emphasis.
 
@@ -69,7 +74,7 @@ No uppercase labels with letter spacing, no italics for emphasis.
 
 ## 5. Components
 
-All in `src/components/ui/`, one file each, shadcn style (`cva` variants, `cn`); only `DemoBanner` lives in `src/lib/`. `Button` and `DemoBanner` exist already; the rest are added when a screen first needs them (`npx --yes shadcn@4.23.0 add <component>` inside `apps/web` for a shadcn primitive). Before you add one, check that it or a shadcn primitive doesn't exist already. A new component comes when two screens need it, not before.
+All in `src/components/ui/`, one file each, shadcn style (`cva` variants, `cn`); only `DemoBanner` lives in `src/lib/`. The components of this table that are shadcn primitives came with the shared parts (`docs/roles/frontend.md`, lukaazman's task 2); the others (`SectionCard`, `TaskTabs`, `CodeBlock`, `TestCase`) come with the first screen that needs them. Add a shadcn primitive with `npx --yes shadcn@4.23.0 add <component>` inside `apps/web`. Before you add one, check that it or a shadcn primitive doesn't exist already. A component that isn't in this table comes when two screens need it, not before.
 
 | Component             | How it looks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -88,16 +93,7 @@ All in `src/components/ui/`, one file each, shadcn style (`cva` variants, `cn`);
 | `AppHeader`           | Logo, "Nazaj" when there is a way back (ghost, small), the page or exam title 14 / 600, the page's buttons on the right, then the user (professor: a pill on `accent` in `primary-hover`; student: name and enrolment number), "SL · EN", "Odjava" (secondary, small).                                                                                                                                                                                                                                             |
 | `DemoBanner`          | Full-width strip above the header on every screen, `warning-bg`, 13 `warning`, centred.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-**Icons:** `lucide-react`, at the size and colour the design shows, and only where the design has one. The design draws Phosphor icons; use the lucide match:
-
-| Design                                                       | lucide                                                      |
-| ------------------------------------------------------------ | ----------------------------------------------------------- |
-| plus, minus-circle                                           | `Plus`, `CircleMinus`                                       |
-| pencil-simple, copy, eye, list-bullets                       | `Pencil`, `Copy`, `Eye`, `List`                             |
-| arrow-left, caret-left / right / down                        | `ArrowLeft`, `ChevronLeft` / `ChevronRight` / `ChevronDown` |
-| sign-out, globe, user-circle                                 | `LogOut`, `Globe`, `CircleUser`                             |
-| check, check-circle, x-circle, warning                       | `Check`, `CircleCheck`, `CircleX`, `TriangleAlert`          |
-| play, paper-plane-right, floppy-disk, download-simple, clock | `Play`, `SendHorizontal`, `Save`, `Download`, `Clock`       |
+**Icons:** `@phosphor-icons/react`, the same icons as the design (regular weight, the default), at the size and colour the design shows, and only where the design has one. Import each icon from its own file, never from the package root, which loads every icon in every test file: `import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';` (the name ending in `Icon` is the current one). A Figma layer `Icon/user-circle` is the file `UserCircle` and the component `UserCircleIcon`; PascalCase the name after `Icon/`: `Plus`, `MinusCircle`, `PencilSimple`, `Copy`, `Eye`, `ListBullets`, `ArrowLeft`, `CaretLeft` / `CaretRight` / `CaretDown`, `SignOut`, `Globe`, `UserCircle`, `Check`, `CheckCircle`, `XCircle`, `Warning`, `Play`, `PaperPlaneRight`, `FloppyDisk`, `DownloadSimple`, `Clock`. Never draw an icon by hand or take a look-alike from another set.
 
 Google and GitHub sign-in use their own marks as inline SVG, as drawn in the design.
 
@@ -107,6 +103,7 @@ Google and GitHub sign-in use their own marks as inline SVG, as drawn in the des
 
 - The app fills the window. Columns have a `max-width`, never a fixed width.
 - Exam editor: exam header (title 24, badge, buttons on the right), tabs, task list on the left (300), sections as cards on the right.
+- **The exam header is sticky** on every A2 screen that has it (edit, publish, settings, closed exam, S3, S11, S44, S45): the row with the exam title, the status badge and the buttons (Save draft, Preview, Publish, Close now and the rest) stays at the top of the window while the page scrolls, so the professor never scrolls back up to confirm. `sticky top-0`, white `card` background with the bottom border, above the content (`z-10`). The app header above it scrolls away; the tabs scroll with the page. At 375 px the buttons wrap under the title, and the row stays sticky. Other sticky parts start below it, and the page has a `scroll-padding-top` of its height, so a focused field is never hidden behind it.
 - Student's exam: white page; task column on the left (540: task navigation, title, time left, instructions, example, hints, scoring, the two buttons), editor on the right with the results and program output in tabs below it.
 - Review: students with their tasks on the left (about 320, filters All / To review / Graded), tests, code and criteria (points and reason) on the right, the total and the primary button at the bottom.
 
@@ -126,7 +123,7 @@ Every screen works at 375 px wide, with the keyboard only, and with the longer o
 Every screen has them; frame A7 shows them.
 
 - **Loading:** `common.loading` where the content will be, 13 `muted-foreground`. No skeletons or spinners, except the progress ring of the hidden-test check in review.
-- **Empty:** one short sentence from the locale files, 13 `muted-foreground`, inside the card where the list would be.
+- **Empty:** one short sentence from the locale files, 14 `muted-foreground`, as plain text where the list would be, with no card around it.
 - **Error:** an `Alert` next to the button or field that caused it (`docs/review.md` section 4). A full-page error only when the page itself can't load.
 - **During the exam:** `warning` alerts (starts at, time is up, sending again, changes not submitted, status may be stale).
 - The longest text in either language never gets cut and never breaks a button onto two lines.
@@ -134,7 +131,7 @@ Every screen has them; frame A7 shows them.
 ## 8. Motion
 
 - Only a dialog opening and a button changing state, 150 ms or less.
-- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, uses the Web Animations API or CSS (no animation library), and shows only its final frame with `prefers-reduced-motion`.
+- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview), uses the Web Animations API or CSS (no animation library), and shows only its final frame with `prefers-reduced-motion`.
 - Everything else respects `prefers-reduced-motion` too.
 
 ## 9. What a screen never has
