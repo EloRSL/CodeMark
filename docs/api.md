@@ -235,9 +235,9 @@ Index:
 - **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`, or the caller has finished the exam, #34); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task); `409 CONFLICT` (the caller's submission with this `retryKey` is for another exam or task).
 - **Rules:** in this order:
   1. If the caller already has a submission with this `retryKey`, return its receipt when it is for this exam and task, and answer `409 CONFLICT` when it isn't. Either way, stop: no other check runs.
-  2. Check the state, whether the caller has finished the exam, the version, the task and the count, with the errors above.
+  2. Check the state, whether the caller has finished the exam, the version and the task, with the errors above.
   3. `sha256` = SHA-256 hex of the code's UTF-8 bytes (`sha256Hex` in core). `arrivedAt` = `now`. `late` = `!isOnTime(exam, now)`. `lateDecision` = `pending` when late, otherwise null.
-  4. Insert the row, then return the receipt. The insert itself requires that the caller's `exam_members.finished_at` is null (`INSERT ... SELECT ... WHERE`), so a submission that arrives while `exams.finish` runs can't slip in after it: when it inserts nothing, answer `409 EXAM_CLOSED`. If the insert hits the unique key `(student_id, retry_key)`, read the existing row and answer as rule 1 says.
+  4. Insert the row, then return the receipt. The insert itself checks the count and that the caller's `exam_members.finished_at` is null (`INSERT ... SELECT ... WHERE`), so submissions sent at once can't pass the limit, and one that arrives while `exams.finish` runs can't slip in after it. When it inserts nothing, find out why, in this order: a row with this `retryKey` exists, so answer as rule 1 says; the caller has finished the exam, so answer `409 EXAM_CLOSED`; otherwise `422 LIMIT_EXCEEDED`.
   5. A practice exam is never late. In state `closed` the submission is stored as late (S18).
   6. The response contains only the receipt (S20) and MUST arrive within 2 seconds.
 

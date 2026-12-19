@@ -425,6 +425,36 @@ describe('submissions.create', () => {
     expect(await rowsFor(examId)).toHaveLength(0);
   });
 
+  it('returns the receipt of a resend whose first copy was stored just before the finish', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const membership = {
+      examId,
+      userId: student.me.id,
+      role: 'student' as const,
+      enrolmentNo: '63240001',
+      joinedAt: T0,
+      finishedAt: null,
+    };
+    const input = { membership, taskId, body: body(), now: T0 + 600000 };
+    let first: Receipt | undefined;
+    // The first copy is stored and the student finishes after the resend's checks, before its insert.
+    const racing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'all'
+          ? async (query: Parameters<typeof db.all>[0]) => {
+              first = await createSubmission(db, input);
+              expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
+              return target.all(query);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    const resend = await createSubmission(racing, input);
+    expect(first).toBeDefined();
+    expect(resend).toEqual(first);
+    expect(await rowsFor(examId)).toHaveLength(1);
+  });
+
   it('accepts versions 1 to the current version and rejects others with BAD_REQUEST', async () => {
     const taskId = crypto.randomUUID();
     const { examId } = await makeExam({ versions: [[taskId], [taskId]] });
