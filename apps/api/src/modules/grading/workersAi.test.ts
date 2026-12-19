@@ -2,6 +2,7 @@ import { GradingAnswer, LIMITS, type GradingRequest } from '@codemark/contracts'
 import { numberLines } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { AiTimeLimitError } from './answer';
 import { createAiProvider } from './index';
 import { buildDraftMessages } from './draftPrompt';
 import { buildMessages } from './prompt';
@@ -270,11 +271,24 @@ describe('Workers AI provider', () => {
     onTestFinished(() => void vi.useRealTimers());
     const { run, provider } = provide(GEMMA, undefined);
     run.mockReturnValue(new Promise(() => {}));
-    const failed = expect(provider.suggestScores(request)).rejects.toThrow(
-      `Workers AI: ${GEMMA} didn't answer within 150 s`,
-    );
+    // "š" is two UTF-8 bytes, so a count of characters would be too low
+    const slovene = { ...request, task: { ...request.task, instructions: 'Izpiši vsoto števk.' } };
+    const failed = provider
+      .suggestScores(slovene, 'The answer is not valid JSON.')
+      .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(LIMITS.jobLockMs / 4);
-    await failed;
+    const error = await failed;
+    expect(error).toBeInstanceOf(AiTimeLimitError);
+    expect((error as Error).message).toBe(`Workers AI: ${GEMMA} didn't answer within 150 s`);
+    // an upper estimate: every UTF-8 byte sent (the system message and the error included) as an
+    // input token, and max_tokens as output tokens
+    const sent = buildMessages(slovene, 'The answer is not valid JSON.');
+    const bytes = new TextEncoder().encode(sent.map((m) => m.content).join('')).length;
+    const { input, output } = MODEL_PRICES[GEMMA]!;
+    expect((error as AiTimeLimitError).neurons).toBeCloseTo(
+      (bytes * input + 2000 * output) / 1_000_000,
+      9,
+    );
     expect(vi.getTimerCount()).toBe(0);
   });
 
