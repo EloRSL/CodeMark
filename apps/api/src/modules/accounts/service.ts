@@ -25,6 +25,7 @@ export type Membership = {
   role: UserRole;
   enrolmentNo: string | null;
   joinedAt: number;
+  finishedAt: number | null;
 };
 
 /** Map a submission or a score record to its exam. The owning modules wire them in app.ts. */
@@ -118,7 +119,7 @@ export async function getMembership(
   return member ?? null;
 }
 
-export function addMemberQuery(db: Db, member: Membership): BatchItem {
+export function addMemberQuery(db: Db, member: Omit<Membership, 'finishedAt'>): BatchItem {
   return db.insert(examMembers).values(member);
 }
 
@@ -225,7 +226,10 @@ export async function updateMember(
 }
 
 /** The exam's student members with their names, by enrolment number. */
-export async function listStudentMembers(db: Db, examId: string): Promise<Member[]> {
+export async function listStudentMembers(
+  db: Db,
+  examId: string,
+): Promise<(Member & { finishedAt: number | null })[]> {
   return db
     .select({
       userId: users.id,
@@ -233,6 +237,7 @@ export async function listStudentMembers(db: Db, examId: string): Promise<Member
       email: users.email,
       role: examMembers.role,
       enrolmentNo: examMembers.enrolmentNo,
+      finishedAt: examMembers.finishedAt,
     })
     .from(examMembers)
     .innerJoin(users, eq(users.id, examMembers.userId))

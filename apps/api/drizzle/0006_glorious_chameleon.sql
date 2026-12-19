@@ -1,0 +1,1 @@
+ALTER TABLE `exam_members` ADD `finished_at` integer;

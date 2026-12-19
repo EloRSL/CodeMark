@@ -166,7 +166,7 @@ describe('me', () => {
         .from(examMembers)
         .where(eq(examMembers.examId, member.examId))
         .get();
-      expect(stored).toEqual(member);
+      expect(stored).toEqual({ ...member, finishedAt: null });
     });
   });
 
@@ -242,6 +242,7 @@ describe('exams.join', () => {
       role: 'student',
       enrolmentNo: '63240001',
       joinedAt: T0,
+      finishedAt: null,
     });
     expect((await ana.request('GET', `/exams/${examId}`)).status).toBe(200);
   });
