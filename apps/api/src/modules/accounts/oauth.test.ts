@@ -1,4 +1,4 @@
-import { ApiErrorBody, Me, type OAuthProvider } from '@codemark/contracts';
+import { ApiErrorBody, LIMITS, Me, type OAuthProvider } from '@codemark/contracts';
 import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -174,6 +174,145 @@ describe('auth.start', () => {
 });
 
 describe('auth.callback', () => {
+  it('does not sign in a user when the token arrives after the timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const email = newEmail();
+      const claims = googleClaims(email);
+      const fetch = fakeProviders({ google: claims });
+      const original = fetch.getMockImplementation()!;
+
+      let reached!: () => void;
+      const waiting = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+
+      let release!: () => void;
+      const delayed = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      fetch.mockImplementation(async (input, init) => {
+        reached();
+        await delayed;
+        return original(input, init);
+      });
+
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const pending = signIn('google');
+
+      await waiting;
+      await vi.advanceTimersByTimeAsync(LIMITS.requestMs);
+
+      const { location, session } = await pending;
+
+      expect(location).toBe('/sign-in?error=INTERNAL');
+      expect(session).toBeUndefined();
+
+      // The provider finally answers, but sign-in has already failed.
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(await db.select().from(users).where(eq(users.email, email)).get()).toBeUndefined();
+
+      expect(
+        await db
+          .select()
+          .from(oauthAccounts)
+          .where(eq(oauthAccounts.providerUserId, claims.sub))
+          .get(),
+      ).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the timeout when an OAuth secret is missing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { location, session } = await signIn('google', {
+        workerEnv: { ...env, GOOGLE_CLIENT_SECRET: '' },
+      });
+
+      expect(location).toBe('/sign-in?error=INTERNAL');
+      expect(session).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(log).toHaveBeenCalledWith(
+        'GET /api/auth/google/callback failed',
+        expect.objectContaining({
+          message: 'GOOGLE_CLIENT_SECRET is not set (architecture.md section 5)',
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each<[OAuthProvider, string]>([
+    ['google', 'https://oauth2.googleapis.com/token'],
+    ['github', 'https://github.com/login/oauth/access_token'],
+    ['github', 'https://api.github.com/user'],
+    ['github', 'https://api.github.com/user/emails'],
+  ])('times out when %s never answers at %s', async (provider, hangUrl) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const fetch = fakeProviders({
+        google: googleClaims(newEmail()),
+        ...githubAnswers(newEmail()),
+      });
+
+      const original = fetch.getMockImplementation()!;
+      let requestSignal: AbortSignal | null | undefined;
+      let reached!: () => void;
+      const waiting = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+
+      fetch.mockImplementation(async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+
+        if (url !== hangUrl) return original(input, init);
+
+        const signal = input instanceof Request ? input.signal : init?.signal;
+        requestSignal = signal;
+
+        return new Promise<Response>((_, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), {
+            once: true,
+          });
+
+          reached();
+        });
+      });
+
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const pending = signIn(provider);
+
+      await waiting;
+      await vi.advanceTimersByTimeAsync(LIMITS.requestMs);
+
+      const { location, session, cookies } = await pending;
+
+      expect(location).toBe('/sign-in?error=INTERNAL');
+      expect(session).toBeUndefined();
+      if (hangUrl.startsWith('https://api.github.com/')) {
+        expect(requestSignal?.aborted).toBe(true);
+      }
+      expect(cookies.find((c) => c.name === '__Host-oauth')?.attributes).toContain('Max-Age=0');
+      expect(log).toHaveBeenCalledWith(
+        `GET /api/auth/${provider}/callback failed`,
+        expect.any(Error),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('creates a Google user as a student and returns to returnTo signed in', async () => {
     clock.set(T0);
     const email = newEmail();
