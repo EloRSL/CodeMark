@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EnrolmentNo, Locale, UserRole, Uuid } from '../common';
+import { EnrolmentNo, IsoDateTime, Locale, UserRole, Uuid } from '../common';
 import { LIMITS } from '../limits';
 
 export const Me = z.object({
@@ -73,6 +73,10 @@ export type ClassListResponse = z.infer<typeof ClassListResponse>;
 
 export const UpdateMemberBody = z.object({ enrolmentNo: EnrolmentNo });
 export type UpdateMemberBody = z.infer<typeof UpdateMemberBody>;
+
+/** exams.finish (S53). */
+export const FinishExamResponse = z.object({ finishedAt: IsoDateTime });
+export type FinishExamResponse = z.infer<typeof FinishExamResponse>;
 
 export const Member = z.object({
   userId: Uuid,

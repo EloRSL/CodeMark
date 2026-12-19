@@ -16,6 +16,7 @@ import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, submissions } from '../../db/schema';
 import { clock } from '../../platform/clock';
+import { createSubmission } from './service';
 
 const db = createDb(env.DB);
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
@@ -369,6 +370,89 @@ describe('submissions.create', () => {
       message: 'The exam is released',
     });
     expect(await rowsFor(examId)).toHaveLength(0);
+  });
+
+  it('answers EXAM_CLOSED to a student who finished the exam, and only to them (S53)', async () => {
+    const { examId, taskId } = await makeExam();
+    const other = await makeExam();
+    await db.insert(examMembers).values({
+      examId,
+      userId: outsider.me.id,
+      role: 'student',
+      enrolmentNo: '63240003',
+      joinedAt: T0,
+    });
+    clock.set(T0 + 600000);
+    const sent = body();
+    const first = Receipt.parse(
+      await (await student.request('POST', path(examId, taskId), sent)).json(),
+    );
+    expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
+
+    // Before the version check, as rule 2 orders them.
+    for (const refused of [body(), body({ version: 9 })]) {
+      expect(
+        await errorOf(await student.request('POST', path(examId, taskId), refused)),
+      ).toMatchObject({ status: 409, code: 'EXAM_CLOSED', message: 'You have finished this exam' });
+    }
+    // A resend of a submission that arrived before still gets its receipt (rule 1).
+    const resend = await student.request('POST', path(examId, taskId), sent);
+    expect(Receipt.parse(await resend.json())).toEqual(first);
+    expect(await rowsFor(examId)).toHaveLength(1);
+
+    expect((await outsider.request('POST', path(examId, taskId), body())).status).toBe(200);
+    expect((await student.request('POST', path(other.examId, other.taskId), body())).status).toBe(
+      200,
+    );
+  });
+
+  it('stores nothing when the student finishes the exam while the submission runs', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
+    // The membership as the access check read it, just before they finished.
+    const membership = {
+      examId,
+      userId: student.me.id,
+      role: 'student' as const,
+      enrolmentNo: '63240001',
+      joinedAt: T0,
+      finishedAt: null,
+    };
+    await expect(
+      createSubmission(db, { membership, taskId, body: body(), now: T0 + 600000 }),
+    ).rejects.toMatchObject({ code: 'EXAM_CLOSED', message: 'You have finished this exam' });
+    expect(await rowsFor(examId)).toHaveLength(0);
+  });
+
+  it('returns the receipt of a resend whose first copy was stored just before the finish', async () => {
+    const { examId, taskId } = await makeExam();
+    clock.set(T0 + 600000);
+    const membership = {
+      examId,
+      userId: student.me.id,
+      role: 'student' as const,
+      enrolmentNo: '63240001',
+      joinedAt: T0,
+      finishedAt: null,
+    };
+    const input = { membership, taskId, body: body(), now: T0 + 600000 };
+    let first: Receipt | undefined;
+    // The first copy is stored and the student finishes after the resend's checks, before its insert.
+    const racing = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'all'
+          ? async (query: Parameters<typeof db.all>[0]) => {
+              first = await createSubmission(db, input);
+              expect((await student.request('POST', `/exams/${examId}/finish`)).status).toBe(200);
+              return target.all(query);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    const resend = await createSubmission(racing, input);
+    expect(first).toBeDefined();
+    expect(resend).toEqual(first);
+    expect(await rowsFor(examId)).toHaveLength(1);
   });
 
   it('accepts versions 1 to the current version and rejects others with BAD_REQUEST', async () => {

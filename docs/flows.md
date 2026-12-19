@@ -47,6 +47,7 @@ What each state allows:
 7. **Submit for grading**: a confirmation dialog, then a new `retryKey` (`crypto.randomUUID()`), then `submissions.create`. On a network error (`NetworkError` from `api()`), resend with the **same** `retryKey` up to `LIMITS.submissionMaxRetries` (3) times, waiting `LIMITS.submissionRetryDelaysMs` before each resend, with a retry message on screen meanwhile. When the receipt arrives, show "Submitted at HH:MM" from the receipt's `arrivedAt` (Europe/Ljubljana time) with the submission ID and SHA-256.
 8. The page shows an "unsubmitted changes" warning while the editor's code differs from the code of the latest receipt for that task (it compares the SHA-256 of the editor's code with the receipt's).
 9. The countdown uses `closesAt` and `serverOffsetMs`. When it reaches zero, the page shows "Time is up" and the Submit dialog warns that work may be marked late. Submitting stays possible (S18).
+10. **Finish the exam** (S53): the button is shown only while the exam is open, and never in a practice exam. The overview lists every task without a receipt and every task whose editor code differs from its latest receipt (step 8), and says that finishing is final. The button waits while a submission is being sent. When the exam closes while the overview is on screen, the page closes the overview and says that time is up. Confirming calls `exams.finish`. From then on the page shows `finishedAt` and the receipts and offers no Submit, also after a reload (`ExamForStudent.finishedAt`) and when a task changes (section 4); `submissions.create` would answer `409 EXAM_CLOSED`.
 
 ## 4. Task change during the exam (S24)
 
@@ -63,7 +64,7 @@ What each state allows:
 
 ## 6. Submitting (S18 to S20, S25)
 
-1. `submissions.create` checks the `retryKey` first, then the state, the version, the task and the count.
+1. `submissions.create` checks the `retryKey` first, then the state, whether the student has finished the exam (S53), the version, the task and the count.
 2. It computes the SHA-256, takes `arrivedAt = now`, sets `late` with `isOnTime`, stores the row, and returns the receipt. Nothing else happens on submit.
 3. Late submissions (state Closed) are stored with `late_decision = pending` and appear in the professor's `submissions.list` as `lateWaiting`.
 

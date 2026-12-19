@@ -1,6 +1,6 @@
 # API
 
-All 33 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 34 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -56,12 +56,13 @@ Index:
 | 31 | `review.confirmAll` | POST `/api/submissions/{submissionId}/confirm-all` | professor, submission | review | bjaksic84 |
 | 32 | `review.release` | POST `/api/exams/{examId}/release` | professor, exam | review | bjaksic84 |
 | 33 | `review.myResults` | GET `/api/exams/{examId}/my-results` | student, exam | review | bjaksic84 |
+| 34 | `exams.finish` | POST `/api/exams/{examId}/finish` | student, exam | accounts | butarca |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
 ---
 
-## accounts (bjaksic84)
+## accounts (bjaksic84; #34 butarca)
 
 ### 1. `auth.start`: GET `/api/auth/{provider}/start`
 
@@ -126,6 +127,17 @@ Index:
 - **Errors:** `404 NOT_FOUND` (`userId` isn't a student member of this exam); `409 ENROLMENT_TAKEN`.
 - **Rules:** the professor may set a number that isn't on the class list. Allowed in every state.
 
+### 34. `exams.finish`: POST `/api/exams/{examId}/finish`
+
+- **Response:** `FinishExamResponse`.
+- **Errors:** `400 BAD_REQUEST` (a practice exam); `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `closed` or `released`).
+- **Rules:** in this order:
+  1. If the caller has already finished this exam, return their `finishedAt` and stop: no other check runs and nothing changes. A second click, or a resend after a lost answer, gets the same time.
+  2. Check the practice flag and the state, with the errors above.
+  3. Set the caller's `exam_members.finished_at` to `now` in a statement that also requires `finished_at IS NULL`, then return it. When it changes no row, another request finished the exam first: read the stored time and return that one.
+  4. Finishing is final: no endpoint clears `finished_at`. From then on `submissions.create` refuses the caller (#20).
+  5. Nothing else changes (S53): the exam stays open for the other students, what the caller submitted before counts as usual, and the hidden-test check and the grading still wait until the exam closes.
+
 ---
 
 ## platform (timursic2)
@@ -161,7 +173,7 @@ Index:
 - **Response:** `ExamDetail`, chosen by the caller's role in the exam.
 - **Rules:**
   1. Professor: `ExamForProfessor`, including `draft` with hidden tests and expected outputs.
-  2. Student: `ExamForStudent`. `view` is null in state `draft` or `scheduled`, otherwise the `student_view` of `current_version`. `autocomplete` comes from the settings.
+  2. Student: `ExamForStudent`. `view` is null in state `draft` or `scheduled`, otherwise the `student_view` of `current_version`. `autocomplete` comes from the settings. `finishedAt` is the caller's `exam_members.finished_at`, null until they finish the exam (#34).
   3. Building a student response MUST NOT read `draft` or `snapshot` (CAP-5, SEC-1).
 
 ### 14. `exams.saveDraft`: PUT `/api/exams/{examId}/draft`
@@ -220,12 +232,12 @@ Index:
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 
 - **Body:** `SubmitBody`. **Response:** `Receipt`.
-- **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task); `409 CONFLICT` (the caller's submission with this `retryKey` is for another exam or task).
+- **Errors:** `409 EXAM_NOT_OPEN` (state `draft` or `scheduled`); `409 EXAM_CLOSED` (state `released`, or the caller has finished the exam, #34); `400 BAD_REQUEST` (`version` is not between 1 and `current_version`); `404 NOT_FOUND` (`taskId` isn't in the current version); `422 LIMIT_EXCEEDED` (the student already has `LIMITS.submissionsPerTask` submissions for this task); `409 CONFLICT` (the caller's submission with this `retryKey` is for another exam or task).
 - **Rules:** in this order:
   1. If the caller already has a submission with this `retryKey`, return its receipt when it is for this exam and task, and answer `409 CONFLICT` when it isn't. Either way, stop: no other check runs.
-  2. Check the state, the version, the task and the count, with the errors above.
+  2. Check the state, whether the caller has finished the exam, the version and the task, with the errors above.
   3. `sha256` = SHA-256 hex of the code's UTF-8 bytes (`sha256Hex` in core). `arrivedAt` = `now`. `late` = `!isOnTime(exam, now)`. `lateDecision` = `pending` when late, otherwise null.
-  4. Insert the row, then return the receipt. If the insert hits the unique key `(student_id, retry_key)`, read the existing row and answer as rule 1 says.
+  4. Insert the row, then return the receipt. The insert itself checks the count and that the caller's `exam_members.finished_at` is null (`INSERT ... SELECT ... WHERE`), so submissions sent at once can't pass the limit, and one that arrives while `exams.finish` runs can't slip in after it. When it inserts nothing, find out why, in this order: a row with this `retryKey` exists, so answer as rule 1 says; the caller has finished the exam, so answer `409 EXAM_CLOSED`; otherwise `422 LIMIT_EXCEEDED`.
   5. A practice exam is never late. In state `closed` the submission is stored as late (S18).
   6. The response contains only the receipt (S20) and MUST arrive within 2 seconds.
 
@@ -236,7 +248,7 @@ Index:
 ### 22. `submissions.list`: GET `/api/exams/{examId}/submissions`
 
 - **Response:** `SubmissionListResponse`: every student member, sorted by enrolment number, with one entry per task of the current version.
-- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission.
+- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#34), so the live list shows who has finished (S31).
 
 ### 23. `submissions.lateDecision`: POST `/api/submissions/{submissionId}/late-decision`
 

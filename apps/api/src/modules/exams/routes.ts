@@ -85,14 +85,8 @@ export function examRoutes(app: Hono<AppEnv>): void {
     exams: await listExams(db, user.id, now),
   }));
 
-  implement(app, 'exams.get', async ({ db, user, examId, membership, now }) =>
-    getExamDetail(
-      db,
-      requireExamId(examId),
-      user.id,
-      membership?.role === 'professor' ? 'professor' : 'student',
-      now,
-    ),
+  implement(app, 'exams.get', async ({ db, examId, membership, now }) =>
+    getExamDetail(db, requireExamId(examId), membership, now),
   );
 
   implement(app, 'exams.saveDraft', async ({ db, examId, body, now }) =>

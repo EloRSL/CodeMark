@@ -9,6 +9,7 @@ import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { examVersions, exams } from '../../db/schema';
 import { ApiError } from '../../http/errors';
+import { getMembership, type Membership } from '../accounts';
 import { viewHasTask } from './queries';
 import { submissions } from './schema';
 
@@ -46,20 +47,23 @@ async function findByRetryKey(db: Db, studentId: string, retryKey: string) {
     .get();
 }
 
+const finishedError = () => new ApiError('EXAM_CLOSED', 'You have finished this exam');
+
 /** submissions.create, with the rules of api.md #20 in their order. */
 export async function createSubmission(
   db: Db,
-  input: { examId: string; taskId: string; studentId: string; body: SubmitBody; now: number },
+  input: { membership: Membership; taskId: string; body: SubmitBody; now: number },
 ): Promise<Receipt> {
-  const { examId, taskId, studentId, body, now } = input;
+  const { membership, taskId, body, now } = input;
+  const { examId, userId: studentId } = membership;
 
   // 1. A resend with the same retry key returns the first receipt, or CONFLICT when the key was
   // used for another exam or task; no other check runs.
   const existing = await findByRetryKey(db, studentId, body.retryKey);
   if (existing) return resent(existing, examId, taskId);
 
-  // 2. State, version and task. The count is checked in the insert (step 4), so that
-  // submissions sent at the same time can't get past the limit. One query reads the exam and
+  // 2. State, finished exam (S53), version and task. The count is checked in the insert (step 4),
+  // so that submissions sent at the same time can't get past the limit. One query reads the exam and
   // looks for the task in the current version's student view, never the snapshot (CAP-5).
   const exam = await db
     .select({
@@ -88,6 +92,7 @@ export async function createSubmission(
     throw new ApiError('EXAM_NOT_OPEN', 'The exam has not opened yet');
   }
   if (state === 'released') throw new ApiError('EXAM_CLOSED', 'The exam is released');
+  if (membership.finishedAt !== null) throw finishedError();
   if (body.version > exam.currentVersion) {
     throw new ApiError('BAD_REQUEST', 'version is not between 1 and the current version');
   }
@@ -118,18 +123,22 @@ export async function createSubmission(
   };
 
   // 4. Insert only while the student has fewer than LIMITS.submissionsPerTask submissions for
-  // this task, in one statement, so D1 counts and writes together. When no row comes back,
-  // either a resend with the same retry key won the unique key, or the limit was reached.
+  // this task and hasn't finished the exam, in one statement, so D1 checks and writes together.
+  // When no row comes back, a resend with the same retry key won the unique key, the student
+  // finished the exam after step 2, or the limit was reached.
   const inserted = await db.all<{ id: string }>(sql`
     INSERT INTO submissions (id, exam_id, task_id, student_id, version, code, sha256, arrived_at, late, late_decision, retry_key)
     SELECT ${row.id}, ${examId}, ${taskId}, ${studentId}, ${row.version}, ${row.code}, ${row.sha256}, ${now}, ${late ? 1 : 0}, ${row.lateDecision}, ${row.retryKey}
     WHERE (SELECT count(*) FROM submissions
            WHERE exam_id = ${examId} AND task_id = ${taskId} AND student_id = ${studentId}) < ${LIMITS.submissionsPerTask}
+      AND EXISTS (SELECT 1 FROM exam_members
+                  WHERE exam_id = ${examId} AND user_id = ${studentId} AND finished_at IS NULL)
     ON CONFLICT (student_id, retry_key) DO NOTHING
     RETURNING id`);
   if (inserted.length === 1) return receiptOf(row);
   const winner = await findByRetryKey(db, studentId, body.retryKey);
   if (winner) return resent(winner, examId, taskId);
+  if ((await getMembership(db, examId, studentId))?.finishedAt) throw finishedError();
   throw new ApiError(
     'LIMIT_EXCEEDED',
     `At most ${LIMITS.submissionsPerTask} submissions per student per task`,
