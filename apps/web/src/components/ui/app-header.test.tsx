@@ -3,7 +3,7 @@ import type { Me } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import en from '@/i18n/locales/en.json';
 import sl from '@/i18n/locales/sl.json';
@@ -14,9 +14,16 @@ import { AppFrame, HeaderSlot } from './app-header';
 
 vi.mock('@/lib/api', { spy: true });
 
+const reload = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal('location', { reload });
+});
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
   setLocale('sl');
 });
 
@@ -110,6 +117,7 @@ describe('AppFrame', () => {
     await vi.waitFor(() => expect(client.getQueryData(ME_QUERY_KEY)).toBeNull());
     expect(client.getQueryData(['exams'])).toBeUndefined();
     expect(client.getQueryData([...ME_QUERY_KEY, 'stats'])).toBeUndefined();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('shows why signing out failed, where the user sees it, and lets them try again (G21)', async () => {
@@ -123,6 +131,7 @@ describe('AppFrame', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
     expect(client.getQueryData(ME_QUERY_KEY)).toEqual(professor);
+    expect(reload).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(button.disabled).toBe(false));
     vi.mocked(api).mockResolvedValue({} as never);
     fireEvent.click(button);
@@ -141,6 +150,7 @@ describe('AppFrame', () => {
 
     await vi.waitFor(() => expect(client.getQueryData(ME_QUERY_KEY)).toBeNull());
     expect(client.getQueryData(['exams'])).toBeUndefined();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('does not let a `me` request that was still running bring the user back', async () => {

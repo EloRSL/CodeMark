@@ -4,9 +4,19 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### Sign-out reload
+- Where: `apps/web/src/components/ui/app-header.tsx`, in `AppFrame`.
+- What: Successful sign-out or sign-out from an already expired session reloads the page, stopping pending submission retries from the previous session (#122).
+- Added: 2026-12-17, pull request #149.
+
+### OAuth request timeouts
+- Where: `apps/api/src/modules/accounts/oauth.ts`.
+- What: Google and GitHub token exchanges and GitHub profile requests have a `LIMITS.requestMs` time limit. A timeout redirects to the existing sign-in error page.
+- Added: 2026-12-17, pull request #149.
+
 ### `keepOneUserAcrossTabs(client, reload)`: one user in every tab
 - Where: `apps/web/src/lib/me.ts`, started once in `App` (`apps/web/src/App.tsx`).
-- What: when a tab's user changes (sign-in, sign-out, or a first load with another user), every other open tab of the browser asks `me.get` again and reloads if the session now belongs to someone else, or if it gets no answer (the reloaded page then shows the error), so nothing cached or typed for the old user stays on screen. A screen needs to do nothing for this. #122 holds the rest: a submission retry already running when the user changes.
+- What: when a tab's user changes (sign-in, sign-out, or a first load with another user), every other open tab of the browser asks `me.get` again and reloads if the session now belongs to someone else, or if it gets no answer (the reloaded page then shows the error), so nothing cached or typed for the old user stays on screen. A screen needs to do nothing for this.
 - Added: 2026-12-15, pull request #124.
 
 ### The results page's route

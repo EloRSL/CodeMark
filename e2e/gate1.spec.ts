@@ -393,6 +393,53 @@ test.describe.serial('Gate 1', () => {
     await checkStudentResponses();
   });
 
+  test('7a. Signing out stops a pending submission retry', async ({ page }) => {
+    test.skip(deployed, 'The fixed clock and aborted requests are only for local runs');
+    await page.clock.setFixedTime(T0 + 16 * MIN);
+    await page.goto(`${app}/exams/${examId}`);
+
+    await page
+      .getByRole('button', {
+        name: sl.accounts.signIn.demoAs.replace('{{name}}', names.student1),
+      })
+      .click();
+
+    await expect(page).toHaveURL(`${app}/exams/${examId}`);
+    await expect(page.locator('header').getByText(names.student1)).toBeVisible();
+
+    const taskId = content.tasks[0]!.id;
+    const submitUrl = `${app}/api/exams/${examId}/tasks/${taskId}/submissions`;
+    const requests: string[] = [];
+
+    await page.route(submitUrl, async (route) => {
+      requests.push(route.request().postData() ?? '');
+      await route.abort('failed');
+    });
+
+    await page.locator('.cm-content').fill('print(42)');
+    page.once('dialog', (dialog) => dialog.accept());
+
+    await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+
+    await expect(page.getByText(sl.student.retryingSubmission)).toBeVisible();
+    expect(requests).toHaveLength(1);
+
+    await page.getByRole('button', { name: sl.common.signOut }).click();
+
+    await page
+      .getByRole('button', {
+        name: sl.accounts.signIn.demoAs.replace('{{name}}', names.student2),
+      })
+      .click();
+
+    await expect(page.locator('header').getByText(names.student2)).toBeVisible();
+
+    // Observe the browser beyond the first scheduled submission retry.
+    await page.waitForTimeout(LIMITS.submissionRetryDelaysMs[0]! + 500);
+
+    expect(requests).toHaveLength(1);
+  });
+
   test('8. Submit', async () => {
     const taskId = content.tasks[0]!.id;
 
