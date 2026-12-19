@@ -7,7 +7,7 @@ import {
 import { numberLines } from '@codemark/core';
 import { askAi, runsSuggestion } from '../answer';
 
-// The quality test of ADR-006 and #147: every sample through a provider, then the quality bars.
+// The quality test of ADR-006: every sample through a provider, then the six quality bars.
 // cli.mjs runs it in Node; README.md says how.
 
 // docs/demo-data.md; the samples' file names carry the keys
@@ -106,7 +106,10 @@ async function gradeSample(
     check: sample.check,
   };
   const graded = await askAi(provider, request, code, async (call) => {
-    if (call.status === 'error') return;
+    if (call.status === 'error') {
+      used.neurons += call.neurons;
+      return;
+    }
     used.inputTokens += call.usage.inputTokens;
     used.outputTokens += call.usage.outputTokens;
     used.neurons += call.usage.neurons;
@@ -165,9 +168,10 @@ export function resumeFrom(
 
 /**
  * Grades the samples that `done` doesn't have yet, saving after each one. Stops, with `stopped`
- * true, once `neurons` (used today, from earlier runs) and this run's have reached the daily grading
- * budget (ADR-006). `save` gets the Neurons used today. When a call fails, the usage
- * of the calls before it in that sample is added to `lost` and saved, then the error is thrown.
+ * true, once this report's daily usage and `otherNeurons` reach the shared daily grading
+ * budget (ADR-006). `save` gets only this report's daily usage. When a call fails, the usage
+ * of that sample, including estimated timeout Neurons, is added to `lost` and saved,
+ * then the error is thrown.
  */
 export async function runSamples(input: {
   provider: AiProvider;
@@ -226,7 +230,7 @@ export function costPerGrading(results: SampleResult[], lost: Used): Used {
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`;
 
-/** The five bars of ADR-006 and the cost bar from #147. A sample that failed twice misses bars 1 and 3. */
+/** The six bars of ADR-006. A sample that failed twice misses bars 1 and 3. */
 export function qualityBars(
   samples: Sample[],
   results: SampleResult[],

@@ -114,6 +114,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `aiReasonChars` | 600 | |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
 | `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading |
+| `aiUnavailableWaitMs` | 3600000 | wait one hour after Workers AI errors 3036 and 4006 without spending a job attempt |
 | `jobMaxAttempts` | 5 | |
 | `jobRetryDelaysMs` | `[60000, 300000, 900000, 3600000]` | wait after attempts 1, 2, 3 and 4 |
 | `jobsPerCronRun` | 1 | |
@@ -244,7 +245,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | A cron run is late or fails | nothing | `stateOf` uses the clock; the next run closes the exam and claims jobs |
 | Endless loops in the hidden-test check | a slower progress bar | each test stops at its time limit |
 | The professor closes the tab during the hidden-test check | the hidden-test check pauses | the next visit continues, because the server returns only unchecked submissions |
-| Workers AI is down or the daily grading budget is used up | "waiting for AI" | retries with delays; a budget wait moves the job to 00:05 UTC the next day without spending an attempt; manual grading after 5 failures |
+| Workers AI is down or the daily grading budget is used up | "waiting for AI" | errors 3036 and 4006 cause a one-hour wait; a budget wait moves the job to 00:05 UTC the next day; neither wait spends an attempt; other failures retry with delays, with manual grading after 5 failed attempts |
 | The AI's answer fails the checks twice | "grade manually" | score records for the "ai" criteria get no suggestion |
 | A D1 or request daily limit is reached | API errors until 00:00 UTC | prevented by CAP-1 to CAP-6 and CAP-8 |
 | Data loss | missing records | D1 Time Travel (7 days) and an export after every release |

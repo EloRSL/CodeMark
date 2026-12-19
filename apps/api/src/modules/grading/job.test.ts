@@ -434,7 +434,68 @@ describe('gradeSubmissionJob', () => {
     ).toEqual([[1, 'error', 'AI is down', model, 250, 0, 0, 0]]);
     expect(await recordsOf(submissionId)).toEqual([]);
   });
+  it('throws other Workers AI errors for the normal job retry', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
 
+    const message = '3040: Capacity temporarily exceeded';
+    const error = new Error(message);
+    const aiRun = vi.fn().mockRejectedValue(error);
+    const workersAi = {
+      ...env,
+      AI_PROVIDER: 'workers-ai',
+      AI: { run: aiRun } as unknown as Env['AI'],
+    };
+
+    await expect(
+      gradeSubmissionJob.run({ submissionId }, { ...ctx(T), env: workersAi }),
+    ).rejects.toBe(error);
+
+    expect(aiRun).toHaveBeenCalledTimes(1);
+    expect(await recordsOf(submissionId)).toEqual([]);
+    expect(await aiRows()).toEqual([
+      expect.objectContaining({
+        submissionId,
+        kind: 'grade',
+        attempt: 1,
+        status: 'error',
+        error: message,
+        neurons: 0,
+      }),
+    ]);
+  });
+  it.each([3036, 4006])('waits one hour after Workers AI error %i', async (code) => {
+    await seedExam();
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+
+    const message = `${code}: Workers AI temporarily unavailable`;
+    const aiRun = vi.fn().mockRejectedValue(new Error(message));
+    const workersAi = {
+      ...env,
+      AI_PROVIDER: 'workers-ai',
+      AI: { run: aiRun } as unknown as Env['AI'],
+    };
+
+    expect(await gradeSubmissionJob.run({ submissionId }, { ...ctx(T), env: workersAi })).toEqual({
+      kind: 'wait',
+      runAfter: T + 3_600_000,
+    });
+
+    expect(aiRun).toHaveBeenCalledTimes(1);
+    expect(await recordsOf(submissionId)).toEqual([]);
+    expect(await aiRows()).toEqual([
+      expect.objectContaining({
+        submissionId,
+        kind: 'grade',
+        attempt: 1,
+        status: 'error',
+        error: message,
+        neurons: 0,
+      }),
+    ]);
+  });
   it.each([
     ['an empty program', '  \n', [false, false, false], 0],
     ['code that passes a test', bor, [true, false, true], 2],

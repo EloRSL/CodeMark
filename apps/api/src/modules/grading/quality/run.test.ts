@@ -1,6 +1,7 @@
 import { LIMITS, type AiProvider, type GradingRequest } from '@codemark/contracts';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
+import { AiTimeLimitError } from '../answer';
 import { createAiProvider } from '../provider';
 import {
   costPerGrading,
@@ -268,7 +269,28 @@ describe('runSamples', () => {
     // the Neurons used today count the failed sample's too
     expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 3 }, 12);
   });
+  it('includes estimated timeout usage in lost and daily Neurons', async () => {
+    const usage = { model: 'm', inputTokens: 10, outputTokens: 5, neurons: 2 };
+    const error = new AiTimeLimitError('AI timed out', 80);
+    const suggestScores = vi
+      .fn()
+      .mockResolvedValueOnce({ raw: 'no', usage })
+      .mockRejectedValueOnce(error);
+    const provider: AiProvider = {
+      name: 'workers-ai',
+      suggestScores,
+    };
+    const save = vi.fn(async () => {});
+    const lost = { inputTokens: 1, outputTokens: 1, neurons: 1 };
 
+    await expect(
+      runSamples({ provider, samples, codes, done: [], lost, neurons: 10, save }),
+    ).rejects.toBe(error);
+
+    expect(suggestScores).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 83 }, 92);
+  });
   it('keeps lost as it was when only other samples used Neurons', async () => {
     let calls = 0;
     const saved: unknown[] = [];

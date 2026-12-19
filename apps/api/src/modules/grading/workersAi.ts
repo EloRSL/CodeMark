@@ -1,5 +1,5 @@
 import { LIMITS, type AiProvider } from '@codemark/contracts';
-import { AiTimeLimitError } from './answer';
+import { AiTimeLimitError, AiUnavailableError } from './answer';
 import { buildMessages } from './prompt';
 
 /** Neurons per million tokens, from Cloudflare's Workers AI pricing page on 2026-12-08. */
@@ -54,14 +54,20 @@ export function workersAiProvider(env: Env): AiProvider {
     name: 'workers-ai',
     async suggestScores(request, previousError) {
       const messages = buildMessages(request, previousError);
-      const call = AI.run(model, {
-        messages,
-        max_tokens: MAX_TOKENS,
-        ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
-        ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
-        ...(THINKING_OFF_MODELS.includes(model) && {
-          chat_template_kwargs: { enable_thinking: false },
-        }),
+      const call = (async () =>
+        AI.run(model, {
+          messages,
+          max_tokens: MAX_TOKENS,
+          ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
+          ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
+          ...(THINKING_OFF_MODELS.includes(model) && {
+            chat_template_kwargs: { enable_thinking: false },
+          }),
+        }))().catch((error: unknown) => {
+        if (error instanceof Error && /^(3036|4006):/.test(error.message)) {
+          throw new AiUnavailableError(error);
+        }
+        throw error;
       });
       // AI.run has no time limit of its own, and its `signal` option can't pass getPlatformProxy
       let timer: number | null = null;

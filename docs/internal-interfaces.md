@@ -297,8 +297,8 @@ const PROMPT_VERSION: number;
 
 1. Load the submission. If it's missing, isn't counted, or belongs to a practice exam: return `done`.
 2. Load the final version's task and the check result. No check result: throw (retry).
-3. Neurons used today ≥ `LIMITS.aiDailyGradingBudget`: return `wait` until 00:05 UTC tomorrow.
-4. If the task has "ai" criteria: build the `GradingRequest` (`check` = `buildCheckSummary`), call `suggestScores`, record an `ai_requests` row, and run `checkGradingAnswer`. If the check fails, call once more with its error passed as `previousError` and record that row too (`attempt` 2). If the provider throws, record the row with status `error` and throw (retry).
+3. Neurons used today ≥ `LIMITS.aiDailyGradingBudget`: return `wait` until 00:05 UTC tomorrow. If a Workers AI call fails with error 3036 or 4006, record the failed call and return `wait` until `now + LIMITS.aiUnavailableWaitMs`. Neither wait spends a job attempt. Other call failures are thrown for the normal job retry.
+4. If the task has "ai" criteria: build the `GradingRequest` (`check` = `buildCheckSummary`), call `suggestScores`, record an `ai_requests` row, and run `checkGradingAnswer`. If the check fails, call once more with its error passed as `previousError` and record that row too (`attempt` 2). If the provider throws, record the row with status `error` and handle the failure as described in step 3.
 5. Build the suggestions. For each "ai" criterion: the answer's points, reason and quotes, with `source: 'ai'` and `flagged`; after two failed checks, `null`. For the "runs" criterion: points from `runsPoints`, with `smallTypo` taken from the answer only when `passed === 0` and the code isn't empty after trimming (an empty program earns 0, ADR3-5); `reason` = the answer's `runs.reason` when `smallTypo` was applied, otherwise ""; `quotes: []`; `source: 'tests'`.
 6. Call `review.suggest(...)` once, then return `done`. The whole run uses at most 10 D1 queries (CAP-2).
 

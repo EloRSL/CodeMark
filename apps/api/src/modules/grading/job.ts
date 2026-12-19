@@ -7,7 +7,7 @@ import { getFinalVersion } from '../exams';
 import type { JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getSubmission, isCounted } from '../submissions';
-import { askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
+import { AiUnavailableError, askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
 import { budgetResumesAt, neuronSum, startOfDay } from './budget';
 import { createAiProvider } from './provider';
 import { recordAiCall } from './record';
@@ -105,11 +105,18 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
     if (task.criteria.some((c) => c.kind === 'ai')) {
       const request = gradingRequest(task, code, buildCheckSummary(results));
       const provider = createAiProvider(ctx.env);
-      graded = await askAi(provider, request, code, async (call) => {
-        const subject = { examId, submissionId, kind: 'grade' } as const;
-        const id = await recordAiCall(ctx, provider, subject, call);
-        if (call.status !== 'error') aiRequestId = id;
-      });
+      try {
+        graded = await askAi(provider, request, code, async (call) => {
+          const subject = { examId, submissionId, kind: 'grade' } as const;
+          const id = await recordAiCall(ctx, provider, subject, call);
+          if (call.status !== 'error') aiRequestId = id;
+        });
+      } catch (error) {
+        if (error instanceof AiUnavailableError) {
+          return { kind: 'wait', runAfter: now + LIMITS.aiUnavailableWaitMs };
+        }
+        throw error;
+      }
     }
 
     await suggest(

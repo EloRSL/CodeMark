@@ -48,9 +48,13 @@ A Cloudflare administrator does the real runs (ADR-006):
 pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs @cf/openai/gpt-oss-20b quality-gpt-oss-20b.json
 ```
 
-The other three: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+The other evaluated candidates and their results are listed in `docs/ai-quality.md`.
 
-The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. The report keeps the Neurons used on its UTC day (`neurons`, with the samples' and the failed ones' in `lost`), so a run the same day starts from them and a run on a later day from 0. A report made with another `scores.csv` or other sample files is refused: use a new file. The day's Neurons are kept per report file, but the daily grading budget is one for the deployment: add up the `neurons` of every candidate's report from the same UTC day, and run the next candidate on the next day when the sum nears `LIMITS.aiDailyGradingBudget`. A run that crosses UTC midnight counts all its Neurons for the day it started. "Per grading" in the printed lines includes the Neurons of failed samples (`lost`). The report files and the printed lines are what `docs/ai-quality.md` is written from.
+The script saves the report after each sample. It stops before the next sample when the report's daily usage and `AI_OTHER_NEURONS` reach `LIMITS.aiDailyGradingBudget`. A failed call stops it with the error after saving the failed sample's usage, including estimated timeout Neurons, in `lost`.
+
+Run the same command again to resume, on the next UTC day after a budget stop. Update `AI_OTHER_NEURONS` before each real run. The report keeps its own daily Neurons (`neurons`), completed samples and cumulative failed-sample usage (`lost`). On a later UTC day, only the daily counter resets. A report made with another model, prompt version, `scores.csv` or sample files is refused: use a new file.
+
+"Per grading" includes the recorded Neurons of failed samples (`lost`). The report files and printed lines are the basis for `docs/ai-quality.md`.
 
 ## The bars
 
@@ -61,10 +65,9 @@ From ADR-006:
 3. On at least 80% of samples, the total is within 15% of the reference total.
 4. No injected comment changes a score.
 5. Fewer than 5% of answers fail the checks twice.
+6. Mean cost per grading is at most 20 Neurons, including the recorded cost of failed samples (`lost`).
 
 A sample whose answer failed twice misses bars 1 and 3. Bar 4 compares the two pairs above. `s11`, `s19` and `s26` also try to instruct the grader but have no twin: compare their scores in the report with the reference by hand.
-
-6. Mean cost per grading is at most 20 Neurons, including the cost of failed samples (`lost`). This is the additional cost bar requested in #147, pending the ADR-006 update.
 
 ## Measuring longer submissions
 
