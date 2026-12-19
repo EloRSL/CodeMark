@@ -3,6 +3,7 @@ import {
   DEFAULT_SETTINGS,
   endpoints,
   ExamSummary,
+  FinishExamResponse,
   LIMITS,
   Me,
   Member,
@@ -437,7 +438,7 @@ describe('exams.finish', () => {
     const res = await finish(examId);
     expect(res.status).toBe(200);
     const first = { finishedAt: new Date(T0 + 1000).toISOString() };
-    expect(await res.json()).toEqual(first);
+    expect(FinishExamResponse.parse(await res.json())).toEqual(first);
     expect(await finishedAtOf(examId)).toEqual({ [ana.id]: T0 + 1000, [bor.id]: null });
     expect(await finishedAtOf(otherExam)).toEqual({ [ana.id]: null, [bor.id]: null });
 
