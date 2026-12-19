@@ -24,7 +24,7 @@ export const LIMITS = {
   aiDailyNeuronQuota: 10000,
   aiDailyGradingBudget: 9000,
   gradingRounds: 3,
-  aiDailyRepeatBudget: 4500,
+  aiDailyRepeatBudget: 6500,
   jobMaxAttempts: 5,
   jobRetryDelaysMs: [60000, 300000, 900000, 3600000],
   jobsPerCronRun: 1,
