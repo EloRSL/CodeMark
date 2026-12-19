@@ -1,5 +1,5 @@
-import { LIMITS, type GradingRequest, type StoredTestResult, type Task } from '@codemark/contracts';
-import { buildCheckSummary, numberLines } from '@codemark/core';
+import { LIMITS, type StoredTestResult, type Task } from '@codemark/contracts';
+import { buildCheckSummary } from '@codemark/core';
 import { eq, gte, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { scoreRecords, submissions } from '../../db/schema';
@@ -7,10 +7,10 @@ import { getFinalVersion } from '../exams';
 import type { JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getSubmission, isCounted } from '../submissions';
-import { askAi, runsSuggestion, type Graded } from './answer';
+import { askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
 import { budgetResumesAt, neuronSum, startOfDay } from './budget';
-import { PROMPT_VERSION } from './prompt';
 import { createAiProvider } from './provider';
+import { recordAiCall } from './record';
 import { aiRequests } from './schema';
 
 // gradeSubmissionJob (internal-interfaces.md section 3, grading). At most 10 D1 queries (CAP-2).
@@ -38,7 +38,7 @@ async function loadCounted(db: Db, submissionId: string) {
   return { examId: submission.examId, code: submission.code, results: check.tests, task };
 }
 
-function buildSuggestions(
+export function buildSuggestions(
   task: Task,
   code: string,
   results: StoredTestResult[],
@@ -100,47 +100,14 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
       return { kind: 'wait', runAfter: budgetResumesAt(now) };
     }
 
-    const aiCriteria = task.criteria.filter((c) => c.kind === 'ai');
     let graded: Graded | null = null;
     let aiRequestId: string | null = null;
-    if (aiCriteria.length > 0) {
-      const request: GradingRequest = {
-        task: { title: task.title, instructions: task.instructions },
-        criteria: aiCriteria.map(({ id, name, description, maxPoints }) => ({
-          id,
-          name,
-          description,
-          maxPoints,
-        })),
-        numberedCode: numberLines(code),
-        check: buildCheckSummary(results),
-      };
+    if (task.criteria.some((c) => c.kind === 'ai')) {
+      const request = gradingRequest(task, code, buildCheckSummary(results));
       const provider = createAiProvider(ctx.env);
       graded = await askAi(provider, request, code, async (call) => {
-        const id = crypto.randomUUID();
-        // a failed call reports no usage: it is recorded with the configured model and no Neurons
-        const usage =
-          call.status === 'error'
-            ? {
-                model: provider.name === 'fake' ? 'fake' : ctx.env.AI_MODEL,
-                inputTokens: 0,
-                outputTokens: 0,
-                neurons: 0,
-              }
-            : call.usage;
-        await db.insert(aiRequests).values({
-          id,
-          examId,
-          submissionId,
-          kind: 'grade',
-          promptVersion: PROMPT_VERSION,
-          attempt: call.attempt,
-          ...usage,
-          status: call.status,
-          error: call.error,
-          latencyMs: call.latencyMs,
-          createdAt: now,
-        });
+        const subject = { examId, submissionId, kind: 'grade' } as const;
+        const id = await recordAiCall(ctx, provider, subject, call);
         if (call.status !== 'error') aiRequestId = id;
       });
     }

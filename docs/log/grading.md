@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### `grading.trial`: what the screen gets
+- Where: `apps/api/src/modules/grading/trial.ts`.
+- What: the suggestions come in the rubric's order, and `neuronsUsed` counts both calls when the first answer failed the checks. A call that the time limit stopped is recorded as `error` with the upper estimate of "A Workers AI call is stopped after 150 s" (a 100 KB trial about 960 Neurons). No call starts once the time is up, and a closed tab doesn't stop the recording (`waitUntil`). A trial answers `422` once today's trials have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget` (#158). Parallel trials all read the same total before any is recorded, so together they can still go over either limit.
+- Added: 2026-12-17, pull request #159.
+
 ### Workers AI binding
 - Where: `apps/api/wrangler.toml`, `apps/api/vitest.config.ts`, `apps/api/package.json` and `e2e/playwright.config.ts`.
 - What: Workers AI binding is available; local development and tests run without remote bindings or Cloudflare login. The provider remains `fake`.
@@ -21,7 +26,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ### A Workers AI call is stopped after 150 s
 - Where: `apps/api/src/modules/grading/workersAi.ts`, `LIMITS.jobLockMs / 4`.
-- What: the call is recorded as `error` and the job retries. Its Neurons are unknown, so it counts 0 toward the Neurons used today.
+- What: the call is recorded as `error` and the job retries. Its usage is unknown, so it counts an upper estimate (`stoppedCallNeurons`): the UTF-8 bytes of the messages sent, the system message included, as input tokens, and `max_tokens` (2,000) as output tokens, at the model's price in `MODEL_PRICES`; its tokens stay 0. The trial's 15 s limit counts the same (#158). A call that failed for another reason counts 0. Parallel calls can still go over the daily limits, as each reads the total before the others are recorded.
 - Added: 2026-12-09, pull request #84.
 
 ### `AiStatusPanel({ examId: string })`

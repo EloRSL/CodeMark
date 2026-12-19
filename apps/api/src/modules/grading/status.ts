@@ -1,8 +1,8 @@
 import { LIMITS, type AiStatus } from '@codemark/contracts';
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { jobs, submissions } from '../../db/schema';
-import { budgetResumesAt, DAY_MS, neuronSum, startOfDay } from './budget';
+import { budgetResumesAt, DAY_MS, neuronsToday } from './budget';
 import { aiRequests } from './schema';
 
 const MINUTE_MS = 60_000;
@@ -38,17 +38,13 @@ export async function aiStatus(db: Db, examId: string, now: number): Promise<AiS
     .from(submissions)
     .innerJoin(jobs, eq(jobs.dedupeKey, sql`'grade:' || ${submissions.id}`))
     .where(eq(submissions.examId, examId));
-  const used = db
-    .select({ neurons: neuronSum })
-    .from(aiRequests)
-    .where(gte(aiRequests.createdAt, startOfDay(now)));
   const recent = db
     .select({ neurons: aiRequests.neurons })
     .from(aiRequests)
     .where(and(eq(aiRequests.kind, 'grade'), eq(aiRequests.status, 'ok')))
     .orderBy(desc(aiRequests.createdAt))
     .limit(20);
-  const [[jobCounts], [today], last] = await db.batch([counts, used, recent]);
+  const [[jobCounts], [today], last] = await db.batch([counts, neuronsToday(db, now), recent]);
 
   const finish = estimatedFinish({
     now,

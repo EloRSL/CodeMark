@@ -1,6 +1,7 @@
 export {
   adjustTask,
   closeDueExams,
+  getDraft,
   getExam,
   getExamState,
   getFinalVersion,
