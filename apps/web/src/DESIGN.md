@@ -54,9 +54,10 @@ No dark mode. The `.dark` block in `index.css` stays unused.
 | Body text, field, button                                          | 14 / 400, button 600 |
 | Field label, table head, small button, hint                       | 13 / 600 or 400      |
 | Meta text (points and test counts, saved-at time, toolbar labels) | 12 / 400             |
-| Review marks ("Ocenjene: 1 od 3", "iz testov"), submission ID     | 11 / 400             |
+| Review marks ("Ocenjene: 1 od 3", "iz testov")                    | 11 / 400             |
 | Code, test input                                                  | 13 mono / 400 or 500 |
 | Test output                                                       | 12 mono / 400        |
+| Submission ID                                                     | 11 mono / 400        |
 
 No uppercase labels with letter spacing, no italics for emphasis.
 
@@ -102,7 +103,7 @@ Google and GitHub sign-in use their own marks as inline SVG, as drawn in the des
 
 - The app fills the window. Columns have a `max-width`, never a fixed width.
 - Exam editor: exam header (title 24, badge, buttons on the right), tabs, task list on the left (300), sections as cards on the right.
-- **The exam header is sticky** on every A2 screen that has it (edit, publish, settings, closed exam, S3, S11, S44, S45): the row with the exam title, the status badge and the buttons (Save draft, Preview, Publish, Close now and the rest) stays at the top of the window while the page scrolls, so the professor never scrolls back up to confirm. `sticky top-0`, white `card` background with the bottom border, above the content (`z-10`). The app header above it scrolls away; the tabs scroll with the page. At 375 px the buttons wrap under the title, and the row stays sticky.
+- **The exam header is sticky** on every A2 screen that has it (edit, publish, settings, closed exam, S3, S11, S44, S45): the row with the exam title, the status badge and the buttons (Save draft, Preview, Publish, Close now and the rest) stays at the top of the window while the page scrolls, so the professor never scrolls back up to confirm. `sticky top-0`, white `card` background with the bottom border, above the content (`z-10`). The app header above it scrolls away; the tabs scroll with the page. At 375 px the buttons wrap under the title, and the row stays sticky. Other sticky parts start below it, and the page has a `scroll-padding-top` of its height, so a focused field is never hidden behind it.
 - Student's exam: white page; task column on the left (540: task navigation, title, time left, instructions, example, hints, scoring, the two buttons), editor on the right with the results and program output in tabs below it.
 - Review: students with their tasks on the left (about 320, filters All / To review / Graded), tests, code and criteria (points and reason) on the right, the total and the primary button at the bottom.
 
