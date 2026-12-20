@@ -55,7 +55,9 @@ Before each sample, the script checks the combined daily usage of the current ru
 
 The finalists are evaluated twice on the same samples with unchanged prompts, reference scores and model settings. A separate measurement on a longer submission estimates its resource usage without evaluating the six quality bars.
 
-Whoever ran it writes the results in `docs/ai-quality.md`, including all six quality bars, individual deviations for bars 2 and 3 of the finalists, token and Neuron counts, and estimated daily grading capacity for one and three gradings per student. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
+Whoever ran it writes the results in `docs/ai-quality.md`, including all six quality bars, individual deviations for bars 2 and 3 of the finalists, token and Neuron counts, and estimated daily grading capacity for an exam with three tasks, each solution graded once or three times. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
+
+**Model selection (2026-12-19):** The architect selected `@cf/google/gemma-4-26b-a4b-it` following the quality evaluation documented in `docs/ai-quality.md` and issue #147. Gemma does not meet every quality bar, but its measured accuracy and resource usage make it the preferred candidate. The professor continues to confirm every score. The quality bars and grading prompt remain unchanged.
 
 ## Do not build
 

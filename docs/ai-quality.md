@@ -242,16 +242,18 @@ Both measurements exceed 20 Neurons. These are individual cost measurements, not
 
 ### Estimated daily grading capacity
 
-The following estimates use the 9000-Neuron daily grading budget, one submission per student and the unrounded measured costs. Standard costs are averaged across both 30-sample runs.
+The following estimates use the 9000-Neuron daily grading budget, an exam with three tasks per student and the unrounded measured costs. Standard costs are averaged across both 30-sample runs.
 
-| Model and submission length | Students graded once per day | Students graded three times per day |
+| Model and submission length | Students graded once per solution per day | Students graded three times per solution per day |
 | --- | ---: | ---: |
-| Gemma, standard samples | 666 | 222 |
-| GPT-OSS 20B, standard samples | 425 | 141 |
-| Gemma, 51-line sample | 252 | 84 |
-| GPT-OSS 20B, 51-line sample | 145 | 48 |
+| Gemma, standard samples | 222 | 74 |
+| GPT-OSS 20B, standard samples | 141 | 47 |
+| Gemma, 51-line sample | 84 | 28 |
+| GPT-OSS 20B, 51-line sample | 48 | 16 |
 
-These are budget-based estimates, not guaranteed throughput. They do not account for cron throughput, separate repeat-grading budget restrictions, additional submissions or changes in token usage between grading rounds.
+These are theoretical budget-based estimates, not guaranteed throughput. They do not account for cron throughput, the separate repeat-grading budget of 6500 Neurons, other AI usage or changes in token usage between grading rounds.
+
+For 50 students with three tasks graded three times, Gemma's measured standard average of 13.51 Neurons gives approximately 6080 Neurons for 450 gradings. This fits both the daily grading budget and the repeat-grading threshold. If all solutions have about 50 lines, the 150 first gradings cost approximately 5351 Neurons, and repeated grading may continue on subsequent days.
 
 The four measurements on 19 December consumed approximately 1141.80 Neurons in total. The previously blocked Gemma evaluation resumed successfully. The cause of the earlier Cloudflare quota discrepancy remains unknown.
 
@@ -267,4 +269,12 @@ Neither finalist satisfies all six quality bars. In particular, both fail bar 2 
 
 The evaluations use the same 30 reference samples and only one longer submission per finalist. They do not establish accuracy on unseen submissions or guarantee production grading costs. The professor must continue to confirm every score.
 
-Final model selection and production activation remain pending the architect's decision.
+### Architect's decision (2026-12-19)
+
+The architect selected `@cf/google/gemma-4-26b-a4b-it` in issue #147.
+
+Gemma's lower cost and stronger grading accuracy make it the preferred candidate. Its remaining deviations, particularly undergrading solutions with syntax errors, are accepted because the professor confirms every score.
+
+The grading prompt and quality thresholds remain unchanged. No further quality runs are required.
+
+Production activation will follow the merge of pull request #165.

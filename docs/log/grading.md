@@ -6,7 +6,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ### AI grading quality evaluation
 - Where: `docs/ai-quality.md`, ADR-006 and `apps/api/src/modules/grading/quality/`.
-- What: eight models evaluated, with an improved grading prompt, repeated runs of the two finalists and cost measurements on a longer submission. The quality runner evaluates all six bars, includes `AI_OTHER_NEURONS` in the shared daily budget check and records estimated timeout Neurons in `lost`. The `--long` mode measures cost without evaluating the quality bars. Neither finalist passes all six bars; Gemma is recommended, pending the architect's decision.
+- What: eight models evaluated, with an improved grading prompt, repeated runs of the two finalists and cost measurements on a longer submission. The quality runner evaluates all six bars, includes `AI_OTHER_NEURONS` in the shared daily budget check and records estimated timeout Neurons in `lost`. The `--long` mode measures cost without evaluating the quality bars. Neither finalist passes all six bars; the architect selected Gemma 4 26B on 2026-12-19 (#147).
 - Added: 2026-12-19, pull request #165.
 
 ### Waiting for Workers AI availability
