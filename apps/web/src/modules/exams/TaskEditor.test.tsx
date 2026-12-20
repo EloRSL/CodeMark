@@ -41,11 +41,9 @@ function renderTask(
   render(
     <TaskEditor
       task={{ ...base, ...patch }}
-      number={1}
       timeUnit={timeUnit}
       onTimeUnitChange={nothing}
       onChange={onChange}
-      onRemove={nothing}
     />,
   );
 }
@@ -54,7 +52,11 @@ function renderTask(
 function errorsNextTo(label: string) {
   return screen
     .getAllByText(label)
-    .map((span) => span.parentElement?.querySelector('.text-red-700')?.textContent ?? null);
+    .filter((title) => title.closest('[data-slot=field]')) // not the column headings of the tests
+    .map(
+      (title) =>
+        title.closest('[data-slot=field]')?.querySelector('[role=alert]')?.textContent ?? null,
+    );
 }
 
 describe('TaskEditor limits', () => {
@@ -66,7 +68,6 @@ describe('TaskEditor limits', () => {
     ['criterionDescription', 'maxlength', '2000'],
     ['criterionPoints', 'max', '100'],
     ['criterionPoints', 'min', '0.5'],
-    ['starterCode', 'maxlength', String(LIMITS.codeBytes)],
   ] as const)("sets the contract's limit on %s", (field, attribute, limit) => {
     renderTask({});
     const input = screen.getByLabelText(i18n.t(`exams.fields.${field}`));
@@ -80,6 +81,17 @@ describe('TaskEditor limits', () => {
     renderTask({}, unit);
     const input = screen.getByLabelText(i18n.t('exams.fields.solvingTime'));
     expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([min, max]);
+  });
+});
+
+describe('TaskEditor solving time', () => {
+  it('shows 2000 ms as 2.000 s and sends 2500 ms for 2.5 s', () => {
+    const onChange = vi.fn();
+    renderTask({ timeLimitMs: 2000 }, 'seconds', onChange);
+    const input = screen.getByLabelText<HTMLInputElement>(i18n.t('exams.fields.solvingTime'));
+    expect(input.value).toBe('2.000');
+    fireEvent.change(input, { target: { value: '2.5' } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...base, timeLimitMs: 2500 });
   });
 });
 
@@ -144,8 +156,16 @@ describe('TaskEditor validation messages', () => {
         { ...testCase, id: id(), expectedOutput: tooLong },
       ],
     });
-    expect(errorsNextTo('Vhod preizkusa')).toEqual([null, 'Največ 8 KB besedila.', null]);
-    expect(errorsNextTo('Pričakovani izhod')).toEqual([null, null, 'Največ 8 KB besedila.']);
+    expect(errorsNextTo(i18n.t('exams.fields.testInput'))).toEqual([
+      null,
+      'Največ 8 KB besedila.',
+      null,
+    ]);
+    expect(errorsNextTo(i18n.t('exams.fields.testOutput'))).toEqual([
+      null,
+      null,
+      'Največ 8 KB besedila.',
+    ]);
   });
 
   it('shows text errors next to instructions, tips and starter code', () => {
@@ -227,8 +247,8 @@ describe('TaskEditor validation messages', () => {
         ],
         tests: hiddenTests(1),
       },
-      'Dovoljeno je samo eno merilo Izvajanje testov.',
-      'Only one runs criterion is allowed.',
+      'Dovoljeno je samo eno merilo Iz testov.',
+      'Only one From tests criterion is allowed.',
     ],
   ])('shows the task-level limit in both languages (%#)', async (patch, sl, en) => {
     for (const [language, text] of [

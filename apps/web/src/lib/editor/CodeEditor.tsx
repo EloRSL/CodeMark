@@ -6,6 +6,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
+import { cn } from 'cn';
 import { PYTHON_COLOURS } from './pythonColours';
 
 export interface CodeEditorProps {
@@ -14,11 +15,20 @@ export interface CodeEditorProps {
   readOnly?: boolean;
   autocomplete: boolean;
   highlightLines?: number[];
+  /** The accessible name of the editor, for a screen reader. */
+  label?: string;
+  /** As high as its lines, without the 200 px minimum. */
+  fitContent?: boolean;
 }
 
 const readOnlyConfig = new Compartment();
 const autocompleteConfig = new Compartment();
 const highlightConfig = new Compartment();
+const labelConfig = new Compartment();
+
+function labelExtension(label: string | undefined) {
+  return EditorView.contentAttributes.of(label ? { 'aria-label': label } : {});
+}
 const externalUpdate = Annotation.define<boolean>();
 
 function readOnlyExtension(readOnly: boolean) {
@@ -89,6 +99,8 @@ export function CodeEditor({
   readOnly = false,
   autocomplete,
   highlightLines,
+  label,
+  fitContent = false,
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -117,6 +129,7 @@ export function CodeEditor({
           readOnlyConfig.of(readOnlyExtension(false)),
           autocompleteConfig.of(autocompleteExtension(false)),
           highlightConfig.of(highlightExtension([])),
+          labelConfig.of(labelExtension(label)),
           EditorView.updateListener.of((update) => {
             const isExternal = update.transactions.some(
               (transaction) => transaction.annotation(externalUpdate) === true,
@@ -171,11 +184,21 @@ export function CodeEditor({
     });
   }, [autocomplete, readOnly]);
 
+  // the accessible name follows the language
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: labelConfig.reconfigure(labelExtension(label)) });
+  }, [label]);
+
   useEffect(() => {
     viewRef.current?.dispatch({
       effects: highlightConfig.reconfigure(highlightExtension(highlightLines ?? [])),
     });
   }, [highlightLines]);
 
-  return <div ref={containerRef} className="font-mono" />;
+  return (
+    <div
+      ref={containerRef}
+      className={cn('font-mono', fitContent && '[&_.cm-content]:min-h-0! [&_.cm-editor]:min-h-0!')}
+    />
+  );
 }

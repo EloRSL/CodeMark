@@ -12,8 +12,27 @@ import { ExamPage } from './ExamPage';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 
+// The frame's header is tested in app-header.test.tsx; here it is a back link, and the page's sign-out question.
+const { signOutGuard } = vi.hoisted(() => ({
+  signOutGuard: { current: null as (() => Promise<boolean>) | null },
+}));
+vi.mock('@/components/ui/app-header', async () => {
+  const { Link } = await import('react-router');
+  return {
+    HeaderSlot: ({ back }: { back?: string }) => (back ? <Link to={back}>common.back</Link> : null),
+    useSignOutGuard: (guard: () => Promise<boolean>) => {
+      signOutGuard.current = guard;
+    },
+  };
+});
+
+// The server's clock is polled by exams.status, which these tests don't send.
+vi.mock('@/lib/status', () => ({
+  useExamStatus: () => ({ status: {}, serverOffsetMs: 0, error: null, refresh: () => undefined }),
+}));
+
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'sl' } }),
 }));
 
 vi.mock('@/lib/api', async (original) => ({
@@ -90,12 +109,18 @@ function renderPage() {
   return client;
 }
 
+/** The field on the Settings tab. */
+async function settingsField<T extends HTMLElement = HTMLInputElement>(label: string) {
+  fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.settings' }));
+  return screen.findByLabelText<T>(label);
+}
+
 const saveButton = () => screen.getByRole('button', { name: 'exams.saveSettings' });
 
 describe('ExamPage settings', () => {
   it('shows the closing time the server stored after a save with a past one', async () => {
     renderPage();
-    const closesAt = await screen.findByLabelText<HTMLInputElement>('exams.fields.closesAt');
+    const closesAt = await settingsField('exams.fields.closesAt');
     fireEvent.change(closesAt, { target: { value: '2026-12-01T10:00' } });
     fireEvent.click(saveButton());
 
@@ -109,7 +134,7 @@ describe('ExamPage settings', () => {
     let finishSave = () => {};
     saveDone = new Promise((resolve) => (finishSave = resolve));
     renderPage();
-    const closesAt = await screen.findByLabelText<HTMLInputElement>('exams.fields.closesAt');
+    const closesAt = await settingsField('exams.fields.closesAt');
     fireEvent.change(closesAt, { target: { value: '2026-12-01T10:00' } });
     fireEvent.click(saveButton());
     fireEvent.change(closesAt, { target: { value: '2026-12-01T14:00' } });
@@ -125,7 +150,7 @@ describe('ExamPage settings', () => {
   it('saves a practice exam, which has no closing time', async () => {
     server = { ...server, exam: { ...server.exam, practice: true, closesAt: null } };
     renderPage();
-    fireEvent.change(await screen.findByLabelText('exams.fields.title'), {
+    fireEvent.change(await settingsField('exams.fields.title'), {
       target: { value: 'Practice' },
     });
     fireEvent.click(saveButton());
@@ -138,7 +163,8 @@ describe('ExamPage settings', () => {
   it('drops unsaved settings when the exam is released in another tab', async () => {
     server = { ...server, exam: { ...server.exam, state: 'closed' } };
     const client = renderPage();
-    const [grade6] = await screen.findAllByRole<HTMLInputElement>('spinbutton');
+    await settingsField('exams.fields.title');
+    const [grade6] = screen.getAllByRole<HTMLInputElement>('spinbutton');
     fireEvent.change(grade6!, { target: { value: '55' } });
     expect(saveButton()).toHaveProperty('disabled', false);
 

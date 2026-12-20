@@ -110,7 +110,7 @@ Google and GitHub sign-in use the Phosphor marks of the design: `GoogleLogo` and
 - **Time left** has no badge and no icon: "preostali čas" 14 / 400 over the number 24 / 700, both `primary-hover`, aligned to the right edge of the task column, on the same height as the task title.
 - **Task picker** (the "Naloga 2" button between "Nazaj" and "Naprej"): the popup is a single column of tasks (title and state under it), as wide as the button, not a grid.
 - Review: students with their tasks on the left (about 320, filters All / To review / Graded), tests, code and criteria (points and reason) on the right, the total and the primary button at the bottom. The code has the label "Oddana koda" (13 / 600) above it. Each criterion row has the label "Komentar" (13 / 400 `muted-foreground`) to the left of its comment field, whose placeholder is a hint, not the same word. There is no separate "Accept all" button: the primary button at the bottom accepts everything and confirms ("Sprejmi vse in potrdi"); the history button stays.
-- Results of a student: points, reason and comment per criterion, hidden tests as "passed of total". Each task card has a small outline button "Koda in napake" at its top right that opens the detail of that task: the points of the task, the submitted code in a card with the cited line highlighted `warning-bg`, and the criteria table. The detail never shows hidden test inputs or outputs (SEC-1); "Nazaj" in the header returns to the results.
+- Results of a student: points, reason and comment per criterion, hidden tests as "passed of total". Each task card has a small outline button "Koda in napake" at its top right that opens the detail of that task: the points of the task, the submitted code (the counted submission's) in a card, without a highlighted line, because a student never gets quotes (`api.md` #33 rule 4; lukaazman, #178), and the criteria table. The code needs a field in `MyResults`, which is a contract change for bjaksic84. The detail never shows hidden test inputs or outputs (SEC-1); "Nazaj" in the header returns to the results.
 
 ### Phone (375 px)
 
@@ -137,8 +137,8 @@ Every screen has them; frame A7 shows them.
 ## 8. Motion
 
 - Only a dialog opening and a button changing state, 150 ms or less.
-- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview) and uses the Web Animations API or CSS (no animation library). It runs also with `prefers-reduced-motion` (lukaazman's decision, 2026-12-20); only the e2e browser (`navigator.webdriver`) gets its final frame, so screenshots stay the same.
-- From 1440 px wide the whole sign-in page grows with the window (CSS `zoom`, window width / 1440), so it keeps the proportions of frame A1: 640 for the form, the rest for the demo.
+- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview) and uses the Web Animations API or CSS (no animation library). With `prefers-reduced-motion` it shows only its final frame, so it has nothing to pause (WCAG 2.2.2; lukaazman, #177). The e2e browser (`navigator.webdriver`) gets the final frame too, so screenshots stay the same.
+- From 1440 x 680 px up the whole sign-in page grows with the window (CSS `zoom`, `min(width / 1440, height / 680)`, at most 1.33), so it keeps the proportions of frame A1: 640 for the form, the rest for the demo. The height keeps the privacy link on the screen, the cap lets the browser's own zoom work on big screens (lukaazman, #177).
 - Everything else respects `prefers-reduced-motion`.
 
 ## 9. What a screen never has

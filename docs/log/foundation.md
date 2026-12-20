@@ -49,6 +49,26 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: `Alert` has the variants `error`, `warning` and `success`; `Badge` has `draft`, `open`, `closed` and `late`. `Button` has the design's variants and sizes (`default`, `sm`, `icon`, `icon-sm`; 44 px high on a phone). `Dialog` has no close button by default: its buttons and Esc close it.
 - Added: 2026-12-17, pull request #152.
 
+### `useSignOutGuard(guard: () => Promise<boolean>)`
+- Where: `apps/web/src/components/ui/app-header.tsx`; the exam editor uses it.
+- What: a page with unsaved work asks before the user signs out. Sign-out waits for `guard` and stops when it returns `false`. Signing out reloads the page, so the router's blocker never sees it. It throws outside `AppFrame`.
+- Added: 2026-12-20, pull request #181.
+
+### `HeaderSlot` prop `backLabel`
+- Where: `apps/web/src/components/ui/app-header.tsx`.
+- What: the text of the back link in the header, in the page's own words (`Nazaj v urejevalnik`); without it the link says `Nazaj`.
+- Added: 2026-12-20, pull request #181.
+
+### `CodeEditor` props `label` and `fitContent`
+- Where: `apps/web/src/lib/editor/CodeEditor.tsx`.
+- What: `label` is the accessible name of the editor and follows a change of language. `fitContent` makes the editor as high as its lines, with no minimum height, for a short read-only code.
+- Added: 2026-12-20, pull request #181.
+
+### `pageZoom(width, height)`
+- Where: `apps/web/src/modules/accounts/SignInPage.tsx`.
+- What: the zoom of the sign-in page, `min(width / 1440, height / 680)`, at least 1 and at most 1.33 (lukaazman, #177).
+- Added: 2026-12-20, pull request #181.
+
 ## Changed
 
 ### Fonts and colours of the web app

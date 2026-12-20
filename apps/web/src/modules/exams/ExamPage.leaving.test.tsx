@@ -21,8 +21,27 @@ import { ApiClientError } from '@/lib/api';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 
+// The frame's header is tested in app-header.test.tsx; here it is a back link, and the page's sign-out question.
+const { signOutGuard } = vi.hoisted(() => ({
+  signOutGuard: { current: null as (() => Promise<boolean>) | null },
+}));
+vi.mock('@/components/ui/app-header', async () => {
+  const { Link } = await import('react-router');
+  return {
+    HeaderSlot: ({ back }: { back?: string }) => (back ? <Link to={back}>common.back</Link> : null),
+    useSignOutGuard: (guard: () => Promise<boolean>) => {
+      signOutGuard.current = guard;
+    },
+  };
+});
+
+// The server's clock is polled by exams.status, which these tests don't send.
+vi.mock('@/lib/status', () => ({
+  useExamStatus: () => ({ status: {}, serverOffsetMs: 0, error: null, refresh: () => undefined }),
+}));
+
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'sl' } }),
 }));
 
 vi.mock('@/lib/api', async (original) => ({
@@ -77,7 +96,10 @@ beforeEach(() => {
     async (key: string, args: { body: ExamForProfessor['draft'] & UpdateSettingsBody }) => {
       if (key === 'exams.get') return server;
       if (key === 'exams.updateSettings') {
-        server = { ...server, exam: { ...server.exam, title: args.body.title! } };
+        server = {
+          ...server,
+          exam: { ...server.exam, title: args.body.title ?? server.exam.title },
+        };
         return server.exam;
       }
       if (key !== 'exams.saveDraft') throw new Error(`Unexpected ${key}`);
@@ -121,10 +143,32 @@ async function openExam(
   return { client, router };
 }
 
-const type = (label: string, value: string) =>
+const SETTINGS_LABELS = [
+  'exams.fields.title',
+  'exams.fields.opensAt',
+  'exams.fields.closesAt',
+  'exams.fields.scale',
+  'exams.autocomplete',
+];
+/** Switches to a tab of the editor (Radix Tabs open on mouse down). */
+const show = (tab: 'exams.tasks' | 'exams.settings') =>
+  fireEvent.mouseDown(screen.getByRole('tab', { name: tab }));
+const showFieldOf = (label: string) =>
+  show(SETTINGS_LABELS.includes(label) ? 'exams.settings' : 'exams.tasks');
+const type = (label: string, value: string) => {
+  showFieldOf(label);
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const valueOf = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+};
+const click = (name: string) => {
+  if (name === 'exams.saveSettings' || name === 'exams.closeNow') show('exams.settings');
+  if (name === 'exams.back')
+    return fireEvent.click(screen.getByRole('link', { name: 'common.back' }));
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const valueOf = (label: string) => {
+  showFieldOf(label);
+  return screen.getByLabelText<HTMLInputElement>(label).value;
+};
 const saves = () => apiMock.mock.calls.filter(([key]) => key === 'exams.saveDraft');
 /** Holds the next API call until the returned function is called; then the fake server answers it. */
 function holdNextCall() {
@@ -248,7 +292,7 @@ describe('a page opened again', () => {
     cleanup(); // the page closes while the save runs, then opens again
     const reopened = openExam(client);
     expect(await screen.findByText('common.loading')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'exams.back' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'common.back' })).toBeNull();
     await finishSave();
     await reopened;
     expect(valueOf(taskTitle)).toBe('New title');
@@ -280,19 +324,35 @@ describe('a page opened again', () => {
     );
   });
 
-  it('shows the saved settings when their save ended after the professor left', async () => {
+  it('leaves only when the settings save ends, and shows the saved settings', async () => {
     const { client } = await openExam();
     type(examTitle, 'New exam title');
     const finishSave = holdNextCall(); // exams.updateSettings
     click('exams.saveSettings');
     click('exams.back'); // the exam list doesn't show the exam
-    await screen.findByText('Open the exam');
+    expect(screen.queryByText('Open the exam')).toBeNull(); // waits for the save
     await finishSave();
+    await screen.findByText('Open the exam');
     await waitFor(() => expect(client.isMutating()).toBe(0));
 
     fireEvent.click(screen.getByText('Open the exam'));
     await screen.findByLabelText(taskTitle);
     expect(valueOf(examTitle)).toBe('New exam title');
+  });
+});
+
+describe('Close now', () => {
+  it('is waited for when leaving, like Save settings', async () => {
+    await openExam();
+    const finish = holdNextCall(); // exams.updateSettings with the closing time
+    click('exams.closeNow');
+    await waitFor(() =>
+      expect(apiMock.mock.calls.some(([key]) => key === 'exams.updateSettings')).toBe(true),
+    );
+    click('exams.back');
+    expect(screen.queryByText('Open the exam')).toBeNull(); // waits for the closing
+    await finish();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
   });
 });
 

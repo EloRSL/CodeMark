@@ -75,7 +75,7 @@ const POINTER_EASE = 'cubic-bezier(0.455, 0.03, 0.515, 0.955)';
 /**
  * The editor on the right of the sign-in page (Figma A1, `.claude/design/impl/a1-hero.md`): it
  * types a program, runs the public tests and submits, in a loop. Decorative, so hidden from
- * screen readers and never focusable. It runs also with reduced motion (lukaazman, 2026-12-20).
+ * screen readers and never focusable. With reduced motion, or in an automated browser, it shows only its last frame (lukaazman, #177).
  */
 export function SignInDemo() {
   const { t } = useTranslation();
@@ -122,8 +122,10 @@ export function SignInDemo() {
 
   useEffect(() => {
     if (!wide) return;
-    // the e2e browser gets the still frame, so its screenshots don't change between runs
-    const still = navigator.webdriver;
+    // Reduced motion (WCAG 2.2.2) and the e2e browser, whose screenshots must not change between
+    // runs, get the last frame.
+    const still =
+      navigator.webdriver || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const box = card.current?.getBoundingClientRect();
     // in the card's own pixels: the browser measures them zoomed
     const centre = (button: HTMLElement | null, dx = 0, dy = 0) => {

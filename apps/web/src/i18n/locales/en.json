@@ -77,7 +77,7 @@
     "create": "Create exam",
     "createSuccess": "Exam created successfully.",
     "preview": "Preview",
-    "publish": "Publish",
+    "publish": "Publish exam",
     "saveDraft": "Save draft",
     "saveSuccess": "Draft saved successfully.",
     "task": "Task",
@@ -117,7 +117,8 @@
     "hiddenTests": "Hidden tests",
     "publicTests": "Public tests",
     "criterionKinds": {
-      "runs": "Runs"
+      "ai": "AI suggestion",
+      "runs": "From tests"
     },
     "markdownSupported": "Markdown formatting is supported.",
     "search": "Search by title",
@@ -154,7 +155,8 @@
       "criterionDescription": "Description",
       "testVisibility": "Visibility",
       "testInput": "Test input",
-      "testOutput": "Expected output"
+      "testOutput": "Expected output",
+      "hiddenTest": "Hidden test"
     },
     "validation": {
       "titleRequired": "The title is required.",
@@ -176,8 +178,8 @@
       "textTooLong": "Use at most {{kb}} KB of text.",
       "tooManyPublicTests": "Use at most {{publicTestsPerTask}} public tests.",
       "tooManyHiddenTests": "Use at most {{hiddenTestsPerTask}} hidden tests.",
-      "runsNeedsHiddenTest": "A runs criterion needs at least one hidden test.",
-      "oneRunsCriterion": "Only one runs criterion is allowed.",
+      "runsNeedsHiddenTest": "A From tests criterion needs at least one hidden test.",
+      "oneRunsCriterion": "Only one From tests criterion is allowed.",
       "thresholdsNotDecreasing": "Thresholds must not decrease from grade 6 to grade 10.",
       "percentThresholdTen": "The grade 10 threshold cannot exceed 100 on the percent scale."
     },
@@ -191,7 +193,35 @@
       "open": "Open",
       "closed": "Closed",
       "released": "Released"
-    }
+    },
+    "remove": "Remove",
+    "pointsUnit": "points",
+    "totalPoints": "Total possible points: {{points}}",
+    "publishTitle": "Publish exam",
+    "publishNote": "Opens {{opens}}, closes {{closes}}. The join code shows after publishing.",
+    "publishNotePractice": "Opens {{opens}} and never closes. The join code shows after publishing.",
+    "closedNotice": "The exam is closed. Task changes can't be saved.",
+    "closingNow": "The exam is closing. Students can still submit for one more minute.",
+    "unsavedChangesSettingsSaving": "Settings that are already saving will be saved.",
+    "gradeLabel": "Grade {{grade}}",
+    "thresholds": "Grade thresholds",
+    "sections": {
+      "text": "Task text",
+      "scoring": "Scoring"
+    },
+    "markdown": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "code": "Code",
+      "list": "List",
+      "toolbar": "Formatting"
+    },
+    "taskCount_one": "{{count}} task",
+    "taskCount_other": "{{count}} tasks",
+    "pointCount_one": "{{count}} point",
+    "pointCount_other": "{{count}} points",
+    "testCount_one": "{{count}} test",
+    "testCount_other": "{{count}} tests"
   },
   "student": {
     "instructions": "Instructions",

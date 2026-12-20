@@ -1,0 +1,194 @@
+import { LIMITS, type Task, type TestCase } from '@codemark/contracts';
+import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from 'cn';
+import { Select } from './formParts';
+import { SectionCard } from './SectionCard';
+
+export type TimeUnit = 'milliseconds' | 'seconds';
+
+/**
+ * One line high, grows with its text. `field-sizing` does that too, but Firefox has none yet. A
+ * single newline at the end (stdin and output end with one) doesn't count while the box is idle.
+ */
+function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = () => {
+    const box = ref.current;
+    if (!box) return;
+    const full = box.value;
+    const idleEnd = document.activeElement !== box && full.endsWith('\n');
+    if (idleEnd) box.value = full.slice(0, -1); // restored below, before the browser paints
+    box.style.height = 'auto';
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+    if (idleEnd) box.value = full;
+  };
+  useLayoutEffect(fit, [props.value]);
+  return (
+    <Textarea
+      ref={ref}
+      rows={1}
+      className={cn('min-h-10 resize-none overflow-hidden', className)}
+      {...props}
+      onFocus={(e) => {
+        props.onFocus?.(e);
+        fit();
+      }}
+      onBlur={(e) => {
+        props.onBlur?.(e);
+        fit();
+      }}
+    />
+  );
+}
+
+const ROW = 'sm:grid sm:grid-cols-[auto_1fr_minmax(0,330px)_110px] sm:items-start sm:gap-3';
+
+/** Section 2 of a task: its tests and the time one run may take (A2-urejanje; R5, R11). */
+export function TaskTestsSection({
+  task,
+  update,
+  errorText,
+  timeUnit,
+  onTimeUnitChange,
+}: {
+  task: Task;
+  update: (patch: Partial<Task>) => void;
+  errorText: (...path: (string | number)[]) => string | null;
+  timeUnit: TimeUnit;
+  onTimeUnitChange: (unit: TimeUnit) => void;
+}) {
+  const { t } = useTranslation();
+  const updateTest = (index: number, patch: Partial<TestCase>) =>
+    update({ tests: task.tests.map((test, j) => (j === index ? { ...test, ...patch } : test)) });
+  const timeError = errorText('timeLimitMs');
+  const testsError = errorText('tests');
+
+  return (
+    <SectionCard number={2} title={t('exams.tests')}>
+      {task.tests.length > 0 && (
+        <div
+          aria-hidden="true"
+          className={`${ROW} hidden text-[13px] font-semibold text-muted-foreground`}
+        >
+          <span className="w-[94px]" />
+          <span>{t('exams.fields.testInput')}</span>
+          <span>{t('exams.fields.testOutput')}</span>
+          <span>{t('exams.fields.hiddenTest')}</span>
+        </div>
+      )}
+      {task.tests.map((test, index) => {
+        const inputError = errorText('tests', index, 'input');
+        const outputError = errorText('tests', index, 'expectedOutput');
+        return (
+          <div key={test.id} className={`${ROW} flex flex-col gap-3`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-fit"
+              aria-label={t('exams.removeTest')}
+              onClick={() => update({ tests: task.tests.filter((_, j) => j !== index) })}
+            >
+              <MinusCircleIcon aria-hidden="true" />
+              {t('exams.remove')}
+            </Button>
+            <Field data-invalid={inputError !== null}>
+              <FieldTitle className="sm:sr-only">{t('exams.fields.testInput')}</FieldTitle>
+              <GrowingTextarea
+                aria-label={t('exams.fields.testInput')}
+                aria-invalid={inputError !== null}
+                className="font-mono text-[13px]"
+                value={test.input}
+                onChange={(e) => updateTest(index, { input: e.target.value })}
+              />
+              {inputError && <FieldError>{inputError}</FieldError>}
+            </Field>
+            <Field data-invalid={outputError !== null}>
+              <FieldTitle className="sm:sr-only">{t('exams.fields.testOutput')}</FieldTitle>
+              <GrowingTextarea
+                aria-label={t('exams.fields.testOutput')}
+                aria-invalid={outputError !== null}
+                className="font-mono text-[13px]"
+                value={test.expectedOutput}
+                onChange={(e) => updateTest(index, { expectedOutput: e.target.value })}
+              />
+              {outputError && <FieldError>{outputError}</FieldError>}
+            </Field>
+            <Field orientation="horizontal" className="sm:pt-2.5">
+              <Checkbox
+                id={`${test.id}-hidden`}
+                checked={test.visibility === 'hidden'}
+                onCheckedChange={(checked) =>
+                  updateTest(index, { visibility: checked === true ? 'hidden' : 'public' })
+                }
+              />
+              <FieldLabel
+                htmlFor={`${test.id}-hidden`}
+                className="font-normal max-sm:min-h-11 sm:sr-only"
+              >
+                {t('exams.fields.hiddenTest')}
+              </FieldLabel>
+            </Field>
+          </div>
+        );
+      })}
+      {task.tests.length < LIMITS.publicTestsPerTask + LIMITS.hiddenTestsPerTask && (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-fit"
+          onClick={() =>
+            update({
+              tests: [
+                ...task.tests,
+                { id: crypto.randomUUID(), visibility: 'public', input: '', expectedOutput: '' },
+              ],
+            })
+          }
+        >
+          <PlusIcon aria-hidden="true" />
+          {t('exams.addTest')}
+        </Button>
+      )}
+      {testsError && <FieldError>{testsError}</FieldError>}
+      <Field data-invalid={timeError !== null} className="max-w-sm">
+        <FieldLabel htmlFor="task-time-limit">{t('exams.fields.solvingTime')}</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            id="task-time-limit"
+            className="min-w-0 flex-1"
+            type="number"
+            aria-invalid={timeError !== null}
+            min={timeUnit === 'seconds' ? LIMITS.timeLimitMs.min / 1000 : LIMITS.timeLimitMs.min}
+            max={timeUnit === 'seconds' ? LIMITS.timeLimitMs.max / 1000 : LIMITS.timeLimitMs.max}
+            step={timeUnit === 'seconds' ? 0.001 : 1}
+            value={timeUnit === 'seconds' ? (task.timeLimitMs / 1000).toFixed(3) : task.timeLimitMs}
+            onChange={(e) => {
+              const value = Number(e.target.value);
+              update({ timeLimitMs: Math.round(timeUnit === 'seconds' ? value * 1000 : value) });
+            }}
+          />
+          <div className="w-44 shrink-0">
+            <Select
+              aria-label={t('exams.fields.timeUnit')}
+              value={timeUnit}
+              onChange={(e) => onTimeUnitChange(e.target.value as TimeUnit)}
+            >
+              <option value="milliseconds">{t('exams.timeUnits.milliseconds')}</option>
+              <option value="seconds">{t('exams.timeUnits.seconds')}</option>
+            </Select>
+          </div>
+        </div>
+        {timeError && <FieldError>{timeError}</FieldError>}
+      </Field>
+    </SectionCard>
+  );
+}

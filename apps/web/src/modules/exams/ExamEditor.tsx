@@ -1,0 +1,180 @@
+import { LIMITS, type ExamForProfessor, type Task } from '@codemark/contracts';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { HeaderSlot } from '@/components/ui/app-header';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { errorKey } from '@/lib/api';
+import { ExamHeader } from './ExamHeader';
+import { ExamSettingsSection } from './ExamSettingsSection';
+import { ExamVersionsSection } from './ExamVersionsSection';
+import { TaskEditor, type TimeUnit } from './TaskEditor';
+import { TaskList } from './TaskList';
+import type { useDraftSaving } from './useDraftSaving';
+import type { useExamSettings } from './useExamSettings';
+
+function defaultTask(title: string): Task {
+  return {
+    id: crypto.randomUUID(),
+    title,
+    instructions: '',
+    tips: '',
+    starterCode: '',
+    timeLimitMs: LIMITS.timeLimitMs.default,
+    criteria: [
+      {
+        id: crypto.randomUUID(),
+        name: 'Correctness',
+        description: '',
+        maxPoints: 1,
+        kind: 'ai',
+      },
+    ],
+    tests: [],
+  };
+}
+
+/** The professor's page of one exam: the tasks and the settings (A2-urejanje, A2-nastavitve). */
+export function ExamEditor({
+  examId,
+  professor,
+  drafting,
+  settings,
+  closed,
+  activeTaskId,
+  onActiveTaskChange,
+  timeUnit,
+  onTimeUnitChange,
+  note,
+  onNoteChange,
+  publishing,
+  versioning,
+  errors,
+  onPublish,
+  onNewVersion,
+  onAdjustTask,
+}: {
+  examId: string;
+  professor: ExamForProfessor;
+  drafting: ReturnType<typeof useDraftSaving>;
+  settings: ReturnType<typeof useExamSettings>;
+  closed: boolean;
+  activeTaskId: string | null;
+  onActiveTaskChange: (id: string | null) => void;
+  timeUnit: TimeUnit;
+  onTimeUnitChange: (unit: TimeUnit) => void;
+  note: string;
+  onNoteChange: (note: string) => void;
+  publishing: boolean;
+  versioning: boolean;
+  /** Errors of the page's requests, shown under the header whichever tab is open. */
+  errors: Error[];
+  onPublish: () => void;
+  onNewVersion: () => void;
+  onAdjustTask: (values: { taskId: string; removed: boolean; keepAsBonus: boolean }) => void;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState('tasks');
+  const { draft, setDraft, save, persistDraft } = drafting;
+  const activeIndex = draft ? draft.tasks.findIndex((task) => task.id === activeTaskId) : -1;
+  const activeTask = draft?.tasks[activeIndex];
+  // A closed exam refuses its draft, so the preview opens without saving it.
+  const leaveFor = (path: string) =>
+    draft && !closed
+      ? void persistDraft(draft).then(
+          () => navigate(path),
+          () => undefined, // the page shows the error of the save
+        )
+      : void navigate(path);
+
+  return (
+    <div className="-m-4 sm:-m-6">
+      <HeaderSlot back="/" />
+      <ExamHeader
+        professor={professor}
+        hasDraft={draft !== null}
+        saving={save.isPending}
+        publishing={publishing}
+        onPreview={() => leaveFor('preview')}
+        onStudents={() => void navigate('students')}
+        onReview={() => void navigate('review')}
+        onSaveDraft={() => draft && void persistDraft(draft).catch(() => undefined)}
+        onPublish={onPublish}
+      />
+      {(closed || errors.length > 0 || (save.isSuccess && !drafting.draftChanged)) && (
+        <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6">
+          {closed && <Alert role="status">{t('exams.closedNotice')}</Alert>}
+          {errors.map((error, index) => (
+            <Alert key={index}>{t(errorKey(error))}</Alert>
+          ))}
+          {save.isSuccess && !drafting.draftChanged && (
+            <Alert variant="success">{t('exams.saveSuccess')}</Alert>
+          )}
+        </div>
+      )}
+      <Tabs value={tab} onValueChange={setTab} className="gap-0">
+        <TabsList className="bg-card px-4 sm:px-6">
+          <TabsTrigger value="tasks">{t('exams.tasks')}</TabsTrigger>
+          <TabsTrigger value="settings">{t('exams.settings')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="tasks" className="p-4 sm:p-6">
+          {draft && (
+            <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+              <TaskList
+                tasks={draft.tasks}
+                activeTaskId={activeTaskId}
+                onSelect={onActiveTaskChange}
+                onRemove={(id) => {
+                  const index = draft.tasks.findIndex((task) => task.id === id);
+                  const remaining = draft.tasks.filter((task) => task.id !== id);
+                  setDraft({ ...draft, tasks: remaining });
+                  if (id === activeTaskId)
+                    onActiveTaskChange(
+                      remaining[Math.min(index, remaining.length - 1)]?.id ?? null,
+                    );
+                }}
+                onAdd={() => {
+                  const task = defaultTask(
+                    t('exams.defaultTaskTitle', { number: draft.tasks.length + 1 }),
+                  );
+                  setDraft({ ...draft, tasks: [...draft.tasks, task] });
+                  onActiveTaskChange(task.id);
+                }}
+              />
+              {activeTask && (
+                <TaskEditor
+                  key={activeTask.id}
+                  task={activeTask}
+                  timeUnit={timeUnit}
+                  onTimeUnitChange={onTimeUnitChange}
+                  onChange={(task) =>
+                    setDraft({
+                      ...draft,
+                      tasks: draft.tasks.map((item, i) => (i === activeIndex ? task : item)),
+                    })
+                  }
+                />
+              )}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="settings" className="flex flex-col gap-6 p-4 sm:p-6">
+          <ExamSettingsSection exam={professor.exam} settings={settings} />
+          {professor.exam.state !== 'draft' && (
+            <ExamVersionsSection
+              examId={examId}
+              professor={professor}
+              note={note}
+              onNoteChange={onNoteChange}
+              newVersionDisabled={versioning || save.isPending}
+              onNewVersion={onNewVersion}
+              onAdjustTask={onAdjustTask}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

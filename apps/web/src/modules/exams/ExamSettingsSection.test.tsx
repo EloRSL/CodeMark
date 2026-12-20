@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
-import { ExamSettingsSection, type SettingsForm } from './ExamSettingsSection';
+import { ExamSettingsSection } from './ExamSettingsSection';
+import type { SettingsForm } from './settingsForm';
+import type { useExamSettings } from './useExamSettings';
 
 afterEach(() => {
   cleanup();
@@ -30,7 +32,31 @@ const form: SettingsForm = {
   autocomplete: DEFAULT_SETTINGS.autocomplete,
 };
 const nothing = () => undefined;
-const feedback = { error: null, isSuccess: false };
+const feedback = { error: null, isSuccess: false, isError: false, isPending: false };
+
+/** The settings hook's answer for a form, with the browser's clock as the server's. */
+function settingsOf(
+  form: SettingsForm,
+  changed: boolean,
+  setForm: (form: SettingsForm) => void,
+): ReturnType<typeof useExamSettings> {
+  return {
+    form,
+    setForm,
+    initialize: nothing,
+    changed,
+    serverNow: Date.now(),
+    update: feedback,
+    close: feedback,
+    save: nothing,
+    closeNow: nothing,
+    waitForSave: () => Promise.resolve(),
+  } as unknown as ReturnType<typeof useExamSettings>;
+}
+
+/** The message under the field of this input. */
+const errorOf = (input: HTMLElement) =>
+  input.closest('[data-slot=field]')?.querySelector('[role=alert]')?.textContent ?? null;
 
 beforeEach(async () => {
   // Before the form's opening, so a closing time is compared with it as it is.
@@ -45,19 +71,12 @@ function renderSettings(
   examPatch: Partial<ExamForProfessor['exam']> = {},
   onFormChange: (form: SettingsForm) => void = nothing,
 ) {
-  const { container } = render(
+  render(
     <ExamSettingsSection
       exam={{ ...exam, ...examPatch }}
-      form={{ ...form, ...patch }}
-      onFormChange={onFormChange}
-      changed={changed}
-      onSave={nothing}
-      onCloseNow={nothing}
-      saveFeedback={feedback}
-      closeNowFeedback={feedback}
+      settings={settingsOf({ ...form, ...patch }, changed, onFormChange)}
     />,
   );
-  return container;
 }
 
 describe('ExamSettingsSection save button', () => {
@@ -146,12 +165,10 @@ describe('ExamSettingsSection fields', () => {
 describe('ExamSettingsSection validation messages', () => {
   it('renders threshold errors as separate messages without doubled punctuation', async () => {
     await i18n.changeLanguage('en');
-    const container = renderSettings({
+    renderSettings({
       thresholds: { '6': 90, '7': 80, '8': 70, '9': 80, '10': 101 },
     });
-    const errors = [...container.querySelectorAll('.text-red-700')].map((node) =>
-      node.textContent?.trim(),
-    );
+    const errors = screen.getAllByRole('alert').map((node) => node.textContent?.trim());
     expect(errors).toEqual([
       'The grade 10 threshold cannot exceed 100 on the percent scale.',
       'Thresholds must not decrease from grade 6 to grade 10.',
@@ -165,9 +182,7 @@ describe('ExamSettingsSection validation messages', () => {
   ])('shows each threshold error only next to its own grade (%s)', async (language, six, ten) => {
     await i18n.changeLanguage(language);
     renderSettings({ thresholds: { '6': -1, '7': 60, '8': 70, '9': 80, '10': 101 } });
-    const errorsByGrade = screen
-      .getAllByRole('spinbutton')
-      .map((input) => input.parentElement?.querySelector('.text-red-700')?.textContent ?? null);
+    const errorsByGrade = screen.getAllByRole('spinbutton').map(errorOf);
     expect(errorsByGrade).toEqual([six, null, null, null, ten]);
   });
 });
@@ -178,23 +193,17 @@ describe('ExamSettingsSection times', () => {
     closesAt: string,
     state: ExamForProfessor['exam']['state'] = 'draft',
   ) {
-    const { container } = render(
+    render(
       <ExamSettingsSection
         exam={{ ...exam, state }}
-        form={{ ...form, opensAt, closesAt }}
-        onFormChange={nothing}
-        changed
-        onSave={nothing}
-        onCloseNow={nothing}
-        saveFeedback={feedback}
-        closeNowFeedback={feedback}
+        settings={settingsOf({ ...form, opensAt, closesAt }, true, nothing)}
       />,
     );
     const [opens, closes] = (['exams.fields.opensAt', 'exams.fields.closesAt'] as const).map(
-      (label) =>
-        [...container.querySelectorAll('label')]
-          .find((node) => node.querySelector('span')?.textContent === i18n.t(label))
-          ?.querySelector('.text-red-700')?.textContent ?? null,
+      (label) => {
+        const input = screen.queryByLabelText(i18n.t(label)); // not shown on an open exam
+        return input && errorOf(input);
+      },
     );
     const save = screen.getByRole('button', { name: 'Shrani nastavitve' });
     return { opens, closes, save };
