@@ -39,6 +39,12 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: `Alert` has the variants `error`, `warning` and `success`; `Badge` has `draft`, `open`, `closed` and `late`. `Button` has the design's variants and sizes (`default`, `sm`, `icon`, `icon-sm`; 44 px high on a phone). `Dialog` has no close button by default: its buttons and Esc close it.
 - Added: 2026-12-17, pull request #152.
 
+### `Logo`, `LanguageSwitch({ segmented? })` and `PYTHON_COLOURS`
+- Where: `Logo` in `apps/web/src/components/ui/app-header.tsx`, `LanguageSwitch` in `apps/web/src/modules/accounts/LanguageSwitch.tsx`, `PYTHON_COLOURS` in `apps/web/src/lib/editor/pythonColours.ts`.
+- What: `Logo` is now exported, for pages without the header (sign-in). `segmented` gives the switch the sign-in page's look: both language names in a box, the chosen one on white. `PYTHON_COLOURS` are the editor's syntax colours in a file of their own, so code shown outside CodeMirror (the sign-in demo) uses the same colours without loading it.
+- `SignInDemo` (`apps/web/src/modules/accounts/SignInDemo.tsx`), the editor demo on the sign-in page, is hidden below 1024 px and shows only its last frame when `navigator.webdriver` is set, so e2e screenshots don't change from run to run. It runs also with reduced motion, as `DESIGN.md` section 8 says.
+- Added: 2026-12-20, pull request A24-sign-in-home.
+
 ## Changed
 
 ### Fonts and colours of the web app

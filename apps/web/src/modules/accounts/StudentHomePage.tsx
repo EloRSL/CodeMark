@@ -1,13 +1,29 @@
-import type { Me } from '@codemark/contracts';
+import type { ExamState, Me } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 
-/** The student's exams and the join form (flows.md section 3, steps 1 and 2). */
+/** The badge of each state (DESIGN.md section 5); a scheduled exam isn't open yet, so it looks closed. */
+const BADGE = {
+  draft: 'draft',
+  scheduled: 'closed',
+  open: 'open',
+  closed: 'closed',
+  released: 'open',
+} as const satisfies Record<ExamState, string>;
+
+/** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 export function StudentHomePage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -27,64 +43,67 @@ export function StudentHomePage({ me }: { me: Me }) {
   });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <form
-        className="grid gap-3 rounded border p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-        onSubmit={(event) => {
-          event.preventDefault();
-          join.mutate();
-        }}
-      >
-        <h1 className="text-2xl font-semibold sm:col-span-3">{t('accounts.home.joinTitle')}</h1>
-        <label className="space-y-1">
-          <span className="block text-sm">{t('accounts.home.joinCode')}</span>
-          <input
-            className="w-full rounded border px-3 py-2"
-            autoComplete="off"
-            // JoinExamBody's limits; the browser names the problem next to the field.
-            required
-            minLength={4}
-            maxLength={32}
-            value={joinCode}
-            onChange={(event) => setJoinCode(event.target.value)}
-          />
-        </label>
-        {me.enrolmentNo === null && (
-          <label className="space-y-1">
-            <span className="block text-sm">{t('accounts.home.enrolmentNo')}</span>
-            <input
-              className="w-full rounded border px-3 py-2"
-              inputMode="numeric"
-              maxLength={8}
-              value={enrolmentNo}
-              onChange={(event) => setEnrolmentNo(event.target.value)}
-            />
-          </label>
-        )}
-        <Button
-          type="submit"
-          disabled={join.isPending || (me.enrolmentNo === null && !/^\d{8}$/.test(enrolmentNo))}
+    <div className="mx-auto flex max-w-[960px] flex-col gap-5 sm:py-2">
+      <Card className="gap-4 p-6">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            join.mutate();
+          }}
         >
-          {t('accounts.home.join')}
-        </Button>
-        {join.isError && (
-          <p role="alert" className="text-sm text-destructive sm:col-span-3">
-            {/* For a join, NOT_FOUND means the code (api.md #7). */}
-            {join.error instanceof ApiClientError && join.error.code === 'NOT_FOUND'
-              ? t('accounts.home.codeNotFound')
-              : t(errorKey(join.error))}
-          </p>
-        )}
-      </form>
+          <h1 className="text-2xl font-bold">{t('accounts.home.joinTitle')}</h1>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field className="sm:w-[360px]">
+              <FieldLabel htmlFor="join-code">{t('accounts.home.joinCode')}</FieldLabel>
+              <Input
+                id="join-code"
+                autoComplete="off"
+                // JoinExamBody's limits; the browser names the problem next to the field.
+                required
+                minLength={4}
+                maxLength={32}
+                value={joinCode}
+                onChange={(event) => setJoinCode(event.target.value)}
+              />
+            </Field>
+            {me.enrolmentNo === null && (
+              <Field className="sm:w-[280px]">
+                <FieldLabel htmlFor="enrolment-no">{t('accounts.home.enrolmentNo')}</FieldLabel>
+                <Input
+                  id="enrolment-no"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={enrolmentNo}
+                  onChange={(event) => setEnrolmentNo(event.target.value)}
+                />
+              </Field>
+            )}
+            <Button
+              type="submit"
+              disabled={join.isPending || (me.enrolmentNo === null && !/^\d{8}$/.test(enrolmentNo))}
+            >
+              <PlusIcon aria-hidden="true" />
+              {t('accounts.home.join')}
+            </Button>
+          </div>
+          {join.isError && (
+            <Alert>
+              {/* For a join, NOT_FOUND means the code (api.md #7). */}
+              {join.error instanceof ApiClientError && join.error.code === 'NOT_FOUND'
+                ? t('accounts.home.codeNotFound')
+                : t(errorKey(join.error))}
+            </Alert>
+          )}
+        </form>
+      </Card>
 
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">{t('accounts.home.myExams')}</h2>
-        {list.isLoading && <p>{t('common.loading')}</p>}
-        {list.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(errorKey(list.error))}
-          </p>
+      <section className="flex flex-col gap-5">
+        <h2 className="text-lg font-bold">{t('accounts.home.myExams')}</h2>
+        {list.isLoading && (
+          <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
         )}
+        {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
         {list.data?.exams.length === 0 && (
           <p className="text-sm text-muted-foreground">{t('accounts.home.noExams')}</p>
         )}
@@ -92,17 +111,21 @@ export function StudentHomePage({ me }: { me: Me }) {
           <Link
             key={exam.id}
             to={`/exams/${exam.id}`}
-            className="block rounded border p-4 hover:bg-accent"
+            className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4 outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex justify-between gap-3">
-              <strong>{exam.title}</strong>
-              <span className="text-sm">{t(`exams.states.${exam.state}`)}</span>
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {new Date(exam.opensAt).toLocaleString(i18n.language, {
-                timeZone: 'Europe/Ljubljana',
-              })}
-            </div>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-base font-semibold">{exam.title}</span>
+              <span className="text-[13px] text-muted-foreground">
+                {new Date(exam.opensAt).toLocaleString(i18n.language, {
+                  timeZone: 'Europe/Ljubljana',
+                })}
+              </span>
+            </span>
+            <Badge variant={BADGE[exam.state]}>{t(`exams.states.${exam.state}`)}</Badge>
+            <CaretRightIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
           </Link>
         ))}
       </section>

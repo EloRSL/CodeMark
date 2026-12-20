@@ -86,14 +86,15 @@ export function App() {
 }
 
 function Frame() {
+  // A column as tall as the window, so a page can fill what the Demo banner leaves (sign-in).
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <DemoBanner />
       <UserLocale />
       <PageErrorBoundary>
         <Outlet />
       </PageErrorBoundary>
-    </>
+    </div>
   );
 }
 

@@ -81,9 +81,22 @@ describe('StudentHomePage', () => {
     const links = await screen.findAllByRole('link');
     // 10:10 and 08:00 UTC are 11:10 and 9:00 in Ljubljana.
     expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
-      [`/exams/${examId}`, `Gate exam${sl.exams.states.scheduled}1. 12. 2026, 11:10:00`],
-      [`/exams/${otherExam.id}`, `Practice round${sl.exams.states.open}3. 12. 2026, 09:00:00`],
+      [`/exams/${examId}`, `Gate exam1. 12. 2026, 11:10:00${sl.exams.states.scheduled}`],
+      [`/exams/${otherExam.id}`, `Practice round3. 12. 2026, 09:00:00${sl.exams.states.open}`],
     ]);
+  });
+
+  // A scheduled exam isn't open yet: grey like a closed one, never the warning colour of a draft.
+  it.each([
+    ['draft', 'draft'],
+    ['scheduled', 'closed'],
+    ['open', 'open'],
+    ['closed', 'closed'],
+    ['released', 'open'],
+  ] as const)('shows a %s exam with the %s badge', async (state, variant) => {
+    renderPage(ana, [{ ...exam, state }], () => Promise.reject(new Error('no join')));
+    const badge = await screen.findByText(sl.exams.states[state]);
+    expect(badge.getAttribute('data-variant')).toBe(variant);
   });
 
   it('says so when the list fails to load', async () => {

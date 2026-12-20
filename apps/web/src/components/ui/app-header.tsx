@@ -21,7 +21,7 @@ const HeaderSlotsContext = createContext<{
 } | null>(null);
 
 /** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page. */
-function Logo() {
+export function Logo() {
   const { t } = useTranslation();
   return (
     <Link
