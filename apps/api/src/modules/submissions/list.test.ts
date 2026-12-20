@@ -6,7 +6,7 @@ import {
 } from '@codemark/contracts';
 import { buildStudentView, DEMO_USERS } from '@codemark/core';
 import { env } from 'cloudflare:workers';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth } from '../../../test/rows';
@@ -168,12 +168,23 @@ describe('submissions.list', () => {
     // Bor: only late work waiting, and work on a task the current version removed.
     const borWaiting = await submit(examId, b, bor.id, T0 + 75 * MIN, 'pending');
     await submit(examId, gone, bor.id, T0 + 4 * MIN);
+    // Bor and Cvetka finished early, at different times (S53).
+    for (const [userId, finishedAt] of [
+      [bor.id, T0 + 20 * MIN],
+      [cvetka.id, T0 + 30 * MIN],
+    ] as const) {
+      await db
+        .update(examMembers)
+        .set({ finishedAt })
+        .where(and(eq(examMembers.examId, examId), eq(examMembers.userId, userId)));
+    }
 
     expect(await list(examId)).toEqual([
       {
         userId: bor.id,
         name: bor.name,
         enrolmentNo: '63240001',
+        finishedAt: iso(T0 + 20 * MIN),
         tasks: [
           {
             ...none(b),
@@ -188,6 +199,7 @@ describe('submissions.list', () => {
         userId: ana.id,
         name: ana.name,
         enrolmentNo: '63240002',
+        finishedAt: null,
         tasks: [
           {
             taskId: b,
@@ -207,7 +219,13 @@ describe('submissions.list', () => {
           },
         ],
       },
-      { userId: cvetka.id, name: cvetka.name, enrolmentNo: '63240003', tasks: [none(b), none(a)] },
+      {
+        userId: cvetka.id,
+        name: cvetka.name,
+        enrolmentNo: '63240003',
+        finishedAt: iso(T0 + 30 * MIN),
+        tasks: [none(b), none(a)],
+      },
     ]);
   });
 

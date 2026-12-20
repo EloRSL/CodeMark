@@ -24,6 +24,7 @@ describe('listStudentMembers', () => {
         email: student2.email,
         role: 'student',
         enrolmentNo: '63240000',
+        finishedAt: null,
       },
       {
         userId: student1.id,
@@ -31,6 +32,7 @@ describe('listStudentMembers', () => {
         email: student1.email,
         role: 'student',
         enrolmentNo: '63249999',
+        finishedAt: null,
       },
     ]);
     expect(await listStudentMembers(db, crypto.randomUUID())).toEqual([]);

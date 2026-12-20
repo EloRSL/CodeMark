@@ -69,6 +69,7 @@ Primary key `(provider, provider_user_id)`.
 | role | text | `professor` or `student` |
 | enrolment_no | text | null for the professor, 8 digits for a student |
 | joined_at | integer | not null |
+| finished_at | integer | null until the student finishes the exam early (`exams.finish`, S53); never cleared; always null for the professor and in a practice exam |
 
 Primary key `(exam_id, user_id)`. Unique `(exam_id, enrolment_no)` (SQLite allows many nulls). Index `(user_id)`.
 

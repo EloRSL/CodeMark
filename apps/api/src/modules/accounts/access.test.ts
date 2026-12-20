@@ -61,6 +61,7 @@ const API_MD_ACCESS: Record<EndpointKey, string> = {
   'review.confirmAll': 'professor, submission',
   'review.release': 'professor, exam',
   'review.myResults': 'student, exam',
+  'exams.finish': 'student, exam',
 };
 
 type Call = (method: string, path: string, body?: unknown) => Promise<Response>;
