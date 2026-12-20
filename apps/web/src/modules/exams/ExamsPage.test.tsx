@@ -81,6 +81,12 @@ function errorOf(label: string) {
   return field?.querySelector('[role=alert]')?.textContent ?? null;
 }
 
+/** The error a screen reader reads with a field. */
+function describedBy(label: string) {
+  const id = screen.getByLabelText(label).getAttribute('aria-describedby');
+  return id && document.getElementById(id)!.textContent;
+}
+
 function fillCreateForm(opensAt: string, closesAt: string) {
   renderPage();
   fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
@@ -103,10 +109,12 @@ describe('ExamsPage create form', () => {
   it('says under the right field that a spring-forward time does not exist', () => {
     const first = fillCreateForm('2027-03-28T02:30', '2027-03-28T10:00');
     expect(first).toMatchObject({ opens: skipped, closes: null });
+    expect([describedBy('Čas odpiranja'), describedBy('Čas zapiranja')]).toEqual([skipped, null]);
     expect(first.create).toHaveProperty('disabled', true);
     cleanup();
     const second = fillCreateForm('2027-03-27T10:00', '2027-03-28T02:15');
     expect(second).toMatchObject({ opens: null, closes: skipped });
+    expect([describedBy('Čas odpiranja'), describedBy('Čas zapiranja')]).toEqual([null, skipped]);
     expect(second.create).toHaveProperty('disabled', true);
     cleanup();
     expect(fillCreateForm('2027-03-28T03:30', '2027-03-28T10:00').create).toHaveProperty(
@@ -120,12 +128,50 @@ describe('ExamsPage create form', () => {
     for (const closesAt of ['2027-01-10T09:00', '2027-01-10T10:00']) {
       const before = fillCreateForm('2027-01-10T10:00', closesAt);
       expect(before).toMatchObject({ opens: null, closes: message });
+      expect(describedBy('Čas zapiranja')).toBe(message);
       expect(before.create).toHaveProperty('disabled', true);
       cleanup();
     }
     const after = fillCreateForm('2027-01-10T10:00', '2027-01-10T10:01');
     expect(after).toMatchObject({ opens: null, closes: null });
     expect(after.create).toHaveProperty('disabled', false);
+  });
+
+  it('asks for a title that is more than spaces', () => {
+    const { create } = fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
+    fireEvent.change(screen.getByLabelText('Naslov izpita'), { target: { value: '  ' } });
+    expect(create).toHaveProperty('disabled', true);
+  });
+
+  it('stays on the screen when the year has five digits, and lets it have only four', () => {
+    expect(fillCreateForm('20270-01-10T10:00', '20270-01-10T12:00')).toMatchObject({
+      opens: null,
+      closes: null,
+    });
+    for (const label of ['Čas odpiranja', 'Čas zapiranja']) {
+      expect(screen.getByLabelText(label).getAttribute('max')).toBe('9999-12-31T23:59');
+    }
+  });
+
+  it('keeps the dialog open while the exam is being created, so a failure is seen', async () => {
+    let fail: (error: Error) => void = () => {};
+    apiMock.mockImplementation((name: string) =>
+      name === 'exams.list'
+        ? Promise.resolve({ exams: [] })
+        : new Promise((_, reject) => (fail = reject)),
+    );
+    const { create } = fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
+    fireEvent.click(create);
+    const cancel = screen.getByRole('button', { name: 'Prekliči' });
+    await waitFor(() => expect(cancel).toHaveProperty('disabled', true));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    const dialog = screen.getByRole('dialog');
+    fail(new Error('boom'));
+    await within(dialog).findByRole('alert');
+    fireEvent.click(cancel);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
   });
 
   it('creates the exam, closes the dialog and says so', async () => {
@@ -141,6 +187,9 @@ describe('ExamsPage create form', () => {
       },
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
+    expect(screen.getByLabelText('Naslov izpita')).toHaveProperty('value', '');
+    expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull();
   });
 
   it('keeps the dialog open and shows the error when creating fails', async () => {
@@ -156,14 +205,17 @@ describe('ExamsPage create form', () => {
   });
 
   it('closes the dialog with Cancel and with Escape, and keeps nothing typed', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
-    fireEvent.change(screen.getByLabelText('Naslov izpita'), { target: { value: 'Draft' } });
+    const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+    fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
     fireEvent.click(screen.getByRole('button', { name: 'Prekliči' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
+    expect(['Naslov izpita', 'Čas odpiranja', 'Čas zapiranja'].map(value)).toEqual(['', '', '']);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Vadbeni izpit/ }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
+    expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('false');
   });
 
   it('hides the closing time of a practice exam and sends no closing time', async () => {
@@ -203,6 +255,25 @@ describe('ExamsPage list', () => {
     expect(within(second).getByText('Preglej in oceni')).toBeTruthy();
   });
 
+  it.each([
+    ['scheduled', 'Načrtovan', 'Spremljaj'],
+    ['open', 'Odprt', 'Spremljaj'],
+    ['released', 'Objavljen', 'Preglej in oceni'],
+  ])('shows the state and the action of an exam that is %s', async (state, badge, action) => {
+    apiMock.mockImplementation(async () => ({ exams: [draft, { ...closed, state }] }));
+    renderPage();
+    const row = (await screen.findByText(closed.title)).closest('a')!;
+    expect(within(row).getByText(badge)).toBeTruthy();
+    expect(within(row).getByText(action)).toBeTruthy();
+  });
+
+  it('says that there are no exams yet, with nothing to search or sort', async () => {
+    renderPage();
+    expect(await screen.findByText('Ustvarili še niste nobenega izpita.')).toBeTruthy();
+    expect(screen.queryByText('Noben izpit ne ustreza iskanju.')).toBeNull();
+    expect(screen.queryByLabelText('Išči po naslovu')).toBeNull();
+  });
+
   it('says when no exam matches the search', async () => {
     apiMock.mockImplementation(async () => ({ exams: [draft, closed] }));
     renderPage();
@@ -210,6 +281,7 @@ describe('ExamsPage list', () => {
     fireEvent.change(screen.getByLabelText('Išči po naslovu'), { target: { value: 'zzz' } });
     expect(screen.getByText('Noben izpit ne ustreza iskanju.')).toBeTruthy();
     expect(screen.queryByText(draft.title)).toBeNull();
+    expect(screen.queryByText('Ustvarili še niste nobenega izpita.')).toBeNull();
   });
 
   it('shows a failed request as a message', async () => {

@@ -133,6 +133,7 @@
     "nextPage": "Next",
     "pageIndicator": "Page {{page}} of {{pages}}",
     "showingExams": "Showing {{shown}} of {{total}} exams",
+    "noExams": "You haven't created an exam yet.",
     "noExamsMatch": "No exams match your search.",
     "fields": {
       "title": "Title",

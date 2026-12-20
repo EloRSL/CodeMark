@@ -39,16 +39,21 @@ const ACTION = {
   released: { key: 'review.open', Icon: PencilSimpleIcon },
 } as const satisfies Record<ExamState, { key: string; Icon: unknown }>;
 
+/** Without a `max` the browser lets the year have six digits. */
+const LAST_TIME = '9999-12-31T23:59';
+
 /** The select looks like an Input (components/ui/input.tsx). */
 const SELECT_CLASS =
   'w-full rounded-lg border border-input bg-card px-3 py-[9px] text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11';
 
-/** A label with its red star; the star isn't in the label, so the field's name stays the same. */
+/** A label with its star; the star isn't in the label, so the field's name stays the same. */
 function RequiredLabel({ htmlFor, children }: { htmlFor: string; children: string }) {
   return (
     <div className="flex gap-1">
-      <FieldLabel htmlFor={htmlFor}>{children}</FieldLabel>
-      <span aria-hidden="true" className="text-[13px] leading-none font-semibold text-destructive">
+      <FieldLabel htmlFor={htmlFor} className="leading-[1.2]">
+        {children}
+      </FieldLabel>
+      <span aria-hidden="true" className="text-[13px] leading-[1.2] font-semibold">
         *
       </span>
     </div>
@@ -85,10 +90,6 @@ export function ExamsPage() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['exams'] });
       setDialogOpen(false);
-      setTitle('');
-      setOpensAt('');
-      setClosesAt('');
-      setPractice(false);
     },
   });
   const opensAtSkipped = opensAt !== '' && !existsInLjubljana(opensAt);
@@ -125,8 +126,14 @@ export function ExamsPage() {
           <Dialog
             open={dialogOpen}
             onOpenChange={(open) => {
+              if (create.isPending) return; // closed, it would hide the answer, and a second create could start
               setDialogOpen(open);
-              if (open) create.reset();
+              if (!open) return;
+              create.reset();
+              setTitle('');
+              setOpensAt('');
+              setClosesAt('');
+              setPractice(false);
             }}
           >
             <DialogTrigger asChild>
@@ -144,9 +151,11 @@ export function ExamsPage() {
                   create.mutate();
                 }}
               >
-                <DialogHeader>
+                <DialogHeader className="gap-4">
                   <DialogTitle>{t('exams.addExam')}</DialogTitle>
-                  <DialogDescription>{t('exams.createNote')}</DialogDescription>
+                  <DialogDescription className="leading-[1.2]">
+                    {t('exams.createNote')}
+                  </DialogDescription>
                 </DialogHeader>
                 <Field>
                   <RequiredLabel htmlFor="exam-title">{t('exams.fields.examTitle')}</RequiredLabel>
@@ -164,7 +173,10 @@ export function ExamsPage() {
                     checked={practice}
                     onCheckedChange={(checked) => setPractice(checked === true)}
                   />
-                  <FieldLabel htmlFor="exam-practice" className="font-normal text-muted-foreground">
+                  <FieldLabel
+                    htmlFor="exam-practice"
+                    className="text-sm leading-[1.2] font-normal text-muted-foreground"
+                  >
                     {t('exams.fields.practice')}
                   </FieldLabel>
                 </Field>
@@ -174,11 +186,17 @@ export function ExamsPage() {
                     id="exam-opens-at"
                     type="datetime-local"
                     required
+                    max={LAST_TIME}
                     aria-invalid={opensAtSkipped}
+                    aria-describedby={opensAtSkipped ? 'exam-opens-at-error' : undefined}
                     value={opensAt}
                     onChange={(e) => setOpensAt(e.target.value)}
                   />
-                  {opensAtSkipped && <FieldError>{t('exams.validation.timeSkipped')}</FieldError>}
+                  {opensAtSkipped && (
+                    <FieldError id="exam-opens-at-error">
+                      {t('exams.validation.timeSkipped')}
+                    </FieldError>
+                  )}
                 </Field>
                 {!practice && (
                   <Field data-invalid={closesAtSkipped || closesBeforeOpening}>
@@ -189,22 +207,30 @@ export function ExamsPage() {
                       id="exam-closes-at"
                       type="datetime-local"
                       required
+                      max={LAST_TIME}
                       aria-invalid={closesAtSkipped || closesBeforeOpening}
+                      aria-describedby={
+                        closesAtSkipped || closesBeforeOpening ? 'exam-closes-at-error' : undefined
+                      }
                       value={closesAt}
                       onChange={(e) => setClosesAt(e.target.value)}
                     />
                     {closesAtSkipped && (
-                      <FieldError>{t('exams.validation.timeSkipped')}</FieldError>
+                      <FieldError id="exam-closes-at-error">
+                        {t('exams.validation.timeSkipped')}
+                      </FieldError>
                     )}
                     {closesBeforeOpening && (
-                      <FieldError>{t('exams.validation.closingAfterOpening')}</FieldError>
+                      <FieldError id="exam-closes-at-error">
+                        {t('exams.validation.closingAfterOpening')}
+                      </FieldError>
                     )}
                   </Field>
                 )}
                 {create.isError && <Alert>{t(errorKey(create.error))}</Alert>}
                 <DialogFooter>
                   <DialogClose asChild>
-                    <Button type="button" variant="secondary">
+                    <Button type="button" variant="secondary" disabled={create.isPending}>
                       <XIcon aria-hidden="true" />
                       {t('common.cancel')}
                     </Button>
@@ -213,7 +239,7 @@ export function ExamsPage() {
                     type="submit"
                     disabled={
                       create.isPending ||
-                      !title ||
+                      !title.trim() ||
                       !opensAt ||
                       (!practice && !closesAt) ||
                       opensAtSkipped ||
@@ -232,8 +258,11 @@ export function ExamsPage() {
       </div>
       {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
 
-      {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-      {list.data && (
+      {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+      {list.data?.exams.length === 0 && (
+        <p className="text-sm leading-[1.2] text-muted-foreground">{t('exams.noExams')}</p>
+      )}
+      {list.data && list.data.exams.length > 0 && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field>
@@ -289,12 +318,14 @@ export function ExamsPage() {
                 <Link
                   key={exam.id}
                   to={`/exams/${exam.id}`}
-                  className="flex flex-col gap-3 rounded-xl border bg-card px-5 py-4 transition-colors hover:bg-accent sm:flex-row sm:items-center"
+                  className="flex flex-col gap-3 rounded-xl border bg-card px-5 py-4 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center"
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="flex min-w-0 flex-col gap-1">
-                      <strong className="text-base font-semibold break-words">{exam.title}</strong>
-                      <span className="text-[13px] text-muted-foreground">
+                      <strong className="text-base leading-[1.2] font-semibold break-words">
+                        {exam.title}
+                      </strong>
+                      <span className="text-[13px] leading-[1.2] text-muted-foreground">
                         {formatLjubljanaDateTime(exam.opensAt).replace('T', ' ')}
                       </span>
                     </div>
@@ -310,9 +341,7 @@ export function ExamsPage() {
               );
             })}
             {visibleExams.length === 0 && (
-              <p className="rounded-xl border bg-card px-5 py-4 text-[13px] text-muted-foreground">
-                {t('exams.noExamsMatch')}
-              </p>
+              <p className="text-sm text-muted-foreground">{t('exams.noExamsMatch')}</p>
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">

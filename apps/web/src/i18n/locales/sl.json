@@ -133,6 +133,7 @@
     "nextPage": "Naslednja",
     "pageIndicator": "Stran {{page}} od {{pages}}",
     "showingExams": "Prikazanih {{shown}} od {{total}} izpitov",
+    "noExams": "Ustvarili še niste nobenega izpita.",
     "noExamsMatch": "Noben izpit ne ustreza iskanju.",
     "fields": {
       "title": "Naslov",
