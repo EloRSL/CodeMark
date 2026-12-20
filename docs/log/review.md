@@ -6,7 +6,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### Sign-out reload
 - Where: `apps/web/src/components/ui/app-header.tsx`, in `AppFrame`.
-- What: Successful sign-out or sign-out from an already expired session reloads the page, stopping pending submission retries from the previous session (#122).
+- What: Successful sign-out or sign-out from an already expired session loads `/sign-in` as a new page, without `returnTo` (#157), stopping pending submission retries from the previous session (#122).
 - Added: 2026-12-17, pull request #149.
 
 ### OAuth request timeouts
