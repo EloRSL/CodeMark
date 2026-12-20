@@ -96,10 +96,14 @@ export type TestsDraftAnswer = z.infer<typeof TestsDraftAnswer>;
 
 export interface AiProvider {
   readonly name: string; // 'fake' or 'workers-ai'
-  /** Returns the model's raw text and its usage. Throws when the call fails. */
+  /**
+   * Returns the model's raw text and its usage. Throws when the call fails. `round` is 1 for the
+   * first grading and up to LIMITS.gradingRounds for the repeats (S46); only the fake reads it.
+   */
   suggestScores(
     request: GradingRequest,
     previousError?: string,
+    round?: number,
   ): Promise<{ raw: string; usage: AiUsage }>;
   /** A rubric for the task (S45). Returns the model's raw text and its usage. Throws when the call fails. */
   draftRubric(

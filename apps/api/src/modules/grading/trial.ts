@@ -51,7 +51,7 @@ export async function trialGrade(
             const neurons =
               provider.name === 'fake'
                 ? 0
-                : stoppedCallNeurons(env.AI_MODEL, buildMessages(...args));
+                : stoppedCallNeurons(env.AI_MODEL, buildMessages(args[0], args[1]));
             reject(new AiTimeLimitError("The AI didn't answer in time", neurons));
           }, left);
         });

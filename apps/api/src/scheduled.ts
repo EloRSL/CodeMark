@@ -3,9 +3,12 @@ import { createDb } from './db/client';
 import { runDueJobs, type JobHandlers } from './modules/platform';
 import { clock } from './platform/clock';
 import { closeDueExams } from './modules/exams';
-import { gradeSubmissionJob } from './modules/grading';
+import { gradeRepeatJob, gradeSubmissionJob } from './modules/grading';
 
-export const jobHandlers: JobHandlers = { 'grade.submission': gradeSubmissionJob };
+export const jobHandlers: JobHandlers = {
+  'grade.submission': gradeSubmissionJob,
+  'grade.repeat': gradeRepeatJob,
+};
 
 /** The cron, every minute (internal-interfaces.md section 4). */
 export async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
