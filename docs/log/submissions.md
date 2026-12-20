@@ -4,6 +4,11 @@ What the submissions code adds to the docs, and where it differs from them. Read
 
 ## Added
 
+### `queueClosedExam(db, now)` (bjaksic84)
+- Where: `apps/api/src/modules/submissions/sandbox.ts`, exported from the module's `index.ts`; `scheduled.ts` and `test.runJobs` pass it to `exams.closeDueExams`.
+- What: the `also` of `internal-interfaces.md` section 4: for each exam the run closes, `sandboxQueueQuery` with the condition `closed_at = now`, so only the run that closed it queues it for the server sandbox (S44).
+- Added: 2026-12-20, pull request #170.
+
 ### `HiddenTestCheck` (timursic2)
 
 - Where: `apps/web/src/modules/submissions/HiddenTestCheck.tsx`.

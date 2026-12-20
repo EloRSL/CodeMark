@@ -32,13 +32,26 @@ export const submissions = sqliteTable(
   ],
 );
 
-/** One check per submission, written only by recheck.submit (S22). */
+/** One check per submission, written only by recheck.submit (S22) and sandbox.submit (S44). */
 export const hiddenResults = sqliteTable('hidden_results', {
   submissionId: text('submission_id').primaryKey(),
   version: integer('version').notNull(), // the final version it ran against
   results: text('results', { mode: 'json' }).$type<StoredTestResult[]>().notNull(),
   passed: integer('passed').notNull(),
   total: integer('total').notNull(),
-  checkedBy: text('checked_by').notNull(), // the professor's user ID
+  checkedBy: text('checked_by'), // the professor's user ID; null when the server sandbox checked it
   createdAt: integer('created_at').notNull(),
+});
+
+/** The exams the server sandbox still has to check (S44, api.md #36). */
+export const sandboxQueue = sqliteTable('sandbox_queue', {
+  examId: text('exam_id').primaryKey(),
+  queuedAt: integer('queued_at').notNull(), // when it closed, or late work was last accepted
+  openBatches: integer('open_batches').notNull().default(0), // handed out since results came back
+});
+
+/** One row (id 1): until when the professor's browser leaves queued exams to the sandbox (S44). */
+export const sandboxStatus = sqliteTable('sandbox_status', {
+  id: integer('id').primaryKey(),
+  seenUntil: integer('seen_until').notNull(),
 });

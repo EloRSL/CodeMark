@@ -5,6 +5,7 @@ import { decideLate } from './late';
 import { listSubmissions } from './list';
 import { submitRecheck } from './recheck';
 import { nextRecheck } from './recheck-next';
+import { nextSandbox, submitSandbox } from './sandbox';
 import { createSubmission, listMyReceipts } from './service';
 
 export function submissionRoutes(app: Hono<AppEnv>): void {
@@ -23,6 +24,9 @@ export function submissionRoutes(app: Hono<AppEnv>): void {
     nextRecheck(db, examId, query.limit, now),
   );
   implement(app, 'recheck.submit', async ({ db, user, examId, body, now }) =>
-    submitRecheck(db, { examId, professorId: user.id, body, now }),
+    submitRecheck(db, { examId, checkedBy: user.id, body, now }),
   );
+  // S44: the server sandbox, with SANDBOX_SECRET instead of a session (api.md API-5)
+  implement(app, 'sandbox.next', async ({ db, now }) => nextSandbox(db, now));
+  implement(app, 'sandbox.submit', async ({ db, body, now }) => submitSandbox(db, body, now));
 }
