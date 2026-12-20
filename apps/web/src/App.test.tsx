@@ -67,6 +67,15 @@ describe('App', () => {
     queryClient.setQueryDefaults(ME_QUERY_KEY, { retryDelay: 0 });
   };
   const networkError = [sl.common.networkError, en.common.networkError];
+  const professor = {
+    id: crypto.randomUUID(),
+    email: 'rok@example.com',
+    name: 'Prof. Rok Novak',
+    role: 'professor',
+    enrolmentNo: null,
+    locale: 'sl',
+    demo: true,
+  };
 
   it("shows the network error instead of the sign-in page when the user doesn't load", async () => {
     offline();
@@ -94,7 +103,8 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/ni-strani');
   });
 
-  it('sends a signed-out user to the sign-in page', async () => {
+  it('sends a signed-out user to the sign-in page, and back to their page afterwards', async () => {
+    window.history.replaceState(null, '', '/exams/1/review?tab=2');
     vi.stubGlobal('fetch', () =>
       Promise.resolve(
         Response.json(
@@ -106,18 +116,11 @@ describe('App', () => {
     render(<App />);
 
     await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+    expect(window.location.search).toBe('?returnTo=%2Fexams%2F1%2Freview%3Ftab%3D2');
   });
 
-  it('goes to the sign-in page after signing out', async () => {
-    const professor = {
-      id: crypto.randomUUID(),
-      email: 'rok@example.com',
-      name: 'Prof. Rok Novak',
-      role: 'professor',
-      enrolmentNo: null,
-      locale: 'sl',
-      demo: true,
-    };
+  it('goes to the sign-in page after signing out, without the old page for the next user (#157)', async () => {
+    window.history.replaceState(null, '', '/exams/1/review');
     vi.stubGlobal('fetch', (url: string) =>
       Promise.resolve(
         url.endsWith('/api/auth/logout')
@@ -132,6 +135,34 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: sl.common.signOut }));
 
     await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+    expect(window.location.search).toBe('');
+  });
+
+  it('keeps the page for the next sign-in when the session ends in another tab (#157)', async () => {
+    window.history.replaceState(null, '', '/exams/1/review?tab=2');
+    let signedIn = true;
+    vi.stubGlobal('fetch', (url: string) =>
+      Promise.resolve(
+        !signedIn
+          ? Response.json(
+              { error: { code: 'UNAUTHENTICATED', message: 'signed out' } },
+              { status: 401 },
+            )
+          : url.endsWith('/api/me')
+            ? Response.json(professor)
+            : Response.json({ items: [], nextCursor: null }),
+      ),
+    );
+    render(<App />);
+    await screen.findByRole('button', { name: sl.common.signOut });
+
+    signedIn = false;
+    const otherTab = new BroadcastChannel('codemark-me');
+    otherTab.postMessage(null);
+    otherTab.close();
+
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+    expect(window.location.search).toBe('?returnTo=%2Fexams%2F1%2Freview%3Ftab%3D2');
   });
 
   it("checks its user again when another tab's user changes (#122)", async () => {
