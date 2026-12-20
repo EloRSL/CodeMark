@@ -426,6 +426,8 @@ test.describe.serial('Gate 1', () => {
     expect(requests).toHaveLength(1);
 
     await page.getByRole('button', { name: sl.common.signOut }).click();
+    // Without returnTo, so the next user starts on their own home page (#157).
+    await expect(page).toHaveURL(`${app}/sign-in`);
 
     await page
       .getByRole('button', {
@@ -434,6 +436,7 @@ test.describe.serial('Gate 1', () => {
       .click();
 
     await expect(page.locator('header').getByText(names.student2)).toBeVisible();
+    await expect(page).toHaveURL(`${app}/`);
 
     // Observe the browser beyond the first scheduled submission retry.
     await page.waitForTimeout(LIMITS.submissionRetryDelaysMs[0]! + 500);

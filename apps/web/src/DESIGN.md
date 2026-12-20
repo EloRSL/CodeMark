@@ -121,7 +121,7 @@ Every screen works at 375 px wide, with the keyboard only, and with the longer o
 - Tables scroll sideways inside their card; no column is hidden.
 - The page itself never scrolls sideways. Anything you tap is at least 44 px high.
 - The language switch on the sign-in page shows "SL" and "EN" instead of the full names below 640 px, so it fits next to the logo with 44 px tap targets.
-- The sign-in page shows only its form; the demo on the right is hidden below 1024 px. From 1024 to 1440 px the form column shrinks from 640 to 440 px (its side padding from 120 to 48) and the demo shrinks with the rest of the width.
+- The sign-in page shows only its form; the demo on the right is hidden below 1024 px. From 1024 to 1440 px the form column shrinks from 640 to 455 px (its side padding from 120 to 48) and the demo shrinks with the rest of the width.
 
 ## 7. States
 

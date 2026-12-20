@@ -4,9 +4,19 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### `LanguageSwitch({ segmented? })`
+- Where: `apps/web/src/modules/accounts/LanguageSwitch.tsx`.
+- What: `segmented` gives the switch the sign-in page's look: both languages in a box, the chosen one on white ("SL" and "EN" on a phone).
+- Added: 2026-12-20, pull request #172.
+
+### `SignInDemo`: the editor demo on the sign-in page
+- Where: `apps/web/src/modules/accounts/SignInDemo.tsx`.
+- What: it loops from 1024 px up, also with reduced motion (`DESIGN.md` section 8). When `navigator.webdriver` is set (e2e), it shows only its last frame. It has `translate="no"`: text React changes on a timer must not be rewritten by a browser's translator.
+- Added: 2026-12-20, pull request #172.
+
 ### Sign-out reload
 - Where: `apps/web/src/components/ui/app-header.tsx`, in `AppFrame`.
-- What: Successful sign-out or sign-out from an already expired session reloads the page, stopping pending submission retries from the previous session (#122).
+- What: Successful sign-out or sign-out from an already expired session loads `/sign-in` as a new page, without `returnTo` (#157), stopping pending submission retries from the previous session (#122).
 - Added: 2026-12-17, pull request #149.
 
 ### OAuth request timeouts

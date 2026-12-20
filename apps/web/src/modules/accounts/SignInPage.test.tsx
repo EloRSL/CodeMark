@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setLocale } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import sl from '@/i18n/locales/sl.json';
@@ -57,13 +57,17 @@ describe('SignInPage', () => {
   it('lists each demo account with its role, and names the account on its button', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'true');
     renderAt('/sign-in');
-    const ana = screen.getByRole('button', {
-      name: sl.accounts.signIn.demoAs.replace('{{name}}', 'Ana Novak'),
-    });
-    expect(ana.textContent).toBe(`Ana Novak${sl.accounts.signIn.demoRoles.student1}`);
+    const { demoRoles } = sl.accounts.signIn;
     expect(
-      screen.getAllByRole('button', { name: /^Prijava kot / }).map((row) => row.textContent),
-    ).toHaveLength(4);
+      screen
+        .getAllByRole('button', { name: /^Prijava kot / })
+        .map((row) => [row.getAttribute('aria-label'), row.textContent]),
+    ).toEqual([
+      ['Prijava kot Demo Professor', `Demo Professor${demoRoles.professor}`],
+      ['Prijava kot Ana Novak', `Ana Novak${demoRoles.student1}`],
+      ['Prijava kot Bor Kranjc', `Bor Kranjc${demoRoles.student2}`],
+      ['Prijava kot Cvetka Zupan', `Cvetka Zupan${demoRoles.student3}`],
+    ]);
   });
 
   it('shows why a demo sign-in failed under the accounts (G21)', async () => {
@@ -84,9 +88,30 @@ describe('SignInPage', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
     renderAt('/sign-in');
     expect(screen.queryByRole('heading', { name: sl.accounts.signIn.demoHeading })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Prijava kot / })).toBeNull();
   });
 
-  it('switches to English', () => {
+  it('keeps the page to return to when the logo is clicked', () => {
+    renderAt('/sign-in?returnTo=/exams/1?tab=2');
+    fireEvent.click(screen.getByRole('link', { name: 'CodeMark' }));
+    expect(href(sl.accounts.signIn.google)).toBe(
+      '/api/auth/google/start?returnTo=%2Fexams%2F1%3Ftab%3D2',
+    );
+  });
+
+  it('grows with the window from 1440 px up, and never shrinks below it', () => {
+    const width = window.innerWidth;
+    onTestFinished(() => void (window.innerWidth = width));
+    window.innerWidth = 375;
+    renderAt('/sign-in');
+    const zoom = () => screen.getByRole('main').style.zoom;
+    expect(zoom()).toBe('1');
+    window.innerWidth = 2880;
+    fireEvent(window, new Event('resize'));
+    expect(zoom()).toBe('2');
+  });
+
+  it('switches to English, without saving it for anyone', async () => {
     renderAt('/sign-in');
     fireEvent.click(screen.getByRole('button', { name: `EN ${sl.common.locales.en}` }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.accounts.signIn.title);
@@ -95,5 +120,12 @@ describe('SignInPage', () => {
         .getByRole('button', { name: `EN ${en.common.locales.en}` })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+    const languages = within(screen.getByRole('group', { name: en.common.language }));
+    expect(languages.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      `${en.common.locales.sl}SL`,
+      `${en.common.locales.en}EN`,
+    ]);
+    await act(() => new Promise((resolve) => setTimeout(resolve))); // a save would have been sent by now
+    expect(api).not.toHaveBeenCalled();
   });
 });

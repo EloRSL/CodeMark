@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import '@/i18n';
+import { setLocale } from '@/i18n';
 import sl from '@/i18n/locales/sl.json';
 import { SignInDemo } from './SignInDemo';
 
@@ -9,6 +9,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  setLocale('sl');
 });
 
 /**
@@ -16,8 +17,9 @@ afterEach(() => {
  * (lukaazman, 2026-12-20); jsdom has no Web Animations.
  */
 function withMotion() {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: true,
+  // Tailwind's `lg`, which shows the demo
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 64rem)',
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
@@ -29,9 +31,10 @@ function withMotion() {
 }
 
 describe('SignInDemo', () => {
-  it('is hidden from screen readers', () => {
+  it('is hidden from screen readers, and from translators, which would crash the page', () => {
     const { container } = render(<SignInDemo />);
     expect(container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.firstElementChild?.getAttribute('translate')).toBe('no');
   });
 
   it('shows only the finished frame in an automated browser: tests as input and output, never a call (R3, R5)', () => {
@@ -43,7 +46,9 @@ describe('SignInDemo', () => {
     expect(text).toContain('Uspešni testi: 2 od 3');
     expect(text).toContain(sl.accounts.signIn.hero.submitted);
     expect(text).toContain(sl.student.runPublicTests);
-    expect(text).toContain(`${sl.student.testInput}: Ana, na!`);
+    expect(container.querySelectorAll('li')[2]?.textContent).toBe(
+      `${sl.student.testInput}: Ana, na!${sl.student.expectedOutput}: True${sl.student.actualOutput}: False`,
+    );
     expect(text).not.toContain('Preveri kodo');
     expect(text).not.toContain('je_palindrom(');
     expect(vi.getTimerCount()).toBe(0);
@@ -60,18 +65,52 @@ describe('SignInDemo', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('types the program, runs the tests and submits, and stops its timers when it goes away', () => {
+  it('starts when the window grows to 1024 px, and stops when it shrinks again', () => {
+    vi.useFakeTimers();
+    onTestFinished(withMotion());
+    const query = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal('matchMedia', () => query);
+    render(<SignInDemo />);
+    const resize = (wide: boolean) => {
+      query.matches = wide;
+      act(() => query.addEventListener.mock.calls.forEach(([, changed]) => changed()));
+    };
+    resize(true);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    resize(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stops a running test when the language changes', () => {
+    vi.useFakeTimers();
+    onTestFinished(withMotion());
+    const { container } = render(<SignInDemo />);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    wait(6_000);
+    expect(container.querySelectorAll('.animate-spin')).toHaveLength(1);
+    act(() => setLocale('en'));
+    wait(2_000); // the new loop types again
+    expect(container.querySelectorAll('.animate-spin')).toHaveLength(0);
+  });
+
+  it('types the program, runs the tests and submits, again and again, until it goes away', () => {
     vi.useFakeTimers();
     onTestFinished(withMotion());
     const { container, unmount } = render(<SignInDemo />);
     const code = () => container.querySelector('pre')!.textContent;
     const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    // a test without its result yet hides its outputs
+    const waiting = () => container.querySelectorAll('li .opacity-0').length;
 
     wait(1_800); // the reset: an empty editor, both buttons off
     expect(code()).toBe('1234');
     expect(container.textContent).toContain(sl.student.submit);
+    expect(waiting()).toBe(3);
 
-    wait(3_300); // typed
+    wait(700); // typing
+    expect(code()).toBe('1niz = input()2# ods34');
+
+    wait(2_600); // typed
     expect(code()).toContain('print(cist == cist[::-1])');
 
     wait(1_000); // the tests are running
@@ -79,6 +118,11 @@ describe('SignInDemo', () => {
 
     wait(4_000); // submitted
     expect(container.textContent).toContain(sl.accounts.signIn.hero.submitted);
+    expect(container.textContent).toContain('Uspešni testi: 2 od 3');
+    expect(waiting()).toBe(0);
+
+    wait(3_300); // the second loop, with its timers still to come
+    expect(code()).toBe('1234');
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);

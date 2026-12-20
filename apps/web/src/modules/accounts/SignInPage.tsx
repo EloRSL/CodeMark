@@ -65,12 +65,15 @@ export function SignInPage() {
     <main className="flex flex-1" style={{ zoom }}>
       <div className="flex w-full flex-col justify-between gap-10 bg-card px-6 pt-10 pb-8 sm:px-[120px] lg:w-[clamp(440px,44.44vw,640px)] lg:shrink-0 lg:px-[clamp(48px,calc(17.3vw_-_129px),120px)]">
         <div className="flex max-w-[400px] items-center justify-between gap-4">
-          <Logo />
+          {/* Not to "/": that would forget the page the user came for. */}
+          <Logo to={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`} />
           <LanguageSwitch segmented />
         </div>
         <div className="flex max-w-[400px] flex-col gap-3">
           <h1 className="text-[32px] leading-tight font-bold">{t('accounts.signIn.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('accounts.signIn.intro')}</p>
+          <p className="text-sm leading-[1.2] text-muted-foreground">
+            {t('accounts.signIn.intro')}
+          </p>
           {callbackError.success && <Alert>{t(callbackErrorKey(callbackError.data))}</Alert>}
           {/* Full page loads: auth.start answers with a redirect to the provider. */}
           {OAuthProvider.options.map((provider) => {
@@ -86,7 +89,10 @@ export function SignInPage() {
           })}
           {import.meta.env.VITE_DEMO_MODE === 'true' && (
             <section aria-labelledby="demo-accounts" className="flex flex-col gap-3 pt-3">
-              <h2 id="demo-accounts" className="text-[13px] font-semibold text-muted-foreground">
+              <h2
+                id="demo-accounts"
+                className="text-[13px] leading-[1.2] font-semibold text-muted-foreground"
+              >
                 {t('accounts.signIn.demoHeading')}
               </h2>
               <ul className="divide-y overflow-hidden rounded-[10px] border">
