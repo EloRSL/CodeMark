@@ -29,9 +29,9 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: signs a demo user in through `auth.demo` and returns a client. `request` sends the session cookie and the Origin header; paths omit `/api` (`request('GET', '/me')`). Throws if `auth.demo` doesn't answer 200.
 - Added: 2026-11-20, pull request #1.
 
-### `AppFrame({ me, children })` and `HeaderSlot({ back?, title?, actions? })`
+### `AppFrame({ me, onSignedOut, children })` and `HeaderSlot({ back?, title?, actions? })`
 - Where: `apps/web/src/components/ui/app-header.tsx`; `App.tsx` wraps every signed-in page in `AppFrame`.
-- What: the header (logo, user, language, sign-out) and the page below it. A page puts its back link, title and buttons into the header with `HeaderSlot` (a portal), instead of drawing its own header. The sign-out mutation moved here from `App.tsx`.
+- What: the header (logo, user, language, sign-out) and the page below it. A page puts its back link, title and buttons into the header with `HeaderSlot` (a portal), instead of drawing its own header. The sign-out mutation moved here from `App.tsx`; `onSignedOut` runs just before it forgets the user, so `App.tsx` sends them to `/sign-in` without `returnTo` (#157).
 - Added: 2026-12-17, pull request #152.
 
 ### `components/ui/`: `Alert`, `Badge`, `Card`, `Checkbox`, `Dialog`, `Field`, `Input`, `Label`, `Tabs`, `Textarea`

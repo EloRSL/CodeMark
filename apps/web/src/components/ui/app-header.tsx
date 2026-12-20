@@ -68,8 +68,17 @@ function UserLabel({ me }: { me: Me }) {
 /**
  * The frame of every signed-in page: the header with the user, the language and sign-out, and
  * the page below it. A page puts its back link, title and buttons into the header with HeaderSlot.
+ * `onSignedOut` runs just before the user is forgotten.
  */
-export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
+export function AppFrame({
+  me,
+  onSignedOut,
+  children,
+}: {
+  me: Me;
+  onSignedOut: () => void;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [title, setTitle] = useState<HTMLElement | null>(null);
@@ -81,9 +90,11 @@ export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
     // SignedInLayout, above this component, and only a query it still watches tells it to go to
     // the sign-in page. (client.clear() would remove that query and leave the page signed in.)
     client.removeQueries({ predicate: (query) => query.queryHash !== hashKey(ME_QUERY_KEY) });
+    onSignedOut();
     client.setQueryData(ME_QUERY_KEY, null);
-    // Stop pending submission retries from crossing user sessions (#122).
-    window.location.reload();
+    // A full page load stops pending submission retries from crossing user sessions (#122). Not
+    // reload(): the address is still the old user's page here (#157).
+    window.location.replace('/sign-in');
   };
   const signOut = useMutation({
     mutationFn: () => api('auth.logout', {}),
