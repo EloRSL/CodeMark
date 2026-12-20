@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { errorKey } from '@/lib/api';
-import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
+import {
+  existsInLjubljana,
+  formatLjubljanaDateTime,
+  LAST_TIME,
+  parseLjubljanaDateTime,
+} from './dateTime';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 
 export type SettingsForm = {
@@ -118,6 +123,7 @@ export function ExamSettingsSection({
               <input
                 className="w-full rounded border px-3 py-2"
                 type="datetime-local"
+                max={LAST_TIME}
                 value={form.opensAt}
                 onChange={(e) => set({ opensAt: e.target.value })}
               />
@@ -139,6 +145,7 @@ export function ExamSettingsSection({
               <input
                 className="w-full rounded border px-3 py-2"
                 type="datetime-local"
+                max={LAST_TIME}
                 value={form.closesAt}
                 disabled={exam.practice}
                 onChange={(e) => set({ closesAt: e.target.value })}

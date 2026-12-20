@@ -187,6 +187,8 @@ describe('ExamsPage create form', () => {
       },
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+    // The list is still the empty one, and the page must not deny what it just said.
+    expect(screen.queryByText('Ustvarili še niste nobenega izpita.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
     expect(screen.getByLabelText('Naslov izpita')).toHaveProperty('value', '');
     expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull();

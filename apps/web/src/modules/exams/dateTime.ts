@@ -1,4 +1,8 @@
 const TIME_ZONE = 'Europe/Ljubljana';
+
+/** The `max` of a date and time field: without it the browser lets the year have six digits. */
+export const LAST_TIME = '9999-12-31T23:59';
+
 const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: TIME_ZONE,
   year: 'numeric',

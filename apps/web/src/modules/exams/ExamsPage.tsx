@@ -26,7 +26,12 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
-import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
+import {
+  existsInLjubljana,
+  formatLjubljanaDateTime,
+  LAST_TIME,
+  parseLjubljanaDateTime,
+} from './dateTime';
 
 type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
 
@@ -38,9 +43,6 @@ const ACTION = {
   closed: { key: 'review.open', Icon: PencilSimpleIcon },
   released: { key: 'review.open', Icon: PencilSimpleIcon },
 } as const satisfies Record<ExamState, { key: string; Icon: unknown }>;
-
-/** Without a `max` the browser lets the year have six digits. */
-const LAST_TIME = '9999-12-31T23:59';
 
 /** The select looks like an Input (components/ui/input.tsx). */
 const SELECT_CLASS =
@@ -259,7 +261,8 @@ export function ExamsPage() {
       {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
 
       {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
-      {list.data?.exams.length === 0 && (
+      {/* Not after a create: the new exam isn't in the list until it is loaded again. */}
+      {list.data?.exams.length === 0 && !create.isSuccess && (
         <p className="text-sm leading-[1.2] text-muted-foreground">{t('exams.noExams')}</p>
       )}
       {list.data && list.data.exams.length > 0 && (
