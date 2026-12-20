@@ -4,6 +4,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `Logo({ to? })`
+- Where: `apps/web/src/components/ui/app-header.tsx`.
+- What: the mark and the name as a link, for a page without `AppFrame`'s header. It links to `/`; the sign-in page passes its own address with `returnTo`, so a click doesn't forget the page the user came for.
+- Added: 2026-12-20, pull request #172.
+
 ### `GATE1_TARGET=deployed`: the Gate 1 script on the live site
 - Where: `e2e/playwright.config.ts` and `e2e/gate1.spec.ts`; the command is in `gate1.md`, "On the deployment (M5)". Any other value than unset or `deployed` stops the run.
 - What: runs only the Gate 1 script against `https://codemark.elorsl.workers.dev` on the real clock, without step 0 and without local servers, and prints the exam's ID. Times are checked against the server's clock (the `Date` header, then `ExamStatus.serverTime`), never the computer's.
@@ -38,12 +43,6 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Where: `apps/web/src/components/ui/`, from the shadcn CLI, styled as `apps/web/src/DESIGN.md` section 5 says.
 - What: `Alert` has the variants `error`, `warning` and `success`; `Badge` has `draft`, `open`, `closed` and `late`. `Button` has the design's variants and sizes (`default`, `sm`, `icon`, `icon-sm`; 44 px high on a phone). `Dialog` has no close button by default: its buttons and Esc close it.
 - Added: 2026-12-17, pull request #152.
-
-### `Logo`, `LanguageSwitch({ segmented? })` and `PYTHON_COLOURS`
-- Where: `Logo` in `apps/web/src/components/ui/app-header.tsx`, `LanguageSwitch` in `apps/web/src/modules/accounts/LanguageSwitch.tsx`, `PYTHON_COLOURS` in `apps/web/src/lib/editor/pythonColours.ts`.
-- What: `Logo` is now exported, for pages without the header (sign-in). `segmented` gives the switch the sign-in page's look: both language names in a box, the chosen one on white. `PYTHON_COLOURS` are the editor's syntax colours in a file of their own, so code shown outside CodeMirror (the sign-in demo) uses the same colours without loading it.
-- `SignInDemo` (`apps/web/src/modules/accounts/SignInDemo.tsx`), the editor demo on the sign-in page, is hidden below 1024 px and shows only its last frame when `navigator.webdriver` is set, so e2e screenshots don't change from run to run. It runs also with reduced motion, as `DESIGN.md` section 8 says.
-- Added: 2026-12-20, pull request #172.
 
 ## Changed
 

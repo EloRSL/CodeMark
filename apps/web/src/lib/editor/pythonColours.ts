@@ -1,6 +1,6 @@
 /**
  * Python colours of DESIGN.md section 2; each passes 4.5:1 on white and on the page background.
- * Their own file, so the sign-in demo uses them without loading CodeMirror.
+ * Their own file, so the sign-in demo doesn't import the editor for them.
  */
 export const PYTHON_COLOURS = {
   comment: '#55655d',
