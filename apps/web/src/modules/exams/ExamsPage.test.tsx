@@ -267,6 +267,33 @@ describe('ExamsPage list', () => {
     expect(within(row).getByText(action)).toBeTruthy();
   });
 
+  it('sorts the exams and shows them in pages', async () => {
+    const exams = [3, 1, 6, 2, 5, 4].map((day) => ({
+      ...draft,
+      id: `${day}1111111-1111-4111-8111-111111111111`,
+      title: `Exam ${'FBDACE'[day - 1]}`, // the order of the titles isn't the order of the days
+      opensAt: `2027-01-0${day}T09:00:00.000Z`,
+    }));
+    apiMock.mockImplementation(async () => ({ exams }));
+    renderPage();
+    await screen.findByText('Exam A');
+    const titles = () => screen.getAllByText(/^Exam /).map((e) => e.textContent!.slice(-1));
+    const choose = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    expect(titles().join('')).toBe('ECADBF');
+    choose('Razvrsti', 'opening-oldest');
+    expect(titles().join('')).toBe('FBDACE');
+    choose('Razvrsti', 'title-desc');
+    expect(titles().join('')).toBe('FEDCBA');
+    choose('Razvrsti', 'title-asc');
+    choose('Izpitov na stran', '5');
+    expect(titles().join('')).toBe('ABCDE');
+    fireEvent.click(screen.getByRole('button', { name: 'Naslednja' }));
+    expect(titles().join('')).toBe('F');
+    choose('Razvrsti', 'title-desc'); // a new order starts on the first page
+    expect(titles().join('')).toBe('FEDCB');
+  });
+
   it('says that there are no exams yet, with nothing to search or sort', async () => {
     renderPage();
     expect(await screen.findByText('Ustvarili še niste nobenega izpita.')).toBeTruthy();
