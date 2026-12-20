@@ -245,7 +245,8 @@ test.describe.serial('Gate 1', () => {
       opensAt = T0 + 10 * MIN;
       closesAt = T0 + 70 * MIN;
     }
-    await page.getByLabel(sl.exams.fields.title, { exact: true }).fill('Gate exam');
+    await page.getByRole('button', { name: sl.exams.addExam }).click();
+    await page.getByLabel(sl.exams.fields.examTitle, { exact: true }).fill('Gate exam');
     await page.getByLabel(sl.exams.fields.opensAt).fill(ljubljanaInput(opensAt));
     await page.getByLabel(sl.exams.fields.closesAt).fill(ljubljanaInput(closesAt));
     await expect(page.getByLabel(sl.exams.fields.practice)).not.toBeChecked();

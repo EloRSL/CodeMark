@@ -4,6 +4,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `EXAM_STATE_BADGE`
+- Where: `apps/web/src/components/ui/badge.tsx`.
+- What: the `Badge` variant of each exam state (`draft`, `scheduled`, `open`, `closed`, `released`). The exam list and the student's home page both use it, so a state looks the same on both.
+- Added: 2026-12-20, pull request #175.
+
 ### `Logo({ to? })`
 - Where: `apps/web/src/components/ui/app-header.tsx`.
 - What: the mark and the name as a link, for a page without `AppFrame`'s header. It links to `/`; the sign-in page passes its own address with `returnTo`, so a click doesn't forget the page the user came for.

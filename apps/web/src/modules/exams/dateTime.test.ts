@@ -32,5 +32,6 @@ describe('Europe/Ljubljana date-time conversion', () => {
     expect(existsInLjubljana('2027-03-28T02:30')).toBe(false);
     expect(existsInLjubljana('2027-03-28T03:30')).toBe(true);
     expect(existsInLjubljana('2026-10-25T02:30')).toBe(true);
+    expect(existsInLjubljana('20270-01-10T10:00')).toBe(true); // a typing mistake, not a crash
   });
 });
