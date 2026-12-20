@@ -65,7 +65,8 @@ export function SignInPage() {
     <main className="flex flex-1" style={{ zoom }}>
       <div className="flex w-full flex-col justify-between gap-10 bg-card px-6 pt-10 pb-8 sm:px-[120px] lg:w-[clamp(440px,44.44vw,640px)] lg:shrink-0 lg:px-[clamp(48px,calc(17.3vw_-_129px),120px)]">
         <div className="flex max-w-[400px] items-center justify-between gap-4">
-          <Logo />
+          {/* Not to "/": that would forget the page the user came for. */}
+          <Logo to={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`} />
           <LanguageSwitch segmented />
         </div>
         <div className="flex max-w-[400px] flex-col gap-3">
