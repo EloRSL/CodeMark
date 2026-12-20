@@ -25,7 +25,7 @@ export function formatLjubljanaDateTime(value: string): string {
 
 /** The UTC instant of a Ljubljana wall-clock time, or undefined when that time never happens. */
 function ljubljanaInstant(value: string): number | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  const match = /^(\d{4,6})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new RangeError('Expected a local date and time');
 
   const [, year, month, day, hour, minute] = match;
