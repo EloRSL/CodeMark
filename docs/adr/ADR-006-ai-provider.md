@@ -34,7 +34,7 @@ The evaluated Workers AI models are:
 - `@cf/mistralai/mistral-small-3.1-24b-instruct`
 - `@cf/meta/llama-4-scout-17b-16e-instruct`
 
-Each model uses reasoning set as low as it allows. Gemma 4 took the place of Qwen3 30B on 2026-12-09, because Workers AI stopped serving Qwen3 30B on 2026-11-20.
+Reasoning was set as low as the provider configuration allowed for the evaluated models. GLM 4.7 Flash was tested with its default reasoning settings because thinking was not explicitly disabled. Gemma 4 took the place of Qwen3 30B on 2026-12-09, because Workers AI stopped serving Qwen3 30B on 2026-11-20.
 
 The cheapest model that meets all six bars below wins. If no model meets all six bars, the architect selects the most suitable candidate based on the documented results.
 

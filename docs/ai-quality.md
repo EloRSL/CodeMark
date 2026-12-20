@@ -265,6 +265,8 @@ It passes four of the six quality bars in its first V2 run and five in its secon
 
 Granite, GLM, Mistral and Llama 4 Scout remain lower-priority candidates because of their accuracy, answer reliability, injection results or resource usage.
 
+GLM 4.7 Flash was evaluated with its default reasoning settings because thinking was not explicitly disabled. This may explain its high output token count and cost of 84.02 Neurons per grading. Its resource usage is therefore not directly comparable to models tested with reasoning explicitly reduced or disabled. No additional evaluation is required for the selected model.
+
 Neither finalist satisfies all six quality bars. In particular, both fail bar 2 in both runs, and Gemma's total-score accuracy does not consistently meet the required threshold.
 
 The evaluations use the same 30 reference samples and only one longer submission per finalist. They do not establish accuracy on unseen submissions or guarantee production grading costs. The professor must continue to confirm every score.

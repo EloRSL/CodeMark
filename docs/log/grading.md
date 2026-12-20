@@ -26,7 +26,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ### The quality-test script
 - Where: `apps/api/src/modules/grading/quality/cli.mjs`; `README.md` there says how to run it. For tzuntar.
-- What: `tsx cli.mjs <fake or model> <report.json>` grades every sample, saves after each one, resumes from the report and prints the five bars of ADR-006. The report also holds the Neurons used on its UTC day (`neurons`, `day`), the usage of failed samples (`lost`) and a hash of `scores.csv` and the samples; a run the same day starts from those Neurons, and a report of other fixtures is refused. The printed cost per grading includes `lost`.
+- What: `tsx cli.mjs <fake or model> <report.json>` grades every sample, saves after each one, resumes from the report and prints the six bars of ADR-006. The report also holds the Neurons used on its UTC day (`neurons`, `day`), the usage of failed samples (`lost`) and a hash of `scores.csv` and the samples; a run the same day starts from those Neurons, and a report of other fixtures is refused. The printed cost per grading includes `lost`.
 - Added: 2026-12-08, pull request #85.
 
 ### The Workers AI provider needs a binding named `AI`

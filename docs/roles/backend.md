@@ -30,7 +30,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 
 ### By 2026-12-23
 
-3. The quality test against Workers AI (ADR-006, issue #91): once per candidate model. A run stops at the day's budget and continues on the next UTC day, so start it early and let it run next to your other work. Then write `docs/ai-quality.md`: the five quality bars and the real tokens per grading for each model, and the `AI_MODEL` you recommend to Rok. He then switches the deployment to Workers AI.
+3. The quality test against Workers AI (ADR-006, issue #91): once per candidate model. A run stops at the day's budget and continues on the next UTC day, so start it early and let it run next to your other work. Then write `docs/ai-quality.md`: the six quality bars and the real tokens per grading for each model, and the `AI_MODEL` you recommend to Rok. He then switches the deployment to Workers AI.
 4. Measure the CPU time of `recheck.submit` with a full batch (`LIMITS.recheckBatchSize` submissions, `LIMITS.hiddenTestsPerTask` hidden tests each, outputs near `LIMITS.storedOutputBytes`) and of `gradeSubmissionJob` on the deployed Worker, as in the limits test (`architecture.md` section 4). Tell Rok when one goes over 10 ms.
 
 ### By 2026-12-26
