@@ -1,18 +1,13 @@
-import { LIMITS, type AiProvider, type TrialGradeResponse } from '@codemark/contracts';
+import type { AiProvider, TrialGradeResponse } from '@codemark/contracts';
 import { ApiError } from '../../http/errors';
-import { clock } from '../../platform/clock';
 import { getDraft } from '../exams';
 import type { JobContext } from '../platform';
-import { AiTimeLimitError, askAi, gradingRequest } from './answer';
-import { neuronsToday } from './budget';
+import { askAi, gradingRequest } from './answer';
+import { callInTime, checkTrialDraftBudget } from './inRequest';
 import { buildSuggestions } from './job';
 import { buildMessages } from './prompt';
 import { createAiProvider } from './provider';
 import { recordAiCall } from './record';
-import { stoppedCallNeurons } from './workersAi';
-
-// the app's api() gives up after requestMs, so the answer leaves 5 seconds before (api.md #26)
-const ANSWER_WITHIN_MS = LIMITS.requestMs - 5_000;
 
 /** grading.trial (api.md #26): grades sample code for a task of the draft; stores no scores. */
 export async function trialGrade(
@@ -25,42 +20,22 @@ export async function trialGrade(
   if (!task) throw new ApiError('NOT_FOUND', 'No such task in the draft');
   const criteria = task.criteria.filter((c) => c.kind === 'ai');
   if (criteria.length === 0) throw new ApiError('BAD_REQUEST', 'The task has no "ai" criterion');
-  const used = (await neuronsToday(db, now).get())!;
-  if (used.neurons >= LIMITS.aiDailyNeuronQuota) {
-    throw new ApiError('LIMIT_EXCEEDED', "Today's Neurons are used up");
-  }
-  // ADR6-5 keeps the rest of the quota for trials and AI drafts, so they never take the grading jobs' budget
-  if (used.trialDraftNeurons >= LIMITS.aiDailyNeuronQuota - LIMITS.aiDailyGradingBudget) {
-    throw new ApiError('LIMIT_EXCEEDED', "Today's Neurons for trial grading are used up");
-  }
+  await checkTrialDraftBudget(db, now);
 
   const provider = createAiProvider(env);
-  // each call gets the time left since the request arrived (`now`), so the retry only what the
-  // first call and its recording left
   let aiError: unknown;
-  const limited: Pick<AiProvider, 'name' | 'suggestScores'> = {
-    name: provider.name,
-    async suggestScores(...args) {
-      let timer: number | null = null;
+  const limited: Pick<AiProvider, 'suggestScores'> = {
+    async suggestScores(request, previousError) {
       try {
-        const left = ANSWER_WITHIN_MS - (clock.now() - now);
-        // a call started now could only be dropped (no call, so it counts no Neurons)
-        if (left <= 0) throw new Error('No time was left for the AI call');
-        const limit = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            const neurons =
-              provider.name === 'fake'
-                ? 0
-                : stoppedCallNeurons(env.AI_MODEL, buildMessages(args[0], args[1]));
-            reject(new AiTimeLimitError("The AI didn't answer in time", neurons));
-          }, left);
-        });
-        return await Promise.race([provider.suggestScores(...args), limit]);
+        return await callInTime(
+          ctx,
+          provider,
+          () => buildMessages(request, previousError),
+          () => provider.suggestScores(request, previousError),
+        );
       } catch (error) {
         aiError = error;
         throw error;
-      } finally {
-        clearTimeout(timer);
       }
     },
   };

@@ -49,24 +49,26 @@ export function gradingRequest(
   };
 }
 
+/** An AI reply, and what its check says: ok with what to keep, or the error for the retry. */
+type Reply = Awaited<ReturnType<AiProvider['suggestScores']>>;
+type Check = { ok: true } | { ok: false; error: string };
+
 /**
- * Asks for suggestions and checks the answer; a failed check gets one retry with its error
- * (ADR6-3). Null after two bad answers. Throws, after reporting the call, when the call fails.
+ * Calls the AI and checks its answer; a failed check gets one retry with its error (ADR6-3).
+ * Null after two bad answers. Throws, after reporting the call, when the call fails.
  */
-export async function askAi(
-  provider: Pick<AiProvider, 'suggestScores'>,
-  request: GradingRequest,
-  code: string,
+export async function askChecked<C extends Check>(
+  call: (previousError: string | undefined) => Promise<Reply>,
+  check: (raw: string) => C,
   onCall: (call: AiCall) => Promise<unknown>,
-  round = 1, // S46: the fake disagrees in a repeat
-): Promise<Graded | null> {
+): Promise<Extract<C, { ok: true }> | null> {
   let previousError: string | undefined;
   for (const attempt of [1, 2]) {
     const started = performance.now();
     const latencyMs = () => Math.round(performance.now() - started);
-    let reply: Awaited<ReturnType<AiProvider['suggestScores']>>;
+    let reply: Reply;
     try {
-      reply = await provider.suggestScores(request, previousError, round);
+      reply = await call(previousError);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const neurons = error instanceof AiTimeLimitError ? error.neurons : 0;
@@ -82,19 +84,33 @@ export async function askAi(
       );
       throw error;
     }
-    const check = checkGradingAnswer(reply.raw, request, code);
+    const checked = check(reply.raw);
     await onCall({
       attempt,
-      status: check.ok ? 'ok' : 'invalid',
-      error: check.ok ? null : check.error,
+      status: checked.ok ? 'ok' : 'invalid',
+      error: checked.ok ? null : (checked as { error: string }).error,
       latencyMs: latencyMs(),
       usage: reply.usage,
     });
-    if (check.ok) return check;
-    previousError = check.error;
+    if (checked.ok) return checked as Extract<C, { ok: true }>;
+    previousError = (checked as { error: string }).error;
   }
   return null;
 }
+
+/** Asks for suggestions for one submission or trial and checks them (askChecked). */
+export const askAi = (
+  provider: Pick<AiProvider, 'suggestScores'>,
+  request: GradingRequest,
+  code: string,
+  onCall: (call: AiCall) => Promise<unknown>,
+  round = 1, // S46: the fake disagrees in a repeat
+): Promise<Graded | null> =>
+  askChecked(
+    (previousError) => provider.suggestScores(request, previousError, round),
+    (raw) => checkGradingAnswer(raw, request, code),
+    onCall,
+  );
 
 /** The "runs" suggestion: points from the tests, plus the AI's smallTypo when none passed. */
 export function runsSuggestion(input: {

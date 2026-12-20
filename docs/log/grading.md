@@ -6,7 +6,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ### `grading.trial`: what the screen gets
 - Where: `apps/api/src/modules/grading/trial.ts`.
-- What: the suggestions come in the rubric's order, and `neuronsUsed` counts both calls when the first answer failed the checks. A call that the time limit stopped is recorded as `error` with the upper estimate of "A Workers AI call is stopped after 150 s" (a 100 KB trial about 960 Neurons). No call starts once the time is up, and a closed tab doesn't stop the recording (`waitUntil`). A trial answers `422` once today's trials have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget` (#158). Parallel trials all read the same total before any is recorded, so together they can still go over either limit.
+- What: the suggestions come in the rubric's order, and `neuronsUsed` counts both calls when the first answer failed the checks. A call that the time limit stopped is recorded as `error` with the upper estimate of "A Workers AI call is stopped after 150 s" (a 100 KB trial about 960 Neurons). No call starts once the time is up, and a closed tab doesn't stop the recording (`waitUntil`). A trial answers `422` once today's trials and AI drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget` (#158; `checkTrialDraftBudget` in `inRequest.ts`, which `grading.draft` uses too since #166). Parallel trials and drafts all read the same total before any is recorded, so together they can still go over either limit.
 - Added: 2026-12-17, pull request #159.
 
 ### Workers AI binding
