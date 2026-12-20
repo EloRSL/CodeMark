@@ -66,6 +66,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Suggestion | `ScoreSuggestion` | Points, a reason and quoted lines for one criterion, from the AI (`source: 'ai'`) or the tests (`source: 'tests'`). Students never see a suggestion. |
 | Confirmed | `state: 'confirmed'` | The professor kept or changed the points. Only confirmed points count toward a grade. |
 | New suggestion | `newSuggestion: true` | A suggestion that arrived after the professor confirmed the score record. The confirmed points did not change; the review screen flags the record. |
+| Grading round | `GradingRound` | One grading of a submission by the AI. Round 1 gives the suggestion; the repeats only show whether the AI agrees with itself, and the review screen warns when the rounds disagree on a criterion (S46). |
 | Released | `phase: 'released'`, `releasedAt` | Students can see their confirmed points, reasons, check results and grade. |
 | Grade | `grade()` | The Slovenian grade 5 to 10, calculated from confirmed points by `grade()`. Never stored. |
 | Scale | `settings.scale` | `points` or `percent`: what the thresholds are measured in. |
@@ -75,7 +76,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 
 | Term | Code name | Meaning |
 | --- | --- | --- |
-| Job | `jobs` row | Work done outside a request, run by the cron. Part 1 has one job type: `grade.submission`. |
+| Job | `jobs` row | Work done outside a request, run by the cron. Part 1 has one job type: `grade.submission`. Repeated grading (S46) adds `grade.repeat`. |
 | Cron run | `scheduled()` | Runs every minute: closes due exams, then runs one due job (`LIMITS.jobsPerCronRun`). |
 | Notice | `notices` row, `Notice` | A message to the browser, picked up by the next status poll. There are five kinds; their payloads and recipients are in `docs/types.md`. |
 | Status poll | `GET /api/exams/{examId}/status` | The exam page asks every 60 seconds for the state, times, version and new notices. It pauses in hidden tabs. |

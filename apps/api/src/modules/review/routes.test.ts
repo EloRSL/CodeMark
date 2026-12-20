@@ -23,6 +23,7 @@ import {
   examMembers,
   examVersions,
   exams,
+  gradingRounds,
   hiddenResults,
   notices,
   submissions,
@@ -211,6 +212,24 @@ async function grade(
   );
 }
 
+/** Grading rounds 1, 2, ... with points for Reads, Loop and Runs; null for a failed round (S46). */
+async function rounds(
+  submissionId: string,
+  task: Task,
+  points: ([number, number, number] | null)[],
+) {
+  await db.insert(gradingRounds).values(
+    points.map((round, i) => ({
+      id: crypto.randomUUID(),
+      submissionId,
+      round: i + 1,
+      points: round && task.criteria.map((c, j) => ({ criterionId: c.id, points: round[j]! })),
+      aiRequestId: null,
+      createdAt: CLOSED + 2000 + i * 60000,
+    })),
+  );
+}
+
 const recordOf = async (submissionId: string, criterionId: string) =>
   (await db
     .select()
@@ -327,6 +346,8 @@ describe('review.queue', () => {
         ai: 'done',
         confirmed: 1,
         criteria: 3,
+        disagrees: false,
+        rounds: 0,
       },
       expect.objectContaining({
         submissionId: borFirst,
@@ -448,6 +469,42 @@ describe('review.queue', () => {
     expect(after.items.map((i) => i.submissionId)).toEqual([high, withNumber]);
   });
 
+  it('flags the items whose rounds disagree on an "ai" criterion, and counts the rounds (S46)', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anaId = await submit(examId, task, ana.me.id);
+    const borId = await submit(examId, task, bor.me.id);
+    for (const id of [anaId, borId]) {
+      await check(id, 1, 1);
+      await grade(id, task, [1, 2, 3]);
+    }
+    // Ana: Reads 1 and 0, over its margin of 0.5. Bor: "ai" criteria within their margins, and a
+    // failed round; Runs 3 and 0 doesn't count, because its points come from the tests.
+    await rounds(anaId, task, [[1, 2, 3], [0, 2, 3], null]);
+    await rounds(borId, task, [
+      [1, 2, 3],
+      [0.5, 1.5, 0],
+    ]);
+    expect(
+      (await queue(examId, '?filter=all')).items.map((i) => [
+        i.submissionId,
+        i.disagrees,
+        i.rounds,
+      ]),
+    ).toEqual([
+      [anaId, true, 3],
+      [borId, false, 2],
+    ]);
+
+    // One round, or rounds of another submission, are no disagreement.
+    await db.delete(gradingRounds).where(eq(gradingRounds.submissionId, anaId));
+    await rounds(anaId, task, [[0, 0, 0]]);
+    expect((await queue(examId, '?filter=all')).items.map((i) => [i.disagrees, i.rounds])).toEqual([
+      [false, 1],
+      [false, 2],
+    ]);
+  });
+
   it('answers CONFLICT unless the exam is closed or released', async () => {
     const { examId } = await makeExam({ state: 'open' });
     expect(await errorOf(await professor.request('GET', `/exams/${examId}/review`))).toMatchObject({
@@ -542,6 +599,54 @@ describe('review.submission', () => {
     // Without a suggestion the row has no note, so the criterion's kind names it.
     await grade(older, task, [null, null, null]);
     expect((await open(older)).history.map((h) => h.actorName)).toEqual(['Tests', 'AI', 'AI']);
+  });
+
+  it('returns the grading rounds, oldest first, and the criteria they disagree on (S46)', async () => {
+    const task = makeTask();
+    // Criterion IDs that sort backwards, so the list must follow the task's order.
+    for (const [i, criterion] of task.criteria.entries()) {
+      criterion.id = `${3 - i}0000000-0000-4000-8000-000000000000`;
+    }
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anaId = await submit(examId, task, ana.me.id);
+    const borId = await submit(examId, task, bor.me.id);
+    await check(anaId, 0, 1);
+    await grade(anaId, task, [1, 2, 0]);
+    // Reads 1 and 0 (margin 0.5) disagree; Loop 2 and 1.5 doesn't; Runs 0 and 1 isn't compared.
+    await rounds(anaId, task, [[1, 2, 0], null, [0, 1.5, 1]]);
+    await rounds(borId, task, [
+      [0, 0, 0],
+      [1, 2, 3],
+    ]);
+    const [reads, loop, runs] = task.criteria;
+
+    const review = await open(anaId);
+    expect(review.rounds).toEqual([
+      {
+        round: 1,
+        points: [
+          { criterionId: reads!.id, points: 1 },
+          { criterionId: loop!.id, points: 2 },
+          { criterionId: runs!.id, points: 0 },
+        ],
+        at: iso(CLOSED + 2000),
+      },
+      { round: 2, points: null, at: iso(CLOSED + 62000) },
+      {
+        round: 3,
+        points: [
+          { criterionId: reads!.id, points: 0 },
+          { criterionId: loop!.id, points: 1.5 },
+          { criterionId: runs!.id, points: 1 },
+        ],
+        at: iso(CLOSED + 122000),
+      },
+    ]);
+    expect(review.disagreeing).toEqual([reads!.id]);
+
+    // A submission without rounds has none.
+    const older = await submit(examId, task, ana.me.id, { arrivedAt: T0 + 1000 });
+    expect(await open(older)).toMatchObject({ rounds: [], disagreeing: [] });
   });
 
   it("answers NOT_FOUND when the submission's task isn't in the final version", async () => {
@@ -1266,6 +1371,16 @@ describe('rows read as the class grows (CAP-8)', () => {
         releasedAt: state === 'released' ? NOW : null,
         updatedAt: NOW,
       }));
+      const roundRows = counted.flatMap((c) =>
+        Array.from({ length: LIMITS.gradingRounds }, (_, i) => ({
+          id: crypto.randomUUID(),
+          submissionId: c.submissionId,
+          round: i + 1,
+          points: [{ criterionId: criterionOf.get(c.taskId)!, points: i }],
+          aiRequestId: null,
+          createdAt: NOW,
+        })),
+      );
       const checks = counted.map((c) => ({
         submissionId: c.submissionId,
         version: 1,
@@ -1285,6 +1400,7 @@ describe('rows read as the class grows (CAP-8)', () => {
       const writes = [
         ...chunks(hiddenResults, checks, (part) => load.insert(hiddenResults).values(part)),
         ...chunks(scoreRecords, records, (part) => load.insert(scoreRecords).values(part)),
+        ...chunks(gradingRounds, roundRows, (part) => load.insert(gradingRounds).values(part)),
         ...(state === 'released'
           ? [
               load

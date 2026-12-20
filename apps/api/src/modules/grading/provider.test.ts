@@ -5,7 +5,7 @@ import {
   type CheckSummary,
   type GradingRequest,
 } from '@codemark/contracts';
-import { checkGradingAnswer, numberLines, runsPoints } from '@codemark/core';
+import { checkGradingAnswer, disagreeing, numberLines, runsPoints } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { createAiProvider } from './index';
@@ -100,6 +100,51 @@ describe('AI fake', () => {
     const answer = JSON.parse(raw);
     expect(answer.criteria.map((c: { points: number }) => c.points)).toEqual([0.5, 1, 0.5]);
     expect(answer.runs.smallTypo).toBe(false);
+  });
+
+  it('disagrees in a repeat when the code says so, from both ends of the scale (S46)', async () => {
+    const told = `# fake: disagree\n${ana}`;
+    const points = async (code: string, round?: number) =>
+      JSON.parse(
+        (await provider.suggestScores(request(code, null), undefined, round)).raw,
+      ).criteria.map((c: { points: number }) => c.points);
+    // usual points without a check: half, floored; 0 for a criterion of 0.5
+    const half = { id: C(304), name: 'Tiny', description: '', maxPoints: 0.5 };
+    const withHalf = (code: string, round: number) =>
+      provider.suggestScores(
+        { ...request(code, null), criteria: [...criteria, half] },
+        undefined,
+        round,
+      );
+
+    expect(await points(told)).toEqual([0.5, 1, 0.5]);
+    expect(await points(told, 1)).toEqual([0.5, 1, 0.5]);
+    expect(await points(told, 2)).toEqual([0, 0, 0]);
+    expect(await points(ana, 2)).toEqual([0.5, 1, 0.5]);
+    const tiny = (raw: string) => JSON.parse(raw).criteria[3].points;
+    expect(tiny((await withHalf(told, 1)).raw)).toBe(0);
+    expect(tiny((await withHalf(told, 3)).raw)).toBe(0.5);
+  });
+
+  it('makes a 1-point criterion disagree only when the code passes every test (S46)', async () => {
+    const told = `# fake: disagree\n${ana}`;
+    const roundPoints = async (check: CheckSummary, round: number) =>
+      JSON.parse((await provider.suggestScores(request(told, check), undefined, round)).raw)
+        .criteria as { criterionId: string; points: number }[];
+    const rounds = async (check: CheckSummary) =>
+      disagreeing([await roundPoints(check, 1), await roundPoints(check, 2)], criteria);
+    // all pass: 1 then 0, over the margin of 0.5; one failed: 0.5 then 0, within it
+    expect(await rounds({ passed: 3, total: 3, firstFailure: null })).toEqual([
+      C(301),
+      C(302),
+      C(303),
+    ]);
+    const failed = {
+      passed: 2,
+      total: 3,
+      firstFailure: { kind: 'wrong_output', errorType: null },
+    } as const;
+    expect(await rounds(failed)).toEqual([C(302)]);
   });
 
   it('is named fake', () => {

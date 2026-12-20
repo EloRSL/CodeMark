@@ -43,6 +43,13 @@
       "when": 1797597632882,
       "tag": "0005_goofy_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797605004626,
+      "tag": "0006_thin_jackpot",
+      "breakpoints": true
     }
   ]
 }

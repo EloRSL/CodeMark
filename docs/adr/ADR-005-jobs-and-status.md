@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Jobs.** Work outside a request runs as rows in the `jobs` table. A Cron Trigger runs every minute. Each run closes due exams, then claims one due job (`LIMITS.jobsPerCronRun`) with an update that only succeeds while the job is still queued. One job per minute is 1,440 jobs a day, about five times as many as the AI quota allows. `LIMITS.jobsPerCronRun` was 2 until the limits test, where a run with two jobs used 27 to 58 ms of CPU time against the free plan's 10 ms (`architecture.md` section 4). Part 1 has one job type, `grade.submission`.
+**Jobs.** Work outside a request runs as rows in the `jobs` table. A Cron Trigger runs every minute. Each run closes due exams, then claims one due job (`LIMITS.jobsPerCronRun`), the oldest `grade.submission` before any `grade.repeat`, with an update that only succeeds while the job is still queued. One job per minute is 1,440 jobs a day, about five times as many as the AI quota allows. `LIMITS.jobsPerCronRun` was 2 until the limits test, where a run with two jobs used 27 to 58 ms of CPU time against the free plan's 10 ms (`architecture.md` section 4). Part 1 has one job type, `grade.submission`. Repeated grading (S46) adds `grade.repeat`.
 
 **Status endpoint.** `GET /api/exams/{examId}/status` returns `serverTime`, `state`, `opensAt`, `closesAt`, `version`, new `notices` and `latestNoticeId` (`api.md` #10). The exam page polls it every 60 s and pauses polling in hidden tabs.
 
