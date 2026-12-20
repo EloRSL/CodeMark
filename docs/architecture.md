@@ -115,6 +115,8 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
 | `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading and AI drafts |
 | `aiUnavailableWaitMs` | 3600000 | wait one hour after Workers AI errors 3036 and 4006 without spending a job attempt |
+| `gradingRounds` | 3 | how often the AI grades each submission: the first grading and the repeats (S46) |
+| `aiDailyRepeatBudget` | 6500 | repeat gradings stop here, so a later exam's first gradings always find `aiDailyGradingBudget` minus `aiDailyRepeatBudget` (2,500) (S46) |
 | `draftCriteria` | `{ min: 2, max: 6 }` | criteria in an AI draft of a rubric (S45) |
 | `draftPublicTests` | `{ min: 1, max: 3 }` | public tests in an AI draft of tests (S45) |
 | `draftHiddenTests` | `{ min: 2, max: 8 }` | hidden tests in an AI draft of tests (S45) |

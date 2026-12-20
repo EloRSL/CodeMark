@@ -684,6 +684,7 @@ describe('ExamPage', () => {
         schemaVersion: 1,
         tasks: [],
       },
+      finishedAt: null,
     };
 
     apiMock.mockResolvedValue(studentDetail);
@@ -767,6 +768,7 @@ describe('ExamPage', () => {
         schemaVersion: 1,
         tasks: [],
       },
+      finishedAt: null,
     };
 
     apiMock.mockResolvedValue(studentDetail);

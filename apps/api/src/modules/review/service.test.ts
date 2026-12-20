@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb } from '../../db/client';
+import { gradingRounds } from '../../db/schema';
 import { scoreHistory, scoreRecords } from './schema';
 import { suggest, type SuggestInput } from './service';
 
@@ -59,6 +60,7 @@ const historyOf = (scoreRecordId: string) =>
 beforeEach(async () => {
   await db.delete(scoreRecords);
   await db.delete(scoreHistory);
+  await db.delete(gradingRounds);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -321,11 +323,54 @@ describe('suggest', () => {
     expect(await db.select().from(scoreHistory)).toHaveLength(0);
   });
 
+  it("writes the caller's statements in its batch, even with no change, or nothing (S46)", async () => {
+    const round = (n: number, rowId = id(700 + n)) =>
+      db.insert(gradingRounds).values({
+        id: rowId,
+        submissionId: SUBMISSION,
+        round: n,
+        points: null,
+        aiRequestId: null,
+        createdAt: T,
+      });
+    const batch = vi.spyOn(db, 'batch');
+    await suggest(db, firstGrading, T, [round(1)]);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(scoreRecords)).toHaveLength(3);
+
+    // Nothing to change in the records: the caller's statement is still written.
+    await suggest(db, firstGrading, T + 1000, [round(2)]);
+    expect(batch).toHaveBeenCalledTimes(2);
+    expect(await db.select().from(scoreHistory)).toHaveLength(3);
+
+    // A statement that fails takes the new suggestion with it.
+    const changed = input([{ criterionId: LOOP, suggestion: ai(2) }]);
+    await expect(suggest(db, changed, T + 2000, [round(3, id(701))])).rejects.toThrow();
+    expect(await record(LOOP)).toMatchObject({ suggestedPoints: 1, updatedAt: T });
+    expect((await db.select().from(gradingRounds)).map((r) => r.round)).toEqual([1, 2]);
+  });
+
   it('reads and writes nothing for an empty list', async () => {
     const [select, batch] = [vi.spyOn(db, 'select'), vi.spyOn(db, 'batch')];
     await suggest(db, input([]), T);
     expect(select).not.toHaveBeenCalled();
     expect(batch).not.toHaveBeenCalled();
+  });
+
+  it("still writes the caller's statements for an empty list (S46)", async () => {
+    const batch = vi.spyOn(db, 'batch');
+    const failedRound = db.insert(gradingRounds).values({
+      id: id(710),
+      submissionId: SUBMISSION,
+      round: 2,
+      points: null,
+      aiRequestId: null,
+      createdAt: T,
+    });
+    await suggest(db, input([]), T, [failedRound]);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(gradingRounds)).toMatchObject([{ id: id(710), round: 2 }]);
+    expect(await db.select().from(scoreRecords)).toHaveLength(0);
   });
 
   it('keeps a confirm that lands before the write, in the record and its history', async () => {

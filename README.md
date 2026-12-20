@@ -169,7 +169,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | lukaazman, then butarca | The other screens of the Core items; the Part 1 screens that don't exist yet: the live submissions list with decisions on late work, saving code in the browser, the `.txt` upload, the history of a score, the class list, trial grading and practice exams |
 | timursic2               | The sandbox, which runs the hidden-test check with the same results as the browser runner; the demo data on the deployment                                                                                                                                   |
-| bjaksic84               | The AI drafts of a rubric and tests                                                                                                                                                                                                                          |
+| bjaksic84               | The AI drafts of a rubric and tests; the API side of the sandbox                                                                                                                                                                                             |
 | butarca                 | Trial grading (`grading.trial`)                                                                                                                                                                                                                              |
 | EloRSL                  | Run the Gate 1 script on the deployment with Workers AI, record the run for the course professor, and check that the usage stays within Cloudflare's free plan                                                                                               |
 | Everyone                | The fixes that Gate 1 needs, before anything else                                                                                                                                                                                                            |
@@ -234,7 +234,7 @@ Section 12 of `docs/conventions.md` has the details.
 | [`architecture.md`](docs/architecture.md)               | the stack, the decisions, the limits, the security rules, the deployment |
 | [`adr/`](docs/adr/README.md)                            | the six architecture decisions                                           |
 | [`data-model.md`](docs/data-model.md)                   | every table and column                                                   |
-| [`types.md`](docs/types.md) and [`api.md`](docs/api.md) | every shared type, and all 34 endpoints                                  |
+| [`types.md`](docs/types.md) and [`api.md`](docs/api.md) | every shared type, and all 35 endpoints                                  |
 | [`internal-interfaces.md`](docs/internal-interfaces.md) | the functions modules call on each other, and the runner protocol        |
 | [`flows.md`](docs/flows.md)                             | the exam lifecycle and every main flow, step by step                     |
 | [`gate1.md`](docs/gate1.md)                             | the Gate 1 script with its expected results                              |

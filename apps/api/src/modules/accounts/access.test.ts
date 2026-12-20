@@ -22,7 +22,7 @@ import { addMemberQuery } from './index';
 
 // A stub answers 501 to everyone and checks no access (registry.ts). The pull request that builds
 // one of these removes it here, so the cases below cover it.
-const NOT_BUILT: EndpointKey[] = ['grading.draft'];
+const NOT_BUILT: EndpointKey[] = [];
 
 // The access column of api.md. The cases below take each endpoint's rule from the registry, so this
 // keeps a registry change from loosening a rule without failing a test.
@@ -61,6 +61,7 @@ const API_MD_ACCESS: Record<EndpointKey, string> = {
   'review.confirmAll': 'professor, submission',
   'review.release': 'professor, exam',
   'review.myResults': 'student, exam',
+  'exams.finish': 'student, exam',
 };
 
 type Call = (method: string, path: string, body?: unknown) => Promise<Response>;

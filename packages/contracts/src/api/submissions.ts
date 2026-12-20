@@ -31,6 +31,7 @@ export const SubmissionListMember = z.object({
   userId: Uuid,
   name: z.string(),
   enrolmentNo: EnrolmentNo.nullable(),
+  finishedAt: IsoDateTime.nullable(), // when the student finished the exam early (S53); null otherwise
   // one per task of the current version, in order
   tasks: z.array(
     z.object({

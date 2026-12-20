@@ -24,6 +24,8 @@ export const LIMITS = {
   aiDailyNeuronQuota: 10000,
   aiDailyGradingBudget: 9000,
   aiUnavailableWaitMs: 3_600_000,
+  gradingRounds: 3,
+  aiDailyRepeatBudget: 6500,
   draftCriteria: { min: 2, max: 6 },
   draftPublicTests: { min: 1, max: 3 },
   draftHiddenTests: { min: 2, max: 8 },

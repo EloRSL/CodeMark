@@ -60,10 +60,11 @@ export async function listSubmissions(db: Db, examId: string): Promise<Submissio
   const checkedIds = new Set(checked.map((row) => row.submissionId));
 
   return {
-    members: students.map(({ userId, name, enrolmentNo }) => ({
+    members: students.map(({ userId, name, enrolmentNo, finishedAt }) => ({
       userId,
       name,
       enrolmentNo,
+      finishedAt: finishedAt === null ? null : iso(finishedAt),
       tasks: taskIds.map((taskId) => {
         const key = keyOf(userId, taskId);
         const total = totalOf.get(key);

@@ -4,11 +4,13 @@ import type { AiCall } from './answer';
 import { PROMPT_VERSION } from './prompt';
 import { aiRequests } from './schema';
 
-/** Records one AI call in ai_requests and returns the row's ID. */
+/** Records one AI call in ai_requests and returns the row's ID. Drafts give their own prompt version. */
 export async function recordAiCall(
   { db, env, now }: Pick<JobContext, 'db' | 'env' | 'now'>,
   provider: AiProvider,
-  subject: Pick<typeof aiRequests.$inferInsert, 'examId' | 'submissionId' | 'kind'>,
+  subject: Pick<typeof aiRequests.$inferInsert, 'examId' | 'submissionId' | 'kind'> & {
+    promptVersion?: number;
+  },
   call: AiCall,
 ): Promise<string> {
   const id = crypto.randomUUID();
@@ -25,8 +27,8 @@ export async function recordAiCall(
       : call.usage;
   await db.insert(aiRequests).values({
     id,
-    ...subject,
     promptVersion: PROMPT_VERSION,
+    ...subject,
     attempt: call.attempt,
     ...usage,
     status: call.status,

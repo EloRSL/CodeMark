@@ -38,6 +38,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Exam phase | `phase` | The phase stored on the exam: `draft`, `published` or `released`. Code MUST NOT use it to decide what is allowed; use the exam state. |
 | Exam state | `ExamState` | The state computed by `stateOf()` from the phase, the exam's times and the clock: `draft`, `scheduled`, `open`, `closed`, `released`. |
 | Grace period | `LIMITS.graceMs` | 60 seconds after the closing time during which a submission still counts as on time. Students never see it. |
+| Finishing early | `exams.finish`, `finished_at` | A student ends their own exam before the closing time (S53). It is final: they can't submit in that exam any more. The exam stays open for the other students, and the hidden-test check and the grading still wait until it closes. |
 | Task adjustment | `task_adjustments` row | The professor's decision after the exam to remove a task from the grade, optionally keeping its points as a bonus. |
 
 ## Submissions and tests
@@ -66,6 +67,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Suggestion | `ScoreSuggestion` | Points, a reason and quoted lines for one criterion, from the AI (`source: 'ai'`) or the tests (`source: 'tests'`). Students never see a suggestion. |
 | Confirmed | `state: 'confirmed'` | The professor kept or changed the points. Only confirmed points count toward a grade. |
 | New suggestion | `newSuggestion: true` | A suggestion that arrived after the professor confirmed the score record. The confirmed points did not change; the review screen flags the record. |
+| Grading round | `GradingRound` | One grading of a submission by the AI. Round 1 gives the suggestion; the repeats only show whether the AI agrees with itself, and the review screen warns when the rounds disagree on a criterion (S46). |
 | Released | `phase: 'released'`, `releasedAt` | Students can see their confirmed points, reasons, check results and grade. |
 | Grade | `grade()` | The Slovenian grade 5 to 10, calculated from confirmed points by `grade()`. Never stored. |
 | Scale | `settings.scale` | `points` or `percent`: what the thresholds are measured in. |
@@ -75,7 +77,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 
 | Term | Code name | Meaning |
 | --- | --- | --- |
-| Job | `jobs` row | Work done outside a request, run by the cron. Part 1 has one job type: `grade.submission`. |
+| Job | `jobs` row | Work done outside a request, run by the cron. Part 1 has one job type: `grade.submission`. Repeated grading (S46) adds `grade.repeat`. |
 | Cron run | `scheduled()` | Runs every minute: closes due exams, then runs one due job (`LIMITS.jobsPerCronRun`). |
 | Notice | `notices` row, `Notice` | A message to the browser, picked up by the next status poll. There are five kinds; their payloads and recipients are in `docs/types.md`. |
 | Status poll | `GET /api/exams/{examId}/status` | The exam page asks every 60 seconds for the state, times, version and new notices. It pauses in hidden tabs. |
@@ -90,7 +92,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Course professor | The teacher who grades this project and agrees to changes in its scope (SC-5). Not a user of the app; in the app, "professor" always means the user role. |
 | Core item | A scope item the Gate 1 script needs. Core items are built before every other item (`docs/scope.md`). |
 | Gate 1 | The test that ends Part 1: the Gate 1 script runs without help on the deployed platform with the real AI (`docs/gate1.md`). |
-| Part 2 | The work of S44 to S52 (`docs/scope.md`): the server sandbox, AI drafts of rubrics and tests, and more reliable grading. |
+| Part 2 | The work of S44 to S53 (`docs/scope.md`): the server sandbox, AI drafts of rubrics and tests, and more reliable grading. |
 | Gate 2 | The test that ends Part 2 at M6. Its steps are in `docs/scope.md`. |
 | Team test | The whole team takes one exam together on the live site on 2027-01-02 (`docs/scope.md`). |
 | Frontend team, backend team | lukaazman and butarca; timursic2 and bjaksic84 (`docs/conventions.md` section 4). |

@@ -1,5 +1,10 @@
 import { env } from 'cloudflare:workers';
-import { ApiErrorBody, DEFAULT_SETTINGS, ExamListResponse } from '@codemark/contracts';
+import {
+  ApiErrorBody,
+  DEFAULT_SETTINGS,
+  ExamForStudent,
+  ExamListResponse,
+} from '@codemark/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -253,17 +258,33 @@ describe('exams endpoints', () => {
     clock.set(T0 + 600000);
     await db
       .insert(examMembers)
-      .values({
-        examId: summary.id,
-        userId: (await signIn('student1')).me.id,
-        role: 'student',
-        enrolmentNo: '63240001',
-        joinedAt: T0,
-      })
+      .values([
+        {
+          examId: summary.id,
+          userId: (await signIn('student1')).me.id,
+          role: 'student',
+          enrolmentNo: '63240001',
+          joinedAt: T0,
+        },
+        {
+          examId: summary.id,
+          userId: (await signIn('student2')).me.id,
+          role: 'student',
+          enrolmentNo: '63240002',
+          joinedAt: T0,
+          finishedAt: T0 + 300000,
+        },
+      ])
       .run();
     const studentGet = await (await signIn('student1')).request('GET', `/exams/${summary.id}`);
     expect(studentGet.status).toBe(200);
-    const studentText = JSON.stringify(await studentGet.json());
+    const studentBody = await studentGet.json();
+    expect(ExamForStudent.parse(studentBody).finishedAt).toBeNull();
+    const finishedGet = await (await signIn('student2')).request('GET', `/exams/${summary.id}`);
+    expect(ExamForStudent.parse(await finishedGet.json()).finishedAt).toBe(
+      new Date(T0 + 300000).toISOString(),
+    );
+    const studentText = JSON.stringify(studentBody);
     expect(studentText).not.toContain('SECRET');
     expect(studentText).not.toContain('ANSWER');
     expect(studentText).not.toContain(hiddenTestId);
@@ -314,9 +335,9 @@ describe('exams endpoints', () => {
     });
     await db.delete(examVersions).where(eq(examVersions.examId, exam.id));
 
-    await expect(getExamDetail(db, exam.id, professor.me.id, 'professor', T0)).rejects.toThrow(
-      `Exam ${exam.id} has no row for version 1`,
-    );
+    await expect(
+      getExamDetail(db, exam.id, { role: 'professor', finishedAt: null }, T0),
+    ).rejects.toThrow(`Exam ${exam.id} has no row for version 1`);
     const professorResponse = await professor.request('GET', `/exams/${exam.id}`);
     expect(await errorCode(professorResponse)).toEqual({ status: 500, code: 'INTERNAL' });
     const studentResponse = await student.request('GET', `/exams/${exam.id}`);

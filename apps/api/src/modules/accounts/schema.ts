@@ -51,6 +51,7 @@ export const examMembers = sqliteTable(
     role: text('role').$type<UserRole>().notNull(),
     enrolmentNo: text('enrolment_no'), // null for the professor
     joinedAt: integer('joined_at').notNull(),
+    finishedAt: integer('finished_at'), // when the student finished the exam early (S53)
   },
   (t) => [
     primaryKey({ columns: [t.examId, t.userId] }),

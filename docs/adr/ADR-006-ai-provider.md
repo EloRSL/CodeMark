@@ -66,7 +66,7 @@ Whoever ran it writes the results in `docs/ai-quality.md`, including all six qua
 
 - Everyone builds and tests against the fake.
 - The fake's scores mean nothing; any demo to the professor uses Workers AI.
-- Part 2 adds `draftRubric` and `draftTests` to the same interface (S45) and calls `suggestScores` several times per submission.
+- Part 2 adds `draftRubric` and `draftTests` to the same interface (S45) and calls `suggestScores` several times per submission, within the same daily budget, the repeats only up to `LIMITS.aiDailyRepeatBudget` (S46, `grade.repeat`).
 
 ## Action items
 

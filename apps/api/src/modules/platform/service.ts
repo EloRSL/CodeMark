@@ -1,10 +1,10 @@
 import {
   JobPayloads,
+  JobType,
   LIMITS,
   Notice,
   NoticePayloads,
   type JobPayload,
-  type JobType,
   type NoticeKind,
   type UserRole,
 } from '@codemark/contracts';
@@ -123,8 +123,11 @@ export async function runDueJobs(
       .set({ ...fields, lockedUntil: null, updatedAt: now })
       .where(eq(jobs.id, id));
 
+  // JobPayloads[type] parses what handlers[type] takes; TypeScript can't relate the two lookups
+  const handlerOf = (type: JobType) => handlers[type] as JobHandlerDef<JobType>;
+
   const failed = async (job: JobRow) => {
-    const onFailed = handlers[job.type].onFailed;
+    const onFailed = handlerOf(job.type).onFailed;
     const payload = JobPayloads[job.type].safeParse(job.payload);
     if (!onFailed || !payload.success) return;
     try {
@@ -161,13 +164,20 @@ export async function runDueJobs(
   }
   if (claimed >= limit) return claimed;
 
-  // 2. and 3. One at a time, so a stopped run leaves at most one job locked.
-  const due = await db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(and(eq(jobs.status, 'queued'), lte(jobs.runAfter, now)))
-    .orderBy(asc(jobs.runAfter))
-    .limit(limit - claimed);
+  // 2. By type in JobType's order, so a grade.repeat waits for every due grade.submission (S46).
+  const due: { id: string }[] = [];
+  for (const type of JobType.options) {
+    if (claimed + due.length >= limit) break;
+    const ofType = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.status, 'queued'), eq(jobs.type, type), lte(jobs.runAfter, now)))
+      .orderBy(asc(jobs.runAfter))
+      .limit(limit - claimed - due.length);
+    due.push(...ofType);
+  }
+
+  // 3. One at a time, so a stopped run leaves at most one job locked.
 
   for (const { id } of due) {
     const job = await db
@@ -198,7 +208,12 @@ export async function runDueJobs(
     // 5. and 6.
     let outcome: JobOutcome;
     try {
-      outcome = await handlers[job.type].run(payload.data, { db, env, now, attempt: job.attempts });
+      outcome = await handlerOf(job.type).run(payload.data, {
+        db,
+        env,
+        now,
+        attempt: job.attempts,
+      });
     } catch (error) {
       // last_error keeps only the message; the log keeps the stack.
       console.error(`job ${job.id} (${job.type}) failed on attempt ${job.attempts}`, error);
