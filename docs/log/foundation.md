@@ -48,7 +48,7 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 ### `EXAM_STATE_BADGE`
 - Where: `apps/web/src/components/ui/badge.tsx`.
 - What: the `Badge` variant of each exam state (`draft`, `scheduled`, `open`, `closed`, `released`). The exam list and the student's home page both use it, so a state looks the same on both.
-- Added: 2026-12-20.
+- Added: 2026-12-20, pull request #175.
 
 ## Changed
 
