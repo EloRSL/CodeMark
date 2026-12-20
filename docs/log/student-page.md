@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### `PYTHON_COLOURS`
+- Where: `apps/web/src/lib/editor/pythonColours.ts`.
+- What: the editor's syntax colours (`DESIGN.md` section 2), for code shown outside `CodeEditor`, such as the sign-in demo.
+- Added: 2026-12-20, pull request #172.
+
 ### Full demo seed
 - Where: `packages/core/src/demo/`, exported through `@codemark/core/demo`, and `apps/api/seed/sql.ts`.
 - What: Shared demo exams, tasks, submissions and hidden-test results for the seed and Gate 1; the separate export keeps hidden demo fixtures out of the web bundle.

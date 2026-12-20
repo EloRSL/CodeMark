@@ -17,13 +17,29 @@
   "accounts": {
     "signIn": {
       "title": "Prijava",
+      "intro": "Izpiti iz programiranja v Pythonu. Prijavite se z računom Google ali GitHub.",
       "demoHeading": "Demo računi",
       "demoAs": "Prijava kot {{name}}",
       "privacy": "Politika zasebnosti",
-      "google": "Prijava z Googlom",
-      "github": "Prijava z GitHubom",
+      "google": "Prijava z Google",
+      "github": "Prijava z GitHub",
       "expired": "Prijava se ni končala ali je potekla. Poskusite znova.",
-      "noVerifiedEmail": "Račun nima potrjenega e-poštnega naslova. Potrdite ga pri Googlu ali GitHubu in poskusite znova."
+      "noVerifiedEmail": "Račun nima potrjenega e-poštnega naslova. Potrdite ga pri Googlu ali GitHubu in poskusite znova.",
+      "demoRoles": {
+        "professor": "Profesor",
+        "student1": "Študentka",
+        "student2": "Študent",
+        "student3": "Študentka"
+      },
+      "hero": {
+        "fileName": "naloga_2.py",
+        "taskTitle": "Palindromi",
+        "comment": "# odstrani presledke in poenoti črke",
+        "results": "Rezultati preverjanja",
+        "passed": "Uspešni testi: {{passed}} od {{total}}",
+        "submitted": "Naloga oddana",
+        "caption": "Kodo lahko pred oddajo preverite z javnimi testi."
+      }
     },
     "home": {
       "joinTitle": "Pridružite se izpitu",
@@ -171,7 +187,6 @@
       "released": "Objavljen"
     }
   },
-
   "student": {
     "instructions": "Navodila",
     "tips": "Namigi",

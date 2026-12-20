@@ -7,7 +7,7 @@ How every screen of `apps/web` looks. Read it before you build or change a scree
 **Link:** [CodeMark – frontend prototipi, page "A : NEW"](https://www.figma.com/design/tbMBlr3YADLvsnCsEmxvGE/?node-id=133-4)
 
 - **Page "A : NEW"** is the design. The other pages ("A : MAIN", "B, C") are older drafts: don't build from them.
-- **One frame per screen state.** Frame names start with the screen's code and say the state, for example `A3 · Študentski izpit (pred preverjanjem)` and `A3 · Študentski izpit (po preverjanju)`. A0 is the exam list, A1 sign-in, A2 the exam editor and the professor's live exam, A3 the student's exam, A4 review, A5 the student's home and results, A6 members, A7 the shared states (loading, empty, error, warnings).
+- **One frame per screen state.** Frame names start with the screen's code and say the state, for example `A3 · Študentski izpit (pred preverjanjem)` and `A3 · Študentski izpit (po preverjanju)`. A0 is the exam list, A1 sign-in, A2 the exam editor and the professor's live exam, A3 the student's exam, A4 review, A5 the student's home, the results and the detail of one task, A6 members, A7 the shared states (loading, empty, error, warnings).
 - **Frames are 1440 wide (most 900 high) and 1 Figma pixel is 1 CSS pixel.** Read sizes, gaps and colours in Dev Mode (or select a layer and read the right panel); don't measure from a screenshot.
 - **Frame A1 has a GIF.** The "Animacija (GIF)" layer in `A1 · Prijava` is only a preview of the sign-in demo, so the design shows it. Don't build the GIF: the app builds the animation itself (section 8). Keep the layer in Figma.
 - **Texts in Figma are examples.** The app's texts come from `src/i18n/locales/sl.json` and `en.json`. Where the two differ, the locale files win.
@@ -95,7 +95,7 @@ All in `src/components/ui/`, one file each, shadcn style (`cva` variants, `cn`);
 
 **Icons:** `@phosphor-icons/react`, the same icons as the design (regular weight, the default), at the size and colour the design shows, and only where the design has one. Import each icon from its own file, never from the package root, which loads every icon in every test file: `import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';` (the name ending in `Icon` is the current one). A Figma layer `Icon/user-circle` is the file `UserCircle` and the component `UserCircleIcon`; PascalCase the name after `Icon/`: `Plus`, `MinusCircle`, `PencilSimple`, `Copy`, `Eye`, `ListBullets`, `ArrowLeft`, `CaretLeft` / `CaretRight` / `CaretDown`, `SignOut`, `Globe`, `UserCircle`, `Check`, `CheckCircle`, `XCircle`, `Warning`, `Play`, `PaperPlaneRight`, `FloppyDisk`, `DownloadSimple`, `Clock`. Never draw an icon by hand or take a look-alike from another set.
 
-Google and GitHub sign-in use their own marks as inline SVG, as drawn in the design.
+Google and GitHub sign-in use the Phosphor marks of the design: `GoogleLogo` and `GithubLogo`, 16 px, in the button's text colour.
 
 **Logo:** the mark (a green "C" with a check, 28 px) as inline SVG, then "CodeMark" as text, 20 / 700, 8 px apart.
 
@@ -103,9 +103,13 @@ Google and GitHub sign-in use their own marks as inline SVG, as drawn in the des
 
 - The app fills the window. Columns have a `max-width`, never a fixed width.
 - Exam editor: exam header (title 24, badge, buttons on the right), tabs, task list on the left (300), sections as cards on the right.
+- Tests section of the editor: one row per test, the first element is the "Remove" button (small ghost, minus-circle icon), then the input, the expected output and the "hidden test" checkbox, so the remove button is not next to the checkbox. The column heads start over the fields; the space over "Remove" stays empty. The fields fill the row. In the scoring section the points number is right-aligned inside its 64-wide field.
 - **The exam header is sticky** on every A2 screen that has it (edit, publish, settings, closed exam, S3, S11, S44, S45): the row with the exam title, the status badge and the buttons (Save draft, Preview, Publish, Close now and the rest) stays at the top of the window while the page scrolls, so the professor never scrolls back up to confirm. `sticky top-0`, white `card` background with the bottom border, above the content (`z-10`). The app header above it scrolls away; the tabs scroll with the page. At 375 px the buttons wrap under the title, and the row stays sticky. Other sticky parts start below it, and the page has a `scroll-padding-top` of its height, so a focused field is never hidden behind it.
 - Student's exam: white page; task column on the left (540: task navigation, title, time left, instructions, example, hints, scoring, the two buttons), editor on the right with the results and program output in tabs below it.
-- Review: students with their tasks on the left (about 320, filters All / To review / Graded), tests, code and criteria (points and reason) on the right, the total and the primary button at the bottom.
+- **Time left** has no badge and no icon: "preostali čas" 14 / 400 over the number 24 / 700, both `primary-hover`, aligned to the right edge of the task column, on the same height as the task title.
+- **Task picker** (the "Naloga 2" button between "Nazaj" and "Naprej"): the popup is a single column of tasks (title and state under it), as wide as the button, not a grid.
+- Review: students with their tasks on the left (about 320, filters All / To review / Graded), tests, code and criteria (points and reason) on the right, the total and the primary button at the bottom. The code has the label "Oddana koda" (13 / 600) above it. Each criterion row has the label "Komentar" (13 / 400 `muted-foreground`) to the left of its comment field, whose placeholder is a hint, not the same word. There is no separate "Accept all" button: the primary button at the bottom accepts everything and confirms ("Sprejmi vse in potrdi"); the history button stays.
+- Results of a student: points, reason and comment per criterion, hidden tests as "passed of total". Each task card has a small outline button "Koda in napake" at its top right that opens the detail of that task: the points of the task, the submitted code in a card with the cited line highlighted `warning-bg`, and the criteria table. The detail never shows hidden test inputs or outputs (SEC-1); "Nazaj" in the header returns to the results.
 
 ### Phone (375 px)
 
@@ -116,7 +120,8 @@ Every screen works at 375 px wide, with the keyboard only, and with the longer o
 - Exam rows: the buttons go under the title, full width.
 - Tables scroll sideways inside their card; no column is hidden.
 - The page itself never scrolls sideways. Anything you tap is at least 44 px high.
-- The sign-in page shows only its form; the demo on the right is hidden.
+- The language switch on the sign-in page shows "SL" and "EN" instead of the full names below 640 px, so it fits next to the logo with 44 px tap targets.
+- The sign-in page shows only its form; the demo on the right is hidden below 1024 px. From 1024 to 1440 px the form column shrinks from 640 to 455 px (its side padding from 120 to 48) and the demo shrinks with the rest of the width.
 
 ## 7. States
 
@@ -131,8 +136,9 @@ Every screen has them; frame A7 shows them.
 ## 8. Motion
 
 - Only a dialog opening and a button changing state, 150 ms or less.
-- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview), uses the Web Animations API or CSS (no animation library), and shows only its final frame with `prefers-reduced-motion`.
-- Everything else respects `prefers-reduced-motion` too.
+- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview) and uses the Web Animations API or CSS (no animation library). It runs also with `prefers-reduced-motion` (lukaazman's decision, 2026-12-20); only the e2e browser (`navigator.webdriver`) gets its final frame, so screenshots stay the same.
+- From 1440 px wide the whole sign-in page grows with the window (CSS `zoom`, window width / 1440), so it keeps the proportions of frame A1: 640 for the form, the rest for the demo.
+- Everything else respects `prefers-reduced-motion`.
 
 ## 9. What a screen never has
 
