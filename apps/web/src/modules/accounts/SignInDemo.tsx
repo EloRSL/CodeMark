@@ -53,7 +53,7 @@ interface Frame {
   cursor: Spot;
 }
 
-// Frame 0 of a1-v5.html is the finished state; it is also the only one with reduced motion.
+// Frame 0 of a1-v5.html is the finished state; it is also the only one in the e2e browser.
 const FINAL: Frame = {
   typed: null,
   shown: true,
@@ -96,11 +96,12 @@ export function SignInDemo() {
   const root = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   // Below 1024 px the demo is hidden (DESIGN.md section 6): it neither runs nor can be measured.
+  // In rem like Tailwind's `lg`, so both agree also when the browser's font isn't 16 px.
   const [wide, setWide] = useState(false);
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return; // jsdom
-    const query = window.matchMedia('(min-width: 1024px)');
+    const query = window.matchMedia('(min-width: 64rem)');
     const update = () => setWide(query.matches);
     update();
     query.addEventListener('change', update);
@@ -170,6 +171,7 @@ export function SignInDemo() {
         typed: 0,
         summary: 'results',
         ran: 0,
+        running: null, // a language switch can stop the last loop in the middle of a test
         check: 'off',
         send: 'off',
       });
@@ -220,7 +222,14 @@ export function SignInDemo() {
     );
 
   return (
-    <div ref={root} aria-hidden="true" className="flex flex-1 items-center justify-center">
+    // Not translated: a browser's translator replaces the text nodes, and React then throws when
+    // the next loop removes them, which would put the error page in place of the sign-in page.
+    <div
+      ref={root}
+      aria-hidden="true"
+      translate="no"
+      className="flex flex-1 items-center justify-center"
+    >
       <div className="flex flex-col items-center gap-5" style={{ zoom: scale }}>
         <section ref={card} className="relative w-[624px] rounded-xl border bg-card">
           <div className="flex h-12 items-center justify-between border-b px-5 text-sm text-muted-foreground">
