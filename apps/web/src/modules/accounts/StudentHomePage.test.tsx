@@ -84,6 +84,8 @@ describe('StudentHomePage', () => {
       [`/exams/${examId}`, `Gate exam1. 12. 2026, 11:10:00${sl.exams.states.scheduled}`],
       [`/exams/${otherExam.id}`, `Practice round3. 12. 2026, 09:00:00${sl.exams.states.open}`],
     ]);
+    expect(screen.queryByText(sl.accounts.home.noExams)).toBeNull();
+    expect(screen.queryByText(sl.common.loading)).toBeNull();
   });
 
   // A scheduled exam isn't open yet: grey like a closed one, never the warning colour of a draft.

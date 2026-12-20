@@ -114,7 +114,7 @@ export function StudentHomePage({ me }: { me: Me }) {
             className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4 outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-base font-semibold">{exam.title}</span>
+              <span className="text-base font-semibold break-words">{exam.title}</span>
               <span className="text-[13px] text-muted-foreground">
                 {new Date(exam.opensAt).toLocaleString(i18n.language, {
                   timeZone: 'Europe/Ljubljana',
