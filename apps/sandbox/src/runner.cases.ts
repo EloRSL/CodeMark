@@ -1,0 +1,188 @@
+import { LIMITS, RunResult, type Runner } from '@codemark/contracts';
+import { describe, expect, it } from 'vitest';
+
+export function runnerCases(runner: Runner): void {
+  describe('Runner contract', () => {
+    it('returns no results for no inputs', async () => {
+      const results = await runner.run('print("unexpected")', [], LIMITS.timeLimitMs.max);
+
+      expect(results).toEqual([]);
+    });
+
+    it('runs Python with standard input and Unicode output', async () => {
+      const results = await runner.run(
+        'a = int(input())\nb = int(input())\nprint(a + b, "čšž")',
+        ['5\n7\n', '10\n20\n'],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '12 čšž\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+        {
+          stdout: '30 čšž\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('uses fresh globals for each input', async () => {
+      const results = await runner.run(
+        ['counter = globals().get("counter", 0) + 1', 'print(counter)'].join('\n'),
+        ['', '', ''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject(
+        Array.from({ length: 3 }, () => ({
+          stdout: '1\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        })),
+      );
+    });
+
+    it('does not carry unread stdin into the next input', async () => {
+      const results = await runner.run(
+        'print(input())',
+        ['first\nunused\n', 'second\n'],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'first\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+        {
+          stdout: 'second\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('returns valid RunResult objects', async () => {
+      const results = await runner.run(
+        'print(input())',
+        ['first\n', 'second\n'],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toHaveLength(2);
+
+      for (const result of results) {
+        expect(RunResult.safeParse(result).success).toBe(true);
+      }
+    });
+
+    it('reports Python exceptions', async () => {
+      const results = await runner.run('print(1 / 0)', [''], LIMITS.timeLimitMs.max);
+
+      expect(results).toMatchObject([
+        {
+          exitCode: 1,
+          timedOut: false,
+          stderr: expect.stringContaining('ZeroDivisionError'),
+        },
+      ]);
+    });
+
+    it('preserves Python exit codes', async () => {
+      const results = await runner.run('import sys\nsys.exit(3)', [''], LIMITS.timeLimitMs.max);
+
+      expect(results).toMatchObject([
+        {
+          exitCode: 3,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('stops an infinite loop and runs the remaining input', async () => {
+      const results = await runner.run(
+        [
+          'value = input()',
+          'if value == "hang":',
+          '    while True:',
+          '        pass',
+          'else:',
+          '    print(value)',
+        ].join('\n'),
+        ['hang\n', 'ok\n'],
+        LIMITS.timeLimitMs.min,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '',
+          stderr: '',
+          exitCode: -1,
+          timedOut: true,
+          durationMs: LIMITS.timeLimitMs.min,
+        },
+        {
+          stdout: 'ok\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('isolates globals, builtins and files between requests', async () => {
+      const first = await runner.run(
+        [
+          'import builtins',
+          'secret_variable = 123',
+          'builtins.codemark_test = 456',
+          'with open("/tmp/codemark-test.txt", "w") as f:',
+          '    f.write("test")',
+          'print("created")',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(first).toMatchObject([
+        {
+          stdout: 'created\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+
+      const second = await runner.run(
+        [
+          'import builtins',
+          'import os',
+          'print("secret_variable" in globals())',
+          'print(hasattr(builtins, "codemark_test"))',
+          'print(os.path.exists("/tmp/codemark-test.txt"))',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(second).toMatchObject([
+        {
+          stdout: 'False\nFalse\nFalse\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+  });
+}
