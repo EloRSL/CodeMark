@@ -23,6 +23,7 @@ test('checks hidden tests using the real Python runner', async ({ page }) => {
       },
     ],
     remaining: 0,
+    sandbox: false,
   };
 
   let submitted: unknown;

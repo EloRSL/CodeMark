@@ -36,6 +36,7 @@ describe('HiddenTestCheck', () => {
     mockApi.mockResolvedValueOnce({
       items: [],
       remaining: 0,
+      sandbox: false,
     });
 
     const onDone = vi.fn();
@@ -75,6 +76,7 @@ it('shows a warning while a runner request takes too long', async () => {
           },
         ],
         remaining: 0,
+        sandbox: false,
       })
       .mockResolvedValueOnce({
         stored: 1,
@@ -150,6 +152,7 @@ it('shows an error and stops when the runner fails', async () => {
       },
     ],
     remaining: 0,
+    sandbox: false,
   });
 
   const runner = createFakeRunner();
@@ -198,6 +201,7 @@ it('does not submit results after unmounting', async () => {
         },
       ],
       remaining: 0,
+      sandbox: false,
     });
 
     const runner = createFakeRunner();
@@ -253,7 +257,7 @@ it('shows the progress and why it stopped', async () => {
   };
 
   mockApi
-    .mockResolvedValueOnce({ items: [item], remaining: 2 })
+    .mockResolvedValueOnce({ items: [item], remaining: 2, sandbox: false })
     .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 })
     .mockRejectedValueOnce(new NetworkError('offline'));
 
@@ -273,7 +277,7 @@ it('shows the progress and why it stopped', async () => {
 });
 
 it('starts again for another exam, not for another onDone', async () => {
-  mockApi.mockResolvedValueOnce({ items: [], remaining: 0 });
+  mockApi.mockResolvedValueOnce({ items: [], remaining: 0, sandbox: false });
 
   const [first, latest] = [vi.fn(), vi.fn()];
   const other = crypto.randomUUID();

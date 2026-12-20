@@ -57,13 +57,15 @@ import {
   RecheckSubmitBody,
   RecheckSubmitResponse,
   Receipt,
+  SandboxBatch,
+  SandboxSubmitBody,
   SubmissionListResponse,
   SubmitBody,
 } from './api/submissions';
 import { ExamContent } from './examContent';
 
 /** 'professor' and 'student' mean the role in the exam when scope isn't 'none', the user's role otherwise. */
-export const Access = z.enum(['public', 'signed-in', 'professor', 'student']);
+export const Access = z.enum(['public', 'signed-in', 'professor', 'student', 'sandbox']);
 export type Access = z.infer<typeof Access>;
 
 export const Scope = z.enum(['none', 'exam', 'submission', 'scoreRecord']);
@@ -93,7 +95,7 @@ export type EndpointDef = {
   response: ResponseKind;
 };
 
-/** The 35 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
+/** The 37 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
 export const endpoints = {
   'auth.start': {
     method: 'GET',
@@ -429,6 +431,25 @@ export const endpoints = {
     scope: 'exam',
     summary: 'Finish the exam early, for the caller only',
     response: FinishExamResponse,
+  },
+  'sandbox.next': {
+    method: 'GET',
+    path: '/sandbox/recheck',
+    module: 'submissions',
+    access: 'sandbox',
+    scope: 'none',
+    summary: "The server sandbox's next batch of one exam for the hidden-test check (S44)",
+    response: SandboxBatch,
+  },
+  'sandbox.submit': {
+    method: 'POST',
+    path: '/sandbox/recheck',
+    module: 'submissions',
+    access: 'sandbox',
+    scope: 'none',
+    summary: "Store the server sandbox's hidden-test check results and queue grading (S44)",
+    body: SandboxSubmitBody,
+    response: RecheckSubmitResponse,
   },
 } as const satisfies Record<string, EndpointDef>;
 export type EndpointKey = keyof typeof endpoints;

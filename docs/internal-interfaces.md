@@ -250,12 +250,12 @@ function getVersion(db: Db, examId: string, version: number):
   Promise<{ snapshot: ExamContent; studentView: StudentExamView; note: string; createdAt: number } | null>;
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
-function closeDueExams(db: Db, now: number): Promise<number>;
+function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
 function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```
 
 - `getFinalVersion` returns the current version. Callers use it only in state `closed` or `released`, when it can no longer change.
-- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`) and `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
+- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`), `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`), and the caller's `also(examId)` statements. The cron passes `submissions.sandboxQueueQuery` with the condition `closed_at = now` on that exam, so only the run that closed it queues it for the server sandbox (S44); `exams` doesn't import `submissions` (II-4). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
 ### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
@@ -272,7 +272,10 @@ function isCounted(db: Db, submissionId: string): Promise<boolean>;
 function getSubmission(db: Db, submissionId: string): Promise<SubmissionRecord | null>;
 function getCheckResult(db: Db, submissionId: string): Promise<CheckResult | null>;
 function submissionExamId(db: Db, submissionId: string): Promise<string | null>;   // scope resolver, wired in app.ts
+function sandboxQueueQuery(db: Db, examId: string, now: number, condition: SQL): BatchItem;   // S44
 ```
+
+`sandboxQueueQuery` puts the exam on `sandbox_queue` with `queued_at = now` and `open_batches = 0`, or sets both when it is there already (`ON CONFLICT DO UPDATE`), so `sandbox.next` doesn't delete it for an older read (`api.md` #36 rules 2 and 5). Like `platform.notifyIfQuery`, it writes only while `condition` holds.
 
 `getCountedSubmissions` applies the counted-submission rule in `data-model.md` to the final version's task IDs, and returns `[]` for a practice exam. With `studentId`, it returns only that student's counted submissions and reads only that student's rows; a request for one student (`review.myResults`) passes it, so it doesn't work through the whole exam.
 
@@ -344,7 +347,9 @@ Providers:
 async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
   const db = createDb(env.DB);
   const now = clock.now();
-  await exams.closeDueExams(db, now);
+  await exams.closeDueExams(db, now, (examId) => [   // S44
+    submissions.sandboxQueueQuery(db, examId, now, sql`EXISTS (SELECT 1 FROM exams WHERE id = ${examId} AND closed_at = ${now})`),
+  ]);
   await platform.runDueJobs(db, env, now, LIMITS.jobsPerCronRun, jobHandlers);
 }
 const jobHandlers: JobHandlers = {

@@ -32,7 +32,7 @@ export async function nextRecheck(
   const batch = unchecked.slice(0, limit);
 
   if (batch.length === 0) {
-    return { items: [], remaining: 0 };
+    return { items: [], remaining: 0, sandbox: false };
   }
 
   const final = await getFinalVersion(db, examId);
@@ -68,5 +68,6 @@ export async function nextRecheck(
     };
   });
 
-  return { items, remaining: unchecked.length - items.length };
+  // shortcut: the sandbox's API side (S44) isn't built yet, so the browser always checks; replaced on this branch
+  return { items, remaining: unchecked.length - items.length, sandbox: false };
 }

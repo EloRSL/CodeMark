@@ -34,6 +34,8 @@ const owners: Record<ModuleName, string> = {
 const endpointOwners: Partial<Record<EndpointKey, string>> = {
   'submissions.lateDecision': 'bjaksic84',
   'grading.trial': 'butarca',
+  'sandbox.next': 'bjaksic84',
+  'sandbox.submit': 'bjaksic84',
 };
 
 /** internal-interfaces.md section 1, with user, examId and membership narrowed by the registry. */

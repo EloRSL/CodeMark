@@ -35,6 +35,7 @@ describe('runHiddenTestCheck', () => {
       .mockResolvedValueOnce({
         items: [item],
         remaining: 0,
+        sandbox: false,
       })
       .mockResolvedValueOnce({
         stored: 1,
@@ -91,6 +92,7 @@ it('continues checking until no submissions remain', async () => {
     .mockResolvedValueOnce({
       items: [item],
       remaining: 1,
+      sandbox: false,
     })
     .mockResolvedValueOnce({
       stored: 1,
@@ -99,6 +101,7 @@ it('continues checking until no submissions remain', async () => {
     .mockResolvedValueOnce({
       items: [secondItem],
       remaining: 0,
+      sandbox: false,
     })
     .mockResolvedValueOnce({
       stored: 1,
@@ -134,6 +137,7 @@ it('does not submit a batch when a submission fails', async () => {
   mockApi.mockResolvedValueOnce({
     items: [item, secondItem],
     remaining: 0,
+    sandbox: false,
   });
 
   const runner = createFakeRunner();
@@ -169,6 +173,7 @@ it('submits the crash result when an individual input gets no reply', async () =
     .mockResolvedValueOnce({
       items: [item],
       remaining: 0,
+      sandbox: false,
     })
     .mockResolvedValueOnce({
       stored: 1,
@@ -223,6 +228,7 @@ it('rejects an empty batch with remaining submissions', async () => {
   mockApi.mockResolvedValueOnce({
     items: [],
     remaining: 1,
+    sandbox: false,
   });
 
   await expect(
@@ -242,6 +248,7 @@ it('stops when aborted while fetching a batch', async () => {
     return {
       items: [item],
       remaining: 0,
+      sandbox: false,
     };
   });
 
@@ -266,9 +273,9 @@ it('submits each submission with its own results', async () => {
   }));
 
   mockApi
-    .mockResolvedValueOnce({ items: items.slice(0, 2), remaining: 1 })
+    .mockResolvedValueOnce({ items: items.slice(0, 2), remaining: 1, sandbox: false })
     .mockResolvedValueOnce({ stored: 2, gradingJobsQueued: 2 })
-    .mockResolvedValueOnce({ items: items.slice(2), remaining: 0 })
+    .mockResolvedValueOnce({ items: items.slice(2), remaining: 0, sandbox: false })
     .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 });
 
   const result = { stderr: '', exitCode: 0, timedOut: false };
@@ -316,7 +323,7 @@ it.each(['recheck.next', 'recheck.submit'])('stops when %s fails', async (failin
 
   mockApi.mockImplementation(async (key) => {
     if (key === failing) throw error;
-    return { items: [item], remaining: 0 };
+    return { items: [item], remaining: 0, sandbox: false };
   });
 
   await expect(
