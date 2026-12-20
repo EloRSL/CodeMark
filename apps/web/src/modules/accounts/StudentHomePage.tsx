@@ -1,4 +1,4 @@
-import type { ExamState, Me } from '@codemark/contracts';
+import type { Me } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
@@ -6,22 +6,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
-
-/** The badge of each state (DESIGN.md section 5); a scheduled exam isn't open yet, so it looks closed. */
-const BADGE = {
-  draft: 'draft',
-  scheduled: 'closed',
-  open: 'open',
-  closed: 'closed',
-  released: 'open',
-} as const satisfies Record<ExamState, string>;
 
 /** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 export function StudentHomePage({ me }: { me: Me }) {
@@ -121,7 +112,7 @@ export function StudentHomePage({ me }: { me: Me }) {
                 })}
               </span>
             </span>
-            <Badge variant={BADGE[exam.state]}>{t(`exams.states.${exam.state}`)}</Badge>
+            <Badge variant={EXAM_STATE_BADGE[exam.state]}>{t(`exams.states.${exam.state}`)}</Badge>
             <CaretRightIcon
               aria-hidden="true"
               className="size-3.5 shrink-0 text-muted-foreground"

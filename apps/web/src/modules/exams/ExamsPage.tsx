@@ -1,26 +1,71 @@
-import { CreateExamBody } from '@codemark/contracts';
+import { CreateExamBody, type ExamState } from '@codemark/contracts';
+import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { cn } from 'cn';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
+
+type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
+
+/** What a professor does next with an exam in each state. */
+const ACTION = {
+  draft: { key: 'exams.edit', Icon: PencilSimpleIcon },
+  scheduled: { key: 'exams.monitor', Icon: EyeIcon },
+  open: { key: 'exams.monitor', Icon: EyeIcon },
+  closed: { key: 'review.open', Icon: PencilSimpleIcon },
+  released: { key: 'review.open', Icon: PencilSimpleIcon },
+} as const satisfies Record<ExamState, { key: string; Icon: unknown }>;
+
+/** The select looks like an Input (components/ui/input.tsx). */
+const SELECT_CLASS =
+  'w-full rounded-lg border border-input bg-card px-3 py-[9px] text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11';
+
+/** A label with its red star; the star isn't in the label, so the field's name stays the same. */
+function RequiredLabel({ htmlFor, children }: { htmlFor: string; children: string }) {
+  return (
+    <div className="flex gap-1">
+      <FieldLabel htmlFor={htmlFor}>{children}</FieldLabel>
+      <span aria-hidden="true" className="text-[13px] leading-none font-semibold text-destructive">
+        *
+      </span>
+    </div>
+  );
+}
 
 export function ExamsPage() {
   const { t, i18n } = useTranslation();
   const { me } = useMe();
   const client = useQueryClient();
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [opensAt, setOpensAt] = useState('');
   const [closesAt, setClosesAt] = useState('');
   const [practice, setPractice] = useState(false);
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<
-    'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc'
-  >('opening-newest');
+  const [sort, setSort] = useState<Sort>('opening-newest');
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const list = useQuery({
@@ -37,10 +82,25 @@ export function ExamsPage() {
           practice,
         },
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['exams'] }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['exams'] });
+      setDialogOpen(false);
+      setTitle('');
+      setOpensAt('');
+      setClosesAt('');
+      setPractice(false);
+    },
   });
   const opensAtSkipped = opensAt !== '' && !existsInLjubljana(opensAt);
   const closesAtSkipped = !practice && closesAt !== '' && !existsInLjubljana(closesAt);
+  // The server refuses it with a message that names no field (#127), so the form says it first.
+  const closesBeforeOpening =
+    !practice &&
+    opensAt !== '' &&
+    closesAt !== '' &&
+    !opensAtSkipped &&
+    !closesAtSkipped &&
+    Date.parse(parseLjubljanaDateTime(closesAt)) <= Date.parse(parseLjubljanaDateTime(opensAt));
   const filteredExams = (list.data?.exams ?? [])
     .filter((exam) =>
       exam.title
@@ -58,92 +118,128 @@ export function ExamsPage() {
   const visibleExams = filteredExams.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold">{t('exams.title')}</h1>
-      {me?.role === 'professor' && (
-        <details open className="rounded border p-4">
-          <summary className="cursor-pointer font-medium">{t('exams.addExam')}</summary>
-          <form
-            className="mt-4 grid gap-3 md:grid-cols-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              create.mutate();
+    <div className="mx-auto flex max-w-[960px] flex-col gap-3 sm:py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] leading-tight font-bold">{t('exams.title')}</h1>
+        {me?.role === 'professor' && (
+          <Dialog
+            open={dialogOpen}
+            onOpenChange={(open) => {
+              setDialogOpen(open);
+              if (open) create.reset();
             }}
           >
-            <label className="space-y-1">
-              <span>{t('exams.fields.title')}</span>
-              <input
-                className="w-full rounded border px-3 py-2"
-                maxLength={CreateExamBody.shape.title.maxLength!}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-            <label className="space-y-1">
-              <span>{t('exams.fields.opensAt')}</span>
-              <input
-                className="w-full rounded border px-3 py-2"
-                type="datetime-local"
-                value={opensAt}
-                onChange={(e) => setOpensAt(e.target.value)}
-              />
-              {opensAtSkipped && (
-                <span className="block text-sm text-red-700">
-                  {t('exams.validation.timeSkipped')}
-                </span>
-              )}
-            </label>
-            {!practice && (
-              <label className="space-y-1">
-                <span>{t('exams.fields.closesAt')}</span>
-                <input
-                  className="w-full rounded border px-3 py-2"
-                  type="datetime-local"
-                  value={closesAt}
-                  onChange={(e) => setClosesAt(e.target.value)}
-                />
-                {closesAtSkipped && (
-                  <span className="block text-sm text-red-700">
-                    {t('exams.validation.timeSkipped')}
-                  </span>
+            <DialogTrigger asChild>
+              <Button>
+                <PlusIcon aria-hidden="true" />
+                {t('exams.addExam')}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+              <form
+                className="grid gap-4"
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  create.mutate();
+                }}
+              >
+                <DialogHeader>
+                  <DialogTitle>{t('exams.addExam')}</DialogTitle>
+                  <DialogDescription>{t('exams.createNote')}</DialogDescription>
+                </DialogHeader>
+                <Field>
+                  <RequiredLabel htmlFor="exam-title">{t('exams.fields.examTitle')}</RequiredLabel>
+                  <Input
+                    id="exam-title"
+                    required
+                    maxLength={CreateExamBody.shape.title.maxLength!}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </Field>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="exam-practice"
+                    checked={practice}
+                    onCheckedChange={(checked) => setPractice(checked === true)}
+                  />
+                  <FieldLabel htmlFor="exam-practice" className="font-normal text-muted-foreground">
+                    {t('exams.fields.practice')}
+                  </FieldLabel>
+                </Field>
+                <Field data-invalid={opensAtSkipped}>
+                  <RequiredLabel htmlFor="exam-opens-at">{t('exams.fields.opensAt')}</RequiredLabel>
+                  <Input
+                    id="exam-opens-at"
+                    type="datetime-local"
+                    required
+                    aria-invalid={opensAtSkipped}
+                    value={opensAt}
+                    onChange={(e) => setOpensAt(e.target.value)}
+                  />
+                  {opensAtSkipped && <FieldError>{t('exams.validation.timeSkipped')}</FieldError>}
+                </Field>
+                {!practice && (
+                  <Field data-invalid={closesAtSkipped || closesBeforeOpening}>
+                    <RequiredLabel htmlFor="exam-closes-at">
+                      {t('exams.fields.closesAt')}
+                    </RequiredLabel>
+                    <Input
+                      id="exam-closes-at"
+                      type="datetime-local"
+                      required
+                      aria-invalid={closesAtSkipped || closesBeforeOpening}
+                      value={closesAt}
+                      onChange={(e) => setClosesAt(e.target.value)}
+                    />
+                    {closesAtSkipped && (
+                      <FieldError>{t('exams.validation.timeSkipped')}</FieldError>
+                    )}
+                    {closesBeforeOpening && (
+                      <FieldError>{t('exams.validation.closingAfterOpening')}</FieldError>
+                    )}
+                  </Field>
                 )}
-              </label>
-            )}
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={practice}
-                onChange={(e) => setPractice(e.target.checked)}
-              />
-              {t('exams.fields.practice')}
-            </label>
-            <Button
-              type="submit"
-              disabled={
-                create.isPending ||
-                !title ||
-                !opensAt ||
-                (!practice && !closesAt) ||
-                opensAtSkipped ||
-                closesAtSkipped
-              }
-            >
-              {t('exams.create')}
-            </Button>
-            {create.isError && <Alert>{t(errorKey(create.error))}</Alert>}
-            {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
-          </form>
-        </details>
-      )}
+                {create.isError && <Alert>{t(errorKey(create.error))}</Alert>}
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button type="button" variant="secondary">
+                      <XIcon aria-hidden="true" />
+                      {t('common.cancel')}
+                    </Button>
+                  </DialogClose>
+                  <Button
+                    type="submit"
+                    disabled={
+                      create.isPending ||
+                      !title ||
+                      !opensAt ||
+                      (!practice && !closesAt) ||
+                      opensAtSkipped ||
+                      closesAtSkipped ||
+                      closesBeforeOpening
+                    }
+                  >
+                    <PlusIcon aria-hidden="true" />
+                    {t('exams.create')}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+      {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
 
-      {list.isLoading && <p>{t('common.loading')}</p>}
+      {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {list.data && (
-        <section className="space-y-3 rounded border p-4">
+        <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1">
-              <span className="block text-sm">{t('exams.search')}</span>
-              <input
-                className="w-full rounded border px-3 py-2"
+            <Field>
+              <FieldLabel htmlFor="exam-search">{t('exams.search')}</FieldLabel>
+              <Input
+                id="exam-search"
                 type="search"
                 value={search}
                 onChange={(event) => {
@@ -151,17 +247,15 @@ export function ExamsPage() {
                   setPage(1);
                 }}
               />
-            </label>
-            <label className="space-y-1">
-              <span className="block text-sm">{t('exams.sort')}</span>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="exam-sort">{t('exams.sort')}</FieldLabel>
               <select
-                className="w-full rounded border px-3 py-2"
+                id="exam-sort"
+                className={SELECT_CLASS}
                 value={sort}
                 onChange={(event) => {
-                  setSort(
-                    event.target.value as
-                      'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc',
-                  );
+                  setSort(event.target.value as Sort);
                   setPage(1);
                 }}
               >
@@ -170,11 +264,12 @@ export function ExamsPage() {
                 <option value="title-asc">{t('exams.sortOptions.titleAsc')}</option>
                 <option value="title-desc">{t('exams.sortOptions.titleDesc')}</option>
               </select>
-            </label>
-            <label className="space-y-1">
-              <span className="block text-sm">{t('exams.pageSize')}</span>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="exam-page-size">{t('exams.pageSize')}</FieldLabel>
               <select
-                className="w-full rounded border px-3 py-2"
+                id="exam-page-size"
+                className={SELECT_CLASS}
                 value={pageSize}
                 onChange={(event) => {
                   setPageSize(Number(event.target.value));
@@ -185,30 +280,43 @@ export function ExamsPage() {
                 <option value={10}>10</option>
                 <option value={20}>20</option>
               </select>
-            </label>
+            </Field>
           </div>
-          <div className="min-h-96 space-y-2 rounded border p-2">
-            {visibleExams.map((exam) => (
-              <Link
-                key={exam.id}
-                to={`/exams/${exam.id}`}
-                className="block rounded border p-4 hover:bg-accent"
-              >
-                <div className="flex justify-between gap-3">
-                  <strong>{exam.title}</strong>
-                  <span className="text-sm">{t(`exams.states.${exam.state}`)}</span>
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  {formatLjubljanaDateTime(exam.opensAt).replace('T', ' ')}
-                </div>
-              </Link>
-            ))}
+          <div className="flex flex-col gap-3">
+            {visibleExams.map((exam) => {
+              const { key, Icon } = ACTION[exam.state];
+              return (
+                <Link
+                  key={exam.id}
+                  to={`/exams/${exam.id}`}
+                  className="flex flex-col gap-3 rounded-xl border bg-card px-5 py-4 transition-colors hover:bg-accent sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <strong className="text-base font-semibold break-words">{exam.title}</strong>
+                      <span className="text-[13px] text-muted-foreground">
+                        {formatLjubljanaDateTime(exam.opensAt).replace('T', ' ')}
+                      </span>
+                    </div>
+                    <Badge variant={EXAM_STATE_BADGE[exam.state]}>
+                      {t(`exams.states.${exam.state}`)}
+                    </Badge>
+                  </div>
+                  <span className={cn(buttonVariants({ variant: 'outline' }))}>
+                    <Icon aria-hidden="true" />
+                    {t(key)}
+                  </span>
+                </Link>
+              );
+            })}
             {visibleExams.length === 0 && (
-              <p className="p-3 text-sm text-muted-foreground">{t('exams.noExamsMatch')}</p>
+              <p className="rounded-xl border bg-card px-5 py-4 text-[13px] text-muted-foreground">
+                {t('exams.noExamsMatch')}
+              </p>
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               {t('exams.showingExams', {
                 shown: visibleExams.length,
                 total: filteredExams.length,
@@ -216,18 +324,18 @@ export function ExamsPage() {
             </p>
             <div className="flex items-center gap-3">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={currentPage === 1}
                 onClick={() => setPage(currentPage - 1)}
               >
                 {t('exams.previousPage')}
               </Button>
-              <span aria-live="polite" className="text-sm">
+              <span aria-live="polite" className="text-[13px]">
                 {t('exams.pageIndicator', { page: currentPage, pages: pageCount })}
               </span>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={currentPage === pageCount}
                 onClick={() => setPage(currentPage + 1)}
@@ -236,13 +344,9 @@ export function ExamsPage() {
               </Button>
             </div>
           </div>
-        </section>
+        </>
       )}
-      {list.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(errorKey(list.error))}
-        </p>
-      )}
+      {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
     </div>
   );
 }

@@ -45,6 +45,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - `SignInDemo` (`apps/web/src/modules/accounts/SignInDemo.tsx`), the editor demo on the sign-in page, is hidden below 1024 px and shows only its last frame when `navigator.webdriver` is set, so e2e screenshots don't change from run to run. It runs also with reduced motion, as `DESIGN.md` section 8 says.
 - Added: 2026-12-20, pull request #172.
 
+### `EXAM_STATE_BADGE`
+- Where: `apps/web/src/components/ui/badge.tsx`.
+- What: the `Badge` variant of each exam state (`draft`, `scheduled`, `open`, `closed`, `released`). The exam list and the student's home page both use it, so a state looks the same on both.
+- Added: 2026-12-20.
+
 ## Changed
 
 ### Fonts and colours of the web app
