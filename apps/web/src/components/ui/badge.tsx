@@ -1,3 +1,4 @@
+import type { ExamState } from '@codemark/contracts';
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
@@ -47,4 +48,13 @@ function Badge({
   );
 }
 
-export { Badge, badgeVariants };
+/** The badge of each exam state (DESIGN.md section 5); a scheduled exam isn't open yet, so it looks closed. */
+const EXAM_STATE_BADGE = {
+  draft: 'draft',
+  scheduled: 'closed',
+  open: 'open',
+  closed: 'closed',
+  released: 'open',
+} as const satisfies Record<ExamState, string>;
+
+export { Badge, badgeVariants, EXAM_STATE_BADGE };

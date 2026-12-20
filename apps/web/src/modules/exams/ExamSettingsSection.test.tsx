@@ -103,6 +103,14 @@ describe('ExamSettingsSection fields', () => {
     );
   });
 
+  it('lets a year have only four digits', () => {
+    renderSettings({});
+    for (const key of ['opensAt', 'closesAt'] as const) {
+      const field = screen.getByLabelText(i18n.t(`exams.fields.${key}`));
+      expect(field.getAttribute('max')).toBe('9999-12-31T23:59');
+    }
+  });
+
   it('changes only the grade that was edited', () => {
     const onFormChange = vi.fn();
     const thresholds = { '6': 51, '7': 62, '8': 73, '9': 84, '10': 95 };
