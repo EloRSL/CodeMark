@@ -7,11 +7,13 @@ import {
   type SubmissionReview,
   type Task,
 } from '@codemark/contracts';
+import { disagreeing } from '@codemark/core';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { getMembership, getUserNames, listStudentMembers } from '../accounts';
 import { getFinalVersion } from '../exams';
+import { getGradingRounds } from '../grading';
 import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { checkedIds, closedExam, recordStates, toScoreRecord } from './records';
 import { scoreHistory, scoreRecords } from './schema';
@@ -21,7 +23,13 @@ import { scoreHistory, scoreRecords } from './schema';
 /** The queue order: task position in the final version, then enrolment number, then ID (rule 4). */
 type QueueKey = { t: number; e: string | null; s: string };
 
-type Entry = { item: ReviewQueueItem; key: QueueKey; needsReview: boolean; confirmed: boolean };
+type Entry = {
+  item: Omit<ReviewQueueItem, 'disagrees' | 'rounds'>;
+  key: QueueKey;
+  needsReview: boolean;
+  confirmed: boolean;
+  aiCriteria: Task['criteria']; // disagreeing compares only these (ADR-006, bar 1)
+};
 
 function compareKeys(a: QueueKey, b: QueueKey): number {
   if (a.t !== b.t) return a.t - b.t;
@@ -116,6 +124,7 @@ async function loadQueue(db: Db, examId: string) {
       key: { t: position, e: member.enrolmentNo, s: submissionId },
       needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
+      aiCriteria: task.criteria.filter((c) => c.kind === 'ai'),
     };
   });
   entries.sort((a, b) => compareKeys(a.key, b.key));
@@ -134,8 +143,22 @@ export async function reviewQueue(
   );
   const page = listed.slice(0, LIMITS.reviewPageSize);
   const last = page.at(-1);
+  // Rule 6: only the page's rounds.
+  const rounds = await getGradingRounds(
+    db,
+    page.map((entry) => entry.item.submissionId),
+  );
+  const pointsOf = (submissionId: string) =>
+    rounds.filter((r) => r.submissionId === submissionId).map((r) => r.points);
   return {
-    items: page.map((entry) => entry.item),
+    items: page.map((entry) => {
+      const points = pointsOf(entry.item.submissionId);
+      return {
+        ...entry.item,
+        disagrees: disagreeing(points, entry.aiCriteria).length > 0,
+        rounds: points.length,
+      };
+    }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
     notChecked: entries.filter((entry) => !entry.item.checked).length, // rule 5: the whole exam
   };
@@ -164,7 +187,7 @@ export async function submissionReview(
   const submission = await getSubmission(db, submissionId);
   if (!submission) throw new Error(`Submission ${submissionId} passed the scope check but is gone`);
   // Only this submission's rows, never the whole exam's (rule).
-  const [{ snapshot }, member, check, records, history] = await Promise.all([
+  const [{ snapshot }, member, check, records, history, rounds] = await Promise.all([
     getFinalVersion(db, examId),
     getMembership(db, examId, submission.studentId),
     getCheckResult(db, submissionId),
@@ -186,6 +209,7 @@ export async function submissionReview(
       .where(eq(scoreRecords.submissionId, submissionId))
       // Newest first; rows of one batch share `at` and go by insert order.
       .orderBy(desc(scoreHistory.at), desc(sql`${scoreHistory}.rowid`)),
+    getGradingRounds(db, [submissionId]),
   ]);
   const task = snapshot.tasks.find((t) => t.id === submission.taskId);
   if (!task) throw new ApiError('NOT_FOUND', "The submission's task is not in the final version");
@@ -231,5 +255,14 @@ export async function submissionReview(
       at: new Date(row.at).toISOString(),
       note: row.note,
     })),
+    rounds: rounds.map((r) => ({
+      round: r.round,
+      points: r.points,
+      at: new Date(r.createdAt).toISOString(),
+    })),
+    disagreeing: disagreeing(
+      rounds.map((r) => r.points),
+      task.criteria.filter((c) => c.kind === 'ai'), // ADR-006, bar 1: not "runs"
+    ),
   };
 }

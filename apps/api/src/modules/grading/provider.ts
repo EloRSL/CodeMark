@@ -8,7 +8,7 @@ import type {
 import { floorToHalf } from '@codemark/core';
 import { workersAiProvider } from './workersAi';
 
-function fakeAnswer({ criteria, check, numberedCode }: GradingRequest): GradingAnswer {
+function fakeAnswer({ criteria, check, numberedCode }: GradingRequest, round = 1): GradingAnswer {
   const allPassed = check !== null && check.total > 0 && check.passed === check.total;
   const reason =
     check === null
@@ -19,13 +19,18 @@ function fakeAnswer({ criteria, check, numberedCode }: GradingRequest): GradingA
   const lines = numberedCode.split('\n').map((line) => line.slice(line.indexOf(': ') + 2));
   const first = lines.findIndex((line) => line.trim() !== '');
   const quotes = first === -1 ? [] : [{ line: first + 1, text: lines[first]! }];
+  // S46: told to disagree, a repeat gives the other end of the scale, so CI can test the warning
+  const disagree = round >= 2 && lines.some((line) => line.includes('fake: disagree'));
   return {
-    criteria: criteria.map((c) => ({
-      criterionId: c.id,
-      points: allPassed ? c.maxPoints : floorToHalf(c.maxPoints / 2),
-      reason,
-      quotes,
-    })),
+    criteria: criteria.map((c) => {
+      const points = allPassed ? c.maxPoints : floorToHalf(c.maxPoints / 2);
+      return {
+        criterionId: c.id,
+        points: disagree ? (points === 0 ? c.maxPoints : 0) : points,
+        reason,
+        quotes,
+      };
+    }),
     runs: {
       smallTypo: check !== null && check.total > 0 && check.passed === 0,
       reason: 'Fake grader: no hidden test passed.',
@@ -69,8 +74,8 @@ const fakeReply = (answer: unknown) => ({
 
 const fakeProvider: AiProvider = {
   name: 'fake',
-  async suggestScores(request) {
-    return fakeReply(fakeAnswer(request));
+  async suggestScores(request, _previousError, round) {
+    return fakeReply(fakeAnswer(request, round));
   },
   // a 'runs' criterion only when the task has a hidden test, which it needs (Task)
   async draftRubric({ hasHiddenTests }) {

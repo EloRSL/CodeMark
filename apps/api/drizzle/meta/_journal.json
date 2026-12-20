@@ -47,8 +47,15 @@
     {
       "idx": 6,
       "version": "6",
-      "when": 1797670440146,
-      "tag": "0006_glorious_chameleon",
+      "when": 1797605004626,
+      "tag": "0006_thin_jackpot",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797757714880,
+      "tag": "0007_mute_big_bertha",
       "breakpoints": true
     }
   ]
