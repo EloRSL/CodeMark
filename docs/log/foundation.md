@@ -43,7 +43,7 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Where: `Logo` in `apps/web/src/components/ui/app-header.tsx`, `LanguageSwitch` in `apps/web/src/modules/accounts/LanguageSwitch.tsx`, `PYTHON_COLOURS` in `apps/web/src/lib/editor/pythonColours.ts`.
 - What: `Logo` is now exported, for pages without the header (sign-in). `segmented` gives the switch the sign-in page's look: both language names in a box, the chosen one on white. `PYTHON_COLOURS` are the editor's syntax colours in a file of their own, so code shown outside CodeMirror (the sign-in demo) uses the same colours without loading it.
 - `SignInDemo` (`apps/web/src/modules/accounts/SignInDemo.tsx`), the editor demo on the sign-in page, is hidden below 1024 px and shows only its last frame when `navigator.webdriver` is set, so e2e screenshots don't change from run to run. It runs also with reduced motion, as `DESIGN.md` section 8 says.
-- Added: 2026-12-20, pull request A24-sign-in-home.
+- Added: 2026-12-20, pull request #172.
 
 ## Changed
 
