@@ -71,7 +71,9 @@ export function SignInPage() {
         </div>
         <div className="flex max-w-[400px] flex-col gap-3">
           <h1 className="text-[32px] leading-tight font-bold">{t('accounts.signIn.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('accounts.signIn.intro')}</p>
+          <p className="text-sm leading-[1.2] text-muted-foreground">
+            {t('accounts.signIn.intro')}
+          </p>
           {callbackError.success && <Alert>{t(callbackErrorKey(callbackError.data))}</Alert>}
           {/* Full page loads: auth.start answers with a redirect to the provider. */}
           {OAuthProvider.options.map((provider) => {
@@ -87,7 +89,10 @@ export function SignInPage() {
           })}
           {import.meta.env.VITE_DEMO_MODE === 'true' && (
             <section aria-labelledby="demo-accounts" className="flex flex-col gap-3 pt-3">
-              <h2 id="demo-accounts" className="text-[13px] font-semibold text-muted-foreground">
+              <h2
+                id="demo-accounts"
+                className="text-[13px] leading-[1.2] font-semibold text-muted-foreground"
+              >
                 {t('accounts.signIn.demoHeading')}
               </h2>
               <ul className="divide-y overflow-hidden rounded-[10px] border">

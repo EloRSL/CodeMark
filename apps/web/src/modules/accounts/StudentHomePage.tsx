@@ -52,7 +52,7 @@ export function StudentHomePage({ me }: { me: Me }) {
             join.mutate();
           }}
         >
-          <h1 className="text-2xl font-bold">{t('accounts.home.joinTitle')}</h1>
+          <h1 className="text-2xl leading-[1.2] font-bold">{t('accounts.home.joinTitle')}</h1>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Field className="sm:w-[360px]">
               <FieldLabel htmlFor="join-code">{t('accounts.home.joinCode')}</FieldLabel>
@@ -99,7 +99,7 @@ export function StudentHomePage({ me }: { me: Me }) {
       </Card>
 
       <section className="flex flex-col gap-5">
-        <h2 className="text-lg font-bold">{t('accounts.home.myExams')}</h2>
+        <h2 className="text-lg leading-[1.2] font-bold">{t('accounts.home.myExams')}</h2>
         {list.isLoading && (
           <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
         )}
@@ -114,8 +114,10 @@ export function StudentHomePage({ me }: { me: Me }) {
             className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4 outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-base font-semibold break-words">{exam.title}</span>
-              <span className="text-[13px] text-muted-foreground">
+              <span className="text-base leading-[1.2] font-semibold break-words">
+                {exam.title}
+              </span>
+              <span className="text-[13px] leading-[1.2] text-muted-foreground">
                 {new Date(exam.opensAt).toLocaleString(i18n.language, {
                   timeZone: 'Europe/Ljubljana',
                 })}
