@@ -16,7 +16,7 @@ import { buildStudentView, stateOf } from '@codemark/core';
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
-import { addMemberQuery } from '../accounts';
+import { addMemberQuery, type Membership } from '../accounts';
 import { examMembers } from '../../db/schema';
 import { notifyOnceQuery, notifyQuery } from '../platform';
 import { exams, examVersions, taskAdjustments } from './schema';
@@ -225,14 +225,13 @@ export async function listExams(db: Db, userId: string, now: number): Promise<Ex
 export async function getExamDetail(
   db: Db,
   examId: string,
-  callerId: string,
-  callerRole: 'professor' | 'student',
+  caller: Pick<Membership, 'role' | 'finishedAt'>,
   now: number,
 ): Promise<ExamForProfessor | ExamForStudent> {
-  if (callerRole === 'professor') {
+  if (caller.role === 'professor') {
     const row = await examRow(db, examId);
     if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
-    const examSummary = summary(row, callerRole, now);
+    const examSummary = summary(row, caller.role, now);
     const [versions, adjustments, finalVersionRows] = await db.batch([
       db
         .select({
@@ -315,7 +314,13 @@ export async function getExamDetail(
     }
     view = version?.studentView ?? null;
   }
-  return { role: 'student', exam: examSummary, autocomplete: row.settings.autocomplete, view };
+  return {
+    role: 'student',
+    exam: examSummary,
+    autocomplete: row.settings.autocomplete,
+    view,
+    finishedAt: caller.finishedAt === null ? null : new Date(caller.finishedAt).toISOString(),
+  };
 }
 
 export async function saveDraft(db: Db, examId: string, draft: ExamContent, now: number) {

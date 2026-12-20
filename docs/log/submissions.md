@@ -27,9 +27,3 @@ What the submissions code adds to the docs, and where it differs from them. Read
 - Code: only as a whole word or number; numbers, booleans, whole UUIDs, SHA-256 hashes and ISO times aren't checked; a string equal to a public test's text passes, and hidden text equal to a public one or empty isn't looked for.
 - Why: short hidden outputs like `9` or `36` appear by chance in IDs, times and other numbers (`09:36:00`), so "anywhere" fails clean responses.
 - Added: 2026-12-05, pull request #47.
-
-### `api.md` #20, rules 2 and 4
-- Docs: check the count in rule 2, then insert the row in rule 4.
-- Code: the count is a condition of the insert itself (`INSERT ... SELECT ... WHERE count < LIMITS.submissionsPerTask`), so no row returned and no row for the retry key means `LIMIT_EXCEEDED`.
-- Why: as two queries, 70 submissions sent at once were all stored; one statement keeps it at 50.
-- Added: 2026-11-29, pull request #36.

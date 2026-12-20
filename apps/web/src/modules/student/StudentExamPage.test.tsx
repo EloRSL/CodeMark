@@ -93,6 +93,7 @@ const detail: ExamForStudent = {
     schemaVersion: 1,
     tasks: [taskA, taskB],
   },
+  finishedAt: null,
 };
 
 function makeReceipt(taskId: string, arrivedAt: string): Receipt {

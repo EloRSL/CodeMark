@@ -1,6 +1,7 @@
 import {
   LIMITS,
   type Access,
+  type FinishExamResponse,
   type JoinExamBody,
   type JoinExamResponse,
   type Member,
@@ -25,6 +26,7 @@ export type Membership = {
   role: UserRole;
   enrolmentNo: string | null;
   joinedAt: number;
+  finishedAt: number | null;
 };
 
 /** Map a submission or a score record to its exam. The owning modules wire them in app.ts. */
@@ -118,7 +120,7 @@ export async function getMembership(
   return member ?? null;
 }
 
-export function addMemberQuery(db: Db, member: Membership): BatchItem {
+export function addMemberQuery(db: Db, member: Omit<Membership, 'finishedAt'>): BatchItem {
   return db.insert(examMembers).values(member);
 }
 
@@ -224,8 +226,59 @@ export async function updateMember(
   return { userId, ...user, role: 'student', enrolmentNo };
 }
 
+/** api.md #35: ends the exam for the caller only (S53). */
+export async function finishExam(
+  db: Db,
+  { examId, userId, finishedAt }: Membership,
+  now: number,
+): Promise<FinishExamResponse> {
+  const answer = (ms: number) => ({ finishedAt: new Date(ms).toISOString() });
+  // 1. A second click or a resend gets the same time; no other check runs.
+  if (finishedAt !== null) return answer(finishedAt);
+
+  // 2. The practice flag and the state.
+  const exam = await db
+    .select({
+      phase: exams.phase,
+      opensAt: exams.opensAt,
+      closesAt: exams.closesAt,
+      closedAt: exams.closedAt,
+      practice: exams.practice,
+    })
+    .from(exams)
+    .where(eq(exams.id, examId))
+    .get();
+  if (!exam) throw new Error(`Exam ${examId} has a member but no row`);
+  if (exam.practice) throw new ApiError('BAD_REQUEST', 'A practice exam cannot be finished');
+  const state = stateOf(exam, now);
+  if (state === 'draft' || state === 'scheduled') {
+    throw new ApiError('EXAM_NOT_OPEN', 'The exam has not opened yet');
+  }
+  if (state !== 'open') throw new ApiError('EXAM_CLOSED', 'The exam has closed');
+
+  // 3. Only the first of two requests at once sets the time; the other one returns it.
+  const updated = await db
+    .update(examMembers)
+    .set({ finishedAt: now })
+    .where(
+      and(
+        eq(examMembers.examId, examId),
+        eq(examMembers.userId, userId),
+        isNull(examMembers.finishedAt),
+      ),
+    )
+    .returning({ userId: examMembers.userId });
+  if (updated.length === 1) return answer(now);
+  const stored = (await getMembership(db, examId, userId))?.finishedAt;
+  if (!stored) throw new Error(`Member ${userId} of exam ${examId} could not finish it`);
+  return answer(stored);
+}
+
 /** The exam's student members with their names, by enrolment number. */
-export async function listStudentMembers(db: Db, examId: string): Promise<Member[]> {
+export async function listStudentMembers(
+  db: Db,
+  examId: string,
+): Promise<(Member & { finishedAt: number | null })[]> {
   return db
     .select({
       userId: users.id,
@@ -233,6 +286,7 @@ export async function listStudentMembers(db: Db, examId: string): Promise<Member
       email: users.email,
       role: examMembers.role,
       enrolmentNo: examMembers.enrolmentNo,
+      finishedAt: examMembers.finishedAt,
     })
     .from(examMembers)
     .innerJoin(users, eq(users.id, examMembers.userId))

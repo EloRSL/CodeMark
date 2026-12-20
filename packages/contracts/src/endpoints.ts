@@ -5,6 +5,7 @@ import {
   ClassListBody,
   ClassListResponse,
   DemoLoginBody,
+  FinishExamResponse,
   JoinExamBody,
   JoinExamResponse,
   Me,
@@ -92,7 +93,7 @@ export type EndpointDef = {
   response: ResponseKind;
 };
 
-/** The 34 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
+/** The 35 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
 export const endpoints = {
   'auth.start': {
     method: 'GET',
@@ -419,6 +420,15 @@ export const endpoints = {
     scope: 'exam',
     summary: "The caller's released results",
     response: MyResults,
+  },
+  'exams.finish': {
+    method: 'POST',
+    path: '/exams/:examId/finish',
+    module: 'accounts',
+    access: 'student',
+    scope: 'exam',
+    summary: 'Finish the exam early, for the caller only',
+    response: FinishExamResponse,
   },
 } as const satisfies Record<string, EndpointDef>;
 export type EndpointKey = keyof typeof endpoints;

@@ -71,6 +71,7 @@ export const ExamForStudent = z.object({
   exam: ExamSummary,
   autocomplete: z.boolean(),
   view: StudentExamView.nullable(), // null while draft or scheduled; the current version's view otherwise
+  finishedAt: IsoDateTime.nullable(), // when the caller finished the exam early (S53); null otherwise
 });
 export type ExamForStudent = z.infer<typeof ExamForStudent>;
 

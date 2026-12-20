@@ -99,7 +99,7 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 | Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
 | The live site, the AI or the sandbox is down during the presentation | We show the recording, or the app on our own computer with the demo data (`pnpm dev`) |
 
-After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S52 are A33, each with its screen.
+After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S53 are A33, each with its screen.
 
 If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2027-01-03, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
 
@@ -210,6 +210,7 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 | S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | if there is time |
 | S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | if there is time |
 | S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | if there is time |
+| S53 | | **Finish early.** A student finishes the exam before the closing time, after an overview that shows every task without a submission or with changes that weren't submitted (S17). It is final: they can't submit anything more in that exam. What they submitted before counts as usual, the hidden-test check and the grading still wait for the closing time, the professor's live list (S31) shows who has finished, and a practice exam can't be finished (#144). | butarca | lukaazman | 2026-12-30 |
 
 ## Gate 2
 

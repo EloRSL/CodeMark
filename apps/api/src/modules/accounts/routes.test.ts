@@ -1,7 +1,9 @@
 import {
   ApiErrorBody,
+  DEFAULT_SETTINGS,
   endpoints,
   ExamSummary,
+  FinishExamResponse,
   LIMITS,
   Me,
   Member,
@@ -17,7 +19,8 @@ import { app } from '../../app';
 import { createDb } from '../../db/client';
 import { classList, examMembers, exams, sessions, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
-import { addMemberQuery } from './index';
+import { addMemberQuery, getMembership } from './index';
+import { finishExam } from './service';
 
 const db = createDb(env.DB);
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
@@ -166,7 +169,7 @@ describe('me', () => {
         .from(examMembers)
         .where(eq(examMembers.examId, member.examId))
         .get();
-      expect(stored).toEqual(member);
+      expect(stored).toEqual({ ...member, finishedAt: null });
     });
   });
 
@@ -242,6 +245,7 @@ describe('exams.join', () => {
       role: 'student',
       enrolmentNo: '63240001',
       joinedAt: T0,
+      finishedAt: null,
     });
     expect((await ana.request('GET', `/exams/${examId}`)).status).toBe(200);
   });
@@ -381,6 +385,133 @@ describe('exams.join', () => {
     expect(await errorCode(await join(ana, joinCode, '1234'))).toEqual({
       status: 400,
       code: 'BAD_REQUEST',
+    });
+  });
+});
+
+describe('exams.finish', () => {
+  const HOUR = 3_600_000;
+  const { professor, student1: ana, student2: bor } = DEMO_USERS;
+  const finish = async (examId: string) =>
+    (await signIn('student1')).request('POST', `/exams/${examId}/finish`);
+  const finishedAtOf = async (examId: string) =>
+    Object.fromEntries(
+      (await db.select().from(examMembers).where(eq(examMembers.examId, examId))).map((row) => [
+        row.userId,
+        row.finishedAt,
+      ]),
+    );
+
+  /** An exam open from T0 to T0 + 1 h (a practice exam never closes), with Ana and Bor. */
+  async function makeExam(
+    options: { phase?: 'draft' | 'published' | 'released'; practice?: boolean } = {},
+  ) {
+    const { phase = 'published', practice = false } = options;
+    const examId = crypto.randomUUID();
+    const member = { examId, role: 'student' as const, joinedAt: T0 };
+    await db.batch([
+      db.insert(exams).values({
+        id: examId,
+        title: 'Finish',
+        joinCode: examId.slice(0, 9).toUpperCase(),
+        opensAt: T0,
+        closesAt: practice ? null : T0 + HOUR,
+        phase,
+        practice,
+        settings: DEFAULT_SETTINGS,
+        draft: { schemaVersion: 1, tasks: [] },
+        currentVersion: 1,
+        createdBy: professor.id,
+        createdAt: T0,
+        updatedAt: T0,
+      }),
+      addMemberQuery(db, { ...member, userId: ana.id, enrolmentNo: '63240001' }),
+      addMemberQuery(db, { ...member, userId: bor.id, enrolmentNo: '63240002' }),
+    ]);
+    return examId;
+  }
+
+  it('finishes the exam for the caller only, and keeps the first time', async () => {
+    const examId = await makeExam();
+    const otherExam = await makeExam();
+    clock.set(T0 + 1000);
+    const res = await finish(examId);
+    expect(res.status).toBe(200);
+    const first = { finishedAt: new Date(T0 + 1000).toISOString() };
+    expect(FinishExamResponse.parse(await res.json())).toEqual(first);
+    expect(await finishedAtOf(examId)).toEqual({ [ana.id]: T0 + 1000, [bor.id]: null });
+    expect(await finishedAtOf(otherExam)).toEqual({ [ana.id]: null, [bor.id]: null });
+
+    // Again while open, and once closed: rule 1 comes before the state.
+    for (const at of [T0 + 2000, T0 + 2 * HOUR]) {
+      clock.set(at);
+      const again = await finish(examId);
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual(first);
+    }
+    expect(await finishedAtOf(examId)).toEqual({ [ana.id]: T0 + 1000, [bor.id]: null });
+  });
+
+  it('returns the first time when another request finished the exam meanwhile', async () => {
+    const examId = await makeExam();
+    const membership = (await getMembership(db, examId, ana.id))!;
+    // The other request finishes after this one's checks, just before its update runs.
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'prepare') {
+          return (query: string) =>
+            query.startsWith('update "exam_members"')
+              ? {
+                  bind: (...values: unknown[]) => ({
+                    raw: async () => {
+                      await finishExam(db, membership, T0 + 1000);
+                      return target
+                        .prepare(query)
+                        .bind(...values)
+                        .raw();
+                    },
+                  }),
+                }
+              : target.prepare(query);
+        }
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    expect(await finishExam(createDb(DB), membership, T0 + 2000)).toEqual({
+      finishedAt: new Date(T0 + 1000).toISOString(),
+    });
+    expect(await finishedAtOf(examId)).toEqual({ [ana.id]: T0 + 1000, [bor.id]: null });
+  });
+
+  it.each([
+    ['draft', { phase: 'draft' }, T0, 409, 'EXAM_NOT_OPEN', 'The exam has not opened yet'],
+    ['scheduled', {}, T0 - 1, 409, 'EXAM_NOT_OPEN', 'The exam has not opened yet'],
+    ['closed', {}, T0 + HOUR + LIMITS.graceMs, 409, 'EXAM_CLOSED', 'The exam has closed'],
+    ['released', { phase: 'released' }, T0, 409, 'EXAM_CLOSED', 'The exam has closed'],
+    ['practice', { practice: true }, T0, 400, 'BAD_REQUEST', 'A practice exam cannot be finished'],
+    [
+      'scheduled practice',
+      { practice: true },
+      T0 - 1,
+      400,
+      'BAD_REQUEST',
+      'A practice exam cannot be finished',
+    ],
+  ] as const)('refuses a %s exam', async (_, options, at, status, code, message) => {
+    const examId = await makeExam(options);
+    clock.set(at);
+    expect(await errorOf(await finish(examId))).toEqual({ status, code, message });
+    expect(await finishedAtOf(examId)).toEqual({ [ana.id]: null, [bor.id]: null });
+  });
+
+  it("doesn't grow with the class (CAP-8)", async () => {
+    clock.set(T0 + 1000);
+    await expectRowsGrowth({
+      user: 'student1',
+      growth: 'none',
+      method: 'POST',
+      path: (exam) => `/exams/${exam.examId}/finish`,
     });
   });
 });

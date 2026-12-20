@@ -338,6 +338,8 @@ type ClassListResponse = { count: number };
 
 type UpdateMemberBody = { enrolmentNo: EnrolmentNo };
 
+type FinishExamResponse = { finishedAt: IsoDateTime };   // exams.finish (S53)
+
 type Member = {
   userId: Uuid;
   name: string;
@@ -409,6 +411,7 @@ type ExamForStudent = {
   exam: ExamSummary;
   autocomplete: boolean;
   view: StudentExamView | null;   // null while draft or scheduled; the current version's view otherwise
+  finishedAt: IsoDateTime | null; // when the caller finished the exam early (S53); null otherwise
 };
 
 type ExamDetail = ExamForProfessor | ExamForStudent;   // discriminated on role
@@ -455,6 +458,7 @@ type SubmissionListMember = {
   userId: Uuid;
   name: string;
   enrolmentNo: EnrolmentNo | null;
+  finishedAt: IsoDateTime | null; // when the student finished the exam early (S53); null otherwise
   tasks: {
     taskId: Uuid;
     submissions: number;
