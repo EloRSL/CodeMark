@@ -105,12 +105,12 @@ describe('runSamples', () => {
     );
 
     const provider: Grader = {
-  name: 'workers-ai',
-  async suggestScores(request) {
-    const reply = await fake.suggestScores(request);
-    return { ...reply, usage: { ...reply.usage, neurons: 4 } };
-  },
-};
+      name: 'workers-ai',
+      async suggestScores(request) {
+        const reply = await fake.suggestScores(request);
+        return { ...reply, usage: { ...reply.usage, neurons: 4 } };
+      },
+    };
 
     await runSamples({
       provider,
@@ -135,8 +135,8 @@ describe('runSamples', () => {
       samples,
       codes,
       done: [],
-      neurons: 0,
-      otherNeurons: LIMITS.aiDailyGradingBudget,
+      neurons: 100,
+      otherNeurons: LIMITS.aiDailyGradingBudget - 100,
       save,
     });
 
@@ -279,9 +279,9 @@ describe('runSamples', () => {
       .mockResolvedValueOnce({ raw: 'no', usage })
       .mockRejectedValueOnce(error);
     const provider: Grader = {
-  name: 'workers-ai',
-  suggestScores,
-};
+      name: 'workers-ai',
+      suggestScores,
+    };
     const save = vi.fn(async () => {});
     const lost = { inputTokens: 1, outputTokens: 1, neurons: 1 };
 

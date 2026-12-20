@@ -2,7 +2,7 @@ import { GradingAnswer, LIMITS, type GradingRequest } from '@codemark/contracts'
 import { numberLines } from '@codemark/core';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { AiTimeLimitError } from './answer';
+import { AiTimeLimitError, AiUnavailableError } from './answer';
 import { createAiProvider } from './index';
 import { buildDraftMessages } from './draftPrompt';
 import { buildMessages } from './prompt';
@@ -300,10 +300,28 @@ describe('Workers AI provider', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each([3036, 4006])('classifies rejected AI error %i as unavailable', async (code) => {
+    const { run, provider } = provide(GEMMA, undefined);
+    run.mockRejectedValue(new Error(`${code}: AI unavailable`));
+
+    await expect(provider.suggestScores(request)).rejects.toBeInstanceOf(AiUnavailableError);
+  });
+
+  it.each([3036, 4006])('classifies synchronous AI error %i as unavailable', async (code) => {
+    const { run, provider } = provide(GEMMA, undefined);
+    run.mockImplementation(() => {
+      throw new Error(`${code}: AI unavailable`);
+    });
+
+    await expect(provider.suggestScores(request)).rejects.toBeInstanceOf(AiUnavailableError);
+  });
+
   it('passes on a failed call', async () => {
     const { run, provider } = provide(GEMMA, undefined);
-    run.mockRejectedValue(new Error('3040: Capacity temporarily exceeded'));
-    await expect(provider.suggestScores(request)).rejects.toThrow('Capacity temporarily exceeded');
+    const error = new Error('3040: Capacity temporarily exceeded');
+    run.mockRejectedValue(error);
+
+    await expect(provider.suggestScores(request)).rejects.toBe(error);
   });
 
   it('throws for a model without a price', () => {

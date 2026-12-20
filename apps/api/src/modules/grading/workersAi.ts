@@ -54,20 +54,20 @@ export function workersAiProvider(env: Env): AiProvider {
   // one call for grading and for drafts: the same model, limits and usage
   const ask = async (messages: { role: string; content: string }[]) => {
     const call = (async () =>
-  AI.run(model, {
-    messages,
-    max_tokens: MAX_TOKENS,
-    ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
-    ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
-    ...(THINKING_OFF_MODELS.includes(model) && {
-      chat_template_kwargs: { enable_thinking: false },
-    }),
-  }))().catch((error: unknown) => {
-    if (error instanceof Error && /^(3036|4006):/.test(error.message)) {
-      throw new AiUnavailableError(error);
-    }
-    throw error;
-  });
+      AI.run(model, {
+        messages,
+        max_tokens: MAX_TOKENS,
+        ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
+        ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
+        ...(THINKING_OFF_MODELS.includes(model) && {
+          chat_template_kwargs: { enable_thinking: false },
+        }),
+      }))().catch((error: unknown) => {
+      if (error instanceof Error && /^(3036|4006):/.test(error.message)) {
+        throw new AiUnavailableError(error);
+      }
+      throw error;
+    });
     // AI.run has no time limit of its own, and its `signal` option can't pass getPlatformProxy
     let timer: number | null = null;
     const limit = new Promise<never>((_, reject) => {
@@ -96,7 +96,7 @@ export function workersAiProvider(env: Env): AiProvider {
     }
     const neurons = (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
     return { raw: text, usage: { model, inputTokens, outputTokens, neurons } };
-   };
+  };
 
   return {
     name: 'workers-ai',
