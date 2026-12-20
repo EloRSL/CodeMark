@@ -14,10 +14,11 @@ import { AppFrame, HeaderSlot } from './app-header';
 
 vi.mock('@/lib/api', { spy: true });
 
-const reload = vi.fn();
+const replace = vi.fn();
+const onSignedOut = vi.fn();
 
 beforeEach(() => {
-  vi.stubGlobal('location', { reload });
+  vi.stubGlobal('location', { replace });
 });
 
 afterEach(() => {
@@ -52,7 +53,9 @@ function renderFrame(me: Me, children: React.ReactNode = <p>page</p>, client = n
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AppFrame me={me}>{children}</AppFrame>
+        <AppFrame me={me} onSignedOut={onSignedOut}>
+          {children}
+        </AppFrame>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -105,7 +108,7 @@ describe('AppFrame', () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <AppFrame me={professor}>
+          <AppFrame me={professor} onSignedOut={onSignedOut}>
             <p>page</p>
           </AppFrame>
         </MemoryRouter>
@@ -117,7 +120,8 @@ describe('AppFrame', () => {
     await vi.waitFor(() => expect(client.getQueryData(ME_QUERY_KEY)).toBeNull());
     expect(client.getQueryData(['exams'])).toBeUndefined();
     expect(client.getQueryData([...ME_QUERY_KEY, 'stats'])).toBeUndefined();
-    expect(reload).toHaveBeenCalledOnce();
+    expect(onSignedOut).toHaveBeenCalledOnce();
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/sign-in');
   });
 
   it('shows why signing out failed, where the user sees it, and lets them try again (G21)', async () => {
@@ -131,7 +135,8 @@ describe('AppFrame', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
     expect(client.getQueryData(ME_QUERY_KEY)).toEqual(professor);
-    expect(reload).not.toHaveBeenCalled();
+    expect(onSignedOut).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(button.disabled).toBe(false));
     vi.mocked(api).mockResolvedValue({} as never);
     fireEvent.click(button);
@@ -150,7 +155,8 @@ describe('AppFrame', () => {
 
     await vi.waitFor(() => expect(client.getQueryData(ME_QUERY_KEY)).toBeNull());
     expect(client.getQueryData(['exams'])).toBeUndefined();
-    expect(reload).toHaveBeenCalledOnce();
+    expect(onSignedOut).toHaveBeenCalledOnce();
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/sign-in');
   });
 
   it('does not let a `me` request that was still running bring the user back', async () => {
