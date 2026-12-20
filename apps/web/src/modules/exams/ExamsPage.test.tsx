@@ -258,7 +258,7 @@ describe('ExamsPage list', () => {
   });
 
   it.each([
-    ['scheduled', 'Načrtovan', 'Spremljaj'],
+    ['scheduled', 'Načrtovan', 'Uredi'],
     ['open', 'Odprt', 'Spremljaj'],
     ['released', 'Objavljen', 'Preglej in oceni'],
   ])('shows the state and the action of an exam that is %s', async (state, badge, action) => {

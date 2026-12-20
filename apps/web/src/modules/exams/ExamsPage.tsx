@@ -38,7 +38,7 @@ type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
 /** What a professor does next with an exam in each state. */
 const ACTION = {
   draft: { key: 'exams.edit', Icon: PencilSimpleIcon },
-  scheduled: { key: 'exams.monitor', Icon: EyeIcon },
+  scheduled: { key: 'exams.edit', Icon: PencilSimpleIcon },
   open: { key: 'exams.monitor', Icon: EyeIcon },
   closed: { key: 'review.open', Icon: PencilSimpleIcon },
   released: { key: 'review.open', Icon: PencilSimpleIcon },
@@ -336,7 +336,7 @@ export function ExamsPage() {
                       {t(`exams.states.${exam.state}`)}
                     </Badge>
                   </div>
-                  <span className={cn(buttonVariants({ variant: 'outline' }))}>
+                  <span className={cn(buttonVariants({ variant: 'outline' }), 'hover:bg-card')}>
                     <Icon aria-hidden="true" />
                     {t(key)}
                   </span>
