@@ -3,7 +3,6 @@
 import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createMemoryRouter,
@@ -398,12 +397,14 @@ describe('the settings form', () => {
 describe('the code of the module', () => {
   it('uses no raw colours', () => {
     const colours = /text-red-700|text-blue-700|(emerald|amber|red)-\d{2,3}/;
-    const files = readdirSync(__dirname).filter(
-      (name) => /\.tsx?$/.test(name) && !name.includes('.test.'),
+    const files = Object.entries(
+      import.meta.glob<string>(['./*.tsx', '!./*.test.tsx'], {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+      }),
     );
     expect(files.length).toBeGreaterThan(0);
-    for (const name of files) {
-      expect(readFileSync(`${__dirname}/${name}`, 'utf8'), name).not.toMatch(colours);
-    }
+    for (const [name, source] of files) expect(source, name).not.toMatch(colours);
   });
 });
