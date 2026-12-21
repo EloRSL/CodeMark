@@ -29,7 +29,7 @@ export function ExamSettingsSection({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { form, changed, serverNow, update, close } = settings;
+  const { form, changed, serverNow, saving, update, close } = settings;
   if (!form) return null;
   const set = (patch: Partial<SettingsForm>) => settings.setForm({ ...form, ...patch });
   const opensAtSkipped = form.opensAt !== '' && !existsInLjubljana(form.opensAt);
@@ -49,6 +49,8 @@ export function ExamSettingsSection({
       ? Date.parse(exam.closesAt)
       : Math.max(Date.parse(parseLjubljanaDateTime(form.closesAt)), serverNow ?? Date.now())) <=
       Date.parse(parseLjubljanaDateTime(form.opensAt));
+  const closesAtInvalid =
+    (!exam.practice && !form.closesAt) || closesAtSkipped || closesBeforeOpening;
   const released = exam.state === 'released'; // the server refuses new settings (api.md #15 rule 2)
   // Close now is for an exam that is open; a draft that opens later can't be closed (api.md #15 rule 5).
   const canCloseNow =
@@ -87,10 +89,13 @@ export function ExamSettingsSection({
             required
             maxLength={UpdateSettingsBody.shape.title.unwrap().maxLength!}
             aria-invalid={titleMissing}
+            aria-describedby={titleMissing ? `${id}-title-error` : undefined}
             value={form.title}
             onChange={(e) => set({ title: e.target.value })}
           />
-          {titleMissing && <FieldError>{t('exams.validation.titleRequired')}</FieldError>}
+          {titleMissing && (
+            <FieldError id={`${id}-title-error`}>{t('exams.validation.titleRequired')}</FieldError>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-scale`}>{t('exams.fields.scale')}</FieldLabel>
@@ -113,19 +118,26 @@ export function ExamSettingsSection({
               max={LAST_TIME}
               required
               aria-invalid={!form.opensAt || opensAtSkipped}
+              aria-describedby={
+                !form.opensAt || opensAtSkipped ? `${id}-opens-at-error` : undefined
+              }
               value={form.opensAt}
               onChange={(e) => set({ opensAt: e.target.value })}
             />
-            {!form.opensAt && <FieldError>{t('exams.validation.openingRequired')}</FieldError>}
-            {opensAtSkipped && <FieldError>{t('exams.validation.timeSkipped')}</FieldError>}
+            {!form.opensAt && (
+              <FieldError id={`${id}-opens-at-error`}>
+                {t('exams.validation.openingRequired')}
+              </FieldError>
+            )}
+            {opensAtSkipped && (
+              <FieldError id={`${id}-opens-at-error`}>
+                {t('exams.validation.timeSkipped')}
+              </FieldError>
+            )}
           </Field>
         )}
         {showClosesAt && (
-          <Field
-            data-invalid={
-              (!exam.practice && !form.closesAt) || closesAtSkipped || closesBeforeOpening
-            }
-          >
+          <Field data-invalid={closesAtInvalid}>
             <FieldLabel htmlFor={`${id}-closes-at`}>{t('exams.fields.closesAt')}</FieldLabel>
             <Input
               id={`${id}-closes-at`}
@@ -133,18 +145,25 @@ export function ExamSettingsSection({
               max={LAST_TIME}
               required={!exam.practice}
               disabled={exam.practice}
-              aria-invalid={
-                (!exam.practice && !form.closesAt) || closesAtSkipped || closesBeforeOpening
-              }
+              aria-invalid={closesAtInvalid}
+              aria-describedby={closesAtInvalid ? `${id}-closes-at-error` : undefined}
               value={form.closesAt}
               onChange={(e) => set({ closesAt: e.target.value })}
             />
             {!exam.practice && !form.closesAt && (
-              <FieldError>{t('exams.validation.closingRequired')}</FieldError>
+              <FieldError id={`${id}-closes-at-error`}>
+                {t('exams.validation.closingRequired')}
+              </FieldError>
             )}
-            {closesAtSkipped && <FieldError>{t('exams.validation.timeSkipped')}</FieldError>}
+            {closesAtSkipped && (
+              <FieldError id={`${id}-closes-at-error`}>
+                {t('exams.validation.timeSkipped')}
+              </FieldError>
+            )}
             {closesBeforeOpening && (
-              <FieldError>{t('exams.validation.closingAfterOpening')}</FieldError>
+              <FieldError id={`${id}-closes-at-error`}>
+                {t('exams.validation.closingAfterOpening')}
+              </FieldError>
             )}
           </Field>
         )}
@@ -185,14 +204,21 @@ export function ExamSettingsSection({
                   step="0.5"
                   disabled={released}
                   aria-invalid={issues.length > 0}
+                  aria-describedby={
+                    issues.length > 0 ? `${id}-threshold-${grade}-error` : undefined
+                  }
                   value={form.thresholds[grade]}
                   onChange={(e) =>
                     set({ thresholds: { ...form.thresholds, [grade]: Number(e.target.value) } })
                   }
                 />
-                {issues.map((issue) => (
-                  <FieldError key={issue.message}>{issueText(issue)}</FieldError>
-                ))}
+                {issues.length > 0 && (
+                  <div id={`${id}-threshold-${grade}-error`}>
+                    {issues.map((issue) => (
+                      <FieldError key={issue.message}>{issueText(issue)}</FieldError>
+                    ))}
+                  </div>
+                )}
               </Field>
             );
           })}
@@ -206,14 +232,12 @@ export function ExamSettingsSection({
           variant="outline"
           disabled={
             !changed ||
-            update.isPending ||
+            saving ||
             !settingsResult.success ||
             titleMissing ||
             !form.opensAt ||
-            (!exam.practice && !form.closesAt) ||
             opensAtSkipped ||
-            closesAtSkipped ||
-            closesBeforeOpening
+            closesAtInvalid
           }
           onClick={settings.save}
         >
@@ -223,7 +247,7 @@ export function ExamSettingsSection({
         {canCloseNow && (
           <Button
             variant="secondary"
-            disabled={serverNow === null || close.isPending}
+            disabled={serverNow === null || saving}
             onClick={settings.closeNow}
           >
             <DoorOpenIcon aria-hidden="true" />
@@ -231,10 +255,13 @@ export function ExamSettingsSection({
           </Button>
         )}
       </div>
-      {update.isSuccess && !changed && (
+      {/* a draft has no students to hand in, so closing it is only a saved setting */}
+      {(update.isSuccess || (close.isSuccess && exam.state === 'draft')) && !changed && (
         <Alert variant="success">{t('exams.settingsSaveSuccess')}</Alert>
       )}
-      {close.isSuccess && <Alert variant="success">{t('exams.closingNow')}</Alert>}
+      {close.isSuccess && exam.state === 'open' && (
+        <Alert variant="success">{t('exams.closingNow')}</Alert>
+      )}
     </section>
   );
 }

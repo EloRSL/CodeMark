@@ -54,9 +54,9 @@ function settingsOf(
   } as unknown as ReturnType<typeof useExamSettings>;
 }
 
-/** The message under the field of this input. */
+/** The message a screen reader reads with this input. */
 const errorOf = (input: HTMLElement) =>
-  input.closest('[data-slot=field]')?.querySelector('[role=alert]')?.textContent ?? null;
+  document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? null;
 
 beforeEach(async () => {
   // Before the form's opening, so a closing time is compared with it as it is.

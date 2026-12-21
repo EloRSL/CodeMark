@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor, type ExamForStudent } from '@codemark/contracts';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -402,20 +402,22 @@ describe('a saved draft', () => {
 
     // A reload that fails hides the editor, so a save that fails starts one only when it tells
     // something new.
-    it.each([
-      ['open', new ApiClientError('INTERNAL', 500, 'broken')],
-      ['closed', new ApiClientError('EXAM_CLOSED', 409, 'closed')],
-    ] as const)('a failed save on a known %s exam does not reload it', async (state, error) => {
-      setState(state);
+    it('a failed save on an open exam does not reload it', async () => {
+      setState('open');
       await openExam();
-      apiMock.mockRejectedValueOnce(error);
+      apiMock.mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'));
       type(taskTitle, 'New title');
-      if (state === 'open') click('exams.saveDraft');
-      // a closed exam has no Save draft button: the 2-second save is the one that fails
-      await waitFor(() => expect(document.querySelector('[data-slot=alert]')).not.toBeNull(), {
-        timeout: 3500,
-      });
+      click('exams.saveDraft');
+      await waitFor(() => expect(document.querySelector('[data-slot=alert]')).not.toBeNull());
       expect(calls('exams.get')).toHaveLength(1);
+    });
+
+    it('a closed exam has no 2-second save', async () => {
+      setState('closed');
+      await openExam();
+      type(taskTitle, 'New title');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 2200)));
+      expect(saves()).toHaveLength(0);
     });
 
     it('an exam that closed while the page was open, saves nothing the second time', async () => {

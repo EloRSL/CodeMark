@@ -10,12 +10,10 @@ import { api, ApiClientError, NetworkError } from '@/lib/api';
  */
 export function useDraftSaving({
   examId,
-  closed,
   autosave,
 }: {
   examId: string;
-  closed: boolean;
-  /** False on the preview route, where a change can't be made. */
+  /** False on the preview route, where a change can't be made, and on a closed exam. */
   autosave: boolean;
 }) {
   const client = useQueryClient();
@@ -53,11 +51,7 @@ export function useDraftSaving({
     // The exam closed while this page was open: reload it, so leaving no longer tries to save. The
     // server checks the draft before the state, so a draft it refuses may be the one of a closed exam.
     onError: (error) => {
-      if (
-        !closed &&
-        error instanceof ApiClientError &&
-        (error.code === 'EXAM_CLOSED' || error.status === 400)
-      )
+      if (error instanceof ApiClientError && (error.code === 'EXAM_CLOSED' || error.status === 400))
         void client.invalidateQueries({ queryKey: ['exam', examId] });
     },
   });

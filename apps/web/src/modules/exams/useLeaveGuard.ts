@@ -1,7 +1,9 @@
 import { endpoints, type ExamContent } from '@codemark/contracts';
-import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useBlocker } from 'react-router';
+import { ME_QUERY_KEY } from '@/lib/me';
 
 /**
  * Every way of leaving the editor (its Back, Students and Review, the browser's Back, closing the
@@ -14,6 +16,7 @@ export function useLeaveGuard({
   initialized,
   draftChanged,
   settingsChanged,
+  settingsEdits,
   settingsSaving,
   waitForSettingsSave,
   saving,
@@ -25,6 +28,8 @@ export function useLeaveGuard({
   initialized: boolean;
   draftChanged: boolean;
   settingsChanged: boolean;
+  /** Counts the professor's changes of the settings form. */
+  settingsEdits: RefObject<number>;
   /** A settings save is running: leaving waits for it, and the question says it still completes. */
   settingsSaving: boolean;
   /** Ends when the running settings save does, and fails when it fails. */
@@ -34,9 +39,12 @@ export function useLeaveGuard({
   persistDraft: (content: ExamContent) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const client = useQueryClient();
   // What the professor typed while a save ran, for the save that follows it.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
+  const latestSettingsChanged = useRef(settingsChanged);
+  latestSettingsChanged.current = settingsChanged;
   const blocker = useBlocker(
     ({ nextLocation }) =>
       (draftChanged || settingsChanged || saving || settingsSaving) &&
@@ -50,22 +58,32 @@ export function useLeaveGuard({
     const note = settingsSaving ? ` ${t('exams.unsavedChangesSettingsSaving')}` : '';
     return !(draftChanged || settingsChanged) || window.confirm(`${t(question)}${note}`);
   };
-  // No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED. A failed save
-  // keeps the professor here, with its error.
+  /**
+   * Ends with true when the page may be left. A failed save rejects and keeps the professor here,
+   * with its error. No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
+   */
   const savesBeforeLeaving = async () => {
+    const editsAsked = settingsEdits.current;
     if (settingsSaving) await waitForSettingsSave();
-    if (!draft || closed) return;
-    let saved = draft;
-    await persistDraft(saved);
-    while (latestDraft.current && latestDraft.current !== saved) {
-      saved = latestDraft.current;
+    if (draft && !closed) {
+      let saved = draft;
       await persistDraft(saved);
+      while (latestDraft.current && latestDraft.current !== saved) {
+        saved = latestDraft.current;
+        await persistDraft(saved);
+      }
     }
+    // settings typed while the saves ran: the question before them didn't know about these
+    const typedSince = settingsEdits.current !== editsAsked && latestSettingsChanged.current;
+    return !typedSince || window.confirm(t('exams.unsavedChangesConfirm'));
   };
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
     if (!askToLeave()) return blocker.reset();
-    void savesBeforeLeaving().then(blocker.proceed, blocker.reset);
+    void savesBeforeLeaving().then(
+      (leave) => (leave ? blocker.proceed() : blocker.reset()),
+      blocker.reset,
+    );
   }, [blocker.state]); // only when a navigation is stopped, with the values it was stopped with
 
   useEffect(() => {
@@ -75,11 +93,13 @@ export function useLeaveGuard({
       ':examId',
       encodeURIComponent(examId),
     );
+    // A save still running holds an older draft, so a change undone meanwhile must be sent too.
+    const draftUnsaved = (draftChanged || saving) && !closed;
     // A closing page can't show an error, so a failed save goes to the console (G21). The browser
     // refuses a keepalive body over 64 KiB: then only the save started by beforeunload can help, if
     // it finishes while the browser asks.
     const saveOnExit = () => {
-      if (!draftChanged || closed) return;
+      if (!draftUnsaved) return;
       void fetch(`/api${saveDraftPath}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -93,12 +113,13 @@ export function useLeaveGuard({
       );
     };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (draftChanged || settingsChanged) {
+      if (client.getQueryData(ME_QUERY_KEY) === null) return; // signed out: the page has asked already
+      if (draftChanged || settingsChanged || saving || settingsSaving) {
         event.preventDefault();
         event.returnValue = '';
       }
       // Saved while the browser asks: if the professor stays, the page shows how the save went.
-      if (draftChanged && !closed) void persistDraft(draft).catch(() => undefined);
+      if (draftUnsaved) void persistDraft(draft).catch(() => undefined);
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('pagehide', saveOnExit);
@@ -106,6 +127,16 @@ export function useLeaveGuard({
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', saveOnExit);
     };
-  }, [draft, examId, initialized, draftChanged, settingsChanged, closed, persistDraft]);
+  }, [
+    draft,
+    examId,
+    initialized,
+    draftChanged,
+    settingsChanged,
+    saving,
+    settingsSaving,
+    closed,
+    persistDraft,
+  ]);
   return { askToLeave, savesBeforeLeaving };
 }

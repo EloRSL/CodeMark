@@ -169,6 +169,11 @@ const valueOf = (label: string) => {
   showFieldOf(label);
   return screen.getByLabelText<HTMLInputElement>(label).value;
 };
+/** Long enough for the router to leave, if nothing stops it. */
+const staysHere = async () => {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.queryByText('Open the exam')).toBeNull();
+};
 const saves = () => apiMock.mock.calls.filter(([key]) => key === 'exams.saveDraft');
 /** Holds the next API call until the returned function is called; then the fake server answers it. */
 function holdNextCall() {
@@ -242,7 +247,7 @@ describe("the page's Back while a save runs", () => {
     type(taskTitle, 'Old title');
 
     click('exams.back');
-    expect(screen.queryByText('Open the exam')).toBeNull(); // waits for the save
+    await staysHere(); // waits for the save
     await finishSave();
     expect(await screen.findByText('Open the exam')).toBeTruthy();
     expect(server.draft.tasks[0]?.title).toBe('Old title');
@@ -330,7 +335,7 @@ describe('a page opened again', () => {
     const finishSave = holdNextCall(); // exams.updateSettings
     click('exams.saveSettings');
     click('exams.back'); // the exam list doesn't show the exam
-    expect(screen.queryByText('Open the exam')).toBeNull(); // waits for the save
+    await staysHere(); // waits for the save
     await finishSave();
     await screen.findByText('Open the exam');
     await waitFor(() => expect(client.isMutating()).toBe(0));
@@ -350,7 +355,7 @@ describe('Close now', () => {
       expect(apiMock.mock.calls.some(([key]) => key === 'exams.updateSettings')).toBe(true),
     );
     click('exams.back');
-    expect(screen.queryByText('Open the exam')).toBeNull(); // waits for the closing
+    await staysHere(); // waits for the closing
     await finish();
     expect(await screen.findByText('Open the exam')).toBeTruthy();
   });
@@ -373,7 +378,59 @@ describe('a change undone while it is saved', () => {
   });
 });
 
+describe('settings typed while leaving saves the draft', () => {
+  it('are asked about before they are lost', async () => {
+    await openExam();
+    type(taskTitle, 'New title');
+    const finishSave = holdNextCall();
+    click('exams.back');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    type(examTitle, 'New exam title');
+    confirm.mockReturnValueOnce(false);
+    await finishSave();
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    await staysHere();
+    expect(valueOf(examTitle)).toBe('New exam title');
+
+    click('exams.back'); // known now, so one question is enough
+    await screen.findByText('Open the exam');
+    expect(confirm).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('closing the tab', () => {
+  it('asks, and saves a change undone while the save before it still runs', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await openExam();
+    type(taskTitle, 'New title');
+    const finishSave = holdNextCall();
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    type(taskTitle, 'Old title'); // what the server had, but the save that runs changes it
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('Old title');
+    await finishSave();
+    await waitFor(() => expect(server.draft.tasks[0]?.title).toBe('Old title'));
+  });
+
+  it('asks while Close now runs', async () => {
+    await openExam();
+    const finish = holdNextCall();
+    click('exams.closeNow');
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+    await finish();
+  });
+
   it('starts the save when the browser asks, and shows its error if the professor stays', async () => {
     await openExam();
     type(taskTitle, 'New title');

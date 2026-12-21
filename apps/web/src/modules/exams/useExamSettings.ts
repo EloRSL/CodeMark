@@ -1,7 +1,7 @@
 import type { ExamForProfessor, UpdateSettingsBody } from '@codemark/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, ApiClientError } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
 import { settingsFormOf, type SettingsForm } from './settingsForm';
@@ -20,11 +20,18 @@ export function useExamSettings({
   professor: ExamForProfessor | null;
 }) {
   const client = useQueryClient();
-  const { serverOffsetMs, status } = useExamStatus(examId);
+  // Only for the professor: the student's page polls the status itself.
+  const {
+    serverOffsetMs,
+    status,
+    error: statusError,
+  } = useExamStatus(examId, { enabled: professor !== null });
   const [form, setForm] = useState<SettingsForm | null>(null);
   // What the server had when the form last took its values, to tell a field the professor changed
   // from one that only waits for the server's new value.
   const lastServerForm = useRef<SettingsForm | null>(null);
+  /** How many times the professor changed the form, for what was typed while leaving waited. */
+  const edits = useRef(0);
   const pendingSave = useRef<Promise<unknown>>(Promise.resolve());
 
   /** The server's now. Null until the first exams.status answer: the browser's clock may be wrong. */
@@ -36,29 +43,46 @@ export function useExamSettings({
   };
 
   // Another tab or a close by the clock changed the exam: a field the professor hasn't touched takes
-  // the server's value, or the form would stay "changed" and Back would ask for no reason. Once the
-  // exam is released the server refuses new settings, so those fields follow it whatever was typed.
+  // the server's value, or the form would stay "changed" and Back would ask for no reason. A field the
+  // server refuses in the exam's state follows it whatever was typed: the times no longer show, and an
+  // unsaved one would make every later save fail.
   useEffect(() => {
     if (!professor || !lastServerForm.current) return;
     const previous = lastServerForm.current;
     const next = settingsFormOf(professor);
     lastServerForm.current = next;
-    const released = professor.exam.state === 'released';
+    const { state } = professor.exam;
+    const locked = [
+      ...(state === 'draft' || state === 'scheduled' ? [] : ['opensAt']),
+      ...(state === 'closed' || state === 'released' ? ['closesAt'] : []),
+      ...(state === 'released' ? ['scale', 'thresholds', 'autocomplete'] : []),
+    ];
     setForm((current) => {
       if (!current) return current;
       const taken = { ...current };
       for (const key of Object.keys(next) as (keyof SettingsForm)[]) {
-        const locked = released && ['scale', 'thresholds', 'autocomplete'].includes(key);
-        if (locked || sameValue(current[key], previous[key]))
+        if (locked.includes(key) || sameValue(current[key], previous[key]))
           (taken as Record<string, unknown>)[key] = next[key];
       }
       return sameValue(taken, current) ? current : taken;
     });
   }, [professor]);
 
+  // The exam opened or closed by the clock while the page was open: load its new state.
+  useEffect(() => {
+    if (status?.state && professor && status.state !== professor.exam.state)
+      void client.invalidateQueries({ queryKey: ['exam', examId] });
+  }, [status?.state]);
+
   const saved = professor ? settingsFormOf(professor) : null;
   // The form's key order never changes, so comparing JSON compares every field.
   const changed = form !== null && saved !== null && !sameValue(form, saved);
+
+  // The exam closed while this page was open: reload it, so the page shows it as closed.
+  const reloadWhenClosed = (error: Error) => {
+    if (error instanceof ApiClientError && error.code === 'EXAM_CLOSED')
+      void client.invalidateQueries({ queryKey: ['exam', examId] });
+  };
 
   const update = useMutation({
     mutationKey: ['exam', examId], // pending until the reload in onSuccess is done
@@ -87,48 +111,62 @@ export function useExamSettings({
       // A past closing time is stored as now: show that, or the form stays "changed" after a save.
       // Not over a closing time typed while the save ran.
       const closesAt = summary.closesAt ? formatLjubljanaDateTime(summary.closesAt) : '';
+      // The server has these now: a field changed back while the save ran counts as changed.
+      lastServerForm.current = { ...sent, closesAt };
       setForm((current) =>
         current && current.closesAt === sent.closesAt ? { ...current, closesAt } : current,
       );
       // 'all': the reload also runs when the professor has already left for a page without the exam.
       return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
+    onError: reloadWhenClosed,
   });
 
   const close = useMutation({
     mutationKey: ['exam', examId],
-    mutationFn: (closesAt: string) =>
+    mutationFn: ({ closesAt }: { closesAt: string; shown: string | undefined }) =>
       api('exams.updateSettings', { params: { examId }, body: { closesAt } }),
     onSuccess: (summary, sent) => {
       const closesAt = summary.closesAt ? formatLjubljanaDateTime(summary.closesAt) : '';
+      // Only now, not at the click: after a failed Close now the next save would close the exam.
       setForm((current) =>
-        current && current.closesAt === formatLjubljanaDateTime(sent)
-          ? { ...current, closesAt }
-          : current,
+        current && current.closesAt === sent.shown ? { ...current, closesAt } : current,
       );
       return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
+    onError: reloadWhenClosed,
   });
 
   return {
     form,
-    setForm,
+    setForm: (next: SettingsForm) => {
+      edits.current++;
+      setForm(next);
+    },
+    edits,
     initialize,
     changed,
     serverNow,
+    /** Why Close now can't be used: no exams.status answer yet, and the request failed. */
+    statusError: status ? null : statusError,
+    /** One save at a time: leaving waits for the last one only. */
+    saving: update.isPending || close.isPending,
     update,
     close,
     save: () => {
       if (!form) return;
+      close.reset(); // its message is about a closing time this save may change
       pendingSave.current = update.mutateAsync(form);
       pendingSave.current.catch(() => undefined); // the error shows from `update.error`
     },
     /** Close now, at the server's time: the server replaces only a past time with its own now. */
     closeNow: () => {
       if (serverNow === null) return;
-      const instant = new Date(serverNow).toISOString();
-      setForm((current) => current && { ...current, closesAt: formatLjubljanaDateTime(instant) });
-      pendingSave.current = close.mutateAsync(instant);
+      update.reset();
+      pendingSave.current = close.mutateAsync({
+        closesAt: new Date(serverNow).toISOString(),
+        shown: form?.closesAt,
+      });
       pendingSave.current.catch(() => undefined); // the error shows from `close.error`
     },
     /** Ends when the running settings save (or Close now) does, and fails when it fails. */

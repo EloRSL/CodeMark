@@ -54,6 +54,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: a page with unsaved work asks before the user signs out. Sign-out waits for `guard` and stops when it returns `false`. Signing out reloads the page, so the router's blocker never sees it. It throws outside `AppFrame`.
 - Added: 2026-12-20, pull request #181.
 
+### `useExamStatus` option `enabled`
+- Where: `apps/web/src/lib/status.ts`; it isn't in `internal-interfaces.md`.
+- What: `enabled: false` sends no request, for a page that doesn't know yet whether it needs the status. The exam page uses it so that a student's page, which polls by itself, doesn't ask twice when it opens.
+- Added: 2026-12-21, pull request #181.
+
 ### `HeaderSlot` prop `backLabel`
 - Where: `apps/web/src/components/ui/app-header.tsx`.
 - What: the text of the back link in the header, in the page's own words (`Nazaj v urejevalnik`); without it the link says `Nazaj`.

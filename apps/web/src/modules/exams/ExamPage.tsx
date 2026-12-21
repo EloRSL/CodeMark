@@ -24,7 +24,7 @@ export function ExamPage() {
   const state = detail.data?.exam.state;
   const closed = state === 'closed' || state === 'released';
   // All state lives in these hooks, not in the sections: the editor unmounts while the preview shows.
-  const drafting = useDraftSaving({ examId, closed, autosave: !isPreviewRoute && !closed });
+  const drafting = useDraftSaving({ examId, autosave: !isPreviewRoute && !closed });
   const settings = useExamSettings({ examId, professor: professorDetail });
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -47,9 +47,10 @@ export function ExamPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
   const version = useMutation({
-    mutationFn: () => api('exams.newVersion', { params: { examId }, body: { note } }),
-    onSuccess: () => {
-      setNote('');
+    mutationFn: (sent: string) =>
+      api('exams.newVersion', { params: { examId }, body: { note: sent } }),
+    onSuccess: (_, sent) => {
+      setNote((current) => (current === sent ? '' : current)); // not a note typed meanwhile
       return client.invalidateQueries({ queryKey: ['exam', examId] });
     },
     // The exam closed while this page was open: reload it, so the page shows it as closed.
@@ -67,14 +68,14 @@ export function ExamPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
 
-  const settingsSaving = settings.update.isPending || settings.close.isPending;
   const leaveGuard = useLeaveGuard({
     examId,
     draft,
     initialized,
     draftChanged,
     settingsChanged: settings.changed,
-    settingsSaving,
+    settingsEdits: settings.edits,
+    settingsSaving: settings.saving,
     waitForSettingsSave: settings.waitForSave,
     saving: save.isPending,
     closed,
@@ -85,10 +86,10 @@ export function ExamPage() {
     if (!initialized) return true;
     if (!leaveGuard.askToLeave()) return false;
     try {
-      await leaveGuard.savesBeforeLeaving();
-      return true;
+      return await leaveGuard.savesBeforeLeaving();
     } catch {
-      return false; // the page shows the error of the save
+      // Without a session, or with a task the server refuses, no save works: signing out must.
+      return window.confirm(t('exams.signOutUnsavedConfirm'));
     }
   });
 
@@ -139,19 +140,20 @@ export function ExamPage() {
             {t(errorKey(detail.error))}
           </p>
         )}
-        {/* Leaving from the preview saves too; a failed save keeps the professor here. */}
-        {save.isError && (
-          <p role="alert" className="text-destructive">
-            {t(errorKey(save.error))}
-          </p>
+        {/* Leaving from the preview waits for the saves too; a failed one keeps the professor here. */}
+        {[save.error, settings.update.error, settings.close.error].map(
+          (error, index) =>
+            error && (
+              <p key={index} role="alert" className="text-destructive">
+                {t(errorKey(error))}
+              </p>
+            ),
         )}
-        {professorDetail && (
-          <HeaderSlot
-            back={`/exams/${encodeURIComponent(examId)}`}
-            backLabel={t('exams.backToEditor')}
-            title={professorDetail.exam.title}
-          />
-        )}
+        <HeaderSlot
+          back={`/exams/${encodeURIComponent(examId)}`}
+          backLabel={t('exams.backToEditor')}
+          title={professorDetail.exam.title}
+        />
         <Outlet context={draft} />
       </>
     );
@@ -167,7 +169,7 @@ export function ExamPage() {
   const publishVersion = () => {
     if (!draft) return;
     void persistDraft(draft).then(
-      () => version.mutate(),
+      () => version.mutate(note),
       () => undefined,
     );
   };
@@ -180,6 +182,7 @@ export function ExamPage() {
     save.error,
     settings.update.error,
     settings.close.error,
+    settings.statusError,
   ].filter((error): error is Error => error !== null);
 
   return (
