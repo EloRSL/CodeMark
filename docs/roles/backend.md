@@ -39,7 +39,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 
 ### By 2026-12-30
 
-6. The sandbox runs the hidden-test check (S44): connect the program to bjaksic84's API side and put the sandbox's secret in the Worker's Cloudflare secrets and on the server. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. The date is a target, not a cut-off: until this is in `main`, the professor's browser does the check (`scope.md`).
+6. The sandbox runs the hidden-test check (S44): connect the program to bjaksic84's API side and put the sandbox's secret in the Worker's Cloudflare secrets and on the server. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. This has to be finished before the hand-in, so tell Rok as soon as you see it slip, and he finds you help.
 7. The full demo seed on the deployment (issue #91), after the switch to Workers AI, with a backup of the database first and with the reset of issue #183, so that it can be loaded again. Check that the Demo exam closes after the hand-in, because a closed exam can't be opened again.
 
 ## Tasks of bjaksic84, in order

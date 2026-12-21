@@ -12,7 +12,7 @@ How the team builds CodeMark, the AI-Assisted Programming Exam Platform: how to 
 
 ## 2. Who decides
 
-Rok is the PM and architect. He decides the scope, the architecture and the contracts. How we work we agree on together in the team chat: the dates, the order of the work, the rules for pull requests, and when we stop (SC-6 in `scope.md`). Only Rok changes an ADR or these docs, so he writes down what we agreed. Two exceptions: a pull request adds its entries to the role logs in `docs/log/` (G20), and the backend team writes the contract changes its tasks need, with Rok's approval. Anyone MAY suggest a change to any of it.
+Rok is the PM and architect. He decides the scope, the architecture and the contracts. How we work we talk over in the team chat: the dates, the order of the work, the rules for pull requests, and when we stop (SC-6 in `scope.md`). Rok's decision is final there too. Only he changes an ADR or these docs. Two exceptions: a pull request adds its entries to the role logs in `docs/log/` (G20), and the backend team writes the contract changes its tasks need, with Rok's approval. Anyone MAY suggest a change to any of it.
 
 When Rok is away, he says so beforehand. Until he is back, timursic2 decides for the backend and lukaazman for the frontend, and they write each decision in its issue or pull request. Files that only Rok approves wait for him, and work goes on on the branch meanwhile (section 12, "Nobody waits").
 
