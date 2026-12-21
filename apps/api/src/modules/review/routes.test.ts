@@ -1113,7 +1113,11 @@ describe('review.release and review.myResults', () => {
     expect((await release(examId)).status).toBe(200);
     // Ana's unconfirmed scores of the removed task stay hidden.
     const { results } = await resultsOf(examId);
-    expect(results.tasks[0]).toMatchObject({ removed: true, keepAsBonus: false });
+    expect(results.tasks[0]).toMatchObject({
+      removed: true,
+      keepAsBonus: false,
+      code: 'print("ana first")\n',
+    });
     expect(results.tasks[0]!.criteria.map((c) => c.points)).toEqual([null, null, null]);
     expect(results.tasks[1]).toMatchObject({ removed: false, keepAsBonus: false });
   });
@@ -1301,7 +1305,10 @@ describe('review.release and review.myResults', () => {
       .set({ state: 'confirmed', points: 1, releasedAt: RELEASED })
       .where(eq(scoreRecords.submissionId, onTime));
     // An accepted late submission now counts: checked and graded, not confirmed yet.
-    const late = await submit(examId, task, ana.me.id, { lateDecision: 'accepted' });
+    const late = await submit(examId, task, ana.me.id, {
+      lateDecision: 'accepted',
+      code: 'print("late")\n',
+    });
     await check(late, 0, 1);
     await grade(late, task, [0, 0, 0]);
     // Rule 2 shows a record only once it has released_at, even when it's confirmed.
@@ -1316,7 +1323,10 @@ describe('review.release and review.myResults', () => {
       );
 
     const { results } = await resultsOf(examId);
-    expect(results.tasks[0]).toMatchObject({ check: { passed: 0, total: 1 } });
+    expect(results.tasks[0]).toMatchObject({
+      check: { passed: 0, total: 1 },
+      code: 'print("late")\n',
+    });
     expect(results.tasks[0]!.criteria.map((c) => [c.points, c.reason])).toEqual([
       [null, null],
       [null, null],
