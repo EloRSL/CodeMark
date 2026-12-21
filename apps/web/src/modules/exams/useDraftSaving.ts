@@ -102,6 +102,8 @@ export function useDraftSaving({
     save,
     persistDraft,
     draftChanged,
+    /** Not once the draft is changed back to what is saved: it isn't sent again, so this would stay. */
+    saveError: draftChanged ? save.error : null,
     savedDraftJsonForFeedback,
   };
 }

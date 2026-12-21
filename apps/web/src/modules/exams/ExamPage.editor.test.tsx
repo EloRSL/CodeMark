@@ -265,6 +265,19 @@ describe('leaving and signing out', () => {
     expect(screen.queryByText('exams.saveSuccess')).toBeNull();
   });
 
+  it('drops the error of a save once the draft is changed back to what is saved', async () => {
+    await openExam();
+    const before = screen.getByLabelText<HTMLInputElement>(taskTitle).value;
+    handlers['exams.saveDraft'] = fail;
+    typeTask('New title');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    typeTask('Newer title');
+    expect(pageAlerts()).toHaveLength(1);
+    typeTask(before);
+    expect(pageAlerts()).toHaveLength(0);
+  });
+
   it('saves what was typed while the save before leaving ran', async () => {
     await openExam();
     const first = Promise.withResolvers<void>();

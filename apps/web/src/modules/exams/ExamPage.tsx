@@ -32,7 +32,7 @@ export function ExamPage() {
   // A page opened again while a draft or settings save of this exam still runs (on the page closed
   // before) fills its form only after that save, or it would show and later save the old values.
   const savesRunning = useIsMutating({ mutationKey: ['exam', examId] });
-  const { draft, initialize, initialized, persistDraft, draftChanged, save } = drafting;
+  const { draft, initialize, initialized, persistDraft, draftChanged, save, saveError } = drafting;
 
   useEffect(() => {
     if (professorDetail && savesRunning === 0 && !initialized) {
@@ -142,7 +142,7 @@ export function ExamPage() {
           </p>
         )}
         {/* Leaving from the preview waits for the saves too; a failed one keeps the professor here. */}
-        {[save.error, settings.update.error, settings.close.error].map(
+        {[saveError, settings.update.error, settings.close.error].map(
           (error, index) =>
             error && (
               <p key={index} role="alert" className="text-destructive">
@@ -180,7 +180,7 @@ export function ExamPage() {
     publish.error,
     version.error,
     updateTaskAdjustment.error,
-    save.error,
+    saveError,
     settings.update.error,
     settings.close.error,
     settings.statusError,
