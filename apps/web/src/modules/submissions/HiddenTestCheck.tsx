@@ -79,6 +79,7 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
       } catch (error: unknown) {
         if (!signal.aborted) {
           console.error(error);
+          setSandbox(false);
           setError(errorKey(error));
         }
       }
