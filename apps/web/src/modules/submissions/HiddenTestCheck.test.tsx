@@ -302,3 +302,32 @@ it('starts again for another exam, not for another onDone', async () => {
 
   expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
 });
+
+it('says the server is checking while the sandbox has the exam, and clears it after', async () => {
+  vi.useFakeTimers();
+  const sandboxText =
+    'The server is checking these submissions. Keep this page open: it takes over if the server stops.';
+
+  try {
+    mockApi
+      .mockResolvedValueOnce({ items: [], remaining: 3, sandbox: true })
+      .mockResolvedValueOnce({ items: [], remaining: 0, sandbox: false });
+
+    render(<HiddenTestCheck examId={examId} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(sandboxText)).toBeTruthy();
+    expect(screen.getByText('0 of 3')).toBeTruthy();
+    expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIMITS.pollIntervalMs);
+    });
+    expect(screen.queryByText(sandboxText)).toBeNull();
+    expect(screen.getByText('Hidden-test check complete.')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});

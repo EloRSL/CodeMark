@@ -15,6 +15,7 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
   });
 
   const [slow, setSlow] = useState(false);
+  const [sandbox, setSandbox] = useState(false);
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
 
@@ -59,13 +60,15 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
 
       setProgress({ done: 0, total: 0 });
       setSlow(false);
+      setSandbox(false);
       setFinished(false);
       setError(null);
 
       try {
-        await runHiddenTestCheck(examId, trackedRunner, signal, (done, total) => {
+        await runHiddenTestCheck(examId, trackedRunner, signal, (done, total, sandbox) => {
           if (!signal.aborted) {
             setProgress({ done, total });
+            setSandbox(sandbox);
           }
         });
 
@@ -95,6 +98,7 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
 
       <div role="status">
         {progress.total > 0 && <p>{t('submissions.checkProgress', progress)}</p>}
+        {sandbox && <p>{t('submissions.checkSandbox')}</p>}
         {slow && <p>{t('submissions.checkSlow')}</p>}
 
         {finished && <p>{t('submissions.checkDone')}</p>}

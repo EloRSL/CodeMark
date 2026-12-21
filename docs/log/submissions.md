@@ -9,6 +9,11 @@ What the submissions code adds to the docs, and where it differs from them. Read
 - What: the `also` of `internal-interfaces.md` section 4: for each exam the run closes, `sandboxQueueQuery` with the condition `closed_at = now`, so only the run that closed it queues it for the server sandbox (S44).
 - Added: 2026-12-20, pull request #170.
 
+### `runHiddenTestCheck`'s `sandbox` (bjaksic84)
+- Where: `apps/web/src/modules/submissions/runHiddenTestCheck.ts`; `HiddenTestCheck` shows it as one line of text.
+- What: `onProgress(done, total, sandbox)` gets `recheck.next`'s `sandbox`. While it is true, the check runs nothing and asks again after `LIMITS.pollIntervalMs` (`api.md` #24 rule 5), so the S44 screen can show which runner checks.
+- Added: 2026-12-21, pull request #170.
+
 ### `HiddenTestCheck` (timursic2)
 
 - Where: `apps/web/src/modules/submissions/HiddenTestCheck.tsx`.

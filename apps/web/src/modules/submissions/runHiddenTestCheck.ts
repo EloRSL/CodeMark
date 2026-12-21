@@ -1,4 +1,4 @@
-import type { RecheckSubmitBody, Runner } from '@codemark/contracts';
+import { LIMITS, type RecheckSubmitBody, type Runner } from '@codemark/contracts';
 import { api } from '../../lib/api';
 import { checkSubmission } from './checkSubmission';
 
@@ -6,7 +6,7 @@ export async function runHiddenTestCheck(
   examId: string,
   runner: Runner,
   signal: AbortSignal,
-  onProgress: (done: number, total: number) => void,
+  onProgress: (done: number, total: number, sandbox: boolean) => void,
 ): Promise<void> {
   let done = 0;
 
@@ -21,7 +21,13 @@ export async function runHiddenTestCheck(
 
     const total = done + batch.items.length + batch.remaining;
 
-    onProgress(done, total);
+    onProgress(done, total, batch.sandbox);
+
+    if (batch.sandbox) {
+      // the server sandbox checks this exam now (api.md #24 rule 5); abort is checked at the loop's top
+      await new Promise((resolve) => setTimeout(resolve, LIMITS.pollIntervalMs));
+      continue;
+    }
 
     if (batch.items.length === 0) {
       if (batch.remaining !== 0) {
@@ -56,7 +62,7 @@ export async function runHiddenTestCheck(
 
     done += batch.items.length;
 
-    onProgress(done, total);
+    onProgress(done, total, false);
 
     if (batch.remaining === 0) {
       return;

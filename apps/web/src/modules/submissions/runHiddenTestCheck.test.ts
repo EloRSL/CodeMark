@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RecheckItem, Runner } from '@codemark/contracts';
+import { LIMITS, type RecheckItem, type Runner } from '@codemark/contracts';
 import { api } from '../../lib/api';
 import { createFakeRunner } from '../../lib/runner/createFakeRunner';
 import { runHiddenTestCheck } from './runHiddenTestCheck';
@@ -76,8 +76,8 @@ describe('runHiddenTestCheck', () => {
     });
 
     expect(onProgress.mock.calls).toEqual([
-      [0, 1],
-      [1, 1],
+      [0, 1, false],
+      [1, 1, false],
     ]);
   });
 });
@@ -121,10 +121,10 @@ it('continues checking until no submissions remain', async () => {
   ]);
 
   expect(onProgress.mock.calls).toEqual([
-    [0, 2],
-    [1, 2],
-    [1, 2],
-    [2, 2],
+    [0, 2, false],
+    [1, 2, false],
+    [1, 2, false],
+    [2, 2, false],
   ]);
 });
 
@@ -311,10 +311,10 @@ it('submits each submission with its own results', async () => {
     results: sent.slice(2),
   });
   expect(onProgress.mock.calls).toEqual([
-    [0, 3],
-    [2, 3],
-    [2, 3],
-    [3, 3],
+    [0, 3, false],
+    [2, 3, false],
+    [2, 3, false],
+    [3, 3, false],
   ]);
 });
 
@@ -331,4 +331,63 @@ it.each(['recheck.next', 'recheck.submit'])('stops when %s fails', async (failin
   ).rejects.toBe(error);
 
   expect(mockApi.mock.calls.filter(([key]) => key === failing)).toHaveLength(1);
+});
+
+it('waits while the server sandbox checks the exam, then checks what is left', async () => {
+  vi.useFakeTimers();
+
+  try {
+    mockApi
+      .mockResolvedValueOnce({ items: [], remaining: 2, sandbox: true })
+      .mockResolvedValueOnce({ items: [item], remaining: 0, sandbox: false })
+      .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 });
+    const onProgress = vi.fn();
+
+    const check = runHiddenTestCheck(
+      examId,
+      createFakeRunner(),
+      new AbortController().signal,
+      onProgress,
+    );
+
+    await vi.advanceTimersByTimeAsync(LIMITS.pollIntervalMs - 1);
+    expect(api).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await check;
+
+    expect(mockApi.mock.calls.map(([key]) => key)).toEqual([
+      'recheck.next',
+      'recheck.next',
+      'recheck.submit',
+    ]);
+    expect(onProgress.mock.calls).toEqual([
+      [0, 2, true],
+      [0, 1, false],
+      [1, 1, false],
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('stops after the wait for the server sandbox when aborted', async () => {
+  vi.useFakeTimers();
+
+  try {
+    mockApi.mockResolvedValueOnce({ items: [], remaining: 1, sandbox: true });
+    const controller = new AbortController();
+
+    const check = runHiddenTestCheck(examId, createFakeRunner(), controller.signal, vi.fn());
+    const stopped = check.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(LIMITS.pollIntervalMs);
+
+    expect(await stopped).toBe(controller.signal.reason);
+
+    expect(api).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
