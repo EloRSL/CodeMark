@@ -11,7 +11,7 @@ Rules for this file:
 - **SC-3.** MUST NOT build anything from the "Not in the hand-in" list, not even partly or behind a flag. If a task seems to need one, stop and ask Rok.
 - **SC-4.** A new idea goes to Rok, who adds it to "Part 2 items" or leaves it for Part 3.
 - **SC-5.** After M1, a change the course professor asks for goes in only if the course professor takes out something of a similar size; otherwise it goes to Part 3. Rok writes each change down with its effect on the dates.
-- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). New work has no fixed last day: we keep developing until the whole team agrees in the team chat to stop. What isn't in `main` by then isn't in the hand-in.
+- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). New work has no fixed last day: we keep developing until we agree in the team chat to stop, and Rok has the final say. What isn't in `main` by then isn't in the hand-in.
 
 ## Milestones
 
@@ -93,7 +93,7 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 | `recheck.submit` or the grading job goes over 10 ms of CPU | A lower limit in `LIMITS`, approved by Rok, before Gate 1 |
 | The trial run of the Gate 1 script fails | Its fixes come before S44, S45 and S46 |
 | The Gate 1 run fails on 2026-12-30 | What breaks an exam is fixed first. Rok repeats the run on 2027-01-02 |
-| The sandbox program doesn't run on its server by 2026-12-28 | We keep working on it. Until it runs the hidden-test check, also at the hand-in, the professor's browser does the check |
+| The sandbox program doesn't run on its server by 2026-12-28 | It has to be finished before the hand-in, so Rok decides the same day who helps timursic2 and which tasks move for it |
 | S45 isn't in `main` by 2026-12-26, or S46 has no pull request yet | Rok decides the same day who goes on with it while bjaksic84 has little time: timursic2 after S44, or butarca |
 | butarca has more than two screens waiting | The Gate 1 script or `grading.trial` goes to someone else, or tzuntar reviews a screen |
 | Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
@@ -101,7 +101,7 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 
 After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S53 are A33, each with its screen.
 
-If time runs short, the Part 2 items that aren't Core are left out first, from the last one in the table up. The server sandbox has no cut-off date, because the browser runner does its job until it is ready. If it isn't ready at Gate 2, Gate 2 skips its steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
+If time runs short, the Part 2 items that aren't Core are left out first, from the last one in the table up. The server sandbox isn't one of them: we finish it before the hand-in. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
 
 ## Part 1 items
 
