@@ -4,7 +4,7 @@
 
 Since 2026-12-16 you build everything on the server that isn't done yet, split about evenly. timursic2 takes what needs the Cloudflare account, but EloRSL and tzuntar have access too and can take any of it over (`conventions.md` section 4). The screens are the frontend team's (`roles/frontend.md`): you deliver the endpoint, they build the page. butarca takes the Gate 1 script for the deployment and `grading.trial` over from you. You approve each other's pull requests, and the author runs the reviews, fixes what they find and merges (`review.md` sections 1 to 3).
 
-**Read first:** `conventions.md`, `glossary.md`, `review.md`, `architecture.md` (sections 4 to 7), `data-model.md`, the `api.md` rows and `types.md` shapes of your task, `internal-interfaces.md` (sections 1 to 4, and 6 for the runner), `flows.md`, every ADR, and the role log of every module your task touches.
+**Read before your first task, and later only what a task needs:** `conventions.md`, `glossary.md`, `review.md`, `architecture.md` (sections 4 to 7), `data-model.md`, the `api.md` rows and `types.md` shapes of your task, `internal-interfaces.md` (sections 1 to 4, and 6 for the runner), `flows.md`, every ADR, and the role log of every module your task touches.
 
 **AI agents:** if you work with an AI agent, it MUST read `AGENTS.md` in the repository root before it starts any task (`conventions.md` section 10).
 
@@ -39,7 +39,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 
 ### By 2026-12-30
 
-6. The sandbox runs the hidden-test check (S44): connect the program to bjaksic84's API side and put the sandbox's secret in the Worker's Cloudflare secrets and on the server. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. If this isn't in `main` by 2027-01-03, the sandbox leaves the hand-in (`scope.md`); tell Rok as soon as you see it coming.
+6. The sandbox runs the hidden-test check (S44): connect the program to bjaksic84's API side and put the sandbox's secret in the Worker's Cloudflare secrets and on the server. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. The date is a target, not a cut-off: until this is in `main`, the professor's browser does the check (`scope.md`).
 7. The full demo seed on the deployment (issue #91), after the switch to Workers AI, with a backup of the database first and with the reset of issue #183, so that it can be loaded again. Check that the Demo exam closes after the hand-in, because a closed exam can't be opened again.
 
 ## Tasks of bjaksic84, in order
@@ -66,7 +66,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 
 - A fix that Gate 1 or Gate 2 needs comes before every task above.
 - Review each other's pull requests before your own tasks, within one working day at the latest. From 27 to 30 December bjaksic84 has little time: nothing timursic2 does then waits for bjaksic84, and Rok approves timursic2's pull requests on those days.
-- Whoever finishes early takes the next open task of the other one, after telling them. S47 to S52 come only when S44, S45 and S46 are done.
+- Whoever finishes early takes the next open task of the other one, after telling them. S47 to S52 come after S44, S45 and S46, or while those wait for someone.
 - butarca helps with single server tasks while no screen is waiting (`roles/frontend.md`). You review that work like each other's (`review.md` section 2).
 - A server bug the frontend team reports is yours, and so is a frontend pull request that changes your files (`review.md` section 6).
 - When you run out of tasks: the tests the nightly Mutation run finds missing on the server (`conventions.md` section 7), then the open server issues. Ask Rok before you start anything that isn't in `scope.md`.
