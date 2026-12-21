@@ -141,7 +141,7 @@ async function submit(
   examId: string,
   task: Task,
   studentId: string,
-  options: { arrivedAt?: number; lateDecision?: LateDecision } = {},
+  options: { arrivedAt?: number; lateDecision?: LateDecision; code?: string } = {},
 ) {
   const id = crypto.randomUUID();
   const late = options.lateDecision !== undefined;
@@ -151,7 +151,7 @@ async function submit(
     taskId: task.id,
     studentId,
     version: 1,
-    code: 'n = int(input())\nprint(n)\n',
+    code: options.code ?? 'n = int(input())\nprint(n)\n',
     sha256: '0'.repeat(64),
     arrivedAt: options.arrivedAt ?? (late ? CLOSED + 1000 : T0 + 600000),
     late,
@@ -1048,9 +1048,9 @@ describe('review.release and review.myResults', () => {
   async function closedExam() {
     const [first, second] = [makeTask('First'), makeTask('Second')];
     const { examId } = await makeExam({ versions: [[first, second]] });
-    const anaFirst = await submit(examId, first, ana.me.id);
-    const borFirst = await submit(examId, first, bor.me.id);
-    const anaSecond = await submit(examId, second, ana.me.id);
+    const anaFirst = await submit(examId, first, ana.me.id, { code: 'print("ana first")\n' });
+    const borFirst = await submit(examId, first, bor.me.id, { code: 'print("bor first")\n' });
+    const anaSecond = await submit(examId, second, ana.me.id, { code: 'print("ana second")\n' });
     await check(anaFirst, 1, 1);
     await grade(anaFirst, first, [1, 2, 3]);
     await check(anaSecond, 0, 1);
@@ -1113,7 +1113,11 @@ describe('review.release and review.myResults', () => {
     expect((await release(examId)).status).toBe(200);
     // Ana's unconfirmed scores of the removed task stay hidden.
     const { results } = await resultsOf(examId);
-    expect(results.tasks[0]).toMatchObject({ removed: true, keepAsBonus: false });
+    expect(results.tasks[0]).toMatchObject({
+      removed: true,
+      keepAsBonus: false,
+      code: 'print("ana first")\n',
+    });
     expect(results.tasks[0]!.criteria.map((c) => c.points)).toEqual([null, null, null]);
     expect(results.tasks[1]).toMatchObject({ removed: false, keepAsBonus: false });
   });
@@ -1232,6 +1236,7 @@ describe('review.release and review.myResults', () => {
           removed: false,
           keepAsBonus: false,
           check: { passed: 1, total: 1 },
+          code: 'print("ana first")\n',
           criteria: [
             { name: 'Reads', points: 1, reason: 'Reason for Reads.', comment: null },
             { name: 'Loop', points: 1.5, reason: 'Reason for Loop.', comment: 'Off by one.' },
@@ -1243,7 +1248,11 @@ describe('review.release and review.myResults', () => {
             ...c,
           })),
         },
-        expect.objectContaining({ taskId: second.id, check: { passed: 0, total: 1 } }),
+        expect.objectContaining({
+          taskId: second.id,
+          check: { passed: 0, total: 1 },
+          code: 'print("ana second")\n',
+        }),
       ],
       total: 7, // 5.5 + 1.5
       max: 12,
@@ -1255,6 +1264,11 @@ describe('review.release and review.myResults', () => {
     for (const hidden of ['suggest', 'quotes', 'QUOTED-LINE', 'STDOUT-MARK']) {
       expect(text).not.toContain(hidden);
     }
+    // Bor gets only his own code, and none for the task he didn't submit.
+    expect((await resultsOf(examId, bor)).results.tasks).toEqual([
+      expect.objectContaining({ taskId: first.id, code: 'print("bor first")\n' }),
+      expect.objectContaining({ taskId: second.id, check: null, code: null }),
+    ]);
   });
 
   it('keeps the tasks apart when two tasks share criterion IDs', async () => {
@@ -1291,7 +1305,10 @@ describe('review.release and review.myResults', () => {
       .set({ state: 'confirmed', points: 1, releasedAt: RELEASED })
       .where(eq(scoreRecords.submissionId, onTime));
     // An accepted late submission now counts: checked and graded, not confirmed yet.
-    const late = await submit(examId, task, ana.me.id, { lateDecision: 'accepted' });
+    const late = await submit(examId, task, ana.me.id, {
+      lateDecision: 'accepted',
+      code: 'print("late")\n',
+    });
     await check(late, 0, 1);
     await grade(late, task, [0, 0, 0]);
     // Rule 2 shows a record only once it has released_at, even when it's confirmed.
@@ -1306,7 +1323,10 @@ describe('review.release and review.myResults', () => {
       );
 
     const { results } = await resultsOf(examId);
-    expect(results.tasks[0]).toMatchObject({ check: { passed: 0, total: 1 } });
+    expect(results.tasks[0]).toMatchObject({
+      check: { passed: 0, total: 1 },
+      code: 'print("late")\n',
+    });
     expect(results.tasks[0]!.criteria.map((c) => [c.points, c.reason])).toEqual([
       [null, null],
       [null, null],
