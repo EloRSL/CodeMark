@@ -145,11 +145,16 @@ export async function myResults(
   const mine = new Map(own.map((c) => [c.taskId, c.submissionId]));
   const taskOf = new Map(own.map((c) => [c.submissionId, c.taskId]));
   const ids = [...mine.values()];
-  const [records, checks] = await Promise.all([
+  const [records, checks, codes] = await Promise.all([
     db.select().from(scoreRecords).where(inArray(scoreRecords.submissionId, ids)),
     Promise.all(ids.map(async (id) => [id, await getCheckResult(db, id)] as const)),
+    db
+      .select({ id: submissions.id, code: submissions.code })
+      .from(submissions)
+      .where(inArray(submissions.id, ids)),
   ]);
   const checkOf = new Map(checks);
+  const codeOf = new Map(codes.map((c) => [c.id, c.code]));
   // Only released confirmed records reach the student (SEC-1, ADR2-8).
   // Stryker disable next-line ConditionalExpression: released_at is set only on confirmed records; the state check guards SEC-1
   const released = records.filter((r) => r.state === 'confirmed' && r.releasedAt !== null);
@@ -167,6 +172,7 @@ export async function myResults(
       removed: adjustment?.removed ?? false,
       keepAsBonus: adjustment?.keepAsBonus ?? false,
       check: check && { passed: check.passed, total: check.total },
+      code: submissionId === undefined ? null : codeOf.get(submissionId)!,
       criteria: task.criteria.map((criterion) => {
         const record = releasedOf(submissionId, criterion.id);
         return {
