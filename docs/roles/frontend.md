@@ -4,7 +4,7 @@
 
 Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
 
-**Read first:** `apps/web/src/DESIGN.md` (how every screen looks, with the link to the design in Figma), `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
+**Read before your first task, and later only what a task needs:** `apps/web/src/DESIGN.md` (how every screen looks, with the link to the design in Figma), `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
 
 **AI agents:** if you work with an AI agent, it MUST read `AGENTS.md` in the repository root before it starts any task (`conventions.md` section 10).
 
@@ -55,7 +55,7 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2027-01-03
 
-5. The screens of S44, S45 and S46 (`scope.md`): which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). S47 to S52 only when everything above is done.
+5. The screens of S44, S45 and S46 (`scope.md`): which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). S47 to S52 come after everything above, or while it waits for someone.
 
 ## Tasks of butarca, in order
 
