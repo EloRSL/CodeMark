@@ -66,7 +66,8 @@ export function useLeaveGuard({
   const savesBeforeLeaving = async () => {
     const editsAsked = settingsEdits.current;
     // when it fails, the tasks are saved first
-    if (settingsSaving) await waitForSettingsSave().catch(() => undefined);
+    const settingsSave = settingsSaving ? waitForSettingsSave() : null;
+    await settingsSave?.catch(() => undefined);
     if (draft && !closed) {
       let saved = draft;
       await persistDraft(saved);
@@ -75,7 +76,7 @@ export function useLeaveGuard({
         await persistDraft(saved);
       }
     }
-    if (settingsSaving) await waitForSettingsSave();
+    await settingsSave;
     // Settings the question before the saves didn't know about: typed while they ran, or changed back
     // to the old value while that one was being replaced.
     const notAsked = !settingsChanged || settingsEdits.current !== editsAsked;

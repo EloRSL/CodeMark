@@ -435,6 +435,28 @@ describe('settings and tasks while a settings save runs', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
   });
 
+  it('waits only for the settings save it asked about, or tasks typed later would be lost', async () => {
+    await openExam();
+    type(taskTitle, 'New title');
+    type(examTitle, 'New exam title');
+    const draftSave = Promise.withResolvers<void>();
+    const answer = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] === 'exams.saveDraft') await draftSave.promise;
+      if (settingsSaves().length === 2 && args[0] === 'exams.updateSettings')
+        await new Promise(() => undefined); // never ends
+      return answer(...args);
+    });
+    click('exams.saveSettings');
+    click('exams.back');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    type(examTitle, 'Newer exam title');
+    click('exams.saveSettings');
+    await waitFor(() => expect(settingsSaves()).toHaveLength(2));
+    await act(async () => draftSave.resolve());
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+  });
+
   it('saves the tasks also when the settings save fails', async () => {
     await openExam();
     type(taskTitle, 'New title');
