@@ -762,8 +762,9 @@ test.describe.serial('Gate 1', () => {
       expect(suggestedByAi, 'the AI suggested at least one "ai" criterion').toBeGreaterThan(0);
       return;
     }
+    // each submission's first grading, then its repeats up to LIMITS.gradingRounds (S46)
     expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
-      jobsRun: 3,
+      jobsRun: 3 * LIMITS.gradingRounds,
     });
     // The suggestions of the AI fake, as the screen shows them (docs/gate1.md).
     const suggested = {

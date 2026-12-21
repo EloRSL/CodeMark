@@ -25,7 +25,7 @@ Rules:
 | 9 | Close now | settings, "Close now" (`exams.updateSettings`, `closesAt` = now) at T0 + 12 min | `closesAt` T0 + 12 min; state still `open` (grace) |
 | 10 | The exam closes | `test.clock` T0 + 13 min + 1 s; `test.runJobs` | `examsClosed: 1`; state `closed`; the professor's status has an `exam_closed` notice |
 | 11 | Hidden-test check | the professor opens the review screen; `HiddenTestCheck` runs (`recheck.next`, `recheck.submit`) | 3 stored, 3 jobs queued, `notChecked` 0; Ana 3 of 3, Bor 2 of 3 (first failure `error`), Cvetka 0 of 3 |
-| 12 | AI grading | `test.runJobs` | `jobsRun: 3`; suggestions as in the table below |
+| 12 | AI grading | `test.runJobs` | `jobsRun: 9`: each submission graded `LIMITS.gradingRounds` (3) times, first gradings first (S46); suggestions as in the table below, from round 1 |
 | 13 | Review | Ana: **Accept all**. Bor: change "Uses a loop over the digits" from 1 to 2 with the comment "Correct loop; negative numbers are scored separately.", then **Accept all**. Cvetka: **Accept all**. | every record confirmed; Bor's history shows the change |
 | 14 | Release | release button (`review.release`) | `releasedAt` set; each student's next poll has `results_released` |
 | 15 | Students see results | results page (`review.myResults`) | the table below; the label "Suggested by AI, confirmed by your professor"; no suggestion, quote, hidden input or expected output in the response |
