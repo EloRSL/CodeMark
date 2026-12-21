@@ -13,13 +13,14 @@ import {
   examVersions,
   exams,
   hiddenResults,
+  jobs,
   scoreHistory,
   scoreRecords,
   submissions,
   users,
 } from '../../db/schema';
-import { createAiProvider, gradeSubmissionJob, PROMPT_VERSION } from './index';
-import { aiRequests } from './schema';
+import { createAiProvider, gradeRepeatJob, gradeSubmissionJob, PROMPT_VERSION } from './index';
+import { aiRequests, gradingRounds } from './schema';
 import { stoppedCallNeurons } from './workersAi';
 
 const db = createDb(env.DB);
@@ -161,7 +162,15 @@ const aiRows = () => db.select().from(aiRequests).orderBy(asc(aiRequests.attempt
 const usage = { model: 'fake', inputTokens: 0, outputTokens: 0, neurons: 0 };
 
 beforeEach(async () => {
-  for (const table of [exams, examVersions, submissions, hiddenResults, aiRequests]) {
+  for (const table of [
+    exams,
+    examVersions,
+    submissions,
+    hiddenResults,
+    aiRequests,
+    gradingRounds,
+    jobs,
+  ]) {
     await db.delete(table);
   }
   await db.delete(scoreRecords);
@@ -465,12 +474,15 @@ describe('gradeSubmissionJob', () => {
       }),
     ]);
   });
-  it.each([3036, 4006])('waits one hour after Workers AI error %i', async (code) => {
+  it.each([
+    '3036: Workers AI temporarily unavailable',
+    '4006: Workers AI temporarily unavailable',
+    'AiError: 3036: Workers AI temporarily unavailable',
+    'AiError: 4006: Workers AI temporarily unavailable',
+  ])('waits one hour after Workers AI error %s', async (message) => {
     await seedExam();
     const submissionId = await addSubmission(1, ana);
     await addCheck(submissionId, [true, true, true]);
-
-    const message = `${code}: Workers AI temporarily unavailable`;
     const aiRun = vi.fn().mockRejectedValue(new Error(message));
     const workersAi = {
       ...env,
@@ -683,5 +695,338 @@ describe('gradeSubmissionJob.onFailed', () => {
     expect(
       (await aiRows()).map((r) => [r.status, r.inputTokens, r.outputTokens, r.neurons]),
     ).toEqual([['error', 0, 0, neurons]]);
+  });
+});
+
+const roundsOf = (submissionId: string) =>
+  db
+    .select()
+    .from(gradingRounds)
+    .where(eq(gradingRounds.submissionId, submissionId))
+    .orderBy(asc(gradingRounds.round));
+const queued = () =>
+  db
+    .select({
+      type: jobs.type,
+      payload: jobs.payload,
+      dedupeKey: jobs.dedupeKey,
+      runAfter: jobs.runAfter,
+    })
+    .from(jobs);
+const points = (...values: number[]) =>
+  CRITERIA.map((criterionId, i) => ({ criterionId, points: values[i]! }));
+
+describe('gradeSubmissionJob: round 1 (S46)', () => {
+  it('stores round 1 and queues round 2 together with the records', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+
+    await run(submissionId);
+
+    const [row] = await aiRows();
+    expect(await roundsOf(submissionId)).toEqual([
+      expect.objectContaining({
+        round: 1,
+        points: points(0.5, 1, 0.5, 2),
+        aiRequestId: row!.id,
+        createdAt: T,
+      }),
+    ]);
+    expect(await queued()).toEqual([
+      {
+        type: 'grade.repeat',
+        payload: { submissionId, round: 2 },
+        dedupeKey: `grade-repeat:${submissionId}:2`,
+        runAfter: T,
+      },
+    ]);
+    // a second run finds the records and writes nothing more
+    await run(submissionId, T + 60_000);
+    expect(await roundsOf(submissionId)).toHaveLength(1);
+    expect(await queued()).toHaveLength(1);
+  });
+
+  it('stores a failed round 1 and queues no repeat after two bad answers', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockResolvedValue({ raw: '{}', usage });
+
+    await run(submissionId);
+
+    const [, second] = await aiRows();
+    expect(await roundsOf(submissionId)).toEqual([
+      expect.objectContaining({ round: 1, points: null, aiRequestId: second!.id }),
+    ]);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('stores no round for a task without "ai" criteria', async () => {
+    await seedExam({
+      snapshot: {
+        schemaVersion: 1,
+        tasks: [{ ...task(), criteria: [{ ...task().criteria[3]! }] }],
+      },
+    });
+    const submissionId = await addSubmission(1, ana);
+    await addCheck(submissionId, [true, true, true]);
+
+    await run(submissionId);
+
+    expect(await recordsOf(submissionId)).toHaveLength(1);
+    expect(await roundsOf(submissionId)).toEqual([]);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('stores nothing when the batch fails, so the retry grades again', async () => {
+    await seedExam();
+    const submissionId = await addSubmission(1, bor);
+    await addCheck(submissionId, [true, false, true]);
+    vi.spyOn(db, 'batch').mockRejectedValueOnce(new Error('D1 is full'));
+
+    await expect(run(submissionId)).rejects.toThrow('D1 is full');
+
+    expect(await recordsOf(submissionId)).toEqual([]);
+    expect(await roundsOf(submissionId)).toEqual([]);
+    expect(await queued()).toEqual([]);
+  });
+});
+
+describe('gradeRepeatJob (S46)', () => {
+  const repeat = (submissionId: string, round: number, now = T) =>
+    gradeRepeatJob.run({ submissionId, round }, ctx(now));
+
+  /** Ana's submission graded once, with a line that tells the fake to disagree in a repeat. */
+  async function gradedOnce() {
+    await seedExam();
+    const submissionId = await addSubmission(1, `${ana}# fake: disagree\n`);
+    await addCheck(submissionId, [true, true, true]);
+    await run(submissionId);
+    await db.delete(jobs);
+    return submissionId;
+  }
+
+  it.each([3036, 4006])('waits one hour after Workers AI error %i', async (code) => {
+    const submissionId = await gradedOnce();
+    const records = await recordsOf(submissionId);
+    const rounds = await roundsOf(submissionId);
+    const history = await db.select().from(scoreHistory);
+    const now = T + 60_000;
+
+    const message = `AiError: ${code}: Workers AI temporarily unavailable`;
+    const aiRun = vi.fn().mockRejectedValue(new Error(message));
+    const workersAi = {
+      ...env,
+      AI_PROVIDER: 'workers-ai',
+      AI: { run: aiRun } as unknown as Env['AI'],
+    };
+
+    expect(
+      await gradeRepeatJob.run({ submissionId, round: 2 }, { ...ctx(now), env: workersAi }),
+    ).toEqual({
+      kind: 'wait',
+      runAfter: now + LIMITS.aiUnavailableWaitMs,
+    });
+
+    expect(aiRun).toHaveBeenCalledTimes(1);
+    expect(await recordsOf(submissionId)).toEqual(records);
+    expect(await roundsOf(submissionId)).toEqual(rounds);
+    expect(await db.select().from(scoreHistory)).toEqual(history);
+    expect(await queued()).toEqual([]);
+
+    expect(await aiRows()).toHaveLength(2);
+    expect(await aiRows()).toContainEqual(
+      expect.objectContaining({
+        submissionId,
+        kind: 'grade',
+        status: 'error',
+        error: message,
+        neurons: 0,
+        createdAt: now,
+      }),
+    );
+  });
+
+  it('grades again, stores the round and queues the next, and leaves the records alone', async () => {
+    const submissionId = await gradedOnce();
+    const records = await recordsOf(submissionId);
+    const history = await db.select().from(scoreHistory);
+    const ai = vi.spyOn(createAiProvider(env), 'suggestScores');
+
+    expect(await repeat(submissionId, 2, T + 60_000)).toEqual({ kind: 'done' });
+
+    expect(ai.mock.calls.map((c) => c[2])).toEqual([2]);
+    const rows = await aiRows();
+    expect(rows.map((r) => [r.kind, r.submissionId, r.createdAt])).toEqual([
+      ['grade', submissionId, T],
+      ['grade', submissionId, T + 60_000],
+    ]);
+    // the fake disagrees: 0 where round 1 gave the maximum; "runs" keeps the tests' points
+    expect((await roundsOf(submissionId)).map((r) => [r.round, r.points, r.aiRequestId])).toEqual([
+      [1, points(1, 2, 1, 3), rows[0]!.id],
+      [2, points(0, 0, 0, 3), rows[1]!.id],
+    ]);
+    expect(await queued()).toEqual([
+      {
+        type: 'grade.repeat',
+        payload: { submissionId, round: 3 },
+        dedupeKey: `grade-repeat:${submissionId}:3`,
+        runAfter: T + 60_000,
+      },
+    ]);
+    expect(await recordsOf(submissionId)).toEqual(records);
+    expect(await db.select().from(scoreHistory)).toEqual(history);
+  });
+
+  it('queues nothing after the last round', async () => {
+    const submissionId = await gradedOnce();
+    expect(await repeat(submissionId, LIMITS.gradingRounds)).toEqual({ kind: 'done' });
+    expect((await roundsOf(submissionId)).map((r) => r.round)).toEqual([1, LIMITS.gradingRounds]);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('adds no second row or job when it runs twice with the same payload (G11)', async () => {
+    const submissionId = await gradedOnce();
+    await repeat(submissionId, 2);
+    const [, round2] = await roundsOf(submissionId);
+
+    const ai = vi.spyOn(createAiProvider(env), 'suggestScores');
+
+    expect(await repeat(submissionId, 2, T + 60_000)).toEqual({ kind: 'done' });
+
+    expect(ai).not.toHaveBeenCalled(); // nothing left to pay for
+    expect((await roundsOf(submissionId))[1]).toEqual(round2);
+    expect(await queued()).toHaveLength(1);
+  });
+
+  it('stores a failed round after two bad answers and queues no further round', async () => {
+    const submissionId = await gradedOnce();
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockResolvedValue({ raw: '{}', usage });
+
+    await repeat(submissionId, 2);
+
+    const rows = await aiRows();
+    expect((await roundsOf(submissionId))[1]).toMatchObject({
+      round: 2,
+      points: null,
+      aiRequestId: rows.at(-1)!.id,
+    });
+    expect(await queued()).toEqual([]);
+  });
+
+  it('throws when the AI fails, after recording the call, and stores nothing', async () => {
+    const submissionId = await gradedOnce();
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockRejectedValue(new Error('3040: Capacity'));
+
+    await expect(repeat(submissionId, 2)).rejects.toThrow('3040: Capacity');
+
+    expect((await aiRows()).at(-1)).toMatchObject({
+      kind: 'grade',
+      status: 'error',
+      error: '3040: Capacity',
+    });
+    expect(await roundsOf(submissionId)).toHaveLength(1);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('stops once every record is confirmed, so a confirmed score never changes (ADR-003)', async () => {
+    const submissionId = await gradedOnce();
+    const [first, ...rest] = await recordsOf(submissionId);
+    for (const r of rest) {
+      await db.update(scoreRecords).set({ state: 'confirmed' }).where(eq(scoreRecords.id, r.id));
+    }
+    const ai = vi.spyOn(createAiProvider(env), 'suggestScores');
+
+    await repeat(submissionId, 2); // one record still open: it grades
+    expect(ai).toHaveBeenCalledTimes(1);
+
+    await db.update(scoreRecords).set({ state: 'confirmed' }).where(eq(scoreRecords.id, first!.id));
+    expect(await repeat(submissionId, 3)).toEqual({ kind: 'done' });
+    expect(ai).toHaveBeenCalledTimes(1);
+    expect((await roundsOf(submissionId)).map((r) => r.round)).toEqual([1, 2]);
+  });
+
+  it("waits until 00:05 UTC tomorrow once today's Neurons reach the repeat budget", async () => {
+    const submissionId = await gradedOnce();
+    const spent = (neurons: number, createdAt: number) => ({
+      id: crypto.randomUUID(),
+      examId: EXAM,
+      submissionId: null,
+      kind: 'grade' as const,
+      model: 'fake',
+      promptVersion: PROMPT_VERSION,
+      attempt: 1,
+      inputTokens: 0,
+      outputTokens: 0,
+      neurons,
+      status: 'ok' as const,
+      error: null,
+      latencyMs: 1,
+      createdAt,
+    });
+    const midnight = Date.parse('2026-12-01T00:00:00Z');
+    await db
+      .insert(aiRequests)
+      .values([spent(5_000, midnight - 1), spent(LIMITS.aiDailyRepeatBudget - 1, midnight)]);
+    expect(await repeat(submissionId, 2)).toEqual({ kind: 'done' });
+
+    await db.insert(aiRequests).values(spent(1, T));
+    expect(await repeat(submissionId, 3)).toEqual({
+      kind: 'wait',
+      runAfter: Date.parse('2026-12-02T00:05:00Z'),
+    });
+    expect((await roundsOf(submissionId)).map((r) => r.round)).toEqual([1, 2]);
+  });
+
+  it('skips a missing submission and one that is no longer counted', async () => {
+    const submissionId = await gradedOnce();
+    expect(await repeat(id(999), 2)).toEqual({ kind: 'done' });
+    await addSubmission(2, bor, { arrivedAt: T - 1_000 }); // a newer submission counts instead
+    expect(await repeat(submissionId, 2)).toEqual({ kind: 'done' });
+    expect(await roundsOf(submissionId)).toHaveLength(1);
+  });
+
+  it('throws without a check result, and for a task without "ai" criteria (G21)', async () => {
+    await seedExam();
+    const unchecked = await addSubmission(1, ana);
+    await expect(repeat(unchecked, 2)).rejects.toThrow(/check result/);
+
+    await db.delete(exams);
+    await db.delete(examVersions);
+    await seedExam({
+      snapshot: {
+        schemaVersion: 1,
+        tasks: [{ ...task(), criteria: [{ ...task().criteria[3]! }] }],
+      },
+    });
+    await addCheck(unchecked, [true, true, true]);
+    await run(unchecked);
+    await expect(repeat(unchecked, 2)).rejects.toThrow(/no "ai" criterion/);
+  });
+
+  it('uses at most 10 D1 queries in a run with two AI calls (CAP-2)', async () => {
+    const submissionId = await gradedOnce();
+    vi.spyOn(createAiProvider(env), 'suggestScores').mockResolvedValueOnce({ raw: '{}', usage });
+    let queries = 0;
+    const d1 = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'prepare') return (query: string) => (queries++, target.prepare(query));
+        if (key === 'batch') {
+          return (statements: D1PreparedStatement[]) => {
+            queries += 1 - statements.length;
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+    await gradeRepeatJob.run({ submissionId, round: 2 }, { ...ctx(), db: createDb(d1) });
+
+    expect((await aiRows()).filter((r) => r.createdAt === T)).toHaveLength(3);
+    expect(await roundsOf(submissionId)).toHaveLength(2);
+    expect(queries).toBeLessThanOrEqual(10);
   });
 });

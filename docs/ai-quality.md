@@ -63,7 +63,7 @@ However, its four large criterion deviations and 70% total-score accuracy remain
 
 Recommended candidate for further evaluation: `@cf/google/gemma-4-26b-a4b-it`.
 
-Production activation remains pending the architect's decision. No quality thresholds, reference scores or grading prompts were changed.
+Production activation was pending the architect's decision at the time of this run (superseded by the model decision below). No quality thresholds, reference scores or grading prompts were changed.
 
 ## Limitations
 

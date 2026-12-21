@@ -4,6 +4,16 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `EXAM_STATE_BADGE`
+- Where: `apps/web/src/components/ui/badge.tsx`.
+- What: the `Badge` variant of each exam state (`draft`, `scheduled`, `open`, `closed`, `released`). The exam list and the student's home page both use it, so a state looks the same on both.
+- Added: 2026-12-20, pull request #175.
+
+### `Logo({ to? })`
+- Where: `apps/web/src/components/ui/app-header.tsx`.
+- What: the mark and the name as a link, for a page without `AppFrame`'s header. It links to `/`; the sign-in page passes its own address with `returnTo`, so a click doesn't forget the page the user came for.
+- Added: 2026-12-20, pull request #172.
+
 ### `GATE1_TARGET=deployed`: the Gate 1 script on the live site
 - Where: `e2e/playwright.config.ts` and `e2e/gate1.spec.ts`; the command is in `gate1.md`, "On the deployment (M5)". Any other value than unset or `deployed` stops the run.
 - What: runs only the Gate 1 script against `https://codemark.elorsl.workers.dev` on the real clock, without step 0 and without local servers, and prints the exam's ID. Times are checked against the server's clock (the `Date` header, then `ExamStatus.serverTime`), never the computer's.

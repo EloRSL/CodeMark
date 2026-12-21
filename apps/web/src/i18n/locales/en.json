@@ -2,6 +2,7 @@
   "common": {
     "appName": "CodeMark",
     "back": "Back",
+    "cancel": "Cancel",
     "demoBanner": "Demo mode: all users and data are made up.",
     "home": "Go to the home page",
     "language": "Language",
@@ -17,13 +18,29 @@
   "accounts": {
     "signIn": {
       "title": "Sign in",
+      "intro": "Python programming exams. Sign in with your Google or GitHub account.",
       "demoHeading": "Demo accounts",
       "demoAs": "Sign in as {{name}}",
       "privacy": "Privacy policy",
       "google": "Sign in with Google",
       "github": "Sign in with GitHub",
       "expired": "Sign-in didn't finish or took too long. Try again.",
-      "noVerifiedEmail": "This account has no verified email address. Verify it with Google or GitHub and try again."
+      "noVerifiedEmail": "This account has no verified email address. Verify it with Google or GitHub and try again.",
+      "demoRoles": {
+        "professor": "Professor",
+        "student1": "Student",
+        "student2": "Student",
+        "student3": "Student"
+      },
+      "hero": {
+        "fileName": "task_2.py",
+        "taskTitle": "Palindromes",
+        "comment": "# drop the spaces, ignore case",
+        "results": "Test results",
+        "passed": "Tests passed: {{passed}} of {{total}}",
+        "submitted": "Task submitted",
+        "caption": "You can check your code with the public tests before you submit it."
+      }
     },
     "home": {
       "joinTitle": "Join an exam",
@@ -53,7 +70,10 @@
     "backToEditor": "Back to editor",
     "unsavedChangesConfirm": "You have unsaved changes. Leave this page? Exercise changes will be saved; unsaved settings will be discarded.",
     "unsavedChangesClosedConfirm": "You have unsaved changes. Leave this page? The exam is closed, so exercise changes can't be saved; unsaved settings will be discarded.",
-    "addExam": "Add exam",
+    "addExam": "New exam",
+    "createNote": "The exam is saved as a draft. You add the tasks in the next step.",
+    "edit": "Edit",
+    "monitor": "Monitor",
     "create": "Create exam",
     "createSuccess": "Exam created successfully.",
     "preview": "Preview",
@@ -113,12 +133,14 @@
     "nextPage": "Next",
     "pageIndicator": "Page {{page}} of {{pages}}",
     "showingExams": "Showing {{shown}} of {{total}} exams",
+    "noExams": "You haven't created an exam yet.",
     "noExamsMatch": "No exams match your search.",
     "fields": {
       "title": "Title",
+      "examTitle": "Exam title",
       "opensAt": "Opening time",
       "closesAt": "Closing time",
-      "practice": "Practice exam",
+      "practice": "Practice exam (never closes, no grades)",
       "taskTitle": "Task title",
       "instructions": "Instructions",
       "tips": "Tips",
@@ -171,7 +193,6 @@
       "released": "Released"
     }
   },
-
   "student": {
     "instructions": "Instructions",
     "tips": "Tips",
@@ -268,7 +289,7 @@
   },
   "review": {
     "title": "Review",
-    "open": "Review submissions",
+    "open": "Review and grade",
     "backToExam": "Back to the exam",
     "backToQueue": "Back to the list",
     "notClosed": "The review opens once the exam has closed.",

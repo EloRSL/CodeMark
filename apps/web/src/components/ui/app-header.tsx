@@ -20,12 +20,12 @@ const HeaderSlotsContext = createContext<{
   actions: HTMLElement | null;
 } | null>(null);
 
-/** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page. */
-function Logo() {
+/** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page, or to `to`. */
+export function Logo({ to = '/' }: { to?: string }) {
   const { t } = useTranslation();
   return (
     <Link
-      to="/"
+      to={to}
       className="flex items-center gap-2 rounded-lg text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <svg viewBox="0 0 256 256" className="size-7" aria-hidden="true">

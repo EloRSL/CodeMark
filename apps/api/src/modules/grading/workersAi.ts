@@ -63,7 +63,7 @@ export function workersAiProvider(env: Env): AiProvider {
           chat_template_kwargs: { enable_thinking: false },
         }),
       }))().catch((error: unknown) => {
-      if (error instanceof Error && /^(3036|4006):/.test(error.message)) {
+      if (error instanceof Error && /\b(3036|4006)\b/.test(error.message)) {
         throw new AiUnavailableError(error);
       }
       throw error;
