@@ -6,6 +6,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
+import { PYTHON_COLOURS } from './pythonColours';
 
 export interface CodeEditorProps {
   value: string;
@@ -49,14 +50,16 @@ function highlightExtension(lines: number[]) {
   });
 }
 
-// Python colours of DESIGN.md section 2; each passes 4.5:1 on white and on the page background.
 const pythonColours = syntaxHighlighting(
   HighlightStyle.define([
-    { tag: tags.comment, color: '#55655d' },
-    { tag: tags.string, color: '#17663f' },
-    { tag: tags.keyword, color: '#7a3e9d' },
-    { tag: [tags.number, tags.bool, tags.null], color: '#8a4b00' },
-    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#1d5fa7' },
+    { tag: tags.comment, color: PYTHON_COLOURS.comment },
+    { tag: tags.string, color: PYTHON_COLOURS.string },
+    { tag: tags.keyword, color: PYTHON_COLOURS.keyword },
+    { tag: [tags.number, tags.bool, tags.null], color: PYTHON_COLOURS.number },
+    {
+      tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
+      color: PYTHON_COLOURS.function,
+    },
   ]),
 );
 

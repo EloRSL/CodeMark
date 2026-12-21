@@ -2,6 +2,7 @@
   "common": {
     "appName": "CodeMark",
     "back": "Nazaj",
+    "cancel": "Prekliči",
     "demoBanner": "Demo način: vsi uporabniki in podatki so izmišljeni.",
     "home": "Na začetno stran",
     "language": "Jezik",
@@ -17,13 +18,29 @@
   "accounts": {
     "signIn": {
       "title": "Prijava",
+      "intro": "Izpiti iz programiranja v Pythonu. Prijavite se z računom Google ali GitHub.",
       "demoHeading": "Demo računi",
       "demoAs": "Prijava kot {{name}}",
       "privacy": "Politika zasebnosti",
-      "google": "Prijava z Googlom",
-      "github": "Prijava z GitHubom",
+      "google": "Prijava z Google",
+      "github": "Prijava z GitHub",
       "expired": "Prijava se ni končala ali je potekla. Poskusite znova.",
-      "noVerifiedEmail": "Račun nima potrjenega e-poštnega naslova. Potrdite ga pri Googlu ali GitHubu in poskusite znova."
+      "noVerifiedEmail": "Račun nima potrjenega e-poštnega naslova. Potrdite ga pri Googlu ali GitHubu in poskusite znova.",
+      "demoRoles": {
+        "professor": "Profesor",
+        "student1": "Študentka",
+        "student2": "Študent",
+        "student3": "Študentka"
+      },
+      "hero": {
+        "fileName": "naloga_2.py",
+        "taskTitle": "Palindromi",
+        "comment": "# odstrani presledke in poenoti črke",
+        "results": "Rezultati preverjanja",
+        "passed": "Uspešni testi: {{passed}} od {{total}}",
+        "submitted": "Naloga oddana",
+        "caption": "Kodo lahko pred oddajo preverite z javnimi testi."
+      }
     },
     "home": {
       "joinTitle": "Pridružite se izpitu",
@@ -53,7 +70,10 @@
     "backToEditor": "Nazaj v urejevalnik",
     "unsavedChangesConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Spremembe nalog bodo shranjene; neshranjene nastavitve bodo zavržene.",
     "unsavedChangesClosedConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Izpit je zaprt, zato sprememb nalog ni mogoče shraniti; neshranjene nastavitve bodo zavržene.",
-    "addExam": "Dodaj izpit",
+    "addExam": "Nov izpit",
+    "createNote": "Izpit se shrani kot osnutek. Naloge dodate v naslednjem koraku.",
+    "edit": "Uredi",
+    "monitor": "Spremljaj",
     "create": "Ustvari izpit",
     "createSuccess": "Izpit je bil uspešno ustvarjen.",
     "preview": "Predogled",
@@ -113,12 +133,14 @@
     "nextPage": "Naslednja",
     "pageIndicator": "Stran {{page}} od {{pages}}",
     "showingExams": "Prikazanih {{shown}} od {{total}} izpitov",
+    "noExams": "Ustvarili še niste nobenega izpita.",
     "noExamsMatch": "Noben izpit ne ustreza iskanju.",
     "fields": {
       "title": "Naslov",
+      "examTitle": "Naslov izpita",
       "opensAt": "Čas odpiranja",
       "closesAt": "Čas zapiranja",
-      "practice": "Vaje",
+      "practice": "Vadbeni izpit (se ne zapre, brez ocen)",
       "taskTitle": "Naslov naloge",
       "instructions": "Navodila",
       "tips": "Namigi",
@@ -171,7 +193,6 @@
       "released": "Objavljen"
     }
   },
-
   "student": {
     "instructions": "Navodila",
     "tips": "Namigi",
@@ -268,7 +289,7 @@
   },
   "review": {
     "title": "Pregled",
-    "open": "Preglej oddaje",
+    "open": "Preglej in oceni",
     "backToExam": "Nazaj na izpit",
     "backToQueue": "Nazaj na seznam",
     "notClosed": "Pregled bo na voljo, ko se izpit zapre.",
