@@ -365,9 +365,9 @@ Index:
 - **Response:** `MyResults`.
 - **Rules:**
   1. State not `released`: `{ released: false, tasks: [], total: 0, max: 0, percent: 0, grade: null }`.
-  2. Otherwise one entry per task of the final version, using the caller's counted submission. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null.
+  2. Otherwise one entry per task of the final version, using the caller's counted submission. `code` is that submission's code, the caller's own, and null with `check` when the caller didn't submit the task. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null.
   3. `total`, `max`, `percent`, `grade` come from `grade()` with released confirmed points only.
-  4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1).
+  4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1). The caller's own `code` is not a quote.
 
 ---
 
