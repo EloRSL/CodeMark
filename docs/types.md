@@ -603,6 +603,7 @@ type MyResults = {
     removed: boolean;
     keepAsBonus: boolean;
     check: { passed: number; total: number } | null;
+    code: string | null;          // the caller's counted submission; null if none
     criteria: {
       criterionId: Uuid;
       name: string;
