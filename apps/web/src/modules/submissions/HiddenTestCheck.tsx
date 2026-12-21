@@ -98,7 +98,7 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
       <h2 className="font-semibold">{t('submissions.hiddenTestCheck')}</h2>
 
       <div role="status">
-        {progress.total > 0 && <p>{t('submissions.checkProgress', progress)}</p>}
+        {progress.total > 0 && !sandbox && <p>{t('submissions.checkProgress', progress)}</p>}
         {sandbox && <p>{t('submissions.checkSandbox')}</p>}
         {slow && <p>{t('submissions.checkSlow')}</p>}
 

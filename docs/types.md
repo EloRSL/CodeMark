@@ -486,7 +486,7 @@ type RecheckBatch = {
   remaining: number;              // unchecked after this batch
   sandbox: boolean;               // the server sandbox checks this exam now: items is empty, ask again later (S44)
 };
-/** The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after LIMITS.sandboxPollMs; examId with no items: ask again at once. Send results for every item, also those the browser stored first. */
+/** The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after LIMITS.sandboxPollMs; examId with no items: ask again at once. Send a result for every item the sandbox ran, also those the browser stored first; leave out a submission the sandbox itself failed on (api.md #36). */
 type SandboxBatch = { examId: Uuid | null; items: RecheckItem[] };
 
 type CheckedOutput = RunResult & { testId: Uuid };   // stdout and stderr at most LIMITS.storedOutputBytes

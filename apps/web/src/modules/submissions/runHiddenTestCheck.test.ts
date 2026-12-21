@@ -371,7 +371,7 @@ it('waits while the server sandbox checks the exam, then checks what is left', a
   }
 });
 
-it('stops after the wait for the server sandbox when aborted', async () => {
+it('ends the wait for the server sandbox at once when aborted', async () => {
   vi.useFakeTimers();
 
   try {
@@ -382,8 +382,8 @@ it('stops after the wait for the server sandbox when aborted', async () => {
     const stopped = check.catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(0);
     controller.abort();
-    await vi.advanceTimersByTimeAsync(LIMITS.pollIntervalMs);
 
+    // without advancing the clock: the wait ends at once
     expect(await stopped).toBe(controller.signal.reason);
 
     expect(api).toHaveBeenCalledTimes(1);

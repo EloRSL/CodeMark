@@ -87,7 +87,8 @@ export type RecheckBatch = z.infer<typeof RecheckBatch>;
 
 /**
  * The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after
- * LIMITS.sandboxPollMs. examId with no items: that exam is done, ask again at once.
+ * LIMITS.sandboxPollMs. examId with no items: that exam is done, ask again at once. A submission
+ * the sandbox itself failed on is left out of the results (api.md #36).
  */
 export const SandboxBatch = z.object({ examId: Uuid.nullable(), items: z.array(RecheckItem) });
 export type SandboxBatch = z.infer<typeof SandboxBatch>;

@@ -312,6 +312,9 @@ it('says the server is checking while the sandbox has the exam, and clears it af
     mockApi
       .mockResolvedValueOnce({ items: [], remaining: 3, sandbox: true })
       .mockResolvedValueOnce({ items: [], remaining: 0, sandbox: false });
+    const runner = createFakeRunner();
+    const run = vi.spyOn(runner, 'run');
+    vi.mocked(useRunner).mockReturnValue(runner);
 
     render(<HiddenTestCheck examId={examId} />);
 
@@ -319,7 +322,8 @@ it('says the server is checking while the sandbox has the exam, and clears it af
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(screen.getByText(sandboxText)).toBeTruthy();
-    expect(screen.getByText('0 of 3')).toBeTruthy();
+    // done stays 0 and the total shrinks while the server checks, so no counter
+    expect(screen.queryByText('0 of 3')).toBeNull();
     expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
 
     await act(async () => {
@@ -327,6 +331,8 @@ it('says the server is checking while the sandbox has the exam, and clears it af
     });
     expect(screen.queryByText(sandboxText)).toBeNull();
     expect(screen.getByText('Hidden-test check complete.')).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    expect(api).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();
   }

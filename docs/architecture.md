@@ -19,7 +19,7 @@ Facts every agent MUST respect:
 
 - **A-1.** Only requests to `/api/*` run the Worker (`run_worker_first = ["/api/*"]` in `wrangler.toml`). Every other path is a static asset. The app is a single-page app: unknown paths return `index.html` (`not_found_handling = "single-page-application"`).
 - **A-2.** The runner site is a different site from the app. In the deployment the app is on `*.workers.dev` and the runner site on `*.pages.dev`, which are separate entries in the Public Suffix List. Never move the runner site onto `workers.dev` or under the app's origin.
-- **A-3.** Student code runs only in the runner iframe: in the student's browser for public tests, and in the professor's browser for the hidden-test check while the server sandbox (S44, SEC-14) is off or doesn't answer.
+- **A-3.** Student code runs only in the runner iframe and in the server sandbox (S44, SEC-14): in the student's browser for public tests, and for the hidden-test check in the server sandbox, or in the professor's browser while the sandbox is off or doesn't answer.
 - **A-4.** The API has six modules: `platform`, `accounts`, `exams`, `submissions`, `review`, `grading`. A module's service code may call only modules earlier in that list, always through their `index.ts`. Route handlers may call any module's `index.ts`. The cron and the job handlers are wired in `apps/api/src/app.ts`, the only file that imports every module.
 
 ## 2. Stack

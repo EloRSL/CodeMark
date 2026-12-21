@@ -24,8 +24,11 @@ export async function runHiddenTestCheck(
     onProgress(done, total, batch.sandbox);
 
     if (batch.sandbox) {
-      // the server sandbox checks this exam now (api.md #24 rule 5); abort is checked at the loop's top
-      await new Promise((resolve) => setTimeout(resolve, LIMITS.pollIntervalMs));
+      // the server sandbox checks this exam now (api.md #24 rule 5); an abort ends the wait at once
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, LIMITS.pollIntervalMs);
+        signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
+      });
       continue;
     }
 
