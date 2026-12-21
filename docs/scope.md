@@ -11,7 +11,7 @@ Rules for this file:
 - **SC-3.** MUST NOT build anything from the "Not in the hand-in" list, not even partly or behind a flag. If a task seems to need one, stop and ask Rok.
 - **SC-4.** A new idea goes to Rok, who adds it to "Part 2 items" or leaves it for Part 3.
 - **SC-5.** After M1, a change the course professor asks for goes in only if the course professor takes out something of a similar size; otherwise it goes to Part 3. Rok writes each change down with its effect on the dates.
-- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). What isn't in `main` by 2027-01-03 isn't in the hand-in; after that day only fixes are merged.
+- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). New work has no fixed last day: we keep developing until the whole team agrees in the team chat to stop. What isn't in `main` by then isn't in the hand-in.
 
 ## Milestones
 
@@ -22,7 +22,7 @@ Rules for this file:
 | M3 | Core | Every Core item works with the real parts, and the Gate 1 script passes with the AI fake. | A22, A23 | 2026-12-15 |
 | M4 | Part 1's server side | The server side of every Part 1 item is done, and the new design is finished. | A24 | 2026-12-23 |
 | M5 | Gate 1 | The Gate 1 script runs on the deployed platform with the real AI. | A25 | 2026-12-30 |
-| M6 | Gate 2 and hand-in | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. | A24, A31, A32, A33, A34 | 2027-01-05 |
+| M6 | Gate 2 and hand-in | Every screen is in the new design, and Part 2 works and is handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. | A24, A31, A32, A33, A34 | 2027-01-05 |
 
 The activities (A) are those of the project plan. A0, project management, runs the whole time and ends with the final report. From M4 on, the two teams work side by side: nobody waits for the other team's part of a milestone. The screens of the Core items are in the new design by M5, but Gate 1 doesn't wait for them: it runs with the screens that are in `main`. Only 31 December and 1 January are off, for everyone. bjaksic84 has little time from 27 to 30 December, so nothing of his is due then.
 
@@ -45,7 +45,7 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 
 ### Who finishes what by when
 
-**Only three dates are fixed:** the Gate 1 run on 2026-12-30, the last day for new work on 2027-01-03, and the hand-in on 2027-01-05. Every other date is a target that keeps the order. The tasks at the top matter most, so when one takes longer, the rest moves and nobody works at night for a target. Tell Rok when yours moves, so he can shift a task to someone with time. Nothing is due on 2026-12-17, because of other courses.
+**Only two dates are fixed:** the Gate 1 run on 2026-12-30 and the hand-in on 2027-01-05. Every other date is a target that keeps the order. The tasks at the top matter most, so when one takes longer, the rest moves and nobody works at night for a target. Tell Rok when yours moves, so he can shift a task to someone with time. Nothing is due on 2026-12-17, because of other courses.
 
 The milestones M4 to M6 now only group the work. The role files have the details of each task.
 
@@ -56,11 +56,11 @@ The milestones M4 to M6 now only group the work. The role files have the details
 | Sat 2026-12-26 | the student exam page with issue #133, the review screen, the results and the members page | the screens | the sandbox program on its server | S45, the API side of S44, and S46 begun | nothing due |
 | **Wed 2026-12-30** | the missing Part 1 screens, with the checklist in issue #133 | the screens; `grading.trial` (issue #138) | S44, the demo seed (issue #91) | nothing due | **the Gate 1 run**, in the morning, recorded |
 | Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
-| **Sun 2027-01-03** | the screens of S44, S45 and S46 | the screens | the clean-up of the live demo (`gate1.md`), fixes | S46 | **the last new work in `main`**; the decision on the sandbox, the user guide, the draft of the presentation |
-| Mon 2027-01-04 | everyone: fixes, one rehearsal of the presentation | | | | Gate 2 |
+| Sun 2027-01-03 | the screens of S44, S45 and S46 | the screens | the clean-up of the live demo (`gate1.md`), fixes | S46 | the decision on the sandbox, the user guide, the draft of the presentation |
+| Mon 2027-01-04 | everyone: what is still open, one rehearsal of the presentation | | | | Gate 2 |
 | **Tue 2027-01-05** | everyone: the presentation and demo | | | | the final report, **the hand-in** |
 
-S47 to S52 have no date. Whoever has finished everything above takes the next one; what isn't done by 2027-01-03 stays out.
+S47 to S52 have no date. Whoever has finished everything above takes the next one; what isn't done when we agree to stop (SC-6) stays out.
 
 ### What we hand in
 
