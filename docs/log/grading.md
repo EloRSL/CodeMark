@@ -4,6 +4,16 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### AI grading quality evaluation
+- Where: `docs/ai-quality.md`, ADR-006 and `apps/api/src/modules/grading/quality/`.
+- What: eight models evaluated, with an improved grading prompt, repeated runs of the two finalists and cost measurements on a longer submission. The quality runner evaluates all six bars, includes `AI_OTHER_NEURONS` in the shared daily budget check and records estimated timeout Neurons in `lost`. The `--long` mode measures cost without evaluating the quality bars. Neither finalist passes all six bars; the architect selected Gemma 4 26B on 2026-12-19 (#147).
+- Added: 2026-12-19, pull request #165.
+
+### Waiting for Workers AI availability
+- Where: `apps/api/src/modules/grading/workersAi.ts`, `answer.ts`, `job.ts` and `LIMITS.aiUnavailableWaitMs`.
+- What: Workers AI errors 3036 and 4006 are classified as `AiUnavailableError`. The grading job records the failed call and returns `wait` for one hour without spending a job attempt. Other errors retain the normal retry behaviour.
+- Added: 2026-12-19, pull request #165.
+
 ### `grading.trial`: what the screen gets
 - Where: `apps/api/src/modules/grading/trial.ts`.
 - What: the suggestions come in the rubric's order, and `neuronsUsed` counts both calls when the first answer failed the checks. A call that the time limit stopped is recorded as `error` with the upper estimate of "A Workers AI call is stopped after 150 s" (a 100 KB trial about 960 Neurons). No call starts once the time is up, and a closed tab doesn't stop the recording (`waitUntil`). A trial answers `422` once today's trials and AI drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget` (#158; `checkTrialDraftBudget` in `inRequest.ts`, which `grading.draft` uses too since #166). Parallel trials and drafts all read the same total before any is recorded, so together they can still go over either limit.
@@ -16,7 +26,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ### The quality-test script
 - Where: `apps/api/src/modules/grading/quality/cli.mjs`; `README.md` there says how to run it. For tzuntar.
-- What: `tsx cli.mjs <fake or model> <report.json>` grades every sample, saves after each one, resumes from the report and prints the five bars of ADR-006. The report also holds the Neurons used on its UTC day (`neurons`, `day`), the usage of failed samples (`lost`) and a hash of `scores.csv` and the samples; a run the same day starts from those Neurons, and a report of other fixtures is refused. The printed cost per grading includes `lost`.
+- What: `tsx cli.mjs <fake or model> <report.json>` grades every sample, saves after each one, resumes from the report and prints the six bars of ADR-006. The report also holds the Neurons used on its UTC day (`neurons`, `day`), the usage of failed samples (`lost`) and a hash of `scores.csv` and the samples; a run the same day starts from those Neurons, and a report of other fixtures is refused. The printed cost per grading includes `lost`.
 - Added: 2026-12-08, pull request #85.
 
 ### The Workers AI provider needs a binding named `AI`
