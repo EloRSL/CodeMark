@@ -299,6 +299,7 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - **During a gate run nobody merges.** Every merge changes the site Rok is testing. He writes in the team chat when he starts and when he is done (Gate 1 in the morning of 2026-12-30, Gate 2 on 2027-01-04).
 - **Merge only when you can stay** for half an hour after it, to see the site work.
 - **After a merge, open the live site** and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
+- **When the site can't wait for a revert** (CI and the deploy take about five minutes), a Cloudflare administrator first puts the version before it back, which takes seconds: in the Cloudflare dashboard under Workers & Pages → `codemark` → Deployments → **Rollback** in that version's menu, or with `pnpm exec wrangler rollback` in `apps/api`. This changes neither the database nor the runner site, and the next merge deploys `main` again, so the revert still has to follow.
 
 ### State on 2026-12-21
 
