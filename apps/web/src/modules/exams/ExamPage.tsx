@@ -75,6 +75,7 @@ export function ExamPage() {
     draftChanged,
     settingsChanged: settings.changed,
     settingsEdits: settings.edits,
+    settingsUnsaved: settings.unsaved,
     settingsSaving: settings.saving,
     waitForSettingsSave: settings.waitForSave,
     saving: save.isPending,

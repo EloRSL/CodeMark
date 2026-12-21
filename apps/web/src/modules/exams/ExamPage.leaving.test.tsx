@@ -399,6 +399,81 @@ describe('settings typed while leaving saves the draft', () => {
   });
 });
 
+describe('settings and tasks while a settings save runs', () => {
+  const settingsSaves = () => apiMock.mock.calls.filter(([key]) => key === 'exams.updateSettings');
+  const signOut = () => signOutGuard.current!();
+
+  it.each(['before', 'after'])(
+    'asks about a title changed back %s the click on Back',
+    async (when) => {
+      await openExam();
+      type(examTitle, 'New exam title');
+      const finish = holdNextCall();
+      click('exams.saveSettings');
+      await waitFor(() => expect(settingsSaves()).toHaveLength(1));
+      if (when === 'after') click('exams.back');
+      type(examTitle, 'Old exam title');
+      if (when === 'before') click('exams.back');
+      const asked = confirm.mock.calls.length;
+      confirm.mockReturnValue(false);
+      await finish();
+      await waitFor(() => expect(confirm).toHaveBeenCalledTimes(asked + 1));
+      await staysHere();
+      expect(valueOf(examTitle)).toBe('Old exam title');
+    },
+  );
+
+  it('asks nothing more when the save took everything', async () => {
+    await openExam();
+    type(examTitle, 'New exam title');
+    const finish = holdNextCall();
+    click('exams.saveSettings');
+    await waitFor(() => expect(settingsSaves()).toHaveLength(1));
+    click('exams.back');
+    await finish();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the tasks also when the settings save fails', async () => {
+    await openExam();
+    type(taskTitle, 'New title');
+    type(examTitle, 'New exam title');
+    const saving = Promise.withResolvers<void>();
+    apiMock.mockImplementationOnce(() => saving.promise);
+    click('exams.saveSettings');
+    await waitFor(() => expect(settingsSaves()).toHaveLength(1));
+    const left = signOut();
+    await act(async () => saving.reject(new ApiClientError('CONFLICT', 409, 'conflict')));
+    expect(await left).toBe(true);
+    expect(savedDrafts.map((draft) => draft.tasks[0]!.title)).toEqual(['New title']);
+    expect(confirm).toHaveBeenLastCalledWith('exams.signOutUnsavedConfirm');
+  });
+
+  it('keeps the saved title when a draft save ends before the reload', async () => {
+    await openExam();
+    type(taskTitle, 'New title');
+    const finishDraft = holdNextCall();
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    type(examTitle, 'New exam title');
+    const reload = Promise.withResolvers<void>();
+    const answer = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] === 'exams.get') await reload.promise;
+      return answer(...args);
+    });
+    click('exams.saveSettings');
+    await waitFor(() =>
+      expect(apiMock.mock.calls.filter(([key]) => key === 'exams.get')).toHaveLength(2),
+    );
+    await finishDraft();
+    expect(valueOf(examTitle)).toBe('New exam title');
+    await act(async () => reload.resolve());
+    expect(valueOf(examTitle)).toBe('New exam title');
+  });
+});
+
 describe('closing the tab', () => {
   it('asks, and saves a change undone while the save before it still runs', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));

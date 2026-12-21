@@ -17,6 +17,7 @@ export function useLeaveGuard({
   draftChanged,
   settingsChanged,
   settingsEdits,
+  settingsUnsaved,
   settingsSaving,
   waitForSettingsSave,
   saving,
@@ -30,6 +31,8 @@ export function useLeaveGuard({
   settingsChanged: boolean;
   /** Counts the professor's changes of the settings form. */
   settingsEdits: RefObject<number>;
+  /** Whether the form differs from what the server has now, not at the last render. */
+  settingsUnsaved: () => boolean;
   /** A settings save is running: leaving waits for it, and the question says it still completes. */
   settingsSaving: boolean;
   /** Ends when the running settings save does, and fails when it fails. */
@@ -43,8 +46,6 @@ export function useLeaveGuard({
   // What the professor typed while a save ran, for the save that follows it.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
-  const latestSettingsChanged = useRef(settingsChanged);
-  latestSettingsChanged.current = settingsChanged;
   const blocker = useBlocker(
     ({ nextLocation }) =>
       (draftChanged || settingsChanged || saving || settingsSaving) &&
@@ -64,7 +65,8 @@ export function useLeaveGuard({
    */
   const savesBeforeLeaving = async () => {
     const editsAsked = settingsEdits.current;
-    if (settingsSaving) await waitForSettingsSave();
+    // when it fails, the tasks are saved first
+    if (settingsSaving) await waitForSettingsSave().catch(() => undefined);
     if (draft && !closed) {
       let saved = draft;
       await persistDraft(saved);
@@ -73,9 +75,11 @@ export function useLeaveGuard({
         await persistDraft(saved);
       }
     }
-    // settings typed while the saves ran: the question before them didn't know about these
-    const typedSince = settingsEdits.current !== editsAsked && latestSettingsChanged.current;
-    return !typedSince || window.confirm(t('exams.unsavedChangesConfirm'));
+    if (settingsSaving) await waitForSettingsSave();
+    // Settings the question before the saves didn't know about: typed while they ran, or changed back
+    // to the old value while that one was being replaced.
+    const notAsked = !settingsChanged || settingsEdits.current !== editsAsked;
+    return !(notAsked && settingsUnsaved()) || window.confirm(t('exams.unsavedChangesConfirm'));
   };
   useEffect(() => {
     if (blocker.state !== 'blocked') return;

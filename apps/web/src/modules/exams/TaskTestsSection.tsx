@@ -27,6 +27,7 @@ function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea
     const box = ref.current;
     if (!box) return;
     const full = box.value;
+    const top = box.scrollTop; // measuring at full height would scroll a long text to its start
     const idleEnd = document.activeElement !== box && full.endsWith('\n');
     if (idleEnd) box.value = full.slice(0, -1); // restored below, before the browser paints
     box.style.height = 'auto';
@@ -34,6 +35,7 @@ function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea
     box.style.height = `${Math.min(height, MAX_HEIGHT)}px`;
     box.style.overflowY = height > MAX_HEIGHT ? 'auto' : 'hidden';
     if (idleEnd) box.value = full;
+    box.scrollTop = top;
   };
   useLayoutEffect(fit, [props.value]);
   // a narrower window wraps the text onto more lines

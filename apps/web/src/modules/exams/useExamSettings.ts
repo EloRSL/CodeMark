@@ -27,6 +27,12 @@ export function useExamSettings({
     error: statusError,
   } = useExamStatus(examId, { enabled: professor !== null });
   const [form, setForm] = useState<SettingsForm | null>(null);
+  // The form without waiting for a render, for the question after the saves of leaving.
+  const latestForm = useRef<SettingsForm | null>(null);
+  const putForm = (next: SettingsForm) => {
+    latestForm.current = next;
+    setForm(next);
+  };
   // What the server had when the form last took its values, to tell a field the professor changed
   // from one that only waits for the server's new value.
   const lastServerForm = useRef<SettingsForm | null>(null);
@@ -39,7 +45,7 @@ export function useExamSettings({
 
   const initialize = (exam: ExamForProfessor) => {
     lastServerForm.current = settingsFormOf(exam);
-    setForm(lastServerForm.current);
+    putForm(lastServerForm.current);
   };
 
   // Another tab or a close by the clock changed the exam: a field the professor hasn't touched takes
@@ -47,7 +53,8 @@ export function useExamSettings({
   // server refuses in the exam's state follows it whatever was typed: the times no longer show, and an
   // unsaved one would make every later save fail.
   useEffect(() => {
-    if (!professor || !lastServerForm.current) return;
+    const current = latestForm.current;
+    if (!professor || !lastServerForm.current || !current) return;
     const previous = lastServerForm.current;
     const next = settingsFormOf(professor);
     lastServerForm.current = next;
@@ -57,16 +64,14 @@ export function useExamSettings({
       ...(state === 'closed' || state === 'released' ? ['closesAt'] : []),
       ...(state === 'released' ? ['scale', 'thresholds', 'autocomplete'] : []),
     ];
-    setForm((current) => {
-      if (!current) return current;
-      const taken = { ...current };
-      for (const key of Object.keys(next) as (keyof SettingsForm)[]) {
-        if (locked.includes(key) || sameValue(current[key], previous[key]))
-          (taken as Record<string, unknown>)[key] = next[key];
-      }
-      return sameValue(taken, current) ? current : taken;
-    });
-  }, [professor]);
+    const taken = { ...current };
+    for (const key of Object.keys(next) as (keyof SettingsForm)[]) {
+      if (locked.includes(key) || sameValue(current[key], previous[key]))
+        (taken as Record<string, unknown>)[key] = next[key];
+    }
+    if (!sameValue(taken, current)) putForm(taken);
+    // Not on `professor`: a draft save changes it too, and its settings may be older than a save's.
+  }, [professor?.exam, professor?.settings]);
 
   // The exam opened or closed by the clock while the page was open: load its new state.
   useEffect(() => {
@@ -113,9 +118,8 @@ export function useExamSettings({
       const closesAt = summary.closesAt ? formatLjubljanaDateTime(summary.closesAt) : '';
       // The server has these now: a field changed back while the save ran counts as changed.
       lastServerForm.current = { ...sent, closesAt };
-      setForm((current) =>
-        current && current.closesAt === sent.closesAt ? { ...current, closesAt } : current,
-      );
+      if (latestForm.current?.closesAt === sent.closesAt)
+        putForm({ ...latestForm.current, closesAt });
       // 'all': the reload also runs when the professor has already left for a page without the exam.
       return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
@@ -124,14 +128,13 @@ export function useExamSettings({
 
   const close = useMutation({
     mutationKey: ['exam', examId],
-    mutationFn: ({ closesAt }: { closesAt: string; shown: string | undefined }) =>
+    mutationFn: ({ closesAt }: { closesAt: string; shown: string }) =>
       api('exams.updateSettings', { params: { examId }, body: { closesAt } }),
     onSuccess: (summary, sent) => {
       const closesAt = summary.closesAt ? formatLjubljanaDateTime(summary.closesAt) : '';
+      if (lastServerForm.current) lastServerForm.current = { ...lastServerForm.current, closesAt };
       // Only now, not at the click: after a failed Close now the next save would close the exam.
-      setForm((current) =>
-        current && current.closesAt === sent.shown ? { ...current, closesAt } : current,
-      );
+      if (latestForm.current?.closesAt === sent.shown) putForm({ ...latestForm.current, closesAt });
       return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
     onError: reloadWhenClosed,
@@ -141,11 +144,13 @@ export function useExamSettings({
     form,
     setForm: (next: SettingsForm) => {
       edits.current++;
-      setForm(next);
+      putForm(next);
     },
     edits,
     initialize,
     changed,
+    /** `changed`, but right after a save too, before the page has rendered. */
+    unsaved: () => !sameValue(latestForm.current, lastServerForm.current),
     serverNow,
     /** Why Close now can't be used: no exams.status answer yet, and the request failed. */
     statusError: status ? null : statusError,
@@ -161,11 +166,11 @@ export function useExamSettings({
     },
     /** Close now, at the server's time: the server replaces only a past time with its own now. */
     closeNow: () => {
-      if (serverNow === null) return;
+      if (serverNow === null || !form) return;
       update.reset();
       pendingSave.current = close.mutateAsync({
         closesAt: new Date(serverNow).toISOString(),
-        shown: form?.closesAt,
+        shown: form.closesAt,
       });
       pendingSave.current.catch(() => undefined); // the error shows from `close.error`
     },

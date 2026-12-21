@@ -544,6 +544,23 @@ describe('Close now', () => {
     await waitFor(() => expect(setting('closesAt')).toBe('2026-12-10T11:00'));
   });
 
+  it('keeps the old closing time typed back while it ran', async () => {
+    const closing = Promise.withResolvers<void>();
+    handlers['exams.updateSettings'] = async () => {
+      await closing.promise;
+      return (server = detail({ closesAt: '2026-12-10T10:00:00.000Z' })).exam;
+    };
+    await openExam();
+    show('exams.settings');
+    const before = setting('closesAt');
+    typeSetting('closesAt', '2027-12-05T10:00');
+    press('exams.closeNow');
+    typeSetting('closesAt', before);
+    await act(async () => closing.resolve());
+    await screen.findByText('exams.closingNow');
+    expect(setting('closesAt')).toBe(before);
+  });
+
   it('is off, with the reason, while the status request fails', async () => {
     statusMock.status = null;
     statusMock.error = new ApiClientError('INTERNAL', 500, 'broken');

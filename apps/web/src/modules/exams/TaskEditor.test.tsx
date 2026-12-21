@@ -186,6 +186,18 @@ describe('the height of a test', () => {
     expect(input().style.height).toBe('60px');
   });
 
+  it('keeps a long text where it was scrolled', () => {
+    show('1\n'.repeat(500));
+    // jsdom has no layout: a browser scrolls to the start when the box is as high as its text
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => {
+      input().scrollTop = 0;
+      return 10_000;
+    });
+    input().scrollTop = 500;
+    input().focus();
+    expect(input().scrollTop).toBe(500);
+  });
+
   it('fits again on a narrower window, and scrolls a long text', () => {
     show('1');
     perLine = 40;
