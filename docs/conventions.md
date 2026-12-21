@@ -300,13 +300,13 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - **Merge only when you can stay** for half an hour after it, to see the site work.
 - **After a merge, open the live site** and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
 
-### State on 2026-12-16
+### State on 2026-12-21
 
-- M1 and M2 are done, and M3 but for one part of S18: the professor can't accept or reject late work yet. Every other Core item works in the app, and the Gate 1 script runs in CI with the AI fake, up to step 16 (the CSV).
-- Every endpoint works, except those listed in `NOT_BUILT` (`apps/api/src/modules/accounts/access.test.ts`), which answer `501 NOT_IMPLEMENTED` until they are built. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
-- Missing in the app: the live submissions list with late decisions (S31), the class list form (S3), trial grading in the preview (S10), the practice exam's page (S11), the `.txt` upload (S13), saving code in the browser (S14), and the source and history of a score (S35).
-- The screens don't have the new design yet. `apps/web/src/DESIGN.md` describes it, and lukaazman finishes drawing it by 2026-12-19.
-- The deployment still grades with the AI fake. The Workers AI provider and the quality-test script are in `main`; the quality test and the switch come next (issue #91). Its database has the migrations `0000` to `0004`, and the full demo seed goes on after the switch (issue #91). `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
-- The cron closes due exams, then runs one `grade.submission` job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); `gradeSubmissionJob` and `recheck.submit` still need measuring on the deployment.
+- M1 to M3 are done on the server. The Gate 1 script runs in CI with the AI fake and on the deployment (`gate1.md`), the CSV step included.
+- Every endpoint in `main` works. A new one that isn't built yet is listed in `NOT_BUILT` (`apps/api/src/modules/accounts/access.test.ts`) and answers `501 NOT_IMPLEMENTED`. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
+- Missing in the app: the live submissions list with late decisions (S31), the class list form (S3), trial grading in the preview (S10), the practice exam's page (S11), the `.txt` upload (S13), saving code in the browser (S14), the source and history of a score (S35), and the screens of the AI drafts (S45), of repeated grading (S46) and of finishing early (S53).
+- The new design (`apps/web/src/DESIGN.md`) is on the sign-in page, the student's home page, the exam list and the new exam dialog. The other screens follow (issues #127 and #133).
+- The deployment grades with Workers AI (issue #91). The full demo seed comes next, with the reset of issue #183. `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
+- The cron closes due exams, then runs one job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); `gradeSubmissionJob` and `recheck.submit` still need measuring on Cloudflare (issue #173).
 - There are no stand-ins in the app or the API (G21). The Gate 1 script still calls the API instead of a screen in steps 3, 4 and 10 (`// stand-in` in `e2e/gate1.spec.ts`).
 - What comes next, by person, is in `docs/roles/`.
