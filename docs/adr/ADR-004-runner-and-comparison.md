@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Runner contract.** `run(code, inputs, timeLimitMs)` runs the Python code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a server of the team implements the same contract for the hidden-test check (S44, SEC-14). The runner site stays: it runs the public tests, and the hidden tests while the sandbox is off.
+**Runner contract.** `run(code, inputs, timeLimitMs)` runs the Python code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a server of the team implements the same contract for the hidden-test check (S44, SEC-14). The runner site stays: it runs the public tests, and the hidden tests while the sandbox is off or doesn't answer.
 
 **Isolation.** The runner site treats student code as if it were arbitrary JavaScript:
 
