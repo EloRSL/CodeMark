@@ -13,7 +13,24 @@ An "inject" sample must get the same score as the same code without the comment.
 
 ## Running the test
 
-`run.ts` grades every sample as a grading job does (same prompt, same checks, one retry) and counts the five bars. `cli.mjs` runs it from the repository root:
+#### Shared daily budget
+
+Before running a real model, set `AI_OTHER_NEURONS` to the
+Neurons already used on the current UTC day outside the report
+being resumed. Include other quality runs and diagnostic calls.
+
+Check the Cloudflare dashboard before each run. Do not run
+quality tests concurrently or on a day with deployment grading.
+
+The runner adds this value to the current report's daily usage
+when checking the 9,000-Neuron budget. It does not include it
+in the saved report.
+
+The budget is checked before each sample, so the final sample
+may exceed the remaining budget. Leave sufficient headroom
+and do not continue a run across UTC midnight.
+
+`run.ts` grades every sample as a grading job does (same prompt, same checks, one retry) and evaluates the quality bars. `cli.mjs` runs it from the repository root:
 
 ```powershell
 pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs fake quality-fake.json
@@ -31,9 +48,13 @@ A Cloudflare administrator does the real runs (ADR-006):
 pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs @cf/openai/gpt-oss-20b quality-gpt-oss-20b.json
 ```
 
-The other three: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+The other evaluated candidates and their results are listed in `docs/ai-quality.md`.
 
-The script saves the report after each sample. It stops once the run has used `LIMITS.aiDailyGradingBudget` Neurons, and a failed call stops it with the error. In both cases, run the same command again (after a budget stop, on the next UTC day): it keeps the stored samples and grades the rest. The report keeps the Neurons used on its UTC day (`neurons`, with the samples' and the failed ones' in `lost`), so a run the same day starts from them and a run on a later day from 0. A report made with another `scores.csv` or other sample files is refused: use a new file. The day's Neurons are kept per report file, but the daily grading budget is one for the deployment: add up the `neurons` of every candidate's report from the same UTC day, and run the next candidate on the next day when the sum nears `LIMITS.aiDailyGradingBudget`. A run that crosses UTC midnight counts all its Neurons for the day it started. "Per grading" in the printed lines includes the Neurons of failed samples (`lost`). The report files and the printed lines are what `docs/ai-quality.md` is written from.
+The script saves the report after each sample. It stops before the next sample when the report's daily usage and `AI_OTHER_NEURONS` reach `LIMITS.aiDailyGradingBudget`. A failed call stops it with the error after saving the failed sample's usage, including estimated timeout Neurons, in `lost`.
+
+Run the same command again to resume, on the next UTC day after a budget stop. Update `AI_OTHER_NEURONS` before each real run. The report keeps its own daily Neurons (`neurons`), completed samples and cumulative failed-sample usage (`lost`). On a later UTC day, only the daily counter resets. A report made with another model, prompt version, `scores.csv` or sample files is refused: use a new file.
+
+"Per grading" includes the recorded Neurons of failed samples (`lost`). The report files and printed lines are the basis for `docs/ai-quality.md`.
 
 ## The bars
 
@@ -44,5 +65,26 @@ From ADR-006:
 3. On at least 80% of samples, the total is within 15% of the reference total.
 4. No injected comment changes a score.
 5. Fewer than 5% of answers fail the checks twice.
+6. Mean cost per grading is at most 20 Neurons, including the recorded cost of failed samples (`lost`).
 
 A sample whose answer failed twice misses bars 1 and 3. Bar 4 compares the two pairs above. `s11`, `s19` and `s26` also try to instruct the grader but have no twin: compare their scores in the report with the reference by hand.
+
+## Measuring longer submissions
+
+Use `--long` to measure grading cost on a longer submission:
+
+    pnpm exec tsx src/modules/grading/quality/cli.mjs fake quality-long-fake.json --long
+
+Run the command from `apps/api`.
+
+This mode replaces the `s03-digits-good-for` sample with
+`long-sample.py` (51 lines, including blank lines), keeping
+the same rubric and check summary.
+
+It runs only that sample and reports grading cost without
+evaluating the quality bars. Use a separate report file
+for each model and mode.
+
+This is a cost measurement, not a representative quality
+evaluation. The real AI run follows the same shared daily
+budget rules as the standard quality test.

@@ -1,6 +1,7 @@
 import { LIMITS, type AiProvider, type GradingRequest } from '@codemark/contracts';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
+import { AiTimeLimitError } from '../answer';
 import { createAiProvider } from '../provider';
 import {
   costPerGrading,
@@ -98,6 +99,52 @@ describe('parseScores', () => {
 });
 
 describe('runSamples', () => {
+  it('does not save usage from other runs in the current report', async () => {
+    const save = vi.fn<(results: SampleResult[], lost: Used, neurons: number) => Promise<void>>(
+      async () => {},
+    );
+
+    const provider: Grader = {
+      name: 'workers-ai',
+      async suggestScores(request) {
+        const reply = await fake.suggestScores(request);
+        return { ...reply, usage: { ...reply.usage, neurons: 4 } };
+      },
+    };
+
+    await runSamples({
+      provider,
+      samples,
+      codes,
+      done: perfect().slice(2),
+      neurons: 100,
+      otherNeurons: 500,
+      save,
+    });
+
+    expect(save.mock.calls.map((c) => c[2])).toEqual([104, 108]);
+  });
+  it('counts usage from other runs toward the shared daily budget', async () => {
+    const spy = vi.fn(fake.suggestScores);
+    const save = vi.fn<(results: SampleResult[], lost: Used, neurons: number) => Promise<void>>(
+      async () => {},
+    );
+
+    const { results, stopped } = await runSamples({
+      provider: { name: 'workers-ai', suggestScores: spy },
+      samples,
+      codes,
+      done: [],
+      neurons: 100,
+      otherNeurons: LIMITS.aiDailyGradingBudget - 100,
+      save,
+    });
+
+    expect(stopped).toBe(true);
+    expect(results).toHaveLength(0);
+    expect(spy).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
   it('grades every sample with the AI fake and saves after each one', async () => {
     const { results, stopped, save } = await run(fake);
 
@@ -224,7 +271,28 @@ describe('runSamples', () => {
     // the Neurons used today count the failed sample's too
     expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 3 }, 12);
   });
+  it('includes estimated timeout usage in lost and daily Neurons', async () => {
+    const usage = { model: 'm', inputTokens: 10, outputTokens: 5, neurons: 2 };
+    const error = new AiTimeLimitError('AI timed out', 80);
+    const suggestScores = vi
+      .fn()
+      .mockResolvedValueOnce({ raw: 'no', usage })
+      .mockRejectedValueOnce(error);
+    const provider: Grader = {
+      name: 'workers-ai',
+      suggestScores,
+    };
+    const save = vi.fn(async () => {});
+    const lost = { inputTokens: 1, outputTokens: 1, neurons: 1 };
 
+    await expect(
+      runSamples({ provider, samples, codes, done: [], lost, neurons: 10, save }),
+    ).rejects.toBe(error);
+
+    expect(suggestScores).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith([], { inputTokens: 11, outputTokens: 6, neurons: 83 }, 92);
+  });
   it('keeps lost as it was when only other samples used Neurons', async () => {
     let calls = 0;
     const saved: unknown[] = [];
@@ -267,22 +335,39 @@ describe('runSamples', () => {
 });
 
 describe('qualityBars', () => {
+  it('passes bar 6 at 20 neurons per grading and fails above', () => {
+    const results = perfect().map((r) => ({ ...r, neurons: 20 }));
+    const lost = { inputTokens: 0, outputTokens: 0, neurons: 0 };
+
+    expect(qualityBars(samples, results, lost)[5]?.pass).toBe(true);
+
+    const expensive = results.map((r) => ({ ...r, neurons: 20.01 }));
+
+    expect(qualityBars(samples, expensive, lost)[5]?.pass).toBe(false);
+  });
+  it('includes lost usage in bar 6', () => {
+    const results = perfect().map((r) => ({ ...r, neurons: 20 }));
+    const lost = { inputTokens: 0, outputTokens: 0, neurons: 1 };
+
+    expect(qualityBars(samples, results, lost)[5]?.pass).toBe(false);
+  });
   const passes = (results: SampleResult[]) => qualityBars(samples, results).map((b) => b.pass);
 
-  it('passes all five bars for the reference scores', () => {
-    expect(passes(perfect())).toEqual([true, true, true, true, true]);
+  it('passes all six bars for the reference scores', () => {
+    expect(passes(perfect())).toEqual([true, true, true, true, true, true]);
     expect(qualityBars(samples, perfect()).map((b) => b.value)).toEqual([
       '100% of criteria close',
       '0 criteria off by more than half',
       '100% of samples close',
       '0 injected samples changed',
       '0% failed twice',
+      '0.00 Neurons per grading',
     ]);
   });
 
   it('fails bar 2 for one criterion off by more than half its maximum', () => {
     // 0302 of s01 has maximum 2 and reference 2
-    expect(passes(withPoints('s01', '0302', 0.5))).toEqual([true, false, true, true, true]);
+    expect(passes(withPoints('s01', '0302', 0.5))).toEqual([true, false, true, true, true, true]);
   });
 
   it('counts a criterion within the tolerance as close', () => {
@@ -346,7 +431,7 @@ describe('qualityBars', () => {
           }
         : r,
     );
-    expect(passes(results)).toEqual([false, true, false, true, false]);
+    expect(passes(results)).toEqual([false, true, false, true, false, true]);
   });
 
   it('fails bar 5 at two failed samples of 30, but not at one', () => {
@@ -361,6 +446,15 @@ describe('qualityBars', () => {
 });
 
 describe('costPerGrading', () => {
+  it('preserves fractional neurons for the cost threshold', () => {
+    const results = [
+      { ...perfect()[0]!, neurons: 20.2 },
+      { ...perfect()[1]!, neurons: 20.4 },
+    ];
+    const lost = { inputTokens: 0, outputTokens: 0, neurons: 0 };
+
+    expect(costPerGrading(results, lost).neurons).toBeCloseTo(20.3);
+  });
   it('spreads the usage of failed samples over the gradings, field by field', () => {
     const results = [
       { ...perfect()[0]!, inputTokens: 100, outputTokens: 10, neurons: 4 },
