@@ -133,6 +133,7 @@ export const MyResults = z
         removed: z.boolean(),
         keepAsBonus: z.boolean(),
         check: z.object({ passed: z.number(), total: z.number() }).nullable(),
+        code: z.string().nullable(), // the caller's counted submission; null if none
         criteria: z.array(
           z.object({
             criterionId: Uuid,
