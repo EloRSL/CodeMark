@@ -104,9 +104,10 @@ export const askAi = (
   request: GradingRequest,
   code: string,
   onCall: (call: AiCall) => Promise<unknown>,
+  round = 1, // S46: the fake disagrees in a repeat
 ): Promise<Graded | null> =>
   askChecked(
-    (previousError) => provider.suggestScores(request, previousError),
+    (previousError) => provider.suggestScores(request, previousError, round),
     (raw) => checkGradingAnswer(raw, request, code),
     onCall,
   );
