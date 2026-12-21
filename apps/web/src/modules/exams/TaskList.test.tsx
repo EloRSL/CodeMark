@@ -44,7 +44,8 @@ describe('TaskList', () => {
     renderList();
     expect(screen.getByText('exams.taskCount:2 · exams.pointCount:8')).toBeTruthy();
     const [first, second] = screen.getAllByRole('listitem');
-    expect(first!.textContent).toContain('First');
+    expect(first!.textContent).toContain('exams.task 1First');
+    expect(second!.textContent).toContain('exams.task 2Second');
     expect(first!.textContent).toContain('exams.pointCount:3');
     expect(first!.textContent).toContain('exams.testCount:1');
     expect(second!.textContent).toContain('exams.pointCount:5');

@@ -23,6 +23,7 @@ export function ExamHeader({
   professor,
   hasDraft,
   saving,
+  saved,
   publishing,
   onPreview,
   onStudents,
@@ -33,6 +34,8 @@ export function ExamHeader({
   professor: ExamForProfessor;
   hasDraft: boolean;
   saving: boolean;
+  /** The draft was saved and hasn't changed since. */
+  saved: boolean;
   publishing: boolean;
   onPreview: () => void;
   onStudents: () => void;
@@ -48,7 +51,7 @@ export function ExamHeader({
   const when = (value: string) => formatExamDateTime(value, i18n.language);
 
   return (
-    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-card px-4 py-4 sm:px-6">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
       <h1 className="min-w-0 text-2xl font-bold break-words">{exam.title}</h1>
       <Badge size="lg" variant={EXAM_STATE_BADGE[exam.state]}>
         {t(`exams.states.${exam.state}`)}
@@ -61,7 +64,13 @@ export function ExamHeader({
           </code>
         </p>
       )}
-      <div className="flex-1" />
+      {/* always there and as wide without its text, so a save by itself doesn't move the page */}
+      <p
+        role="status"
+        className="min-w-32 flex-1 text-right text-[13px] leading-4 text-primary-hover max-sm:min-w-full max-sm:text-left max-sm:empty:hidden"
+      >
+        {saved && t('exams.saveSuccess')}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" disabled={!hasDraft} onClick={onPreview}>
           <EyeIcon aria-hidden="true" />

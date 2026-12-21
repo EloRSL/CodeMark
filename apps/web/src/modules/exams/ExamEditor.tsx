@@ -1,5 +1,5 @@
 import { LIMITS, type ExamForProfessor, type Task } from '@codemark/contracts';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -35,6 +35,27 @@ function defaultTask(title: string): Task {
   };
 }
 
+/** Tells what starts below the sticky header how high it is: the task list, and a focused field. */
+function useStickyHeader() {
+  const header = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = header.current;
+    if (!element || typeof ResizeObserver === 'undefined') return; // jsdom
+    const page = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      page.style.setProperty('--sticky-header', `${element.offsetHeight}px`);
+      page.style.scrollPaddingTop = 'var(--sticky-header)';
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      page.style.removeProperty('--sticky-header');
+      page.style.scrollPaddingTop = '';
+    };
+  }, []);
+  return header;
+}
+
 /** The professor's page of one exam: the tasks and the settings (A2-urejanje, A2-nastavitve). */
 export function ExamEditor({
   examId,
@@ -68,7 +89,7 @@ export function ExamEditor({
   onNoteChange: (note: string) => void;
   publishing: boolean;
   versioning: boolean;
-  /** Errors of the page's requests, shown under the header whichever tab is open. */
+  /** Errors of the page's requests, shown in the sticky header: always on the screen, on both tabs. */
   errors: Error[];
   onPublish: () => void;
   onNewVersion: () => void;
@@ -77,6 +98,7 @@ export function ExamEditor({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [tab, setTab] = useState('tasks');
+  const header = useStickyHeader();
   const { draft, setDraft, save, persistDraft } = drafting;
   const activeIndex = draft ? draft.tasks.findIndex((task) => task.id === activeTaskId) : -1;
   const activeTask = draft?.tasks[activeIndex];
@@ -92,26 +114,30 @@ export function ExamEditor({
   return (
     <div className="-m-4 sm:-m-6">
       <HeaderSlot back="/" />
-      <ExamHeader
-        professor={professor}
-        hasDraft={draft !== null}
-        saving={save.isPending}
-        publishing={publishing}
-        onPreview={() => leaveFor('preview')}
-        onStudents={() => void navigate('students')}
-        onReview={() => void navigate('review')}
-        onSaveDraft={() => draft && void persistDraft(draft).catch(() => undefined)}
-        onPublish={onPublish}
-      />
-      {(closed || errors.length > 0 || (save.isSuccess && !drafting.draftChanged)) && (
-        <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6">
-          {closed && <Alert role="status">{t('exams.closedNotice')}</Alert>}
-          {errors.map((error, index) => (
-            <Alert key={index}>{t(errorKey(error))}</Alert>
-          ))}
-          {save.isSuccess && !drafting.draftChanged && (
-            <Alert variant="success">{t('exams.saveSuccess')}</Alert>
-          )}
+      <div ref={header} className="sticky top-0 z-20 border-b bg-card">
+        <ExamHeader
+          professor={professor}
+          hasDraft={draft !== null}
+          saving={save.isPending}
+          saved={save.isSuccess && !drafting.draftChanged}
+          publishing={publishing}
+          onPreview={() => leaveFor('preview')}
+          onStudents={() => void navigate('students')}
+          onReview={() => void navigate('review')}
+          onSaveDraft={() => draft && void persistDraft(draft).catch(() => undefined)}
+          onPublish={onPublish}
+        />
+        {errors.length > 0 && (
+          <div className="flex flex-col gap-2 px-4 pb-3 sm:px-6">
+            {errors.map((error, index) => (
+              <Alert key={index}>{t(errorKey(error))}</Alert>
+            ))}
+          </div>
+        )}
+      </div>
+      {closed && (
+        <div className="px-4 pt-3 sm:px-6">
+          <Alert role="status">{t('exams.closedNotice')}</Alert>
         </div>
       )}
       <Tabs value={tab} onValueChange={setTab} className="gap-0">

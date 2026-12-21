@@ -24,7 +24,7 @@ export function TaskList({
   const { t } = useTranslation();
   const total = tasks.reduce((sum, task) => sum + pointsOf(task), 0);
   return (
-    <aside className="flex flex-col gap-2 self-start rounded-xl border border-primary bg-card p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+    <aside className="flex flex-col gap-2 self-start rounded-xl border border-primary bg-card p-4 lg:sticky lg:top-[calc(var(--sticky-header,0px)+1rem)] lg:max-h-[calc(100vh-var(--sticky-header,0px)-2rem)] lg:overflow-y-auto">
       <h2 className="text-lg font-bold">{t('exams.tasks')}</h2>
       <p className="text-[13px] text-muted-foreground">
         {t('exams.taskCount', { count: tasks.length })} · {t('exams.pointCount', { count: total })}
