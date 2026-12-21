@@ -24,21 +24,26 @@ export function formatMarkdown(
   kind: keyof typeof FORMATS,
 ) {
   const { before, after } = FORMATS[kind];
+  if (kind === 'list') {
+    // from the start of the first line: a "- " in the middle of a line makes no list
+    const start = value.slice(0, from).lastIndexOf('\n') + 1;
+    const marked = value.slice(start, to).replace(/^/gm, before);
+    const end = start + marked.length;
+    // the chosen lines stay selected, and with nothing chosen the cursor stays where it was
+    return {
+      value: `${value.slice(0, start)}${marked}${value.slice(to)}`,
+      start: from === to ? end : start,
+      end,
+    };
+  }
+  // The marks go inside the outer spaces: "**two **" isn't bold.
   const chosen = value.slice(from, to);
-  // a list marks the start of every selected line, the others wrap the whole selection
-  const inserted =
-    kind === 'list'
-      ? chosen
-          .split('\n')
-          .map((line) => `${before}${line}`)
-          .join('\n')
-      : `${before}${chosen}${after}`;
-  const end = from + inserted.length;
+  const text = chosen.trim();
+  const start = from + chosen.length - chosen.trimStart().length;
   return {
-    value: `${value.slice(0, from)}${inserted}${value.slice(to)}`,
-    // a list keeps the chosen lines selected, and with nothing chosen the cursor goes after the "- "
-    start: kind === 'list' ? (chosen ? from : end) : from + before.length,
-    end: kind === 'list' ? end : end - after.length,
+    value: `${value.slice(0, start)}${before}${text}${after}${value.slice(start + text.length)}`,
+    start: start + before.length,
+    end: start + before.length + text.length,
   };
 }
 

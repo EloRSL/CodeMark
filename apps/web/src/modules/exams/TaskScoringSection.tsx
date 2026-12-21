@@ -48,10 +48,13 @@ export function TaskScoringSection({
                   maxLength={CriterionSchema.shape.name.maxLength!}
                   aria-label={t('exams.fields.criterionName')}
                   aria-invalid={nameError !== null}
+                  aria-describedby={nameError ? `${criterion.id}-name-error` : undefined}
                   value={criterion.name}
                   onChange={(e) => updateCriterion(index, { name: e.target.value })}
                 />
-                {nameError && <FieldError>{nameError}</FieldError>}
+                {nameError && (
+                  <FieldError id={`${criterion.id}-name-error`}>{nameError}</FieldError>
+                )}
               </Field>
               <Field>
                 <FieldTitle>{t('exams.fields.criterionKind')}</FieldTitle>
@@ -70,19 +73,22 @@ export function TaskScoringSection({
                 <FieldTitle>{t('exams.fields.criterionPoints')}</FieldTitle>
                 <div className="flex items-center gap-2">
                   <Input
-                    className="w-20 text-right [&::-webkit-inner-spin-button]:ml-2"
+                    className="w-16 [appearance:textfield] text-right [&::-webkit-inner-spin-button]:appearance-none"
                     type="number"
                     step="0.5"
                     min="0.5"
                     max={CriterionSchema.shape.maxPoints.maxValue!}
                     aria-label={t('exams.fields.criterionPoints')}
                     aria-invalid={pointsError !== null}
+                    aria-describedby={pointsError ? `${criterion.id}-points-error` : undefined}
                     value={criterion.maxPoints}
                     onChange={(e) => updateCriterion(index, { maxPoints: Number(e.target.value) })}
                   />
                   <span className="text-sm text-muted-foreground">{t('exams.pointsUnit')}</span>
                 </div>
-                {pointsError && <FieldError>{pointsError}</FieldError>}
+                {pointsError && (
+                  <FieldError id={`${criterion.id}-points-error`}>{pointsError}</FieldError>
+                )}
               </Field>
             </div>
             <Field data-invalid={descriptionError !== null}>
@@ -91,10 +97,15 @@ export function TaskScoringSection({
                 maxLength={CriterionSchema.shape.description.maxLength!}
                 aria-label={t('exams.fields.criterionDescription')}
                 aria-invalid={descriptionError !== null}
+                aria-describedby={
+                  descriptionError ? `${criterion.id}-description-error` : undefined
+                }
                 value={criterion.description}
                 onChange={(e) => updateCriterion(index, { description: e.target.value })}
               />
-              {descriptionError && <FieldError>{descriptionError}</FieldError>}
+              {descriptionError && (
+                <FieldError id={`${criterion.id}-description-error`}>{descriptionError}</FieldError>
+              )}
             </Field>
             {task.criteria.length > 1 && (
               <Button

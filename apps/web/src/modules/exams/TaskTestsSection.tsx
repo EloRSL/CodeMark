@@ -1,7 +1,7 @@
 import { LIMITS, type Task, type TestCase } from '@codemark/contracts';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -14,9 +14,12 @@ import { SectionCard } from './SectionCard';
 
 export type TimeUnit = 'milliseconds' | 'seconds';
 
+const MAX_HEIGHT = 256; // px; then a test scrolls, or a long output would make the page endless
+
 /**
  * One line high, grows with its text. `field-sizing` does that too, but Firefox has none yet. A
- * single newline at the end (stdin and output end with one) doesn't count while the box is idle.
+ * single newline at the end (stdin and output end with one) doesn't count until the box is used. It
+ * never shrinks when the focus leaves: that would move the button being pressed from under the mouse.
  */
 function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea>) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -27,29 +30,34 @@ function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea
     const idleEnd = document.activeElement !== box && full.endsWith('\n');
     if (idleEnd) box.value = full.slice(0, -1); // restored below, before the browser paints
     box.style.height = 'auto';
-    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+    const height = box.scrollHeight + box.offsetHeight - box.clientHeight;
+    box.style.height = `${Math.min(height, MAX_HEIGHT)}px`;
+    box.style.overflowY = height > MAX_HEIGHT ? 'auto' : 'hidden';
     if (idleEnd) box.value = full;
   };
   useLayoutEffect(fit, [props.value]);
+  // a narrower window wraps the text onto more lines
+  useEffect(() => {
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
   return (
     <Textarea
       ref={ref}
       rows={1}
-      className={cn('min-h-10 resize-none overflow-hidden', className)}
+      className={cn('min-h-10 resize-none max-sm:min-h-11', className)}
       {...props}
       onFocus={(e) => {
         props.onFocus?.(e);
-        fit();
-      }}
-      onBlur={(e) => {
-        props.onBlur?.(e);
         fit();
       }}
     />
   );
 }
 
-const ROW = 'sm:grid sm:grid-cols-[auto_1fr_minmax(0,330px)_110px] sm:items-start sm:gap-3';
+/** The widths of the design's columns; the two fields share what is left on a narrower window. */
+const ROW =
+  'sm:grid sm:grid-cols-[94px_minmax(0,43fr)_minmax(0,33fr)_128px] sm:items-start sm:gap-3';
 
 /** Section 2 of a task: its tests and the time one run may take (A2-urejanje; R5, R11). */
 export function TaskTestsSection({
@@ -78,7 +86,7 @@ export function TaskTestsSection({
           aria-hidden="true"
           className={`${ROW} hidden text-[13px] font-semibold text-muted-foreground`}
         >
-          <span className="w-[94px]" />
+          <span />
           <span>{t('exams.fields.testInput')}</span>
           <span>{t('exams.fields.testOutput')}</span>
           <span>{t('exams.fields.hiddenTest')}</span>
@@ -93,7 +101,7 @@ export function TaskTestsSection({
               type="button"
               variant="ghost"
               size="sm"
-              className="w-fit"
+              className="w-fit sm:mt-1"
               aria-label={t('exams.removeTest')}
               onClick={() => update({ tests: task.tests.filter((_, j) => j !== index) })}
             >
@@ -105,22 +113,24 @@ export function TaskTestsSection({
               <GrowingTextarea
                 aria-label={t('exams.fields.testInput')}
                 aria-invalid={inputError !== null}
+                aria-describedby={inputError ? `${test.id}-input-error` : undefined}
                 className="font-mono text-[13px]"
                 value={test.input}
                 onChange={(e) => updateTest(index, { input: e.target.value })}
               />
-              {inputError && <FieldError>{inputError}</FieldError>}
+              {inputError && <FieldError id={`${test.id}-input-error`}>{inputError}</FieldError>}
             </Field>
             <Field data-invalid={outputError !== null}>
               <FieldTitle className="sm:sr-only">{t('exams.fields.testOutput')}</FieldTitle>
               <GrowingTextarea
                 aria-label={t('exams.fields.testOutput')}
                 aria-invalid={outputError !== null}
+                aria-describedby={outputError ? `${test.id}-output-error` : undefined}
                 className="font-mono text-[13px]"
                 value={test.expectedOutput}
                 onChange={(e) => updateTest(index, { expectedOutput: e.target.value })}
               />
-              {outputError && <FieldError>{outputError}</FieldError>}
+              {outputError && <FieldError id={`${test.id}-output-error`}>{outputError}</FieldError>}
             </Field>
             <Field orientation="horizontal" className="sm:pt-2.5">
               <Checkbox
@@ -167,6 +177,7 @@ export function TaskTestsSection({
             className="min-w-0 flex-1"
             type="number"
             aria-invalid={timeError !== null}
+            aria-describedby={timeError ? 'task-time-limit-error' : undefined}
             min={timeUnit === 'seconds' ? LIMITS.timeLimitMs.min / 1000 : LIMITS.timeLimitMs.min}
             max={timeUnit === 'seconds' ? LIMITS.timeLimitMs.max / 1000 : LIMITS.timeLimitMs.max}
             step={timeUnit === 'seconds' ? 0.001 : 1}
@@ -187,7 +198,7 @@ export function TaskTestsSection({
             </Select>
           </div>
         </div>
-        {timeError && <FieldError>{timeError}</FieldError>}
+        {timeError && <FieldError id="task-time-limit-error">{timeError}</FieldError>}
       </Field>
     </SectionCard>
   );
