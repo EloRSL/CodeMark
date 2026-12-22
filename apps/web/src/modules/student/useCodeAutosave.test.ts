@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSavedCode, savedCodeKey, useCodeAutosave } from './useCodeAutosave';
+import { forgetSavedCode, loadSavedCode, savedCodeKey, useCodeAutosave } from './useCodeAutosave';
 
 const key = savedCodeKey('exam', 'task', 'ana');
 
@@ -93,5 +93,44 @@ describe('useCodeAutosave', () => {
     act(() => vi.advanceTimersByTime(5000));
     expect(loadSavedCode(other)).toBe('print(7)');
     expect(loadSavedCode(key)).toBeUndefined();
+  });
+
+  it('stops saying the code could not be saved once the stored copy is what the editor holds', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    localStorage.setItem(key, 'print(1)');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const { result, rerender } = renderHook(({ code }) => useCodeAutosave(key, code), {
+      initialProps: { code: 'print(2)' },
+    });
+    act(() => vi.advanceTimersByTime(5000));
+    expect(result.current).toBe('failed');
+
+    setItem.mockRestore();
+    rerender({ code: 'print(1)' }); // undone back to the stored copy
+    act(() => vi.advanceTimersByTime(5000));
+    expect(result.current).toBe(Date.now());
+  });
+
+  it('logs a blocked storage once, not on every read', async () => {
+    vi.resetModules(); // the flag is per page load, and an earlier test may have set it
+    const fresh = await import('./useCodeAutosave');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    expect(fresh.loadSavedCode(key)).toBeUndefined();
+    expect(fresh.loadSavedCode(key)).toBeUndefined();
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets the code it is told to', () => {
+    const other = savedCodeKey('exam', 'task', 'bor');
+    localStorage.setItem(key, 'print(1)');
+    localStorage.setItem(other, 'print(2)');
+    forgetSavedCode([key]);
+    expect(loadSavedCode(key)).toBeUndefined();
+    expect(loadSavedCode(other)).toBe('print(2)');
   });
 });

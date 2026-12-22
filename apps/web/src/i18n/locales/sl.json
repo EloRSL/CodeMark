@@ -49,7 +49,8 @@
       "join": "Pridruži se",
       "myExams": "Moji izpiti",
       "noExams": "Pridružili se še niste nobenemu izpitu.",
-      "codeNotFound": "Noben izpit nima te kode. Preverite kodo in poskusite znova."
+      "codeNotFound": "Noben izpit nima te kode. Preverite kodo in poskusite znova.",
+      "checkNumber": "Preverite vpisno številko in se znova pridružite."
     },
     "members": {
       "open": "Študenti",
@@ -300,15 +301,17 @@
     "lateDecision": {
       "pending": "Oddaja čaka na odločitev profesorja.",
       "accepted": "Oddaja je sprejeta.",
-      "rejected": "Oddaja je zavrnjena."
+      "rejected": "Oddaja je zavrnjena.",
+      "unavailable": "Odločitev profesorja o oddajah po roku ni bilo mogoče naložiti. Ponovno naložite stran za ogled."
     },
     "practice": "Vaje",
     "savedAt": "Nazadnje shranjeno ob {{time}}",
-    "saveFailed": "Kode ni bilo mogoče shraniti v brskalniku.",
+    "saveFailed": "Kode ni bilo mogoče shraniti v brskalniku. Še vedno je v urejevalniku, a po ponovnem nalaganju strani je ne bo več.",
     "upload": {
       "button": "Naloži .txt",
       "replace": "Datoteka bo zamenjala kodo v urejevalniku. Nadaljujem?",
       "notText": "Naložite lahko samo datoteko .txt.",
+      "notUtf8": "Datoteka ni navadno besedilo v kodiranju UTF-8. Shranite jo kot UTF-8 in poskusite znova.",
       "tooBig": "Datoteka je prevelika za oddajo.",
       "unreadable": "Datoteke ni bilo mogoče prebrati."
     }

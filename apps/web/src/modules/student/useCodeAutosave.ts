@@ -3,18 +3,31 @@ import { useEffect, useRef, useState } from 'react';
 const SAVE_EVERY_MS = 5000; // S14
 
 /**
- * The user is part of the key, so on a shared computer the next student doesn't get this code.
+ * The user is part of the key, so on a shared computer the next student's page doesn't load this
+ * code. It stays readable in the browser until forgetSavedCode removes it.
  */
 export function savedCodeKey(examId: string, taskId: string, userId: string): string {
   return `exam:${examId}:task:${taskId}:${userId}`;
 }
 
+let readFailureLogged = false; // the page reads on every render, the countdown's included
+
 export function loadSavedCode(key: string): string | undefined {
   try {
     return localStorage.getItem(key) ?? undefined;
   } catch (error: unknown) {
-    console.error(error); // the next save fails too, and the page says so (G21)
+    if (!readFailureLogged) console.error(error); // the next save fails too, and the page says so (G21)
+    readFailureLogged = true;
     return undefined;
+  }
+}
+
+/** Removes saved code that is no longer needed, as after finishing the exam (S53). */
+export function forgetSavedCode(keys: readonly string[]) {
+  try {
+    for (const key of keys) localStorage.removeItem(key);
+  } catch (error: unknown) {
+    console.error(error); // blocked storage: nothing was saved there either
   }
 }
 
@@ -34,7 +47,10 @@ export function useCodeAutosave(key: string, code: string | undefined) {
       const value = latest.current;
       if (value === undefined) return; // nothing typed: keep what is stored
       try {
-        if (localStorage.getItem(key) === value) return;
+        if (localStorage.getItem(key) === value) {
+          setSaved((last) => (last === 'failed' ? Date.now() : last)); // e.g. undone back to it
+          return;
+        }
         localStorage.setItem(key, value);
         setSaved(Date.now());
       } catch (error: unknown) {

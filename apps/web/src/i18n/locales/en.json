@@ -49,7 +49,8 @@
       "join": "Join",
       "myExams": "My exams",
       "noExams": "You haven't joined an exam yet.",
-      "codeNotFound": "No exam has this join code. Check the code and try again."
+      "codeNotFound": "No exam has this join code. Check the code and try again.",
+      "checkNumber": "Check your enrolment number and join again."
     },
     "members": {
       "open": "Students",
@@ -292,15 +293,17 @@
     "lateDecision": {
       "pending": "Waiting for the professor's decision.",
       "accepted": "Your late submission was accepted.",
-      "rejected": "Your late submission was rejected."
+      "rejected": "Your late submission was rejected.",
+      "unavailable": "The professor's decisions on late submissions couldn't be loaded. Reload to see them."
     },
     "practice": "Practice",
     "savedAt": "Last saved at {{time}}",
-    "saveFailed": "Your code couldn't be saved in the browser.",
+    "saveFailed": "Your code couldn't be saved in the browser. It is still in the editor, but it won't come back after a reload.",
     "upload": {
       "button": "Upload .txt",
       "replace": "The file will replace the code in the editor. Go on?",
       "notText": "Only a .txt file can be uploaded.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
       "tooBig": "The file is too big to submit.",
       "unreadable": "The file couldn't be read."
     }

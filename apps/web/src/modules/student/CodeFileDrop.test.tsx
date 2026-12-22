@@ -74,4 +74,32 @@ describe('CodeFileDrop (S13)', () => {
     choose(broken);
     expect(await screen.findByText("The file couldn't be read.")).toBeTruthy();
   });
+
+  it('refuses a file that is not UTF-8 text, and keeps the code', async () => {
+    const { onCode, choose } = setup('print(1)');
+    choose(file('a.txt', 'p\0r\0i\0n\0t\0'));
+    expect(await screen.findByText(/isn't plain text in UTF-8/)).toBeTruthy();
+    choose(file('b.txt', '\uFFFD\uFFFDcode'));
+    await waitFor(() => expect(screen.getByText(/isn't plain text in UTF-8/)).toBeTruthy());
+    expect(onCode).not.toHaveBeenCalled();
+  });
+
+  it('gives the editor Windows line endings as \\n, as it shows them', async () => {
+    const { onCode, choose } = setup('');
+    choose(file('a.txt', 'print(1)\r\nprint(2)\r'));
+    await waitFor(() => expect(onCode).toHaveBeenCalledWith('print(1)\nprint(2)\n'));
+  });
+
+  it('keeps a file dropped next to the editor from opening in place of the page', () => {
+    setup('');
+    const dropped = new Event('drop', { cancelable: true });
+    Object.assign(dropped, { dataTransfer: { types: ['Files'] } });
+    window.dispatchEvent(dropped);
+    expect(dropped.defaultPrevented).toBe(true);
+
+    const text = new Event('drop', { cancelable: true });
+    Object.assign(text, { dataTransfer: { types: ['text/plain'] } });
+    window.dispatchEvent(text);
+    expect(text.defaultPrevented).toBe(false);
+  });
 });
