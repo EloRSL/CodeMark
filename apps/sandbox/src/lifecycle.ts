@@ -13,6 +13,7 @@ async function removeContainer(name: string): Promise<void> {
 export async function withContainer<T>(
   image: string,
   run: (name: string) => Promise<T>,
+  code = 'pass',
 ): Promise<T> {
   if (!/^.+@sha256:[a-f0-9]{64}$/.test(image)) {
     throw new Error('Sandbox image must be pinned by digest');
@@ -22,7 +23,7 @@ export async function withContainer<T>(
   let result: T;
 
   try {
-    const created = await podman(containerArgs(name, image));
+    const created = await podman(containerArgs(name, image, code));
 
     if (created.timedOut || created.exitCode !== 0) {
       throw new Error(`Container creation failed: ${created.stderr}`);

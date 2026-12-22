@@ -1,6 +1,6 @@
-import { LIMITS } from '@codemark/contracts';
+﻿import { LIMITS } from '@codemark/contracts';
 
-export function containerArgs(name: string, image: string): string[] {
+export function containerArgs(name: string, image: string, code = 'pass'): string[] {
   return [
     'create',
     '--name',
@@ -8,6 +8,8 @@ export function containerArgs(name: string, image: string): string[] {
     '--pull=never',
     '--interactive',
     '--network=none',
+    '--ipc=none',
+    '--image-volume=ignore',
     '--read-only',
     '--read-only-tmpfs=false',
     '--tmpfs',
@@ -32,6 +34,6 @@ export function containerArgs(name: string, image: string): string[] {
     '-B',
     '-u',
     '-c',
-    'pass',
+    code,
   ];
 }

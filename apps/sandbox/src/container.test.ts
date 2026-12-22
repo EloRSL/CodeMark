@@ -43,3 +43,17 @@ describe('Sandbox container configuration', () => {
     expect(args).toContain('--http-proxy=false');
   });
 });
+
+it('passes Python code as a single argument', () => {
+  const code = 'print("Hello")\nprint("World")';
+  const args = containerArgs('codemark-test', 'test-image', code);
+
+  expect(args.slice(-2)).toEqual(['-c', code]);
+});
+
+it('disables IPC and image volumes', () => {
+  const args = containerArgs('codemark-test', 'test-image');
+
+  expect(args).toContain('--ipc=none');
+  expect(args).toContain('--image-volume=ignore');
+});
