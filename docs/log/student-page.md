@@ -8,7 +8,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 ### `demoResetSql(r)` and `seed/generate-reset.ts` (bjaksic84)
 - Where: `apps/api/seed/demoReset.ts`, with `DEMO_EXAM_CLOSES_AT`; `generate-reset.ts` writes `seed/demo-reset.sql` (git-ignored).
 - What: the demo reset of `demo-data.md` (issue #183): 14 `DELETE` statements for the exams of the demo professor, then `demoSeedSql(r)`, then the Demo exam's closing time. It replaces "a one-time initialization" in the entry of pull request #98. A new table with an `exam_id`, `submission_id` or `score_record_id` column fails `test/demoReset.test.ts` until it is in the list; one that finds its exam another way (as `jobs` does through its payload) needs its own line there and a row in that test's `used`.
-- Added: 2026-12-22, pull request #?.
+- Added: 2026-12-22, pull request #190.
 
 ### `PYTHON_COLOURS`
 - Where: `apps/web/src/lib/editor/pythonColours.ts`.
