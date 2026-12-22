@@ -131,6 +131,18 @@ describe('useExamStatus', () => {
     expect(urls()).toEqual(['/api/exams/e1/status', '/api/exams/e1/status?since=2']);
   });
 
+  it('asks nothing while it is not enabled', async () => {
+    const hook = renderHook(({ enabled }) => useExamStatus('e1', { enabled }), {
+      wrapper,
+      initialProps: { enabled: false },
+    });
+    await tick(2 * POLL);
+    expect(urls()).toHaveLength(0);
+    hook.rerender({ enabled: true });
+    await tick(0);
+    expect(urls()).toHaveLength(1);
+  });
+
   it('pauses while the tab is hidden and polls at once when it is visible again', async () => {
     await mountStatus();
     await setVisibility('hidden');

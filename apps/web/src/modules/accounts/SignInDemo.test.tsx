@@ -12,14 +12,12 @@ afterEach(() => {
   setLocale('sl');
 });
 
-/**
- * A browser at the 1440 px of the design that also prefers reduced motion, which the demo ignores
- * (lukaazman, 2026-12-20); jsdom has no Web Animations.
- */
-function withMotion() {
-  // Tailwind's `lg`, which shows the demo
+/** A browser at the 1440 px of the design that doesn't ask for reduced motion; jsdom has no Web Animations. */
+function withMotion(reduced = false) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(min-width: 64rem)',
+    // Tailwind's `lg` shows the demo
+    matches:
+      query === '(min-width: 64rem)' || (reduced && query === '(prefers-reduced-motion: reduce)'),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
@@ -54,6 +52,14 @@ describe('SignInDemo', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('shows only the finished frame with reduced motion, and starts no timers (WCAG 2.2.2)', () => {
+    vi.useFakeTimers();
+    onTestFinished(withMotion(true));
+    const { container } = render(<SignInDemo />);
+    expect(container.textContent).toContain(sl.accounts.signIn.hero.submitted);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('starts no timers below 1024 px, where it is hidden', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({
@@ -69,7 +75,9 @@ describe('SignInDemo', () => {
     vi.useFakeTimers();
     onTestFinished(withMotion());
     const query = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-    vi.stubGlobal('matchMedia', () => query);
+    vi.stubGlobal('matchMedia', (q: string) =>
+      q === '(min-width: 64rem)' ? query : { ...query, matches: false },
+    );
     render(<SignInDemo />);
     const resize = (wide: boolean) => {
       query.matches = wide;

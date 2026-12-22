@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
   AiStatus,
   ConfirmAllResponse,
+  ExamContent,
   ExamDetail,
   ExamForProfessor,
   ExamStatus,
@@ -16,14 +17,12 @@ import {
   RecheckSubmitResponse,
   ReleaseResponse,
   ReviewQueue,
-  SaveDraftResponse,
   ScoreRecord,
   SubmissionReview,
   TestClockResponse,
   TestRunJobsResponse,
   VersionResponse,
   type DemoUser,
-  type ExamContent,
   type ExamSettings,
 } from '@codemark/contracts';
 import { DEMO_USERS, DEMO_TASKS, DEMO_CODE } from '@codemark/core/demo';
@@ -49,7 +48,7 @@ const ljubljanaInput = (ms: number) =>
     .replace(' ', 'T');
 
 // "Sum of digits" from the shared demo data, with new IDs.
-const content: ExamContent = {
+let content: ExamContent = {
   schemaVersion: 1,
   tasks: [
     {
@@ -271,22 +270,81 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('3. Write the task', async () => {
-    // stand-in: the editor can't add criteria yet (a task made in it has exactly one)
-    await api('professor', 'PUT', `/exams/${examId}/draft`, SaveDraftResponse, content);
+    const page = pages.professor;
+    const demo = DEMO_TASKS.sumOfDigits;
+    await examLink().click();
+    await page.getByRole('button', { name: sl.exams.addTask }).click();
+    await page.getByLabel(sl.exams.fields.taskTitle, { exact: true }).fill(demo.title);
+    await page.getByLabel(sl.exams.fields.instructions, { exact: true }).fill(demo.instructions);
+    await page.getByLabel(sl.exams.fields.tips, { exact: true }).fill(demo.tips);
+    await page.locator('.cm-content').fill(demo.starterCode.trimEnd());
+
+    for (const test of demo.tests) {
+      await page.getByRole('button', { name: sl.exams.addTest }).click();
+      const row = demo.tests.indexOf(test);
+      await page.getByLabel(sl.exams.fields.testInput, { exact: true }).nth(row).fill(test.input);
+      await page
+        .getByLabel(sl.exams.fields.testOutput, { exact: true })
+        .nth(row)
+        .fill(test.expectedOutput);
+      if (test.visibility === 'hidden') {
+        await page.getByRole('checkbox', { name: sl.exams.fields.hiddenTest }).nth(row).check();
+      }
+    }
+
+    // The task starts with one criterion; the others are added.
+    for (let row = 1; row < demo.criteria.length; row++) {
+      await page.getByRole('button', { name: sl.exams.addCriterion }).click();
+    }
+    for (const [row, criterion] of demo.criteria.entries()) {
+      await page
+        .getByLabel(sl.exams.fields.criterionName, { exact: true })
+        .nth(row)
+        .fill(criterion.name);
+      await page
+        .getByLabel(sl.exams.fields.criterionKind, { exact: true })
+        .nth(row)
+        .selectOption(criterion.kind);
+      await page
+        .getByLabel(sl.exams.fields.criterionPoints, { exact: true })
+        .nth(row)
+        .fill(String(criterion.maxPoints));
+    }
+
+    const saved = page.waitForRequest(
+      (r) => r.url() === `${app}/api/exams/${examId}/draft` && r.method() === 'PUT',
+    );
+    await page.getByRole('button', { name: sl.exams.saveDraft }).click();
+    // The IDs are the page's: what the students get is what the editor sent.
+    const sent = ExamContent.parse((await saved).postDataJSON());
+    await expect(page.getByText(sl.exams.saveSuccess)).toBeVisible();
+    const withoutIds = (task: ExamContent['tasks'][number]) => ({
+      ...task,
+      id: undefined,
+      criteria: task.criteria.map((criterion) => ({ ...criterion, id: undefined })),
+      tests: task.tests.map((test) => ({ ...test, id: undefined })),
+    });
+    expect(sent.tasks.map(withoutIds)).toEqual([
+      withoutIds({ ...demo, starterCode: demo.starterCode.trimEnd() }),
+    ]);
+    content = sent;
   });
 
   test('4. Publish', async () => {
     const page = pages.professor;
-    await examLink().click();
-    await expect(page.getByRole('tab', { name: 'Sum of digits' })).toBeVisible();
     const response = page.waitForResponse(`${app}/api/exams/${examId}/publish`);
     await page.getByRole('button', { name: sl.exams.publish, exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: sl.exams.publish, exact: true })
+      .click();
     expect(VersionResponse.parse(await (await response).json())).toEqual({ version: 1 });
-    // stand-in: the exam page doesn't show the state or the join code yet
     const detail = await api('professor', 'GET', `/exams/${examId}`, ExamForProfessor);
     expect(detail.exam).toMatchObject({ state: 'scheduled', currentVersion: 1 });
     joinCode = detail.joinCode;
     settings = detail.settings;
+    await expect(page.getByText(joinCode, { exact: true })).toBeVisible();
+    await expect(page.getByText(sl.exams.states.scheduled, { exact: true })).toBeVisible();
   });
 
   test('5. Students join', async () => {
@@ -560,7 +618,8 @@ test.describe.serial('Gate 1', () => {
         exact: true,
       })
       .fill(instructions, { timeout: 10_000 });
-    await professor.getByPlaceholder(sl.exams.versionNote).fill(note);
+    await professor.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
+    await professor.getByLabel(sl.exams.versionNote).fill(note);
 
     await professor.getByRole('button', { name: sl.exams.newVersion, exact: true }).click();
 
@@ -588,16 +647,15 @@ test.describe.serial('Gate 1', () => {
     await page.reload(); // the page shows "Close now" once it reads the state open
     const response = page.waitForResponse(`${app}/api/exams/${examId}/settings`);
     const before = deployed ? await serverNow('professor') : 0;
-    // shortcut: Close now sends the browser's clock (#127), so the professor's browser takes the
-    // server's time; remove this once the screen sends the server's time.
-    if (deployed) await contexts.professor.clock.setSystemTime(before);
+    // Close now sends the server's time, whatever the browser's clock says.
+    await page.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
     await page.getByRole('button', { name: sl.exams.closeNow }).click();
     const exam = ExamSummary.parse(await (await response).json());
     expect(exam.state).toBe('open');
     if (deployed) expectBetween(exam.closesAt!, before, await serverNow('professor'));
     else expect(exam.closesAt).toBe(iso(T0 + 12 * MIN));
     closesAt = Date.parse(exam.closesAt!);
-    await expect(page.getByText(sl.exams.settingsSaveSuccess)).toBeVisible();
+    await expect(page.getByText(sl.exams.closingNow)).toBeVisible();
   });
 
   test('10. The exam closes', async () => {
@@ -979,6 +1037,7 @@ test.describe.serial('Gate 1', () => {
   test('16. CSV', async () => {
     const page = pages.professor;
     await page.goto(`${app}/exams/${examId}`);
+    await page.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: sl.exams.downloadCsv }).click();
     const csv = await readFile(await (await download).path(), 'utf8');

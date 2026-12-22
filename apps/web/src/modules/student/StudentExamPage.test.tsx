@@ -21,6 +21,11 @@ import {
 import { useCountdown } from './useCountdown';
 import { ExamPage } from '@/modules/exams/ExamPage';
 
+// ExamPage asks the frame about signing out; this test renders it without one.
+vi.mock('@/components/ui/app-header', async (original) => ({
+  ...(await original<typeof import('@/components/ui/app-header')>()),
+  useSignOutGuard: () => undefined,
+}));
 vi.mock('./useCountdown', () => ({
   useCountdown: vi.fn(),
 }));

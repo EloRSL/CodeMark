@@ -25,6 +25,21 @@ function getEditor(container: HTMLElement): EditorView {
 }
 
 describe('CodeEditor', () => {
+  it('names the editor for a screen reader, and renames it when the label changes', () => {
+    const { container, rerender } = render(
+      <CodeEditor value="x = 1" autocomplete={false} label="Začetna koda" />,
+    );
+    const content = () => container.querySelector('.cm-content')!;
+    expect(content().getAttribute('aria-label')).toBe('Začetna koda');
+    rerender(<CodeEditor value="x = 1" autocomplete={false} label="Starter code" />);
+    expect(content().getAttribute('aria-label')).toBe('Starter code');
+  });
+
+  it('drops the minimum height with fitContent, for a short read-only code', () => {
+    const { container } = render(<CodeEditor value="x = 1" autocomplete={false} fitContent />);
+    expect(container.firstElementChild!.className).toContain('min-h-0!');
+  });
+
   it('displays Python code and line numbers', () => {
     const { container } = render(
       <CodeEditor value={'print("Hello")\nprint("World")'} autocomplete={true} />,

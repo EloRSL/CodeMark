@@ -28,10 +28,11 @@ import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import {
   existsInLjubljana,
-  formatLjubljanaDateTime,
+  formatExamDateTime,
   LAST_TIME,
   parseLjubljanaDateTime,
 } from './dateTime';
+import { RequiredLabel, SELECT_CLASS } from './formParts';
 
 type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
 
@@ -43,24 +44,6 @@ const ACTION = {
   closed: { key: 'review.open', Icon: PencilSimpleIcon },
   released: { key: 'review.open', Icon: PencilSimpleIcon },
 } as const satisfies Record<ExamState, { key: string; Icon: unknown }>;
-
-/** The select looks like an Input (components/ui/input.tsx). */
-const SELECT_CLASS =
-  'w-full rounded-lg border border-input bg-card px-3 py-[9px] text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11';
-
-/** A label with its star; the star isn't in the label, so the field's name stays the same. */
-function RequiredLabel({ htmlFor, children }: { htmlFor: string; children: string }) {
-  return (
-    <div className="flex gap-1">
-      <FieldLabel htmlFor={htmlFor} className="leading-[1.2]">
-        {children}
-      </FieldLabel>
-      <span aria-hidden="true" className="text-[13px] leading-[1.2] font-semibold">
-        *
-      </span>
-    </div>
-  );
-}
 
 export function ExamsPage() {
   const { t, i18n } = useTranslation();
@@ -329,7 +312,7 @@ export function ExamsPage() {
                         {exam.title}
                       </strong>
                       <span className="text-[13px] leading-[1.2] text-muted-foreground">
-                        {formatLjubljanaDateTime(exam.opensAt).replace('T', ' ')}
+                        {formatExamDateTime(exam.opensAt, i18n.language)}
                       </span>
                     </div>
                     <Badge variant={EXAM_STATE_BADGE[exam.state]}>
