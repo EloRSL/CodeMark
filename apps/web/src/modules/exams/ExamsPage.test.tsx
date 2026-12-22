@@ -257,6 +257,19 @@ describe('ExamsPage list', () => {
     expect(within(second).getByText('Preglej in oceni')).toBeTruthy();
   });
 
+  it('writes the opening time in Ljubljana time without seconds, in both languages (#179)', async () => {
+    apiMock.mockImplementation(async () => ({ exams: [draft] }));
+    renderPage();
+    const row = (await screen.findByText(draft.title)).closest('a')!;
+    expect(within(row).getByText('1. 2. 2027 10:00')).toBeTruthy();
+    cleanup();
+
+    await i18n.changeLanguage('en');
+    renderPage();
+    const english = (await screen.findByText(draft.title)).closest('a')!;
+    expect(within(english).getByText('1 February 2027 10:00')).toBeTruthy();
+  });
+
   it.each([
     ['scheduled', 'Načrtovan', 'Uredi'],
     ['open', 'Odprt', 'Spremljaj'],

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor, type ExamForStudent } from '@codemark/contracts';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -16,8 +16,27 @@ import { ApiClientError, NetworkError } from '@/lib/api';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 
+// The frame's header is tested in app-header.test.tsx; here it is a back link, and the page's sign-out question.
+const { signOutGuard } = vi.hoisted(() => ({
+  signOutGuard: { current: null as (() => Promise<boolean>) | null },
+}));
+vi.mock('@/components/ui/app-header', async () => {
+  const { Link } = await import('react-router');
+  return {
+    HeaderSlot: ({ back }: { back?: string }) => (back ? <Link to={back}>common.back</Link> : null),
+    useSignOutGuard: (guard: () => Promise<boolean>) => {
+      signOutGuard.current = guard;
+    },
+  };
+});
+
+// The server's clock is polled by exams.status, which these tests don't send.
+vi.mock('@/lib/status', () => ({
+  useExamStatus: () => ({ status: {}, serverOffsetMs: 0, error: null, refresh: () => undefined }),
+}));
+
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'sl' } }),
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -56,6 +75,19 @@ const examDetail = {
   versions: [],
   adjustments: [],
 } satisfies ExamForProfessor;
+
+const SETTINGS_LABELS = [
+  'exams.fields.title',
+  'exams.fields.opensAt',
+  'exams.fields.closesAt',
+  'exams.fields.scale',
+  'exams.autocomplete',
+];
+/** Switches to a tab of the editor (Radix Tabs open on mouse down). */
+const show = (tab: 'exams.tasks' | 'exams.settings') =>
+  fireEvent.mouseDown(screen.getByRole('tab', { name: tab }));
+const showFieldOf = (label: string) =>
+  show(SETTINGS_LABELS.includes(label) ? 'exams.settings' : 'exams.tasks');
 
 afterEach(() => {
   cleanup();
@@ -125,10 +157,20 @@ describe('a saved draft', () => {
     return client;
   }
 
-  const type = (label: string, value: string) =>
+  const type = (label: string, value: string) => {
+    showFieldOf(label);
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-  const valueOf = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+  };
+  const click = (name: string) => {
+    if (name === 'exams.saveSettings' || name === 'exams.closeNow') show('exams.settings');
+    if (name === 'exams.back')
+      return fireEvent.click(screen.getByRole('link', { name: 'common.back' }));
+    fireEvent.click(screen.getByRole('button', { name }));
+  };
+  const valueOf = (label: string) => {
+    showFieldOf(label);
+    return screen.getByLabelText<HTMLInputElement>(label).value;
+  };
 
   async function leaveAndComeBack() {
     click('exams.back');
@@ -194,7 +236,7 @@ describe('a saved draft', () => {
 
     saving.resolve({ savedAt: '2026-12-01T09:00:00.000Z' });
     await screen.findByRole('heading', { name: 'New exam title' });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('[data-slot=alert][role=alert]')).toBeNull(); // not the fields' messages
   });
   it('keeps the editor hidden when a pending save finishes after access is denied', async () => {
     const client = await openExam();
@@ -326,7 +368,10 @@ describe('a saved draft', () => {
         type(taskTitle, 'New title');
 
         click(button);
-        expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
+        // the router blocks the navigation a moment after the click
+        await waitFor(() =>
+          expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm'),
+        );
         expect(valueOf(taskTitle)).toBe('New title');
 
         click(button);
@@ -357,17 +402,22 @@ describe('a saved draft', () => {
 
     // A reload that fails hides the editor, so a save that fails starts one only when it tells
     // something new.
-    it.each([
-      ['open', new ApiClientError('INTERNAL', 500, 'broken')],
-      ['closed', new ApiClientError('EXAM_CLOSED', 409, 'closed')],
-    ] as const)('a failed save on a known %s exam does not reload it', async (state, error) => {
-      setState(state);
+    it('a failed save on an open exam does not reload it', async () => {
+      setState('open');
       await openExam();
-      apiMock.mockRejectedValueOnce(error);
+      apiMock.mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'));
       type(taskTitle, 'New title');
       click('exams.saveDraft');
-      await screen.findByRole('alert');
+      await waitFor(() => expect(document.querySelector('[data-slot=alert]')).not.toBeNull());
       expect(calls('exams.get')).toHaveLength(1);
+    });
+
+    it('a closed exam has no 2-second save', async () => {
+      setState('closed');
+      await openExam();
+      type(taskTitle, 'New title');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 2200)));
+      expect(saves()).toHaveLength(0);
     });
 
     it('an exam that closed while the page was open, saves nothing the second time', async () => {
@@ -379,14 +429,17 @@ describe('a saved draft', () => {
       type(taskTitle, 'New title');
 
       click('exams.back');
-      await screen.findByRole('alert'); // the save failed, so the professor is told and stays
-      await screen.findByRole('button', { name: 'review.open' }); // the page knows it is closed
+      await screen.findByRole('alert', {}, { timeout: 3000 }); // the save failed, so the professor is told and stays
+      await screen.findByRole('button', { name: 'review.open' }, { timeout: 3000 }); // the page knows it is closed
 
-      click('exams.back');
-      expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
-      expect(await screen.findByText('Open the exam')).toBeTruthy();
+      // The router may still hold the first, stopped navigation for a moment: click again until it asks.
+      await waitFor(() => {
+        click('exams.back');
+        expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
+      });
+      expect(await screen.findByText('Open the exam', {}, { timeout: 3000 })).toBeTruthy();
       expect(saves()).toHaveLength(1);
-    });
+    }, 10_000);
   });
 });
 
@@ -411,10 +464,11 @@ describe('ExamPage', () => {
       </QueryClientProvider>,
     );
 
-    const title = await screen.findByLabelText('exams.fields.title');
-    expect(title).toHaveProperty('maxLength', 200);
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.settings' }));
+    expect(screen.getByLabelText('exams.fields.title')).toHaveProperty('maxLength', 200);
+    show('exams.tasks');
     fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
-    await screen.findByRole('heading', { name: 'exams.task 1' });
+    await screen.findByLabelText('exams.fields.taskTitle');
 
     const beforeUnload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(beforeUnload);
@@ -445,19 +499,22 @@ describe('ExamPage', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: 'exams.addTask' }));
     fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
-    // the open task has the outline (primary) look, the others the neutral one
+    // the open task is on the accent background, the others on the page's
+    const taskItems = () =>
+      within(screen.getByRole('list', { name: 'exams.tasks' })).getAllByRole('listitem');
+    const picker = (item: HTMLElement) => within(item).getAllByRole('button')[0]!;
     const looks = () =>
-      screen
-        .getAllByRole('tab')
-        .map((tab) => [tab.getAttribute('aria-selected'), tab.dataset.variant]);
+      taskItems().map((item) => [
+        picker(item).getAttribute('aria-current'),
+        item.classList.contains('bg-accent'),
+      ]);
 
-    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(2));
-    const [first] = screen.getAllByRole('tab');
-    fireEvent.click(first!);
+    await waitFor(() => expect(taskItems()).toHaveLength(2));
+    fireEvent.click(picker(taskItems()[0]!));
 
     expect(looks()).toEqual([
-      ['true', 'outline'],
-      ['false', 'secondary'],
+      ['true', true],
+      [null, false],
     ]);
     client.clear();
   });
@@ -583,8 +640,7 @@ describe('ExamPage', () => {
       </QueryClientProvider>,
     );
 
-    const title = await screen.findByLabelText('exams.fields.title');
-    expect(title).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'exams.addTask' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
 
@@ -648,7 +704,7 @@ describe('ExamPage', () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByLabelText('exams.fields.title');
+    await screen.findByRole('button', { name: 'exams.addTask' });
 
     fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
 
@@ -857,7 +913,7 @@ describe('ExamPage', () => {
       error instanceof NetworkError ? 'common.networkError' : `errors.${error.code}`,
     );
 
-    expect(screen.queryByLabelText('exams.fields.title')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'exams.addTask' })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
 
     client.clear();

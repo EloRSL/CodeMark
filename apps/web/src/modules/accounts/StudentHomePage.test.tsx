@@ -3,8 +3,8 @@ import type { ExamSummary, Me } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import '@/i18n';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { setLocale } from '@/i18n';
 import sl from '@/i18n/locales/sl.json';
 import { api, ApiClientError } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
@@ -81,11 +81,18 @@ describe('StudentHomePage', () => {
     const links = await screen.findAllByRole('link');
     // 10:10 and 08:00 UTC are 11:10 and 9:00 in Ljubljana.
     expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
-      [`/exams/${examId}`, `Gate exam1. 12. 2026, 11:10:00${sl.exams.states.scheduled}`],
-      [`/exams/${otherExam.id}`, `Practice round3. 12. 2026, 09:00:00${sl.exams.states.open}`],
+      [`/exams/${examId}`, `Gate exam1. 12. 2026 11:10${sl.exams.states.scheduled}`],
+      [`/exams/${otherExam.id}`, `Practice round3. 12. 2026 09:00${sl.exams.states.open}`],
     ]);
     expect(screen.queryByText(sl.accounts.home.noExams)).toBeNull();
     expect(screen.queryByText(sl.common.loading)).toBeNull();
+  });
+
+  it('writes the opening time in English in full, without seconds (#179)', async () => {
+    setLocale('en');
+    onTestFinished(() => setLocale('sl'));
+    renderPage(ana, [exam], () => Promise.reject(new Error('no join')));
+    expect(await screen.findByText('1 December 2026 11:10')).toBeTruthy();
   });
 
   // A scheduled exam isn't open yet: grey like a closed one, never the warning colour of a draft.

@@ -8,7 +8,7 @@ import en from '@/i18n/locales/en.json';
 import sl from '@/i18n/locales/sl.json';
 import { api, ApiClientError } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
-import { SignInPage } from './SignInPage';
+import { pageZoom, SignInPage } from './SignInPage';
 
 vi.mock('@/lib/api', { spy: true });
 
@@ -99,16 +99,32 @@ describe('SignInPage', () => {
     );
   });
 
-  it('grows with the window from 1440 px up, and never shrinks below it', () => {
-    const width = window.innerWidth;
-    onTestFinished(() => void (window.innerWidth = width));
+  it('grows with the window, never below 1 and never above 1.33', () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => {
+      window.innerWidth = innerWidth;
+      window.innerHeight = innerHeight;
+    });
     window.innerWidth = 375;
+    window.innerHeight = 812;
     renderAt('/sign-in');
     const zoom = () => screen.getByRole('main').style.zoom;
     expect(zoom()).toBe('1');
-    window.innerWidth = 2880;
+    window.innerWidth = 1800;
+    window.innerHeight = 800;
     fireEvent(window, new Event('resize'));
-    expect(zoom()).toBe('2');
+    expect(Number(zoom())).toBeCloseTo(800 / 680); // the height limits it, not the width
+    window.innerWidth = 2880;
+    window.innerHeight = 1600;
+    fireEvent(window, new Event('resize'));
+    expect(zoom()).toBe('1.33');
+  });
+
+  it('is limited by the height too, so the privacy link stays on the screen', () => {
+    expect(pageZoom(2560, 945)).toBe(1.33); // 1140 px high at the width's zoom, 904 px with the cap
+    expect(pageZoom(2560, 720)).toBe(720 / 680);
+    expect(pageZoom(1440, 680)).toBe(1);
+    expect(pageZoom(1920, 500)).toBe(1);
   });
 
   it('switches to English, without saving it for anyone', async () => {
