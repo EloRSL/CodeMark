@@ -19,13 +19,9 @@ import {
   Routes,
 } from 'react-router';
 import { useCountdown } from './useCountdown';
+import { savedCodeKey } from './useCodeAutosave';
 import { ExamPage } from '@/modules/exams/ExamPage';
 
-// ExamPage asks the frame about signing out; this test renders it without one.
-vi.mock('@/components/ui/app-header', async (original) => ({
-  ...(await original<typeof import('@/components/ui/app-header')>()),
-  useSignOutGuard: () => undefined,
-}));
 vi.mock('./useCountdown', () => ({
   useCountdown: vi.fn(),
 }));
@@ -34,10 +30,15 @@ vi.mock('@/lib/api', { spy: true });
 
 // The frame's header is tested in app-header.test.tsx; here the title and buttons stay in the page.
 vi.mock('@/components/ui/app-header', () => ({
-  HeaderSlot: ({ title, actions }: { title?: React.ReactNode; actions?: React.ReactNode }) => (
+  HeaderSlot: (props: {
+    title?: React.ReactNode;
+    actions?: React.ReactNode;
+    endActions?: React.ReactNode;
+  }) => (
     <>
-      {title && <h1>{title}</h1>}
-      {actions}
+      {props.title && <h1>{props.title}</h1>}
+      {props.actions}
+      {props.endActions}
     </>
   ),
   // ExamPage may ask the frame about signing out; there is no frame here
@@ -186,6 +187,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear(); // after the unmount, which saves
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -821,7 +823,7 @@ describe('StudentExamPage', () => {
     vi.mocked(useCountdown).mockReturnValue(0);
     renderPage();
 
-    expect(screen.getByText('00:00:00')).toBeTruthy();
+    expect(screen.getByText('00:00')).toBeTruthy();
     expect(screen.getByText('Time is up')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
@@ -1173,5 +1175,142 @@ describe('StudentExamPage', () => {
     const [first, second] = screen.getAllByRole('menuitem');
     expect(first!.textContent).toBe('1Task AOpen');
     expect(second!.textContent).toBe('2Task B');
+  });
+});
+
+describe('StudentExamPage, finishing early (S53)', () => {
+  const finishedAt = '2026-12-08T10:40:00.000Z';
+  const open = () => {
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+  };
+  const finishButton = () => screen.queryByRole('button', { name: 'Finish exam' });
+
+  it('shows what is missing, then finishes and keeps only the receipts', async () => {
+    open();
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(
+        key === 'exams.finish' ? { finishedAt } : { receipts: [receiptA] },
+      )) as typeof api);
+    renderPage();
+    await screen.findByText(receiptA.submissionId);
+
+    fireEvent.click(finishButton()!);
+    const dialog = within(screen.getByRole('dialog'));
+    const rows = await dialog.findAllByRole('listitem');
+    expect(rows[0]!.textContent).toContain('Task 1 · Task A');
+    expect(rows[0]!.textContent).toContain('Unsubmitted changes');
+    expect(rows[1]!.textContent).toContain('Task 2 · Task B');
+    expect(rows[1]!.textContent).toContain('Not submitted');
+    expect(api).not.toHaveBeenCalledWith('exams.finish', expect.anything());
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Finish exam' }));
+    await screen.findByText(/You finished the exam: 8 December 2026 11:40/);
+    expect(api).toHaveBeenCalledWith('exams.finish', { params: { examId } });
+    expect(screen.getByText(receiptA.submissionId)).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(finishButton()).toBeNull();
+  });
+
+  it('keeps the overview open and says why finishing failed', async () => {
+    open();
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'exams.finish'
+        ? Promise.reject(new NetworkError('offline'))
+        : Promise.resolve({ receipts: [] })) as typeof api);
+    renderPage();
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
+
+    fireEvent.click(finishButton()!);
+    const dialog = within(screen.getByRole('dialog'));
+    await dialog.findAllByRole('listitem');
+    fireEvent.click(dialog.getByRole('button', { name: 'Finish exam' }));
+
+    expect(await dialog.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/You finished the exam/)).toBeNull();
+  });
+
+  it('shows the finished page after a reload, without "you can submit again"', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [{ ...receiptA, version: 1 }] });
+    renderPage({ ...detail, finishedAt });
+    await screen.findByText(receiptA.submissionId);
+    expect(screen.getByText(/You finished the exam/)).toBeTruthy();
+    expect(screen.queryByText('This task changed. You can submit again.')).toBeNull();
+  });
+
+  it('has no button in a practice exam', () => {
+    open();
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage({ ...detail, exam: { ...detail.exam, practice: true, closesAt: null } });
+    expect(finishButton()).toBeNull();
+  });
+
+  it('reloads the exam when a submission finds it closed for this student', async () => {
+    open();
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'submissions.create'
+        ? Promise.reject(new ApiClientError('EXAM_CLOSED', 409, 'finished'))
+        : Promise.resolve({ receipts: [] })) as typeof api);
+    const { invalidate } = renderPage();
+    submitFrom(screen.getByRole('article'));
+    await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['exam', examId] }));
+  });
+});
+
+describe('StudentExamPage, late work (S31)', () => {
+  const late = { ...receiptA, late: true };
+
+  it.each([
+    [undefined, "Waiting for the professor's decision."],
+    ['accepted', 'Your late submission was accepted.'],
+    ['rejected', 'Your late submission was rejected.'],
+  ] as const)('shows the decision %s after a reload', async (decision, text) => {
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(
+        key === 'exams.status'
+          ? {
+              ...openStatus,
+              state: 'closed',
+              notices: decision
+                ? [
+                    {
+                      id: 1,
+                      createdAt: openStatus.serverTime,
+                      kind: 'late_decision',
+                      payload: { submissionId: late.submissionId, taskId: taskA.id, decision },
+                    },
+                  ]
+                : [],
+            }
+          : { receipts: [late] },
+      )) as typeof api);
+    renderPage();
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('exams.status', {
+      params: { examId },
+      query: { since: 0 },
+    });
+  });
+});
+
+describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
+  it('brings saved code back after a reload, for this user only', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    localStorage.setItem(savedCodeKey(examId, taskA.id, studentA.id), 'print("saved")');
+    localStorage.setItem(savedCodeKey(examId, taskB.id, studentB.id), 'print("not mine")');
+    renderPage();
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'print("saved")');
+    nextTask();
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'print(42)');
+  });
+
+  it('marks a practice exam on the task', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage({ ...detail, exam: { ...detail.exam, practice: true, closesAt: null } });
+    expect(within(screen.getByRole('article')).getByText('Practice')).toBeTruthy();
   });
 });

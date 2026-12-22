@@ -1,12 +1,17 @@
-import type { Receipt, StudentTask } from '@codemark/contracts';
+import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
+import { pointsOf } from '@/modules/exams/criteria';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
 import { PublicTests } from './PublicTests';
 import { SubmitCode } from './SubmissionForm';
+import { CodeFileDrop } from './CodeFileDrop';
+import { receiptTime } from './ReceiptDetails';
+import { useCodeAutosave } from './useCodeAutosave';
 
 // the window less the header (61px) and, in the demo, its banner above it (36px)
 const FILL_WINDOW =
@@ -23,10 +28,17 @@ export function StudentTaskPanel({
   closesAt,
   timeIsUp,
   timeLeft,
+  practice = false,
+  storageKey,
   submissionDisabled = false,
   offScreen = false,
   previousReceipt,
+  lateDecision,
+  editedCode,
+  onCodeChange,
   onSubmitted,
+  onSubmittingChange,
+  onExamClosed,
   onNext,
 }: {
   task: StudentTask;
@@ -36,17 +48,26 @@ export function StudentTaskPanel({
   closesAt: string | null;
   timeIsUp: boolean;
   timeLeft?: ReactNode;
+  practice?: boolean;
+  /** Where this task's code is saved in the browser (S14). */
+  storageKey: string;
   submissionDisabled?: boolean;
   offScreen?: boolean;
   previousReceipt?: Receipt;
+  lateDecision?: LateDecision;
+  /** What the student typed; undefined before that. The page keeps it for the finish overview. */
+  editedCode?: string;
+  onCodeChange: (code: string) => void;
   onSubmitted: (receipt: Receipt) => void;
+  onSubmittingChange: (submitting: boolean) => void;
+  onExamClosed: () => void;
   onNext?: () => void;
 }) {
-  const { t } = useTranslation();
-  const [editedCode, setCode] = useState<string | null>(null);
+  const { t, i18n } = useTranslation();
+  const saved = useCodeAutosave(storageKey, editedCode);
   const [results, setResults] = useState<HTMLDivElement | null>(null);
   const code = editedCode ?? task.starterCode;
-  const points = task.criteria.reduce((sum, criterion) => sum + criterion.maxPoints, 0);
+  const points = pointsOf(task);
 
   return (
     <article className={cn('grid lg:grid-cols-[540px_minmax(0,1fr)]', FILL_WINDOW)}>
@@ -57,6 +78,7 @@ export function StudentTaskPanel({
             <p className="text-base text-muted-foreground">
               ({t('student.taskPoints', { count: points })})
             </p>
+            {practice && <Badge variant="open">{t('student.practice')}</Badge>}
           </div>
           {timeLeft}
         </div>
@@ -99,7 +121,22 @@ export function StudentTaskPanel({
           </tbody>
         </table>
 
-        <PublicTests task={task} code={code} results={results} />
+        <PublicTests
+          task={task}
+          code={code}
+          results={results}
+          saveNote={
+            saved === 'failed' ? (
+              <p role="alert" className="font-semibold text-destructive">
+                {t('student.saveFailed')}
+              </p>
+            ) : (
+              saved !== null && (
+                <p>{t('student.savedAt', { time: receiptTime(saved, i18n.language) })}</p>
+              )
+            )
+          }
+        />
 
         {previousReceipt && previousReceipt.version < version && (
           <Alert variant="warning" role="status">
@@ -117,20 +154,34 @@ export function StudentTaskPanel({
           offScreen={offScreen}
           code={code}
           receipt={previousReceipt}
+          lateDecision={lateDecision}
           onSubmitted={onSubmitted}
+          onSubmittingChange={onSubmittingChange}
+          onExamClosed={onExamClosed}
           onNext={onNext}
         />
       </div>
 
       <section className="flex min-w-0 flex-col bg-background">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-3 pb-1">
-          <h3 className="text-[15px] font-bold">{t('student.code')}</h3>
-          <p className="text-xs text-muted-foreground">{t('student.nameWarning')}</p>
-        </div>
-
-        <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-96! [&_.cm-editor]:rounded-lg! [&_.cm-editor]:bg-card">
-          <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
-        </div>
+        <CodeFileDrop
+          code={code}
+          onCode={onCodeChange}
+          header={
+            <div className="flex flex-1 flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-[15px] font-bold">{t('student.code')}</h3>
+              <p className="text-xs text-muted-foreground">{t('student.nameWarning')}</p>
+            </div>
+          }
+        >
+          <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-96! [&_.cm-editor]:rounded-lg! [&_.cm-editor]:bg-card">
+            <CodeEditor
+              value={code}
+              onChange={onCodeChange}
+              autocomplete={autocomplete}
+              label={t('student.code')}
+            />
+          </div>
+        </CodeFileDrop>
 
         <div ref={setResults} className="flex-1 border-t bg-card" />
       </section>

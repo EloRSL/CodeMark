@@ -1,4 +1,5 @@
 import type { ExamForProfessor } from '@codemark/contracts';
+import { isClosed } from '@/lib/examState';
 import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
@@ -47,7 +48,7 @@ export function ExamHeader({
   const [publishOpen, setPublishOpen] = useState(false);
   const { exam, joinCode } = professor;
   const isDraft = exam.state === 'draft';
-  const closed = exam.state === 'closed' || exam.state === 'released';
+  const closed = isClosed(exam.state);
   const when = (value: string) => formatExamDateTime(value, i18n.language);
 
   return (

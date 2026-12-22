@@ -1,0 +1,197 @@
+import type { LateDecision, Receipt } from '@codemark/contracts';
+import { sha256Hex } from '@codemark/core';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
+import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
+import { useMutation } from '@tanstack/react-query';
+import { cn } from 'cn';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { api, errorKey } from '@/lib/api';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
+import { ReceiptDetails, receiptTime } from './ReceiptDetails';
+
+interface FinishTask {
+  id: string;
+  title: string;
+  code: string;
+  receipt?: Receipt;
+}
+
+/**
+ * The "Finish exam" button and its overview, which is also the confirmation (S53): every task, and
+ * which have no submission or have changes that weren't submitted.
+ */
+export function FinishExam({
+  examId,
+  tasks,
+  disabled,
+  onFinished,
+}: {
+  examId: string;
+  tasks: FinishTask[];
+  disabled: boolean;
+  onFinished: (finishedAt: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  // by task id: true when the editor differs from the submission, null when that couldn't be checked
+  const [changed, setChanged] = useState<ReadonlyMap<string, boolean | null> | null>(null);
+  const finish = useMutation({
+    mutationFn: () => api('exams.finish', { params: { examId } }),
+    onSuccess: ({ finishedAt }) => onFinished(finishedAt),
+  });
+
+  async function compare() {
+    setChanged(null);
+    finish.reset();
+    const entries = tasks.map(async ({ id, code, receipt }) => {
+      if (!receipt) return [id, false] as const;
+      try {
+        return [id, (await sha256Hex(code)) !== receipt.sha256] as const;
+      } catch (error: unknown) {
+        console.error(error);
+        return [id, null] as const; // the row says it couldn't be checked (G21)
+      }
+    });
+    setChanged(new Map(await Promise.all(entries)));
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) void compare();
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button" size="sm" disabled={disabled}>
+          <SignOutIcon aria-hidden="true" />
+          {t('student.finish.button')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogTitle>{t('student.finish.title')}</DialogTitle>
+        {changed === null ? (
+          <p className="text-muted-foreground">{t('common.loading')}</p>
+        ) : (
+          <ul className="divide-y border-b">
+            {tasks.map((task, index) => {
+              // a task that a new version added while the dialog is open has nothing to compare
+              const unsent = changed.has(task.id) ? changed.get(task.id) : false;
+              const [Icon, colour] = !task.receipt
+                ? [MinusCircleIcon, 'text-muted-foreground']
+                : unsent === false
+                  ? [CheckCircleIcon, 'text-primary']
+                  : [WarningCircleIcon, 'text-destructive'];
+              return (
+                <li key={task.id} className="flex items-start gap-2.5 py-2.5">
+                  <Icon aria-hidden="true" className={cn('mt-0.5 size-4.5 shrink-0', colour)} />
+                  <span className="min-w-0">
+                    <span className="block font-semibold break-words">
+                      {t('student.task', { number: index + 1 })} · {task.title}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {task.receipt
+                        ? t('student.finish.submittedAt', {
+                            time: receiptTime(task.receipt.arrivedAt, i18n.language),
+                          })
+                        : t('student.finish.notSubmitted')}
+                    </span>
+                    {unsent !== false && (
+                      <span className="block text-xs font-semibold text-destructive">
+                        {t(
+                          unsent === null
+                            ? 'student.codeHashUnavailable'
+                            : 'student.unsubmittedChanges',
+                        )}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <DialogDescription>{t('student.finish.warning')}</DialogDescription>
+        {finish.isError && <Alert>{t(errorKey(finish.error))}</Alert>}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="secondary">
+              <ArrowLeftIcon aria-hidden="true" />
+              {t('student.finish.back')}
+            </Button>
+          </DialogClose>
+          <Button
+            type="button"
+            disabled={changed === null || finish.isPending || disabled}
+            onClick={() => finish.mutate()}
+          >
+            <SignOutIcon aria-hidden="true" />
+            {t('student.finish.button')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What a student who finished sees instead of the tasks: when, and their receipts. */
+export function FinishedExam({
+  finishedAt,
+  tasks,
+  lateDecisions,
+}: {
+  finishedAt: string;
+  /** Undefined while the receipts are unknown: the page then lists no task. */
+  tasks: Omit<FinishTask, 'code'>[] | undefined;
+  lateDecisions: Record<string, LateDecision> | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4 px-4 py-6">
+      <Alert variant="success">
+        <p>{t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}</p>
+      </Alert>
+      {tasks?.map((task, index) => (
+        <section key={task.id} className="space-y-2 rounded-lg border p-3">
+          <h2 className="font-bold break-words">
+            {t('student.task', { number: index + 1 })} · {task.title}
+          </h2>
+          {task.receipt ? (
+            <>
+              <p className="font-semibold">
+                {t('student.submittedAt', {
+                  time: receiptTime(task.receipt.arrivedAt, i18n.language),
+                })}
+              </p>
+              <ReceiptDetails
+                receipt={task.receipt}
+                lateDecision={
+                  lateDecisions && (lateDecisions[task.receipt.submissionId] ?? 'pending')
+                }
+              />
+            </>
+          ) : (
+            <p className="text-muted-foreground">{t('student.finish.notSubmitted')}</p>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}

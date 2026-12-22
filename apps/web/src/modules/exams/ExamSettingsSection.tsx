@@ -1,4 +1,9 @@
-import { ExamSettings, UpdateSettingsBody, type ExamForProfessor } from '@codemark/contracts';
+import {
+  ExamSettings,
+  LIMITS,
+  UpdateSettingsBody,
+  type ExamForProfessor,
+} from '@codemark/contracts';
 import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { useId } from 'react';
@@ -260,7 +265,7 @@ export function ExamSettingsSection({
         <Alert variant="success">{t('exams.settingsSaveSuccess')}</Alert>
       )}
       {close.isSuccess && exam.state === 'open' && (
-        <Alert variant="success">{t('exams.closingNow')}</Alert>
+        <Alert variant="success">{t('exams.closingNow', { count: LIMITS.graceMs / 60_000 })}</Alert>
       )}
     </section>
   );

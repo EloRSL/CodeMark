@@ -178,3 +178,30 @@ describe('StudentHomePage', () => {
     expect(screen.queryByText('exam page')).toBeNull();
   });
 });
+
+describe('StudentHomePage, a refused enrolment number', () => {
+  it.each(['ENROLMENT_NOT_LISTED', 'ENROLMENT_TAKEN'] as const)(
+    'asks for the number again after %s and sends the corrected one (#133)',
+    async (code) => {
+      let calls = 0;
+      renderPage(ana, [], () =>
+        ++calls === 1
+          ? Promise.reject(new ApiClientError(code, 409, 'refused'))
+          : Promise.resolve({ examId }),
+      );
+      expect(field(sl.accounts.home.enrolmentNo)).toBeNull();
+
+      type(sl.accounts.home.joinCode, 'ABCD');
+      submit();
+      await screen.findByText(sl.errors[code]);
+      expect(field(sl.accounts.home.enrolmentNo)).toHaveProperty('value', '63240001');
+
+      type(sl.accounts.home.enrolmentNo, '63240002');
+      submit();
+      await screen.findByText('exam page');
+      expect(api).toHaveBeenCalledWith('exams.join', {
+        body: { joinCode: 'ABCD', enrolmentNo: '63240002' },
+      });
+    },
+  );
+});

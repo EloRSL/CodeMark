@@ -1,4 +1,5 @@
 import { type ExamForProfessor, ReviewFilter } from '@codemark/contracts';
+import { isClosed } from '@/lib/examState';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,7 +53,7 @@ export function ReviewLayout() {
   return (
     <div className="space-y-6">
       {detailError}
-      {(state === 'closed' || state === 'released') && (
+      {isClosed(state) && (
         <div className="mx-auto max-w-7xl">
           <HiddenTestCheck
             examId={examId}
@@ -88,7 +89,7 @@ function ReviewQueue({ examId, exam }: { examId: string; exam: ExamForProfessor 
   const cursor = cursors[cursors.length - 1];
 
   const state = exam.exam.state;
-  const reviewable = state === 'closed' || state === 'released';
+  const reviewable = isClosed(state);
 
   const queue = useQuery({
     queryKey: ['review.queue', examId, filter, cursor],

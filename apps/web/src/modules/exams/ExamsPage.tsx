@@ -32,7 +32,7 @@ import {
   LAST_TIME,
   parseLjubljanaDateTime,
 } from './dateTime';
-import { RequiredLabel, SELECT_CLASS } from './formParts';
+import { RequiredLabel, Select } from './formParts';
 
 type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
 
@@ -265,9 +265,8 @@ export function ExamsPage() {
             </Field>
             <Field>
               <FieldLabel htmlFor="exam-sort">{t('exams.sort')}</FieldLabel>
-              <select
+              <Select
                 id="exam-sort"
-                className={SELECT_CLASS}
                 value={sort}
                 onChange={(event) => {
                   setSort(event.target.value as Sort);
@@ -278,13 +277,12 @@ export function ExamsPage() {
                 <option value="opening-oldest">{t('exams.sortOptions.openingOldest')}</option>
                 <option value="title-asc">{t('exams.sortOptions.titleAsc')}</option>
                 <option value="title-desc">{t('exams.sortOptions.titleDesc')}</option>
-              </select>
+              </Select>
             </Field>
             <Field>
               <FieldLabel htmlFor="exam-page-size">{t('exams.pageSize')}</FieldLabel>
-              <select
+              <Select
                 id="exam-page-size"
-                className={SELECT_CLASS}
                 value={pageSize}
                 onChange={(event) => {
                   setPageSize(Number(event.target.value));
@@ -294,7 +292,7 @@ export function ExamsPage() {
                 <option value={5}>5</option>
                 <option value={10}>10</option>
                 <option value={20}>20</option>
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="flex flex-col gap-3">
