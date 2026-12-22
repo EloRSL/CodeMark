@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+﻿import { spawn } from 'node:child_process';
 import { LIMITS } from '@codemark/contracts';
 import { createOutputBuffer } from './output';
 
@@ -19,7 +19,11 @@ export function podman(
     const stdout = createOutputBuffer();
     const stderr = createOutputBuffer();
 
+    const env = { ...process.env };
+    delete env.SANDBOX_SECRET;
+
     const child = spawn('podman', args, {
+      env,
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
