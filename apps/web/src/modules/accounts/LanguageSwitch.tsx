@@ -10,8 +10,12 @@ import { setLocale } from '@/i18n';
 import { api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 
-/** Changes the language at once; signed in, it also saves Me.locale (S5). */
-export function LanguageSwitch() {
+/**
+ * Changes the language at once; signed in, it also saves Me.locale (S5). `segmented` is the sign-in
+ * page's look (Figma A1): both names in a box, the chosen one on white (on a phone "SL" and "EN",
+ * so it fits next to the logo with 44 px tap targets); otherwise "SL · EN".
+ */
+export function LanguageSwitch({ segmented = false }: { segmented?: boolean }) {
   const { t, i18n } = useTranslation();
   const { me } = useMe();
   const queryClient = useQueryClient();
@@ -28,11 +32,21 @@ export function LanguageSwitch() {
   }
 
   return (
-    <div role="group" aria-label={t('common.language')} className="relative flex items-center">
-      <GlobeIcon aria-hidden="true" className="mr-0.5 size-4 text-muted-foreground" />
+    <div
+      role="group"
+      aria-label={t('common.language')}
+      className={cn(
+        'relative flex items-center',
+        segmented &&
+          'shrink-0 gap-0.5 rounded-lg border bg-background p-[3px] max-sm:gap-0 max-sm:p-0',
+      )}
+    >
+      {!segmented && (
+        <GlobeIcon aria-hidden="true" className="mr-0.5 size-4 text-muted-foreground" />
+      )}
       {(['sl', 'en'] as const).map((locale, index) => (
         <Fragment key={locale}>
-          {index > 0 && (
+          {index > 0 && !segmented && (
             <span aria-hidden="true" className="px-px text-[13px] text-muted-foreground">
               ·
             </span>
@@ -41,14 +55,27 @@ export function LanguageSwitch() {
             size="sm"
             variant="ghost"
             className={cn(
-              'px-0.5 text-[13px] leading-4 font-normal hover:bg-transparent max-sm:min-w-9',
-              i18n.language === locale ? 'font-semibold text-foreground' : 'text-muted-foreground',
+              segmented
+                ? 'h-6 rounded-md px-2.5 text-xs leading-4 font-semibold hover:bg-card max-sm:min-w-11 max-sm:rounded-[7px]'
+                : 'px-0.5 text-[13px] leading-4 font-normal hover:bg-transparent max-sm:min-w-9',
+              i18n.language !== locale
+                ? 'text-muted-foreground'
+                : segmented
+                  ? 'bg-card text-foreground'
+                  : 'font-semibold text-foreground',
             )}
             aria-label={`${locale.toUpperCase()} ${t(`common.locales.${locale}`)}`}
             aria-pressed={i18n.language === locale}
             onClick={() => choose(locale)}
           >
-            {locale.toUpperCase()}
+            {segmented ? (
+              <>
+                <span className="max-sm:hidden">{t(`common.locales.${locale}`)}</span>
+                <span className="sm:hidden">{locale.toUpperCase()}</span>
+              </>
+            ) : (
+              locale.toUpperCase()
+            )}
           </Button>
         </Fragment>
       ))}

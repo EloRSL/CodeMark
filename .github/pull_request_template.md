@@ -1,4 +1,4 @@
-M?: [scope and rule IDs, like S12, G21, SEC-1]
+[scope and rule IDs, like S12, G21, SEC-1]
 
 [One to three plain sentences on what this pull request adds or changes, then "Closes #N." if it finishes an issue, or "Part of #N." if some of its boxes stay open.]
 

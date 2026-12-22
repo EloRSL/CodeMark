@@ -300,6 +300,7 @@ Index:
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
+     - A known limit: the estimate counts only our own Neurons. While the jobs wait an hour because of error 3036 or 4006, it is too early.
 
 ### 34. `grading.draft`: POST `/api/exams/{examId}/tasks/{taskId}/ai-draft`
 
@@ -365,9 +366,9 @@ Index:
 - **Response:** `MyResults`.
 - **Rules:**
   1. State not `released`: `{ released: false, tasks: [], total: 0, max: 0, percent: 0, grade: null }`.
-  2. Otherwise one entry per task of the final version, using the caller's counted submission. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null.
+  2. Otherwise one entry per task of the final version, using the caller's counted submission. `code` is that submission's code, the caller's own, and null with `check` when the caller didn't submit the task. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null.
   3. `total`, `max`, `percent`, `grade` come from `grade()` with released confirmed points only.
-  4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1).
+  4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1). The caller's own `code` is not a quote.
 
 ---
 

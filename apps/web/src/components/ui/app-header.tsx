@@ -20,12 +20,12 @@ const HeaderSlotsContext = createContext<{
   actions: HTMLElement | null;
 } | null>(null);
 
-/** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page. */
-function Logo() {
+/** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page, or to `to`. */
+export function Logo({ to = '/' }: { to?: string }) {
   const { t } = useTranslation();
   return (
     <Link
-      to="/"
+      to={to}
       className="flex items-center gap-2 rounded-lg text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <svg viewBox="0 0 256 256" className="size-7" aria-hidden="true">
@@ -68,8 +68,17 @@ function UserLabel({ me }: { me: Me }) {
 /**
  * The frame of every signed-in page: the header with the user, the language and sign-out, and
  * the page below it. A page puts its back link, title and buttons into the header with HeaderSlot.
+ * `onSignedOut` runs just before the user is forgotten.
  */
-export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
+export function AppFrame({
+  me,
+  onSignedOut,
+  children,
+}: {
+  me: Me;
+  onSignedOut: () => void;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [title, setTitle] = useState<HTMLElement | null>(null);
@@ -81,9 +90,11 @@ export function AppFrame({ me, children }: { me: Me; children: ReactNode }) {
     // SignedInLayout, above this component, and only a query it still watches tells it to go to
     // the sign-in page. (client.clear() would remove that query and leave the page signed in.)
     client.removeQueries({ predicate: (query) => query.queryHash !== hashKey(ME_QUERY_KEY) });
+    onSignedOut();
     client.setQueryData(ME_QUERY_KEY, null);
-    // Stop pending submission retries from crossing user sessions (#122).
-    window.location.reload();
+    // A full page load stops pending submission retries from crossing user sessions (#122). Not
+    // reload(): the address is still the old user's page here (#157).
+    window.location.replace('/sign-in');
   };
   const signOut = useMutation({
     mutationFn: () => api('auth.logout', {}),

@@ -86,14 +86,15 @@ export function App() {
 }
 
 function Frame() {
+  // A column as tall as the window, so a page can fill what the Demo banner leaves (sign-in).
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <DemoBanner />
       <UserLocale />
       <PageErrorBoundary>
         <Outlet />
       </PageErrorBoundary>
-    </>
+    </div>
   );
 }
 
@@ -171,6 +172,7 @@ function UserLocale() {
 
 function SignedInLayout() {
   const { t } = useTranslation();
+  const [signedOut, setSignedOut] = useState(false);
   const { me, isLoading, error } = useMe();
   const { pathname, search } = useLocation();
 
@@ -184,14 +186,16 @@ function SignedInLayout() {
       </div>
     );
   if (!me) {
-    // The sign-in page sends the user back here afterwards (auth.start's returnTo).
+    // The sign-in page sends the user back here afterwards (auth.start's returnTo), but not after a
+    // sign-out: the next user may be someone else (#157).
     const here = pathname + search;
-    const to = here === '/' ? '/sign-in' : `/sign-in?returnTo=${encodeURIComponent(here)}`;
+    const to =
+      signedOut || here === '/' ? '/sign-in' : `/sign-in?returnTo=${encodeURIComponent(here)}`;
     return <Navigate to={to} replace />;
   }
 
   return (
-    <AppFrame me={me}>
+    <AppFrame me={me} onSignedOut={() => setSignedOut(true)}>
       <Outlet />
     </AppFrame>
   );

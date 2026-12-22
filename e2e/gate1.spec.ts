@@ -245,7 +245,8 @@ test.describe.serial('Gate 1', () => {
       opensAt = T0 + 10 * MIN;
       closesAt = T0 + 70 * MIN;
     }
-    await page.getByLabel(sl.exams.fields.title, { exact: true }).fill('Gate exam');
+    await page.getByRole('button', { name: sl.exams.addExam }).click();
+    await page.getByLabel(sl.exams.fields.examTitle, { exact: true }).fill('Gate exam');
     await page.getByLabel(sl.exams.fields.opensAt).fill(ljubljanaInput(opensAt));
     await page.getByLabel(sl.exams.fields.closesAt).fill(ljubljanaInput(closesAt));
     await expect(page.getByLabel(sl.exams.fields.practice)).not.toBeChecked();
@@ -425,6 +426,8 @@ test.describe.serial('Gate 1', () => {
     expect(requests).toHaveLength(1);
 
     await page.getByRole('button', { name: sl.common.signOut }).click();
+    // Without returnTo, so the next user starts on their own home page (#157).
+    await expect(page).toHaveURL(`${app}/sign-in`);
 
     await page
       .getByRole('button', {
@@ -433,6 +436,7 @@ test.describe.serial('Gate 1', () => {
       .click();
 
     await expect(page.locator('header').getByText(names.student2)).toBeVisible();
+    await expect(page).toHaveURL(`${app}/`);
 
     // Observe the browser beyond the first scheduled submission retry.
     await page.waitForTimeout(LIMITS.submissionRetryDelaysMs[0]! + 500);
@@ -758,8 +762,9 @@ test.describe.serial('Gate 1', () => {
       expect(suggestedByAi, 'the AI suggested at least one "ai" criterion').toBeGreaterThan(0);
       return;
     }
+    // each submission's first grading, then its repeats up to LIMITS.gradingRounds (S46)
     expect(await api('professor', 'POST', '/test/run-jobs', TestRunJobsResponse)).toMatchObject({
-      jobsRun: 3,
+      jobsRun: 3 * LIMITS.gradingRounds,
     });
     // The suggestions of the AI fake, as the screen shows them (docs/gate1.md).
     const suggested = {

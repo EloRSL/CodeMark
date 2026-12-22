@@ -1,4 +1,8 @@
 const TIME_ZONE = 'Europe/Ljubljana';
+
+/** The `max` of a date and time field: without it the browser lets the year have six digits. */
+export const LAST_TIME = '9999-12-31T23:59';
+
 const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: TIME_ZONE,
   year: 'numeric',
@@ -25,7 +29,7 @@ export function formatLjubljanaDateTime(value: string): string {
 
 /** The UTC instant of a Ljubljana wall-clock time, or undefined when that time never happens. */
 function ljubljanaInstant(value: string): number | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  const match = /^(\d{4,6})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new RangeError('Expected a local date and time');
 
   const [, year, month, day, hour, minute] = match;

@@ -1,10 +1,14 @@
 import { LIMITS, type AiProvider } from '@codemark/contracts';
-import { AiTimeLimitError } from './answer';
+import { AiTimeLimitError, AiUnavailableError } from './answer';
 import { buildDraftMessages } from './draftPrompt';
 import { buildMessages } from './prompt';
 
 /** Neurons per million tokens, from Cloudflare's Workers AI pricing page on 2026-12-08. */
 export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
+  '@cf/zai-org/glm-4.7-flash': { input: 5500, output: 36400 },
+  '@cf/mistralai/mistral-small-3.1-24b-instruct': { input: 31876, output: 50488 },
+  '@cf/meta/llama-4-scout-17b-16e-instruct': { input: 24545, output: 77273 },
+  '@cf/ibm-granite/granite-4.0-h-micro': { input: 1542, output: 10158 },
   '@cf/google/gemma-4-26b-a4b-it': { input: 9091, output: 27273 },
   '@cf/openai/gpt-oss-20b': { input: 18182, output: 27273 },
   '@cf/openai/gpt-oss-120b': { input: 31818, output: 68182 },
@@ -49,14 +53,20 @@ export function workersAiProvider(env: Env): AiProvider {
 
   // one call for grading and for drafts: the same model, limits and usage
   const ask = async (messages: { role: string; content: string }[]) => {
-    const call = AI.run(model, {
-      messages,
-      max_tokens: MAX_TOKENS,
-      ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
-      ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
-      ...(THINKING_OFF_MODELS.includes(model) && {
-        chat_template_kwargs: { enable_thinking: false },
-      }),
+    const call = (async () =>
+      AI.run(model, {
+        messages,
+        max_tokens: MAX_TOKENS,
+        ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
+        ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
+        ...(THINKING_OFF_MODELS.includes(model) && {
+          chat_template_kwargs: { enable_thinking: false },
+        }),
+      }))().catch((error: unknown) => {
+      if (error instanceof Error && /\b(3036|4006)\b/.test(error.message)) {
+        throw new AiUnavailableError(error);
+      }
+      throw error;
     });
     // AI.run has no time limit of its own, and its `signal` option can't pass getPlatformProxy
     let timer: number | null = null;

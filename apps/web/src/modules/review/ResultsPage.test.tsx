@@ -49,6 +49,7 @@ const released: MyResults = {
       removed: false,
       keepAsBonus: false,
       check: { passed: 2, total: 3 },
+      code: 'print(1)\n',
       criteria: [
         {
           criterionId: id('c1'),
@@ -76,6 +77,7 @@ const released: MyResults = {
       removed: true,
       keepAsBonus: true,
       check: { passed: 1, total: 4 },
+      code: 'print(2)\n',
       criteria: [
         {
           criterionId: id('c3'),
@@ -94,6 +96,7 @@ const released: MyResults = {
       removed: true,
       keepAsBonus: false,
       check: null,
+      code: null,
       criteria: [],
     },
   ],

@@ -32,7 +32,12 @@ export class AiTimeLimitError extends Error {
     super(message);
   }
 }
-
+/** Workers AI temporarily unavailable because of capacity or quota. */
+export class AiUnavailableError extends Error {
+  constructor(cause: Error) {
+    super(cause.message, { cause });
+  }
+}
 /** What the AI gets to see of a task and the code: no test, and nothing personal (SEC-10). */
 export function gradingRequest(
   task: Task,
@@ -104,9 +109,10 @@ export const askAi = (
   request: GradingRequest,
   code: string,
   onCall: (call: AiCall) => Promise<unknown>,
+  round = 1, // S46: the fake disagrees in a repeat
 ): Promise<Graded | null> =>
   askChecked(
-    (previousError) => provider.suggestScores(request, previousError),
+    (previousError) => provider.suggestScores(request, previousError, round),
     (raw) => checkGradingAnswer(raw, request, code),
     onCall,
   );
