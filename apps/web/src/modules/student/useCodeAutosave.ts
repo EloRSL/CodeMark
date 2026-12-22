@@ -44,6 +44,8 @@ export function useCodeAutosave(key: string, code: string | undefined) {
 
   useEffect(() => {
     // another tab removed it, as when the student finished there: don't write it back
+    // shortcut: a save between the removal and its event, or a key this tab never wrote, still writes
+    // it back; a 'finished' marker in storage would close that if the keys must go (#191 question)
     let forgotten = false;
     const onStorage = (event: StorageEvent) => {
       if (event.key === key && event.newValue === null) forgotten = true;
