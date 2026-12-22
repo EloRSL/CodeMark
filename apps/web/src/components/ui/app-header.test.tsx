@@ -226,6 +226,16 @@ describe('AppFrame', () => {
     expect(screen.queryByRole('heading')).toBeNull();
   });
 
+  it('puts end buttons in the header before sign-out', () => {
+    renderFrame(student, <HeaderSlot endActions={<button>Finish exam</button>} />);
+
+    const buttons = within(screen.getByRole('banner')).getAllByRole('button');
+    const finish = buttons.findIndex((button) => button.textContent === 'Finish exam');
+    const signOut = buttons.indexOf(screen.getByRole('button', { name: sl.common.signOut }));
+    expect(finish).toBeGreaterThan(-1);
+    expect(finish).toBeLessThan(signOut);
+  });
+
   it('shows what a page puts in the header slot: back link, title and buttons', () => {
     renderFrame(
       professor,

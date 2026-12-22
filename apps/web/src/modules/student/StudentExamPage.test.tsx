@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { sha256Hex } from '@codemark/core';
 import { LIMITS, type ExamForStudent, type Receipt, type StudentTask } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -1474,6 +1475,91 @@ describe('StudentExamPage, finishing early (S53)', () => {
     submitFrom(screen.getByRole('article'));
     await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['exam', examId] }));
   });
+
+  it('keeps the overview open while finishing, so its answer is seen', async () => {
+    open();
+    let done: (value: { finishedAt: string }) => void = () => {};
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'exams.finish'
+        ? new Promise((resolve) => (done = resolve))
+        : Promise.resolve({ receipts: [] })) as typeof api);
+    renderPage();
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
+    fireEvent.click(finishButton()!);
+    const dialog = within(screen.getByRole('dialog'));
+    await dialog.findAllByRole('listitem');
+    fireEvent.click(dialog.getByRole('button', { name: 'Finish exam' }));
+
+    await vi.waitFor(() =>
+      expect(dialog.getByRole('button', { name: 'Back to the exam' })).toHaveProperty(
+        'disabled',
+        true,
+      ),
+    );
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await act(async () => done({ finishedAt }));
+    expect(await screen.findByText(/You finished the exam/)).toBeTruthy();
+  });
+
+  it('waits with finishing while a submission is on its way', async () => {
+    open();
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'submissions.create'
+        ? new Promise((_, reject) => (fail = reject))
+        : Promise.resolve({ receipts: [] })) as typeof api);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderPage();
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
+
+    submitFrom(screen.getByRole('article'));
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', true));
+    await act(async () => fail(new ApiClientError('CONFLICT', 409, 'refused')));
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
+  });
+
+  it('shows no unsubmitted changes for a task whose code was submitted', async () => {
+    open();
+    const sent = { ...receiptA, sha256: await sha256Hex('print(1)') };
+    vi.mocked(api).mockImplementation((() => Promise.resolve({ receipts: [sent] })) as typeof api);
+    renderPage();
+    await screen.findByText(sent.submissionId);
+    const editor = screen.getByRole('textbox', { name: 'Your Python code' });
+    const firstRow = async () => {
+      fireEvent.click(finishButton()!);
+      const rows = await within(screen.getByRole('dialog')).findAllByRole('listitem');
+      const text = rows[0]!.textContent;
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the exam' }));
+      return text;
+    };
+
+    fireEvent.change(editor, { target: { value: 'print(1)' } });
+    expect(await firstRow()).not.toContain('Unsubmitted changes');
+    fireEvent.change(editor, { target: { value: 'print(2)' } });
+    expect(await firstRow()).toContain('Unsubmitted changes');
+  });
+
+  it('forgets the code saved in the browser once the student has finished', async () => {
+    open();
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(key === 'exams.finish' ? { finishedAt } : { receipts: [] })) as typeof api);
+    localStorage.setItem(savedCodeKey(examId, taskB.id, studentA.id), 'print("saved")');
+    renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+      target: { value: 'print(1)' },
+    });
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
+    fireEvent.click(finishButton()!);
+    const dialog = within(screen.getByRole('dialog'));
+    await dialog.findAllByRole('listitem');
+    fireEvent.click(dialog.getByRole('button', { name: 'Finish exam' }));
+    await screen.findByText(/You finished the exam/);
+
+    // task A's code is saved when its panel goes away, and must not stay
+    expect(localStorage.getItem(savedCodeKey(examId, taskA.id, studentA.id))).toBeNull();
+    expect(localStorage.getItem(savedCodeKey(examId, taskB.id, studentA.id))).toBeNull();
+  });
 });
 
 describe('StudentExamPage, late work (S31)', () => {
@@ -1510,6 +1596,73 @@ describe('StudentExamPage, late work (S31)', () => {
       query: { since: 0 },
     });
   });
+
+  it('shows a decision that arrives while the page is open', async () => {
+    let decision: 'accepted' | null = null;
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(
+        key === 'exams.status'
+          ? {
+              ...openStatus,
+              state: 'closed',
+              notices: decision
+                ? [
+                    {
+                      id: 1,
+                      createdAt: openStatus.serverTime,
+                      kind: 'late_decision',
+                      payload: { submissionId: late.submissionId, taskId: taskA.id, decision },
+                    },
+                  ]
+                : [],
+            }
+          : { receipts: [late] },
+      )) as typeof api);
+    renderPage();
+    expect(await screen.findByText("Waiting for the professor's decision.")).toBeTruthy();
+
+    decision = 'accepted';
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+    act(() =>
+      onNotice!({
+        id: 1,
+        createdAt: openStatus.serverTime,
+        kind: 'late_decision',
+        payload: { submissionId: late.submissionId, taskId: taskA.id, decision: 'accepted' },
+      }),
+    );
+    expect(await screen.findByText('Your late submission was accepted.')).toBeTruthy();
+  });
+
+  it('gives a decision only to a late submission', async () => {
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(
+        key === 'exams.status'
+          ? { ...openStatus, state: 'closed', notices: [] }
+          : { receipts: [late, receiptBNew] },
+      )) as typeof api);
+    renderPage();
+    expect(
+      await within(screen.getByRole('article')).findByText("Waiting for the professor's decision."),
+    ).toBeTruthy();
+    nextTask();
+    expect(
+      within(screen.getByRole('article')).queryByText("Waiting for the professor's decision."),
+    ).toBeNull();
+  });
+
+  it('says which part failed when the decisions cannot be loaded', async () => {
+    vi.mocked(api).mockImplementation(((key: string) =>
+      key === 'exams.status'
+        ? Promise.reject(new NetworkError('offline'))
+        : Promise.resolve({ receipts: [late] })) as typeof api);
+    renderPage();
+    expect(
+      await screen.findByText(
+        "The professor's decisions on late submissions couldn't be loaded. Reload to see them.",
+      ),
+    ).toBeTruthy();
+  });
 });
 
 describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
@@ -1527,5 +1680,50 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
     renderPage({ ...detail, exam: { ...detail.exam, practice: true, closesAt: null } });
     expect(within(screen.getByRole('article')).getByText('Practice')).toBeTruthy();
+  });
+
+  it('says on the page when the code could not be saved', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+      target: { value: 'print(1)' },
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(
+      within(screen.getByRole('article')).getByText(/Your code couldn't be saved in the browser/),
+    ).toBeTruthy();
+  });
+
+  it('puts an uploaded file into its own task and submits it', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true); // it replaces the starter code
+    renderPage();
+    const article = screen.getByRole('article');
+    const chosen = Object.assign(new File([], 'a.txt'), {
+      text: () => Promise.resolve('print(9)'),
+    });
+    fireEvent.change(article.querySelector('input[type=file]')!, { target: { files: [chosen] } });
+    await vi.waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
+        'value',
+        'print(9)',
+      ),
+    );
+    expect(confirm).toHaveBeenCalled();
+
+    submitFrom(article);
+    await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
+    expect(api).toHaveBeenCalledWith(
+      'submissions.create',
+      expect.objectContaining({ body: expect.objectContaining({ code: 'print(9)' }) }),
+    );
   });
 });

@@ -12,7 +12,7 @@ import { TaskNav } from './TaskNav';
 import { useCountdown } from './useCountdown';
 import { FinishedExam, FinishExam } from './FinishExam';
 import { useLateDecisions } from './useLateDecisions';
-import { loadSavedCode, savedCodeKey } from './useCodeAutosave';
+import { forgetSavedCode, loadSavedCode, savedCodeKey } from './useCodeAutosave';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -199,6 +199,12 @@ export function StudentExamPage({
   const codeOf = (taskId: string) =>
     codes[`${userKey}:${taskId}`] ?? loadSavedCode(storageKeyOf(taskId));
   const finishedAt = detail.finishedAt ?? (finished?.key === userKey ? finished.at : null);
+  // after the panels' last save, which runs when they go away with the finished page
+  const keysToForget =
+    finishedAt !== null && me ? tasks.map((task) => storageKeyOf(task.id)).join('\n') : '';
+  useEffect(() => {
+    if (keysToForget) forgetSavedCode(keysToForget.split('\n'));
+  }, [keysToForget]);
   const state = status?.state ?? exam.state;
   const canFinish = state === 'open' && !exam.practice && finishedAt === null && view !== null;
 
@@ -294,7 +300,10 @@ export function StudentExamPage({
           </Alert>
         )}
         {lateDecisions.isError && (
-          <Alert className="m-4 w-auto">{t(errorKey(lateDecisions.error))}</Alert>
+          <Alert className="m-4 w-auto">
+            <p>{t(errorKey(lateDecisions.error))}</p>
+            <p>{t('student.lateDecision.unavailable')}</p>
+          </Alert>
         )}
         {view === null ? (
           <p className="px-4 py-8 text-center">
