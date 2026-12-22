@@ -43,9 +43,14 @@ export function useCodeAutosave(key: string, code: string | undefined) {
   }, [code]);
 
   useEffect(() => {
+    // another tab removed it, as when the student finished there: don't write it back
+    let forgotten = false;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key && event.newValue === null) forgotten = true;
+    };
     const save = () => {
       const value = latest.current;
-      if (value === undefined) return; // nothing typed: keep what is stored
+      if (value === undefined || forgotten) return; // nothing typed: keep what is stored
       try {
         if (localStorage.getItem(key) === value) {
           setSaved((last) => (last === 'failed' ? Date.now() : last)); // e.g. undone back to it
@@ -60,9 +65,11 @@ export function useCodeAutosave(key: string, code: string | undefined) {
     };
     const timer = setInterval(save, SAVE_EVERY_MS);
     window.addEventListener('pagehide', save);
+    window.addEventListener('storage', onStorage);
     return () => {
       clearInterval(timer);
       window.removeEventListener('pagehide', save);
+      window.removeEventListener('storage', onStorage);
       save();
     };
   }, [key]);

@@ -133,4 +133,17 @@ describe('useCodeAutosave', () => {
     expect(loadSavedCode(key)).toBeUndefined();
     expect(loadSavedCode(other)).toBe('print(2)');
   });
+
+  it('does not write back code that another tab forgot, as after finishing there', () => {
+    const { unmount } = renderHook(() => useCodeAutosave(key, 'print(1)'));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(loadSavedCode(key)).toBe('print(1)');
+
+    localStorage.removeItem(key); // the other tab; the browser tells this one with a storage event
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
+    act(() => vi.advanceTimersByTime(5000));
+    window.dispatchEvent(new Event('pagehide'));
+    unmount();
+    expect(loadSavedCode(key)).toBeUndefined();
+  });
 });
