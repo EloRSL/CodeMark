@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### Finishing early, late decisions and `.txt` upload
+- Where: `FinishExam.tsx`, `ReceiptDetails.tsx`, `useLateDecisions.ts` and `CodeFileDrop.tsx` in `apps/web/src/modules/student/`.
+- What: The finish overview and the finished page (S53); the receipt, also with a late decision, which is read from the student's notices with `since=0` (S31); upload or drop of a `.txt` file (S13).
+- Added: 2026-12-22.
+
 ### `PYTHON_COLOURS`
 - Where: `apps/web/src/lib/editor/pythonColours.ts`.
 - What: the editor's syntax colours (`DESIGN.md` section 2), for code shown outside `CodeEditor`, such as the sign-in demo.
@@ -32,6 +37,12 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Changed
 
+### `flows.md` section 3, step 5, and `roles/frontend.md`: the key of saved code (S14)
+- Docs: `localStorage` key `exam:{examId}:task:{taskId}`.
+- Code: `useCodeAutosave.ts` uses `exam:{examId}:task:{taskId}:{userId}`, and removes the keys once the student finishes (S53).
+- Why: without the user, the next student on a shared computer would get the previous one's code.
+- Added: 2026-12-22.
+
 ### Gate 1 step 10
 - Docs: gate1.md, step 10.
 - Code: The test also verifies late submission confirmation and receipt.
@@ -50,13 +61,3 @@ What this code adds to the docs, and where it differs from them. Read it before 
 - Code: The demo seed preserves existing users by ID. Unexpected email conflicts and conflicts in other tables still fail.
 - Why: The deployment already contains the four demo accounts. The full seed remains a one-time initialization.
 - Added: 2026-12-15, pull request #98.
-### Code saved in the browser (S14)
-- Where: `apps/web/src/modules/student/useCodeAutosave.ts`.
-- What: Saves each task's code to `localStorage` every 5 seconds and brings it back after a reload.
-- Differs from `roles/frontend.md`: the key is `exam:{examId}:task:{taskId}:{userId}`. Without the user, the next student on a shared computer would get the previous one's code.
-- Added: 2026-12-22, pull request #191
-
-### Finishing early, late decisions and `.txt` upload
-- Where: `FinishExam.tsx`, `ReceiptDetails.tsx`, `useLateDecisions.ts` and `CodeFileDrop.tsx` in `apps/web/src/modules/student/`.
-- What: The finish overview and the finished page (S53); the receipt, also with a late decision, which is read from the student's notices with `since=0` (S31); upload or drop of a `.txt` file (S13).
-- Added: 2026-12-22, pull request #191
