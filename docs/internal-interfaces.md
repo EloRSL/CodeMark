@@ -341,7 +341,7 @@ Providers:
 
 ## 4. The cron [timursic2]
 
-`apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has `crons = ["* * * * *"]`.
+`apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has four triggers that each mean every minute, `crons = ["* * * * *", "*/1 * * * *", "0-59 * * * *", "0-59/1 * * * *"]`, so `LIMITS.cronRunsPerMinute` runs start each minute (issue #185).
 
 ```ts
 async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
