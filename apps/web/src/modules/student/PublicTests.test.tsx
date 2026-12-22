@@ -272,6 +272,24 @@ it('says in the test results that the program crashed, not only in the program o
   ).toBeTruthy();
 });
 
+it('goes by the exit code, not the error output, to say that the program crashed', async () => {
+  const runner = createFakeRunner();
+  vi.spyOn(runner, 'run').mockResolvedValueOnce([
+    { stdout: '41\n', stderr: 'debug', exitCode: 0, timedOut: false, durationMs: 5 },
+    { stdout: '20\n', stderr: '', exitCode: 2, timedOut: false, durationMs: 5 },
+  ]);
+  vi.mocked(useRunner).mockReturnValue(runner);
+  render(<PublicTests task={task} code="print(41)" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
+
+  await screen.findAllByText('Failed');
+  const crashed = 'The program stopped with an error. The details are in the Program output tab.';
+  const [wrongAnswer, exited] = screen.getAllByRole('article');
+  expect(within(wrongAnswer!).queryByText(crashed)).toBeNull();
+  expect(within(exited!).getByText(crashed)).toBeTruthy();
+});
+
 it('displays timeout and exit code for individual results', async () => {
   const runner = createFakeRunner();
 
