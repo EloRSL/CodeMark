@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Me } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
@@ -10,7 +10,7 @@ import sl from '@/i18n/locales/sl.json';
 import { ApiClientError, api } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { setLocale } from '@/i18n';
-import { AppFrame, HeaderSlot } from './app-header';
+import { AppFrame, HeaderSlot, useSignOutGuard } from './app-header';
 
 vi.mock('@/lib/api', { spy: true });
 
@@ -242,5 +242,65 @@ describe('AppFrame', () => {
       false,
     );
     expect(screen.getByRole('main').textContent).not.toContain('Izpit 1');
+  });
+
+  it('names the back link after the page when it has a label', () => {
+    renderFrame(professor, <HeaderSlot back="/exams/1" backLabel="Nazaj v urejevalnik" />);
+
+    const back = within(screen.getByRole('banner')).getByRole('link', {
+      name: 'Nazaj v urejevalnik',
+    });
+    expect(back.getAttribute('href')).toBe('/exams/1');
+    expect(screen.queryByRole('link', { name: sl.common.back })).toBeNull();
+  });
+
+  it('waits for the page before signing out, and stays when the page says no', async () => {
+    vi.mocked(api).mockResolvedValue(undefined as never);
+    let answer = false;
+    const guard = vi.fn(async () => answer);
+    function Page() {
+      useSignOutGuard(guard);
+      return null;
+    }
+    renderFrame(professor, <Page />);
+
+    fireEvent.click(screen.getByRole('button', { name: sl.common.signOut }));
+    await waitFor(() => expect(guard).toHaveBeenCalledTimes(1));
+    expect(api).not.toHaveBeenCalled();
+
+    answer = true;
+    fireEvent.click(screen.getByRole('button', { name: sl.common.signOut }));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('auth.logout', {}));
+  });
+
+  it('asks once while the guard is busy, and shows the error of a guard that throws (G21)', async () => {
+    let finish: (value: boolean) => void = () => undefined;
+    const guard = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    function Page() {
+      useSignOutGuard(guard);
+      return null;
+    }
+    renderFrame(professor, <Page />);
+    const button = screen.getByRole('button', { name: sl.common.signOut });
+    fireEvent.click(button);
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.click(button);
+    expect(guard).toHaveBeenCalledTimes(1);
+    finish(false);
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+
+    guard.mockRejectedValueOnce(new Error('boom'));
+    fireEvent.click(button);
+    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it('refuses a sign-out guard outside AppFrame (G21)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    function Page() {
+      useSignOutGuard(async () => true);
+      return null;
+    }
+    expect(() => render(<Page />)).toThrow(/AppFrame/);
   });
 });

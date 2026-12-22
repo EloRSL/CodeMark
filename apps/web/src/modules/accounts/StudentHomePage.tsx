@@ -13,6 +13,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
 
 /** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 export function StudentHomePage({ me }: { me: Me }) {
@@ -109,9 +110,7 @@ export function StudentHomePage({ me }: { me: Me }) {
                 {exam.title}
               </span>
               <span className="text-[13px] leading-[1.2] text-muted-foreground">
-                {new Date(exam.opensAt).toLocaleString(i18n.language, {
-                  timeZone: 'Europe/Ljubljana',
-                })}
+                {formatExamDateTime(exam.opensAt, i18n.language)}
               </span>
             </span>
             <Badge variant={EXAM_STATE_BADGE[exam.state]}>{t(`exams.states.${exam.state}`)}</Badge>

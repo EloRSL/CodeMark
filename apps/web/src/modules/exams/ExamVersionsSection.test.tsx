@@ -46,7 +46,7 @@ function renderVersions(note: string, newVersionDisabled = false) {
     />,
   );
   return {
-    note: screen.getByPlaceholderText(i18n.t('exams.versionNote')),
+    note: screen.getByLabelText(i18n.t('exams.versionNote')),
     button: screen.getByRole('button', { name: i18n.t('exams.newVersion') }),
   };
 }
