@@ -247,7 +247,7 @@ export function StudentExamPage({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="mt-2"
+                  className="mt-2 w-fit"
                   onClick={() => {
                     setSelectedTaskId(task.id);
                     // the alert and this button go away with the switch
