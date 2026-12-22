@@ -281,7 +281,7 @@
     "testResults": "Rezultati javnih testov",
     "programOutput": "Izhod programa",
     "noOutput": "Zaženite javne teste, da se tukaj pokaže izhod programa.",
-    "resubmitHint": "Nalogo lahko oddate večkrat. Velja zadnja oddaja.",
+    "resubmitHint": "Nalogo lahko oddate večkrat. Velja zadnja oddaja pred rokom.",
     "deadline": "Rok oddaje: {{time}}",
     "nextTaskButton": "Naslednja naloga",
     "close": "Zapri"

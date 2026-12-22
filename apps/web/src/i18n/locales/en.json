@@ -275,7 +275,7 @@
     "testResults": "Public test results",
     "programOutput": "Program output",
     "noOutput": "Run the public tests to see the program output here.",
-    "resubmitHint": "You can submit a task more than once. The last submission counts.",
+    "resubmitHint": "You can submit a task more than once. The last submission before the deadline counts.",
     "deadline": "Deadline: {{time}}",
     "nextTaskButton": "Next task",
     "close": "Close"
