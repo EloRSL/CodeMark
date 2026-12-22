@@ -416,10 +416,11 @@ test.describe.serial('Gate 1', () => {
       if (deployed) {
         // The browser keeps the computer's clock; the countdown still follows the server's.
         const before = await serverNow(user);
-        const shown = await pages[user].getByText(/^\d\d:\d\d:\d\d$/).textContent();
+        // MM:SS under an hour, HH:MM:SS from an hour on
+        const shown = await pages[user].getByText(/^(\d\d:)?\d\d:\d\d$/).textContent();
         const after = await serverNow(user);
-        const [h, m, s] = shown!.split(':').map(Number);
-        const leftMs = ((h! * 60 + m!) * 60 + s!) * 1000;
+        const leftMs =
+          shown!.split(':').reduce((total, part) => total * 60 + Number(part), 0) * 1000;
         expectBetween(closesAt - leftMs, before, after, 2000);
       } else {
         await expect(pages[user].getByText('59:00', { exact: true })).toBeVisible();
