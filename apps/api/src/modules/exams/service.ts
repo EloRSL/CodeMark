@@ -452,7 +452,12 @@ export async function newExamVersion(db: Db, examId: string, note: string, now: 
   return { version };
 }
 
-export async function closeDueExams(db: Db, now: number): Promise<number> {
+/** Closes due exams; `also(examId)` goes into each close's batch (the cron's sandbox queue, S44). */
+export async function closeDueExams(
+  db: Db,
+  now: number,
+  also: (examId: string) => BatchItem[] = () => [],
+): Promise<number> {
   const due = await db
     .select({ id: exams.id, createdBy: exams.createdBy })
     .from(exams)
@@ -478,6 +483,7 @@ export async function closeDueExams(db: Db, now: number): Promise<number> {
         { examId: exam.id, userId: exam.createdBy, kind: 'exam_closed', payload: {} },
         now,
       ),
+      ...also(exam.id),
     ]);
     if (closedRows.length === 1) {
       closed++;

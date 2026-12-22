@@ -12,8 +12,8 @@ CodeMark is one frontend and one backend on one database, split into modules. Ea
 | `platform` | timursic2 | `jobs`, `notices` | `enqueue`, `notify`, the status endpoint (ADR-005) |
 | `exams` | bjaksic84 | `exams`, `exam_versions`, `task_adjustments` | exam state (ADR-002), versions, `grade` (ADR-003) |
 | exam page | the frontend team; timursic2 for the runner | nothing on the server | the runner and the comparison rule (ADR-004) |
-| `submissions` | timursic2 | `submissions`, `hidden_results` | counted submissions, check results |
-| `grading` | bjaksic84 | `ai_requests` | score suggestions through the AI interface (ADR-006) |
+| `submissions` | timursic2 | `submissions`, `hidden_results`; for the server sandbox (S44) `sandbox_queue`, `sandbox_status` | counted submissions, check results |
+| `grading` | bjaksic84 | `ai_requests`, `grading_rounds` | score suggestions and drafts through the AI interface (ADR-006) |
 | `review` | bjaksic84 | `score_records`, `score_history` | `suggest`, `confirm`, `release` (ADR-003) |
 
 ## Rules

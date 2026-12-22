@@ -4,6 +4,7 @@ import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { notifyIfQuery } from '../platform';
 import { getSubmission } from './queries';
+import { sandboxQueueQuery } from './sandbox';
 import { submissions } from './schema';
 
 /** submissions.lateDecision (api.md #23). */
@@ -35,6 +36,18 @@ export async function decideLate(
       .set({ lateDecision: body.decision, lateDecidedBy: professorId, lateDecidedAt: now })
       .where(pending)
       .returning({ id: submissions.id }),
+    // S44: accepted late work needs a check, so the server sandbox gets the exam again, but only
+    // when the update above was this request's and accepted it
+    sandboxQueueQuery(
+      db,
+      submission.examId,
+      now,
+      sql`EXISTS (SELECT 1 FROM ${submissions} WHERE ${and(
+        eq(submissions.id, submissionId),
+        eq(submissions.lateDecision, 'accepted'),
+        eq(submissions.lateDecidedAt, now),
+      )})`,
+    ),
   ]);
   if (decided.length === 0) {
     throw new ApiError('CONFLICT', 'The submission is not late, or its decision is not pending');

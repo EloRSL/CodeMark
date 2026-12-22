@@ -36,6 +36,7 @@ describe('HiddenTestCheck', () => {
     mockApi.mockResolvedValueOnce({
       items: [],
       remaining: 0,
+      sandbox: false,
     });
 
     const onDone = vi.fn();
@@ -75,6 +76,7 @@ it('shows a warning while a runner request takes too long', async () => {
           },
         ],
         remaining: 0,
+        sandbox: false,
       })
       .mockResolvedValueOnce({
         stored: 1,
@@ -150,6 +152,7 @@ it('shows an error and stops when the runner fails', async () => {
       },
     ],
     remaining: 0,
+    sandbox: false,
   });
 
   const runner = createFakeRunner();
@@ -198,6 +201,7 @@ it('does not submit results after unmounting', async () => {
         },
       ],
       remaining: 0,
+      sandbox: false,
     });
 
     const runner = createFakeRunner();
@@ -253,7 +257,7 @@ it('shows the progress and why it stopped', async () => {
   };
 
   mockApi
-    .mockResolvedValueOnce({ items: [item], remaining: 2 })
+    .mockResolvedValueOnce({ items: [item], remaining: 2, sandbox: false })
     .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 })
     .mockRejectedValueOnce(new NetworkError('offline'));
 
@@ -273,7 +277,7 @@ it('shows the progress and why it stopped', async () => {
 });
 
 it('starts again for another exam, not for another onDone', async () => {
-  mockApi.mockResolvedValueOnce({ items: [], remaining: 0 });
+  mockApi.mockResolvedValueOnce({ items: [], remaining: 0, sandbox: false });
 
   const [first, latest] = [vi.fn(), vi.fn()];
   const other = crypto.randomUUID();
@@ -297,4 +301,84 @@ it('starts again for another exam, not for another onDone', async () => {
   });
 
   expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
+});
+
+it('says the server is checking while the sandbox has the exam, and clears it after', async () => {
+  vi.useFakeTimers();
+  const sandboxText =
+    'The server is checking these submissions. Keep this page open: it takes over if the server stops.';
+
+  try {
+    mockApi
+      .mockResolvedValueOnce({ items: [], remaining: 3, sandbox: true })
+      .mockResolvedValueOnce({ items: [], remaining: 0, sandbox: false });
+    const runner = createFakeRunner();
+    const run = vi.spyOn(runner, 'run');
+    vi.mocked(useRunner).mockReturnValue(runner);
+
+    render(<HiddenTestCheck examId={examId} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(sandboxText)).toBeTruthy();
+    // done stays 0 and the total shrinks while the server checks, so no counter
+    expect(screen.queryByText('0 of 3')).toBeNull();
+    expect(screen.queryByText('Hidden-test check complete.')).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIMITS.pollIntervalMs);
+    });
+    expect(screen.queryByText(sandboxText)).toBeNull();
+    expect(screen.getByText('Hidden-test check complete.')).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    expect(api).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('drops the server line when the check stops, and for the next exam', async () => {
+  vi.useFakeTimers();
+  const sandboxText =
+    'The server is checking these submissions. Keep this page open: it takes over if the server stops.';
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  try {
+    mockApi
+      .mockResolvedValueOnce({ items: [], remaining: 3, sandbox: true })
+      .mockRejectedValueOnce(new NetworkError())
+      .mockResolvedValueOnce({ items: [], remaining: 3, sandbox: true })
+      .mockReturnValueOnce(new Promise(() => {}));
+
+    render(<HiddenTestCheck examId={examId} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(sandboxText)).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIMITS.pollIntervalMs);
+    });
+    expect(
+      screen.getByText('Hidden-test check stopped. Reopen this page to continue.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(sandboxText)).toBeNull();
+    cleanup();
+
+    const { rerender } = render(<HiddenTestCheck examId={examId} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(sandboxText)).toBeTruthy();
+
+    rerender(<HiddenTestCheck examId={crypto.randomUUID()} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByText(sandboxText)).toBeNull();
+  } finally {
+    consoleError.mockRestore();
+    vi.useRealTimers();
+  }
 });

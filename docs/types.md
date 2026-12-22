@@ -481,7 +481,13 @@ type RecheckItem = {
   timeLimitMs: number;
   tests: { testId: Uuid; input: string }[];   // hidden tests of the task, in order; inputs only (SEC-2)
 };
-type RecheckBatch = { items: RecheckItem[]; remaining: number };   // remaining: unchecked after this batch
+type RecheckBatch = {
+  items: RecheckItem[];
+  remaining: number;              // unchecked after this batch
+  sandbox: boolean;               // the server sandbox checks this exam now: items is empty, ask again later (S44)
+};
+/** The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after LIMITS.sandboxPollMs; examId with no items: ask again at once. Send a result for every item the sandbox ran, also those the browser stored first; leave out a submission the sandbox itself failed on (api.md #36). */
+type SandboxBatch = { examId: Uuid | null; items: RecheckItem[] };
 
 type CheckedOutput = RunResult & { testId: Uuid };   // stdout and stderr at most LIMITS.storedOutputBytes
 
@@ -489,6 +495,7 @@ type RecheckSubmitBody = {
   results: { submissionId: Uuid; version: number; outputs: CheckedOutput[] }[];   // 1 to LIMITS.recheckBatchSize
 };
 type RecheckSubmitResponse = { stored: number; gradingJobsQueued: number };
+type SandboxSubmitBody = RecheckSubmitBody & { examId: Uuid };   // the examId of the SandboxBatch (S44)
 
 /** One element of hidden_results.results. */
 type StoredTestResult = {
@@ -655,11 +662,12 @@ type AiDraftResponse =
 The endpoint registry: one entry per endpoint in `api.md` (the test endpoints T1 and T2 are in the separate `testEndpoints` registry), with `method`, `path` (Hono style, `:examId`), `module`, `access`, `scope`, `summary`, `body?`, `query?`, `response`.
 
 ```ts
-type Access = 'public' | 'signed-in' | 'professor' | 'student';
+type Access = 'public' | 'signed-in' | 'professor' | 'student' | 'sandbox';
 type Scope = 'none' | 'exam' | 'submission' | 'scoreRecord';
 type ModuleName = 'platform' | 'accounts' | 'exams' | 'submissions' | 'review' | 'grading';
 type ResponseKind = z.ZodType | 'redirect' | 'csv';
 ```
 
 - `access: 'professor'` or `'student'` means the caller's role **in the exam** when `scope` isn't `none`, and the user's role when it is `none`.
+- `access: 'sandbox'` means the server sandbox, with `SANDBOX_SECRET` instead of a session and no Origin check (`api.md` API-5, S44). Its endpoints have `scope: 'none'`.
 - A test in `apps/api/src/http/endpoints.test.ts` checks that the Worker registers every entry and that every Worker route has an entry.

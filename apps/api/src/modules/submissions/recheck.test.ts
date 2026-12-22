@@ -508,6 +508,7 @@ describe('recheck.next', () => {
         },
       ],
       remaining: 0,
+      sandbox: false,
     });
 
     expect(JSON.stringify(body)).not.toContain('expectedOutput');
@@ -574,6 +575,7 @@ describe('recheck.next', () => {
         },
       ],
       remaining: 0,
+      sandbox: false,
     });
   });
 
@@ -584,7 +586,7 @@ describe('recheck.next', () => {
     const res = await professor.request('GET', `/exams/${examId}/recheck`);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ items: [], remaining: 0 });
+    expect(await res.json()).toEqual({ items: [], remaining: 0, sandbox: false });
   });
 
   it('limits the batch and skips checked submissions', async () => {
@@ -741,6 +743,7 @@ describe('recheck.next', () => {
     expect(await next.json()).toMatchObject({
       items: [{ submissionId: late }],
       remaining: 0,
+      sandbox: false,
     });
   });
 
@@ -796,6 +799,7 @@ describe('recheck.next', () => {
         },
       ],
       remaining: 0,
+      sandbox: false,
     });
   });
 

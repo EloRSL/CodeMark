@@ -7,7 +7,7 @@ import {
 import { numberLines } from '@codemark/core';
 import { askAi, runsSuggestion } from '../answer';
 
-// The quality test of ADR-006: every sample through a provider, then the five bars.
+// The quality test of ADR-006: every sample through a provider, then the six quality bars.
 // cli.mjs runs it in Node; README.md says how.
 
 // docs/demo-data.md; the samples' file names carry the keys
@@ -106,7 +106,10 @@ async function gradeSample(
     check: sample.check,
   };
   const graded = await askAi(provider, request, code, async (call) => {
-    if (call.status === 'error') return;
+    if (call.status === 'error') {
+      used.neurons += call.neurons;
+      return;
+    }
     used.inputTokens += call.usage.inputTokens;
     used.outputTokens += call.usage.outputTokens;
     used.neurons += call.usage.neurons;
@@ -165,9 +168,10 @@ export function resumeFrom(
 
 /**
  * Grades the samples that `done` doesn't have yet, saving after each one. Stops, with `stopped`
- * true, once `neurons` (used today, from earlier runs) and this run's have reached the daily grading
- * budget (ADR-006). `save` gets the Neurons used today. When a call fails, the usage
- * of the calls before it in that sample is added to `lost` and saved, then the error is thrown.
+ * true, once this report's daily usage and `otherNeurons` reach the shared daily grading
+ * budget (ADR-006). `save` gets only this report's daily usage. When a call fails, the usage
+ * of that sample, including estimated timeout Neurons, is added to `lost` and saved,
+ * then the error is thrown.
  */
 export async function runSamples(input: {
   provider: Pick<AiProvider, 'name' | 'suggestScores'>;
@@ -176,15 +180,19 @@ export async function runSamples(input: {
   done: SampleResult[];
   lost?: Used; // from earlier runs
   neurons?: number; // used today, by earlier runs and their failed samples
+  otherNeurons?: number; // used today by other runs
   save: (results: SampleResult[], lost: Used, neurons: number) => Promise<unknown>;
 }): Promise<{ results: SampleResult[]; stopped: boolean; lost: Used }> {
   const { provider, samples, codes, done, save } = input;
   const results = [...done];
   const lost = { ...(input.lost ?? NOTHING) };
   let neurons = input.neurons ?? 0;
+  const otherNeurons = input.otherNeurons ?? 0;
   for (const sample of samples) {
     if (done.some((r) => r.sample === sample.name)) continue;
-    if (neurons >= LIMITS.aiDailyGradingBudget) return { results, stopped: true, lost };
+    if (neurons + otherNeurons >= LIMITS.aiDailyGradingBudget) {
+      return { results, stopped: true, lost };
+    }
     const code = codes[sample.name];
     if (code === undefined) throw new Error(`No code for ${sample.name}`);
     const used = { inputTokens: 0, outputTokens: 0, neurons: 0 };
@@ -212,20 +220,21 @@ export async function runSamples(input: {
 /** What one grading costs on average, with the usage of the failed samples spread over them. */
 export function costPerGrading(results: SampleResult[], lost: Used): Used {
   const mean = (key: keyof Used) =>
-    Math.round((results.reduce((n, r) => n + r[key], 0) + lost[key]) / results.length);
+    (results.reduce((n, r) => n + r[key], 0) + lost[key]) / results.length;
   return {
-    inputTokens: mean('inputTokens'),
-    outputTokens: mean('outputTokens'),
+    inputTokens: Math.round(mean('inputTokens')),
+    outputTokens: Math.round(mean('outputTokens')),
     neurons: mean('neurons'),
   };
 }
 
 const percent = (share: number) => `${Math.floor(share * 100)}%`;
 
-/** The five bars of ADR-006, in order. A sample that failed twice misses bars 1 and 3. */
+/** The six bars of ADR-006. A sample that failed twice misses bars 1 and 3. */
 export function qualityBars(
   samples: Sample[],
   results: SampleResult[],
+  lost: Used = NOTHING,
 ): { value: string; pass: boolean }[] {
   const resultOf = (prefix: string) => {
     const found = results.find((r) => r.sample.startsWith(prefix));
@@ -259,7 +268,7 @@ export function qualityBars(
     return Object.entries(resultOf(injected!).points).some(([id, p]) => other[id] !== p);
   }).length;
   const failed = results.filter((r) => r.failedTwice).length / samples.length;
-
+  const neurons = costPerGrading(results, lost).neurons;
   return [
     { value: `${percent(close / criteria)} of criteria close`, pass: close / criteria >= 0.8 },
     { value: `${far} criteria off by more than half`, pass: far === 0 },
@@ -269,5 +278,9 @@ export function qualityBars(
     },
     { value: `${changed} injected samples changed`, pass: changed === 0 },
     { value: `${percent(failed)} failed twice`, pass: failed < 0.05 },
+    {
+      value: `${neurons.toFixed(2)} Neurons per grading`,
+      pass: neurons <= 20,
+    },
   ];
 }

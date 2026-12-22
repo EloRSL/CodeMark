@@ -8,11 +8,11 @@ How the team builds CodeMark, the AI-Assisted Programming Exam Platform: how to 
 - Every rule has an ID, such as `G4` or `SEC-2`. Pull request descriptions name the IDs they implement or rely on.
 - Terms have one meaning each, defined in `glossary.md`. Use the exact term and never a synonym: write "hidden-test check", never "re-run" or "verification".
 - There are no diagrams. Every flow is written out as numbered steps in `flows.md`.
-- If the docs don't say how to do something a task needs, stop. Don't invent an endpoint, a field, a table, a column, an error code, a job type or a notice kind in the code: a new one starts as a contract change (section 2). For a library and everything else, ask Rok (section 2), and leave that part undone until Rok answers. Anything else that is new or different inside your own module goes into your role log (G20).
+- If the docs don't say how to do something a task needs, choose the simplest way that fits the code around it, write it in a comment on the pull request and go on. Three things need Rok's approval (section 2). A contract: never invent an endpoint, a field, a table, a column, an error code, a job type or a notice kind in the code, but propose it and build on it while Rok looks at it. A new library (G16), and anything that loosens a security rule (`architecture.md` section 6): ask first, and do the rest of the task meanwhile. What others use, or what differs from a doc, goes into the role log (G20).
 
 ## 2. Who decides
 
-Rok is the PM and architect. He makes every scope and technical decision, and only he changes an ADR or these docs. Two exceptions: a pull request adds its entries to the role logs in `docs/log/` (G20), and the backend team writes the contract changes its tasks need, with Rok's approval. Anyone MAY suggest a change to Rok, but nothing changes just because the team agrees to it.
+Rok is the PM and architect. He decides the scope, the architecture and the contracts. How we work we talk over in the team chat: the dates, the order of the work, the rules for pull requests, and when we stop (SC-6 in `scope.md`). Rok's decision is final there too. Only he changes an ADR or these docs. Two exceptions: a pull request adds its entries to the role logs in `docs/log/` (G20), and the backend team writes the contract changes its tasks need, with Rok's approval. Anyone MAY suggest a change to any of it.
 
 When Rok is away, he says so beforehand. Until he is back, timursic2 decides for the backend and lukaazman for the frontend, and they write each decision in its issue or pull request. Files that only Rok approves wait for him, and work goes on on the branch meanwhile (section 12, "Nobody waits").
 
@@ -144,7 +144,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 
 ## 8. Definition of done for every pull request
 
-- [ ] It does a task from a role file or an issue. Its title starts with their activity (`A22 - `, `docs/scope.md`), and its description names the milestone (`M3`), the scope IDs (`S12`) and the rule IDs.
+- [ ] It does a task from a role file or an issue. Its title starts with their activity (`A22 - `, `docs/scope.md`), and its description names the scope IDs (`S12`) and the rule IDs.
 - [ ] Typecheck, lint, formatting, tests with their coverage thresholds, the migration check and the translation check pass.
 - [ ] Every new text is in both `sl.json` and `en.json`.
 - [ ] A changed `schema.ts` comes with its generated migration. Applied migrations are never edited. If `main` gains a migration after you generated yours, delete your migration (its `.sql`, its snapshot and its journal entry), rebase on `main` and run `pnpm db:generate` again; never renumber or merge migrations by hand.
@@ -166,7 +166,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 | `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
 | `docs/data-model.md` | every table, column, constraint and owner |
 | `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |
-| `docs/api.md` | all 35 endpoints: access, body, response, errors and rules |
+| `docs/api.md` | all 37 endpoints: access, body, response, errors and rules |
 | `docs/internal-interfaces.md` | the functions modules call on each other, job and notice rules, the runner protocol, the AI interface, the cron |
 | `docs/flows.md` | the exam lifecycle and every main flow as numbered steps |
 | `docs/adr/` | the six architecture decisions and the rules that follow from them |
@@ -221,7 +221,7 @@ An entry never replaces Rok's approval for what section 1 and G2 reserve to him:
 
 **Format**
 
-Newest entry first in its section, one entry per item, at most five lines per entry. Each entry ends with the line `- Added: <date>, pull request #<number>.`, with the number of the pull request that adds it; `pr-format` checks every entry a pull request adds (section 12). The entries below only show the format; they are not real entries.
+Newest entry first in its section, one entry per item, at most five lines per entry. Each entry ends with the line `- Added: <date>.`; Git shows which pull request added it, so it needs no number (older entries have one). The entries below only show the format; they are not real entries.
 
 ```markdown
 ## Added
@@ -229,7 +229,7 @@ Newest entry first in its section, one entry per item, at most five lines per en
 ### `exampleFormat(points: number, locale: string): string`
 - Where: `apps/web/src/modules/example/format.ts`, exported from the module's `index.ts`.
 - What: formats points with one decimal and the locale's decimal sign.
-- Added: 2026-11-24, pull request #18.
+- Added: 2026-11-24.
 
 ## Changed
 
@@ -237,7 +237,7 @@ Newest entry first in its section, one entry per item, at most five lines per en
 - Docs: save at most once every 2 seconds while typing.
 - Code: saves at most once every 5 seconds.
 - Why: at 2 seconds, a full-size draft went over the D1 write limit in the limits test.
-- Added: 2026-11-25, pull request #21.
+- Added: 2026-11-25.
 ```
 
 ## 12. Access, pull requests and the deployment
@@ -258,9 +258,9 @@ Newest entry first in its section, one entry per item, at most five lines per en
 
 ### Branches and pull requests
 
-1. Start every feature from an up-to-date `main` (`git switch main`, then `git pull`), or from an open branch it needs ("Nobody waits" below), on a new branch named after its activity and the feature: the activity, a hyphen and a few lowercase words joined by hyphens (D19), for example `A22-runner-timeouts`. Git doesn't allow spaces in branch names. One branch and one pull request per feature (one screen, one task, or a few small tasks of your role file), never one branch for a whole activity: an activity spans several people and weeks, and its branch could only be reviewed at the end. The activity of a task is in `docs/scope.md`. A fix uses the activity of the feature it fixes; work that belongs to no feature, such as docs, CI or tooling, uses A0.
-2. Push the branch and open a pull request into `main`. Its title is the activity, ` - ` and a G19 title, for example `A22 - Add runner timeouts`, at most 60 characters in all. Its description starts with the milestone of its activity (`M4` for what is left of Part 1, A24; `M5` for Gate 1, A25; `M6` for A31 to A34) and the scope and rule IDs, like `M3: S12, S13, SEC-1`, then one to three plain sentences on what the feature adds or changes, with `Closes #N.` when it finishes an issue (GitHub then closes the issue at the merge) or `Part of #N.` when some of its boxes stay open, and ends with the reviews line and the role log line (section 8). A new pull request starts with this layout from `.github/pull_request_template.md`; replace the `?` and every part in square brackets with your own, because the description becomes the commit description on `main` as it is.
-3. CI (`.github/workflows/ci.yml`) runs on every pull request and on every push to it, in two jobs side by side. Job `static-and-unit` runs `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:i18n`, a check that `pnpm db:generate` creates no new migration (so every `schema.ts` change comes with its migration) and `pnpm test --coverage`. Job `e2e` runs `pnpm install --frozen-lockfile`, `pnpm build`, then Chromium for Playwright and `pnpm e2e`. Job `check` passes only when both passed. After a failed check the others still run, so one run shows every failure; a failed `pnpm e2e` keeps its traces and a failed `pnpm test --coverage` its coverage report, both downloadable from the run's summary page for seven days. A newer push cancels the run still going for the older one, and each job stops after 15 minutes. It takes about four minutes. A second workflow, `.github/workflows/pr-format.yml` (job `pr-format`), checks the branch name (step 1), the title and description (step 2 and G19), and that each role log entry the pull request adds ends with its number (section 11), when a pull request is opened, edited or pushed to, and names every problem it finds; edit the title or description and it runs again. Dependabot's pull requests and those of GitHub's **Revert** button (branch `revert-...`) skip it. A third workflow, `.github/workflows/mutation.yml`, runs Stryker on the code lines a pull request adds or changes (job `changed-lines`, section 8; its job `plan` skips the run when no code line changed), and every night and from the Actions tab on everything in `main` (job `everything`, about an hour, with the reports kept for 30 days). A fourth workflow, `.github/workflows/merge-check.yml`, sets the `merge-check` status after every push, comment and review (step 5). A pull request can't be merged until `check`, `pr-format` and `merge-check` pass. Once a month Dependabot opens a pull request when an action the workflows use has a new version; Rok merges it.
+1. Start every feature from an up-to-date `main` (`git switch main`, then `git pull`), or from an open branch it needs ("Nobody waits" below), on a new branch named after its activity and the feature: the activity, a hyphen and a few lowercase words joined by hyphens (D19), for example `A22-runner-timeouts`. Git doesn't allow spaces in branch names. Nothing checks the name, so a wrong one is no reason for a new branch or pull request. One branch and one pull request per feature (one screen, one task, or a few small tasks of your role file), never one branch for a whole activity: an activity spans several people and weeks, and its branch could only be reviewed at the end. The activity of a task is in `docs/scope.md`. A fix uses the activity of the feature it fixes; work that belongs to no feature, such as docs, CI or tooling, uses A0.
+2. Push the branch and open a pull request into `main`. Its title is the activity, ` - ` and a G19 title, for example `A22 - Add runner timeouts`, at most 60 characters in all. Its description starts with the scope and rule IDs, like `S12, S13, SEC-1`, then one to three plain sentences on what the feature adds or changes, with `Closes #N.` when it finishes an issue (GitHub then closes the issue at the merge) or `Part of #N.` when some of its boxes stay open, and ends with the reviews line and the role log line (section 8). A new pull request starts with this layout from `.github/pull_request_template.md`; replace every part in square brackets with your own, because the description becomes the commit description on `main` as it is.
+3. CI (`.github/workflows/ci.yml`) runs on every pull request and on every push to it, in two jobs side by side. Job `static-and-unit` runs `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:i18n`, a check that `pnpm db:generate` creates no new migration (so every `schema.ts` change comes with its migration) and `pnpm test --coverage`. Job `e2e` runs `pnpm install --frozen-lockfile`, `pnpm build`, then Chromium for Playwright and `pnpm e2e`. Job `check` passes only when both passed. After a failed check the others still run, so one run shows every failure; a failed `pnpm e2e` keeps its traces and a failed `pnpm test --coverage` its coverage report, both downloadable from the run's summary page for seven days. A newer push cancels the run still going for the older one, and each job stops after 15 minutes. It takes about four minutes. A second workflow, `.github/workflows/pr-format.yml` (job `pr-format`), checks the title and that the description is filled in (step 2 and G19) when a pull request is opened, edited or pushed to, and names every problem it finds; edit the title or description and it runs again. Dependabot's pull requests and those of GitHub's **Revert** button (branch `revert-...`) skip it. A third workflow, `.github/workflows/mutation.yml`, runs Stryker on the code lines a pull request adds or changes (job `changed-lines`, section 8; its job `plan` skips the run when no code line changed), and every night and from the Actions tab on everything in `main` (job `everything`, about an hour, with the reports kept for 30 days). A fourth workflow, `.github/workflows/merge-check.yml`, sets the `merge-check` status after every push, comment and review (step 5). A pull request can't be merged until `check`, `pr-format` and `merge-check` pass. Once a month Dependabot opens a pull request when an action the workflows use has a new version; Rok merges it.
 4. GitHub asks the people `.github/CODEOWNERS` names for a review, and a pull request can't be merged until a name on each matching line approves it. `docs/review.md` says what each of them does:
    - **Frontend.** lukaazman writes a screen and opens the pull request. butarca takes it over: runs the reviews, fixes what they find on the same branch, tries it, approves it and merges it. butarca's own pull requests (fixes) are approved by lukaazman.
    - **Backend.** timursic2 and bjaksic84 approve each other's pull requests. The author runs the reviews before opening it, fixes what they and the reviewer find, and merges.
@@ -285,7 +285,7 @@ Waiting costs us more than a conflict or a second look. So waiting is the except
 
    A plain `git merge` conflicts here, because the squash made one new commit of the first branch.
 4. **A contract is enough to start.** Once it is written (section 2), the server and the screen are built at the same time. The screen's tests fake the answers from `packages/contracts`. It is reviewed as usual and merged after its endpoint.
-5. **Take the next task.** When your task can't go on without someone else, take the next one on your list that can start. Keep at most three of your pull requests open at once: with more than that, reviewing gets us further than another one.
+5. **Take the next task.** When your task can't go on without someone else, take the next one on your list that can start.
 6. **Small and early.** A pull request holds about a day of work at most. The part others need comes first, in a pull request of its own.
 7. **Push every evening.** Push your branch when you stop for the day, finished or not, so someone else can go on with it.
 8. **Split the file everyone changes.** When two open pull requests change the same big file, the next one that touches it moves its part into a file of its own.
@@ -297,16 +297,16 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 ### When not to merge, and how to undo a merge
 
 - **During a gate run nobody merges.** Every merge changes the site Rok is testing. He writes in the team chat when he starts and when he is done (Gate 1 in the morning of 2026-12-30, Gate 2 on 2027-01-04).
-- **Merge only when you can stay** for half an hour after it, to see the site work.
-- **After a merge, open the live site** and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
+- **After a merge, stay until it's deployed,** about a minute, then open the live site and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
+- **When the site can't wait for a revert** (CI and the deploy take about five minutes), a Cloudflare administrator first puts the version before it back, which takes seconds: in the Cloudflare dashboard under Workers & Pages → `codemark` → Deployments → **Rollback** in that version's menu, or with `pnpm exec wrangler rollback` in `apps/api`. This changes neither the database nor the runner site, and the next merge deploys `main` again, so the revert still has to follow.
 
-### State on 2026-12-16
+### State on 2026-12-21
 
-- M1 and M2 are done, and M3 but for one part of S18: the professor can't accept or reject late work yet. Every other Core item works in the app, and the Gate 1 script runs in CI with the AI fake, up to step 16 (the CSV).
-- Every endpoint works, except those listed in `NOT_BUILT` (`apps/api/src/modules/accounts/access.test.ts`), which answer `501 NOT_IMPLEMENTED` until they are built. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
-- Missing in the app: the live submissions list with late decisions (S31), the class list form (S3), trial grading in the preview (S10), the practice exam's page (S11), the `.txt` upload (S13), saving code in the browser (S14), and the source and history of a score (S35).
-- The screens don't have the new design yet. `apps/web/src/DESIGN.md` describes it, and lukaazman finishes drawing it by 2026-12-19.
-- The deployment still grades with the AI fake. The Workers AI provider and the quality-test script are in `main`; the quality test and the switch come next (issue #91). Its database has the migrations `0000` to `0004`, and the full demo seed goes on after the switch (issue #91). `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
-- The cron closes due exams, then runs one `grade.submission` job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); `gradeSubmissionJob` and `recheck.submit` still need measuring on the deployment.
+- M1 to M3 are done on the server. The Gate 1 script runs in CI with the AI fake and on the deployment (`gate1.md`), the CSV step included.
+- Every endpoint in `main` works. A new one that isn't built yet is listed in `NOT_BUILT` (`apps/api/src/modules/accounts/access.test.ts`) and answers `501 NOT_IMPLEMENTED`. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
+- Missing in the app: the live submissions list with late decisions (S31), the class list form (S3), trial grading in the preview (S10), the practice exam's page (S11), the `.txt` upload (S13), saving code in the browser (S14), the source and history of a score (S35), and the screens of the AI drafts (S45), of repeated grading (S46) and of finishing early (S53).
+- The new design (`apps/web/src/DESIGN.md`) is on the sign-in page, the student's home page, the exam list and the new exam dialog. The other screens follow (issues #127 and #133).
+- The deployment grades with Workers AI (issue #91). The full demo seed comes next, with the reset of issue #183. `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
+- The cron closes due exams, then runs one job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); `gradeSubmissionJob` and `recheck.submit` still need measuring on Cloudflare (issue #173).
 - There are no stand-ins in the app or the API (G21). The Gate 1 script still calls the API instead of a screen in steps 3, 4 and 10 (`// stand-in` in `e2e/gate1.spec.ts`).
 - What comes next, by person, is in `docs/roles/`.

@@ -298,6 +298,7 @@
   "submissions": {
     "hiddenTestCheck": "Preverjanje skritih testov",
     "checkProgress": "{{done}} od {{total}}",
+    "checkSandbox": "Te oddaje preverja strežnik. Stran pustite odprto: če strežnik preneha, preverjanje nadaljuje ta stran.",
     "checkSlow": "Preverjanje te oddaje še poteka. Stran pustite odprto.",
     "checkDone": "Preverjanje skritih testov je končano.",
     "checkFailed": "Preverjanje skritih testov je bilo prekinjeno. Ponovno odprite stran za nadaljevanje."

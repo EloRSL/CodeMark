@@ -7,3 +7,4 @@ export {
   submissionExamId,
 } from './queries';
 export type { CountedSubmission, SubmissionRecord } from './queries';
+export { queueClosedExam, sandboxQueueQuery } from './sandbox';

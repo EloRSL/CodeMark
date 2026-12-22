@@ -12,12 +12,21 @@ import { enqueueQuery } from '../platform';
 import { getCountedSubmissions } from './queries';
 import { hiddenResults, submissions } from './schema';
 
-/** recheck.submit (api.md #25). */
+/**
+ * recheck.submit (api.md #25), and sandbox.submit (#37) with `checkedBy` null and its `also`
+ * statements in the same batch.
+ */
 export async function submitRecheck(
   db: Db,
-  input: { examId: string; professorId: string; body: RecheckSubmitBody; now: number },
+  input: {
+    examId: string;
+    checkedBy: string | null;
+    body: RecheckSubmitBody;
+    now: number;
+    also?: BatchItem[];
+  },
 ): Promise<RecheckSubmitResponse> {
-  const { examId, professorId, body, now } = input;
+  const { examId, checkedBy, body, now, also = [] } = input;
   const state = await getExamState(db, examId, now);
   if (state !== 'closed' && state !== 'released') {
     throw new ApiError('CONFLICT', 'The exam is not closed or released');
@@ -81,7 +90,7 @@ export async function submitRecheck(
         results,
         passed: results.filter((r) => r.passed).length,
         total: results.length,
-        checkedBy: professorId,
+        checkedBy,
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -97,6 +106,7 @@ export async function submitRecheck(
       now,
     ),
   ]);
+  statements.push(...also);
   if (statements.length === 0) return { stored: 0, gradingJobsQueued: 0 };
   const batch = await db.batch(statements as [BatchItem, ...BatchItem[]]);
   // count only the rows this request inserted: a request at the same time, or an earlier result

@@ -250,12 +250,12 @@ function getVersion(db: Db, examId: string, version: number):
   Promise<{ snapshot: ExamContent; studentView: StudentExamView; note: string; createdAt: number } | null>;
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
-function closeDueExams(db: Db, now: number): Promise<number>;
+function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
 function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```
 
 - `getFinalVersion` returns the current version. Callers use it only in state `closed` or `released`, when it can no longer change.
-- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`) and `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
+- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`), `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`), and the caller's `also(examId)` statements. The cron passes `submissions.sandboxQueueQuery` with the condition `closed_at = now` on that exam, so only the run that closed it queues it for the server sandbox (S44); `exams` doesn't import `submissions` (II-4). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
 ### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
@@ -272,7 +272,10 @@ function isCounted(db: Db, submissionId: string): Promise<boolean>;
 function getSubmission(db: Db, submissionId: string): Promise<SubmissionRecord | null>;
 function getCheckResult(db: Db, submissionId: string): Promise<CheckResult | null>;
 function submissionExamId(db: Db, submissionId: string): Promise<string | null>;   // scope resolver, wired in app.ts
+function sandboxQueueQuery(db: Db, examId: string, now: number, condition: SQL): BatchItem;   // S44
 ```
+
+`sandboxQueueQuery` puts the exam on `sandbox_queue` with `queued_at = now` and `open_batches = 0`, or sets both when it is there already (`ON CONFLICT DO UPDATE`), so `sandbox.next` doesn't delete it for an older read (`api.md` #36 rules 2 and 5). Like `platform.notifyIfQuery`, it writes only while `condition` holds.
 
 `getCountedSubmissions` applies the counted-submission rule in `data-model.md` to the final version's task IDs, and returns `[]` for a practice exam. With `studentId`, it returns only that student's counted submissions and reads only that student's rows; a request for one student (`review.myResults`) passes it, so it doesn't work through the whole exam.
 
@@ -310,8 +313,8 @@ const DRAFT_PROMPT_VERSION: number;   // S45; ai_requests.prompt_version of the 
 
 1. Load the submission. If it's missing, isn't counted, or belongs to a practice exam: return `done`.
 2. Load the final version's task and the check result. No check result: throw (retry).
-3. Neurons used today ≥ `LIMITS.aiDailyGradingBudget`: return `wait` until 00:05 UTC tomorrow.
-4. If the task has "ai" criteria: build the `GradingRequest` (`check` = `buildCheckSummary`), call `suggestScores`, record an `ai_requests` row, and run `checkGradingAnswer`. If the check fails, call once more with its error passed as `previousError` and record that row too (`attempt` 2). If the provider throws, record the row with status `error` and throw (retry).
+3. Neurons used today ≥ `LIMITS.aiDailyGradingBudget`: return `wait` until 00:05 UTC tomorrow. If a Workers AI call fails with error 3036 or 4006, record the failed call and return `wait` until `now + LIMITS.aiUnavailableWaitMs`. Neither wait spends a job attempt. Other call failures are thrown for the normal job retry.
+4. If the task has "ai" criteria: build the `GradingRequest` (`check` = `buildCheckSummary`), call `suggestScores`, record an `ai_requests` row, and run `checkGradingAnswer`. If the check fails, call once more with its error passed as `previousError` and record that row too (`attempt` 2). If the provider throws, record the row with status `error` and handle the failure as described in step 3.
 5. Build the suggestions. For each "ai" criterion: the answer's points, reason and quotes, with `source: 'ai'` and `flagged`; after two failed checks, `null`. For the "runs" criterion: points from `runsPoints`, with `smallTypo` taken from the answer only when `passed === 0` and the code isn't empty after trimming (an empty program earns 0, ADR3-5); `reason` = the answer's `runs.reason` when `smallTypo` was applied, otherwise ""; `quotes: []`; `source: 'tests'`.
 6. Call `review.suggest(...)` once. When the task has "ai" criteria, pass it as `also`: the insert of the `grading_rounds` row of round 1 (the points of step 5, or `null` after two failed checks; on conflict do nothing), and, when the answer passed the checks and `LIMITS.gradingRounds` > 1, `grade.repeat` `{ submissionId, round: 2 }` with the dedupe key `grade-repeat:{submissionId}:2` and `run_after` now. So the records, round 1 and the next round are written together or not at all, and a retry that finds the records has nothing left to do. Return `done`. The whole run uses at most 10 D1 queries (CAP-2).
 
@@ -319,7 +322,7 @@ const DRAFT_PROMPT_VERSION: number;   // S45; ai_requests.prompt_version of the 
 
 1. As `gradeSubmissionJob` step 1. Also return `done` when every score record of the submission is confirmed: no grading can change it (ADR-003).
 2. As step 2.
-3. Neurons used today ≥ `LIMITS.aiDailyRepeatBudget`: return `wait` until 00:05 UTC tomorrow, so the first gradings of an exam checked later that day still find `LIMITS.aiDailyGradingBudget` minus `LIMITS.aiDailyRepeatBudget` (2,500). The next day, every due `grade.submission` job is claimed before it (`runDueJobs` step 2).
+3. Neurons used today ≥ `LIMITS.aiDailyRepeatBudget`: return `wait` until 00:05 UTC tomorrow, so the first gradings of an exam checked later that day still find `LIMITS.aiDailyGradingBudget` minus `LIMITS.aiDailyRepeatBudget` (2,500). The next day, every due `grade.submission` job is claimed before it (`runDueJobs` step 2). If a Workers AI call fails with error 3036 or 4006, record the failed call and return `wait` until `now + LIMITS.aiUnavailableWaitMs`. Neither wait spends a job attempt. Other call failures are thrown for the normal job retry.
 4. As step 4, with `round` passed to `suggestScores`. Its `ai_requests` rows have `kind` `grade`.
 5. Build the points as step 5 does. Never call `review.suggest`: the score records keep the suggestion of round 1.
 6. In one batch: insert the `grading_rounds` row of this round (on conflict do nothing, G11), and, when `round` < `LIMITS.gradingRounds`, queue the next round as step 6 does. Return `done`. At most 10 D1 queries (CAP-2).
@@ -344,7 +347,9 @@ Providers:
 async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
   const db = createDb(env.DB);
   const now = clock.now();
-  await exams.closeDueExams(db, now);
+  await exams.closeDueExams(db, now, (examId) => [   // S44
+    submissions.sandboxQueueQuery(db, examId, now, sql`EXISTS (SELECT 1 FROM exams WHERE id = ${examId} AND closed_at = ${now})`),
+  ]);
   await platform.runDueJobs(db, env, now, LIMITS.jobsPerCronRun, jobHandlers);
 }
 const jobHandlers: JobHandlers = {
@@ -417,7 +422,7 @@ After it sends a request, `createIframeRunner` waits at most `LIMITS.runnerReady
 | `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | butarca (what it shows), timursic2 (`runHiddenTestCheck.ts`, which does the steps below) | `examId: string; onDone?: () => void` |
 | `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | butarca | none |
 
-`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". When one runner request takes longer than `LIMITS.runnerReadyMs`, it also shows that it is still checking that submission and that the page must stay open, because a new visit starts that submission again. It starts on mount and stops on unmount. If `run()` rejects with a `RunnerNoReplyError` (the runner stopped answering, for example because the student's code killed its process), it runs that submission again with one input per request. An input whose own request rejects with a `RunnerNoReplyError` again gets the crash result of section 6 step 9 with `durationMs: 0`, because the app can't measure it. Once two of the submission's inputs have that result, its remaining inputs get it too without running, so code that kills the runner on every input can't hold up the check for long. The other inputs get their real results, and the check goes on. If `run()` rejects in any other way, also during such a rerun (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
+`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". When `recheck.next` answers `sandbox: true`, the server sandbox is checking the exam: it runs nothing, shows that the server is checking instead of "{done} of {total}", and calls `recheck.next` again after `LIMITS.pollIntervalMs`, a wait that ends at once on unmount. When `sandbox` turns false with work left, it checks the rest itself. When one runner request takes longer than `LIMITS.runnerReadyMs`, it also shows that it is still checking that submission and that the page must stay open, because a new visit starts that submission again. It starts on mount and stops on unmount. If `run()` rejects with a `RunnerNoReplyError` (the runner stopped answering, for example because the student's code killed its process), it runs that submission again with one input per request. An input whose own request rejects with a `RunnerNoReplyError` again gets the crash result of section 6 step 9 with `durationMs: 0`, because the app can't measure it. Once two of the submission's inputs have that result, its remaining inputs get it too without running, so code that kills the runner on every input can't hold up the check for long. The other inputs get their real results, and the check goes on. If `run()` rejects in any other way, also during such a rerun (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
 ### Translations [butarca]
 

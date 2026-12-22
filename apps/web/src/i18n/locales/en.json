@@ -292,6 +292,7 @@
   "submissions": {
     "hiddenTestCheck": "Hidden-test check",
     "checkProgress": "{{done}} of {{total}}",
+    "checkSandbox": "The server is checking these submissions. Keep this page open: it takes over if the server stops.",
     "checkSlow": "Still checking this submission. Keep this page open.",
     "checkDone": "Hidden-test check complete.",
     "checkFailed": "Hidden-test check stopped. Reopen this page to continue."
