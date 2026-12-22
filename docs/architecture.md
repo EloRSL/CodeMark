@@ -127,6 +127,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `jobMaxAttempts` | 5 | |
 | `jobRetryDelaysMs` | `[60000, 300000, 900000, 3600000]` | wait after attempts 1, 2, 3 and 4 |
 | `jobsPerCronRun` | 1 | |
+| `cronRunsPerMinute` | 4 | cron runs that start each minute: four triggers in `apps/api/wrangler.toml` that each mean every minute (issue #185) |
 | `examsClosedPerCronRun` | 10 | exams one cron run closes; the rest close in the next runs |
 | `jobsPerTestRun` | 100 | jobs one `test.runJobs` call runs at most |
 | `jobLockMs` | 600000 | a running job's lock |
