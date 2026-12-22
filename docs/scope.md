@@ -7,11 +7,11 @@ Part 2 adds a server sandbox for the hidden tests, AI drafts of rubrics and test
 Rules for this file:
 
 - **SC-1.** Build only the items in the tables under "Part 1 items" and "Part 2 items" below. Every pull request names the scope IDs it implements.
-- **SC-2.** Core items come first. Don't start a non-Core item while one of your Core items is unfinished. Fixes that a gate needs come before everything else.
+- **SC-2.** Core items come first. When yours waits for something, take any other item, Core or not. Fixes that a gate needs come before everything else.
 - **SC-3.** MUST NOT build anything from the "Not in the hand-in" list, not even partly or behind a flag. If a task seems to need one, stop and ask Rok.
 - **SC-4.** A new idea goes to Rok, who adds it to "Part 2 items" or leaves it for Part 3.
 - **SC-5.** After M1, a change the course professor asks for goes in only if the course professor takes out something of a similar size; otherwise it goes to Part 3. Rok writes each change down with its effect on the dates.
-- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). What isn't in `main` by 2027-01-03 isn't in the hand-in; after that day only fixes are merged.
+- **SC-6.** A Part 2 item that needs a new endpoint, type or table starts with that contract, which whoever builds the item writes and Rok approves (`conventions.md` section 2). New work has no fixed last day: we keep developing until we agree in the team chat to stop, and Rok has the final say. What isn't in `main` by then isn't in the hand-in.
 
 ## Milestones
 
@@ -22,7 +22,7 @@ Rules for this file:
 | M3 | Core | Every Core item works with the real parts, and the Gate 1 script passes with the AI fake. | A22, A23 | 2026-12-15 |
 | M4 | Part 1's server side | The server side of every Part 1 item is done, and the new design is finished. | A24 | 2026-12-23 |
 | M5 | Gate 1 | The Gate 1 script runs on the deployed platform with the real AI. | A25 | 2026-12-30 |
-| M6 | Gate 2 and hand-in | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. | A24, A31, A32, A33, A34 | 2027-01-05 |
+| M6 | Gate 2 and hand-in | Every screen is in the new design, and Part 2 works and is handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. | A24, A31, A32, A33, A34 | 2027-01-05 |
 
 The activities (A) are those of the project plan. A0, project management, runs the whole time and ends with the final report. From M4 on, the two teams work side by side: nobody waits for the other team's part of a milestone. The screens of the Core items are in the new design by M5, but Gate 1 doesn't wait for them: it runs with the screens that are in `main`. Only 31 December and 1 January are off, for everyone. bjaksic84 has little time from 27 to 30 December, so nothing of his is due then.
 
@@ -45,7 +45,7 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 
 ### Who finishes what by when
 
-**Only three dates are fixed:** the Gate 1 run on 2026-12-30, the last day for new work on 2027-01-03, and the hand-in on 2027-01-05. Every other date is a target that keeps the order. The tasks at the top matter most, so when one takes longer, the rest moves and nobody works at night for a target. Tell Rok when yours moves, so he can shift a task to someone with time. Nothing is due on 2026-12-17, because of other courses.
+**Only two dates are fixed:** the Gate 1 run on 2026-12-30 and the hand-in on 2027-01-05. Every other date is a target that keeps the order. The tasks at the top matter most, so when one takes longer, the rest moves and nobody works at night for a target. Tell Rok when yours moves, so he can shift a task to someone with time. Nothing is due on 2026-12-17, because of other courses.
 
 The milestones M4 to M6 now only group the work. The role files have the details of each task.
 
@@ -56,11 +56,11 @@ The milestones M4 to M6 now only group the work. The role files have the details
 | Sat 2026-12-26 | the student exam page with issue #133, the review screen, the results and the members page | the screens | the sandbox program on its server | S45, the API side of S44, and S46 begun | nothing due |
 | **Wed 2026-12-30** | the missing Part 1 screens, with the checklist in issue #133 | the screens; `grading.trial` (issue #138) | S44, the demo seed (issue #91) | nothing due | **the Gate 1 run**, in the morning, recorded |
 | Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
-| **Sun 2027-01-03** | the screens of S44, S45 and S46 | the screens | the clean-up of the live demo (`gate1.md`), fixes | S46 | **the last new work in `main`**; the decision on the sandbox, the user guide, the draft of the presentation |
-| Mon 2027-01-04 | everyone: fixes, one rehearsal of the presentation | | | | Gate 2 |
+| Sun 2027-01-03 | the screens of S44, S45 and S46 | the screens | the clean-up of the live demo (`gate1.md`), fixes | S46 | the user guide, the draft of the presentation |
+| Mon 2027-01-04 | everyone: what is still open, one rehearsal of the presentation | | | | Gate 2 |
 | **Tue 2027-01-05** | everyone: the presentation and demo | | | | the final report, **the hand-in** |
 
-S47 to S52 have no date. Whoever has finished everything above takes the next one; what isn't done by 2027-01-03 stays out.
+S47 to S52 have no date. Take the next one when everything of yours above is finished or waits for someone; what isn't done when we agree to stop (SC-6) stays out.
 
 ### What we hand in
 
@@ -89,11 +89,11 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 | Sign | What we do |
 | --- | --- |
 | On 2026-12-23 the exam editor isn't open yet | Rok decides the same day which screens keep their old look, and whether butarca also writes the small missing ones (S11, S13, S14), which lukaazman then approves |
-| No AI model passes all five quality bars by 2026-12-23 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
+| No AI model passes all six quality bars by 2026-12-23 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
 | `recheck.submit` or the grading job goes over 10 ms of CPU | A lower limit in `LIMITS`, approved by Rok, before Gate 1 |
 | The trial run of the Gate 1 script fails | Its fixes come before S44, S45 and S46 |
 | The Gate 1 run fails on 2026-12-30 | What breaks an exam is fixed first. Rok repeats the run on 2027-01-02 |
-| The sandbox program doesn't run on its server by 2026-12-28, or doesn't run the hidden-test check by 2027-01-03 | It leaves the hand-in. The professor's browser keeps doing the check |
+| The sandbox program doesn't run on its server by 2026-12-28 | It has to be finished before the hand-in, so Rok decides the same day who helps timursic2 and which tasks move for it |
 | S45 isn't in `main` by 2026-12-26, or S46 has no pull request yet | Rok decides the same day who goes on with it while bjaksic84 has little time: timursic2 after S44, or butarca |
 | butarca has more than two screens waiting | The Gate 1 script or `grading.trial` goes to someone else, or tzuntar reviews a screen |
 | Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
@@ -101,7 +101,7 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 
 After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S53 are A33, each with its screen.
 
-If time runs short, work is dropped in this order: first the Part 2 items that aren't Core, from the last one in the table up; then the server sandbox, if it doesn't run the hidden-test check by 2027-01-03, because the browser runner already does that job. Gate 2 then skips the sandbox's steps. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
+If time runs short, the Part 2 items that aren't Core are left out first, from the last one in the table up. The server sandbox isn't one of them: we finish it before the hand-in. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
 
 ## Part 1 items
 
@@ -197,7 +197,7 @@ If time runs short, work is dropped in this order: first the Part 2 items that a
 
 ## Part 2 items
 
-"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is the target for the server half; its screen is built at the same time from the contract. The non-Core items are in the order they are built, and only when S44, S45 and S46 are done.
+"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is the target for the server half; its screen is built at the same time from the contract. The non-Core items are in the order they are built, after S44, S45 and S46 or while those wait for someone.
 
 | ID | Core | Item | Server | Screen | By |
 | --- | --- | --- | --- | --- | --- |

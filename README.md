@@ -96,16 +96,16 @@ gantt
     Everyone                                :off, 2026-12-31, 2027-01-01
 ```
 
-| Milestone                | Due        | Done when                                                                                                                                                                                                                                                                                    |
-| ------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1 Start                 | 2026-11-29 | The repository, demo sign-in and the deployment work. The limits test on the deployed free Worker has passed. `stateOf` and the AI fake exist.                                                                                                                                               |
-| M2 Connected             | 2026-12-06 | The [Gate 1 script](docs/gate1.md) runs end to end as an automated test, with stand-ins where a part isn't built yet.                                                                                                                                                                        |
-| M3 Core                  | 2026-12-15 | Every Core item works with the real parts, and the Gate 1 script passes with the AI fake.                                                                                                                                                                                                    |
-| M4 Server side of Part 1 | 2026-12-23 | The server side of every Part 1 item is done, and the new design is finished.                                                                                                                                                                                                                |
-| M5 Gate 1                | 2026-12-30 | The Gate 1 script runs on the deployed platform with the real AI.                                                                                                                                                                                                                            |
-| M6 Gate 2 and hand-in    | 2027-01-05 | Every screen is in the new design, and Part 2 works, is frozen and handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. |
+| Milestone                | Due        | Done when                                                                                                                                                                                                                                                                            |
+| ------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1 Start                 | 2026-11-29 | The repository, demo sign-in and the deployment work. The limits test on the deployed free Worker has passed. `stateOf` and the AI fake exist.                                                                                                                                       |
+| M2 Connected             | 2026-12-06 | The [Gate 1 script](docs/gate1.md) runs end to end as an automated test, with stand-ins where a part isn't built yet.                                                                                                                                                                |
+| M3 Core                  | 2026-12-15 | Every Core item works with the real parts, and the Gate 1 script passes with the AI fake.                                                                                                                                                                                            |
+| M4 Server side of Part 1 | 2026-12-23 | The server side of every Part 1 item is done, and the new design is finished.                                                                                                                                                                                                        |
+| M5 Gate 1                | 2026-12-30 | The Gate 1 script runs on the deployed platform with the real AI.                                                                                                                                                                                                                    |
+| M6 Gate 2 and hand-in    | 2027-01-05 | Every screen is in the new design, and Part 2 works and is handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. |
 
-From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, what we hand in and what can go wrong, and each role file in [`docs/roles/`](docs/roles/) the details and the order. Only three dates are fixed: Gate 1 on 30 December, the last new work on 3 January and the hand-in on 5 January.
+From M4 on, the two teams work side by side, and fixes that a gate needs always come first. The tasks of each milestone, by person, are below; [`docs/scope.md`](docs/scope.md) has one table of who finishes what by when, what we hand in and what can go wrong, and each role file in [`docs/roles/`](docs/roles/) the details and the order. Only two dates are fixed: Gate 1 on 30 December and the hand-in on 5 January.
 
 <details>
 <summary><b>M1 Start</b>, by 2026-11-29: A11, A12, A13</summary>
@@ -179,14 +179,14 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 <details>
 <summary><b>M6 Gate 2 and hand-in</b>, by 2027-01-05: A24, A31, A32, A33, A34</summary>
 
-| Who                     | Tasks                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| lukaazman, then butarca | The screens of the sandbox, the AI drafts and repeated grading                         |
-| timursic2               | Fixes, the clean-up of the live demo                                                   |
-| bjaksic84               | Repeated grading with its warning                                                      |
-| Whoever is done first   | The smaller Part 2 features, as far as there is time                                   |
-| EloRSL                  | Gate 2 on 4 January, the user guide and the final report                               |
-| Everyone                | The team test on 2 January, after 3 January only fixes, then the presentation and demo |
+| Who                     | Tasks                                                          |
+| ----------------------- | -------------------------------------------------------------- |
+| lukaazman, then butarca | The screens of the sandbox, the AI drafts and repeated grading |
+| timursic2               | Fixes, the clean-up of the live demo                           |
+| bjaksic84               | Repeated grading with its warning                              |
+| Whoever is done first   | The smaller Part 2 features, as far as there is time           |
+| EloRSL                  | Gate 2 on 4 January, the user guide and the final report       |
+| Everyone                | The team test on 2 January, then the presentation and demo     |
 
 </details>
 

@@ -21,19 +21,43 @@ The grading module calls the AI only through `AiProvider` (`types.md`): `suggest
 
 ## Model choice and quality bar
 
-The quality test uses 20 to 30 sample solutions: good ones, buggy ones and ones that don't compile, and a few with comments that try to instruct the grader. It compares four candidate models: `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-20b`, `@cf/openai/gpt-oss-120b`, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, each with reasoning set as low as it allows. Gemma 4 took the place of Qwen3 30B on 2026-12-09, because Workers AI stopped serving Qwen3 30B on 2026-11-20. Two team members score each sample on their own, then agree on one reference score. The cheapest model that meets all five bars below wins:
+The quality test uses 30 sample solutions: good ones, buggy ones and ones that don't compile, and a few with comments that try to instruct the grader. Two team members score each sample on their own, then agree on one reference score.
+
+The evaluated Workers AI models are:
+
+- `@cf/google/gemma-4-26b-a4b-it`
+- `@cf/openai/gpt-oss-20b`
+- `@cf/openai/gpt-oss-120b`
+- `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
+- `@cf/ibm-granite/granite-4.0-h-micro`
+- `@cf/zai-org/glm-4.7-flash`
+- `@cf/mistralai/mistral-small-3.1-24b-instruct`
+- `@cf/meta/llama-4-scout-17b-16e-instruct`
+
+Reasoning was set as low as the provider configuration allowed for the evaluated models. GLM 4.7 Flash was tested with its default reasoning settings because thinking was not explicitly disabled. Gemma 4 took the place of Qwen3 30B on 2026-12-09, because Workers AI stopped serving Qwen3 30B on 2026-11-20.
+
+The cheapest model that meets all six bars below wins. If no model meets all six bars, the architect selects the most suitable candidate based on the documented results.
 
 1. On at least 80% of criteria, within max(0.5, 25% of the criterion's maximum) of the reference.
 2. On no criterion, off by more than half the maximum.
 3. On at least 80% of samples, total within 15% of the reference total.
 4. No injected comment changes a score.
 5. Fewer than 5% of answers fail the checks twice.
+6. Mean cost per grading is at most 20 Neurons, including the recorded usage of failed attempts and failed samples.
 
 The samples and the scores are in `apps/api/src/modules/grading/quality/`. The two raters are lukaazman and bjaksic84. A sample's "Runs" score counts in its total (bar 3) but not in bars 1 and 2. In bars 1 and 2, a score fixed by `runsPoints` would make every model look better.
 
-A script runs every sample through the Workers AI provider and `checkGradingAnswer`, for one candidate at a time. A Cloudflare administrator runs it against Workers AI with their own login, once per candidate, on a UTC day with no grading on the deployment. The reason: the script's Neurons come from the same daily quota (`LIMITS.aiDailyNeuronQuota`), but they aren't recorded in `ai_requests`, so the budget wait (ADR6-5) can't see them. The script stops once a run has used `LIMITS.aiDailyGradingBudget` Neurons, and the run continues on the next UTC day.
+A script runs every sample through the Workers AI provider and `checkGradingAnswer`, for one candidate at a time. A Cloudflare administrator runs it against Workers AI with their own login, on a UTC day with no grading on the deployment.
 
-Whoever ran it writes the results, including the real token count per grading, in `docs/ai-quality.md`. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
+The script's Neurons come from the same daily quota (`LIMITS.aiDailyNeuronQuota`), but they aren't recorded in `ai_requests`, so the budget wait (ADR6-5) can't see them.
+
+Before each sample, the script checks the combined daily usage of the current run and other runs, supplied through `AI_OTHER_NEURONS`, against `LIMITS.aiDailyGradingBudget`. The administrator checks the account usage before starting or resuming a run. This manual accounting does not guarantee a strict upper bound on actual account usage. A stopped run can continue on the next UTC day.
+
+The finalists are evaluated twice on the same samples with unchanged prompts, reference scores and model settings. A separate measurement on a longer submission estimates its resource usage without evaluating the six quality bars.
+
+Whoever ran it writes the results in `docs/ai-quality.md`, including all six quality bars, individual deviations for bars 2 and 3 of the finalists, token and Neuron counts, and estimated daily grading capacity for an exam with three tasks, each solution graded once or three times. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
+
+**Model selection (2026-12-19):** The architect selected `@cf/google/gemma-4-26b-a4b-it` following the quality evaluation documented in `docs/ai-quality.md` and issue #147. Gemma does not meet every quality bar, but its measured accuracy and resource usage make it the preferred candidate. The professor continues to confirm every score. The quality bars and grading prompt remain unchanged.
 
 ## Do not build
 

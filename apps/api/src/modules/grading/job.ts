@@ -7,7 +7,7 @@ import { getFinalVersion } from '../exams';
 import { enqueueQuery, type JobContext, type JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getSubmission, isCounted } from '../submissions';
-import { askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
+import { AiUnavailableError, askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
 import { budgetResumesAt, neuronSum, startOfDay } from './budget';
 import { createAiProvider } from './provider';
 import { recordAiCall } from './record';
@@ -182,13 +182,20 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
       await suggest(db, { submissionId, aiRequestId: null, suggestions }, now);
       return { kind: 'done' };
     }
-    const { graded, aiRequestId } = await grade(ctx, submission, submissionId, 1);
-    const suggestions = buildSuggestions(task, code, results, graded);
-    // round 1 and the next round land with the records, or nothing does (S46)
-    const round = { submissionId, round: 1, aiRequestId, now };
-    const also = roundWrites(db, round, graded && suggestions, graded !== null);
-    await suggest(db, { submissionId, aiRequestId, suggestions }, now, also);
-    return { kind: 'done' };
+    try {
+      const { graded, aiRequestId } = await grade(ctx, submission, submissionId, 1);
+      const suggestions = buildSuggestions(task, code, results, graded);
+      // round 1 and the next round land with the records, or nothing does (S46)
+      const round = { submissionId, round: 1, aiRequestId, now };
+      const also = roundWrites(db, round, graded && suggestions, graded !== null);
+      await suggest(db, { submissionId, aiRequestId, suggestions }, now, also);
+      return { kind: 'done' };
+    } catch (error) {
+      if (error instanceof AiUnavailableError) {
+        return { kind: 'wait', runAfter: now + LIMITS.aiUnavailableWaitMs };
+      }
+      throw error;
+    }
   },
 
   async onFailed({ submissionId }, { db, now }) {
@@ -242,16 +249,23 @@ export const gradeRepeatJob: JobHandlerDef<'grade.repeat'> = {
       return { kind: 'wait', runAfter: budgetResumesAt(now) };
     }
 
-    const { graded, aiRequestId } = await grade(ctx, submission, submissionId, round);
-    // the score records keep round 1's suggestion; only the round is stored
-    const suggestions = graded && buildSuggestions(task, code, results, graded);
-    const [write, ...more] = roundWrites(
-      db,
-      { submissionId, round, aiRequestId, now },
-      suggestions,
-      graded !== null, // as round 1: an AI that failed twice gets no further round
-    );
-    await db.batch([write!, ...more]);
-    return { kind: 'done' };
+    try {
+      const { graded, aiRequestId } = await grade(ctx, submission, submissionId, round);
+      // the score records keep round 1's suggestion; only the round is stored
+      const suggestions = graded && buildSuggestions(task, code, results, graded);
+      const [write, ...more] = roundWrites(
+        db,
+        { submissionId, round, aiRequestId, now },
+        suggestions,
+        graded !== null, // as round 1: an AI that failed twice gets no further round
+      );
+      await db.batch([write!, ...more]);
+      return { kind: 'done' };
+    } catch (error) {
+      if (error instanceof AiUnavailableError) {
+        return { kind: 'wait', runAfter: now + LIMITS.aiUnavailableWaitMs };
+      }
+      throw error;
+    }
   },
 };
