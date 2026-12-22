@@ -27,6 +27,7 @@ import {
 } from '@codemark/contracts';
 import { DEMO_USERS, DEMO_TASKS, DEMO_CODE } from '@codemark/core/demo';
 import { expectNoHiddenData, grade, sha256Hex } from '@codemark/core';
+import { formatExamDateTime } from '../apps/web/src/modules/exams/dateTime';
 import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
 
 // The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
@@ -371,9 +372,7 @@ test.describe.serial('Gate 1', () => {
       await expect(page).toHaveURL(`${app}/exams/${examId}`);
       await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
 
-      const openingTime = new Date(opensAt).toLocaleString('sl', {
-        timeZone: 'Europe/Ljubljana',
-      });
+      const openingTime = formatExamDateTime(new Date(opensAt).toISOString(), 'sl'); // #192
 
       await expect(
         page.getByText(sl.student.opensAt.replace('{{time}}', openingTime), { exact: true }),
@@ -423,7 +422,7 @@ test.describe.serial('Gate 1', () => {
         const leftMs = ((h! * 60 + m!) * 60 + s!) * 1000;
         expectBetween(closesAt - leftMs, before, after, 2000);
       } else {
-        await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
+        await expect(pages[user].getByText('59:00', { exact: true })).toBeVisible();
       }
     }
     await checkStudentResponses();
@@ -664,7 +663,7 @@ test.describe.serial('Gate 1', () => {
     if (deployed) expectBetween(exam.closesAt!, before, await serverNow('professor'));
     else expect(exam.closesAt).toBe(iso(T0 + 12 * MIN));
     closesAt = Date.parse(exam.closesAt!);
-    await expect(page.getByText(sl.exams.closingNow)).toBeVisible();
+    await expect(page.getByText(sl.exams.closingNow_one.replace('{{count}}', '1'))).toBeVisible();
   });
 
   test('10. The exam closes', async () => {
@@ -696,7 +695,7 @@ test.describe.serial('Gate 1', () => {
 
     await pages.student1.reload();
 
-    await expect(pages.student1.getByText('00:00:00', { exact: true })).toBeVisible();
+    await expect(pages.student1.getByText('00:00', { exact: true })).toBeVisible();
 
     await expect(pages.student1.getByText(sl.student.timeIsUp)).toBeVisible();
     const page = pages.student1;

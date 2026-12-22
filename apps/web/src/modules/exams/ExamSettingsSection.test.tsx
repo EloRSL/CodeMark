@@ -266,3 +266,23 @@ describe('ExamSettingsSection times', () => {
     expect(renderTimes('2027-01-10T12:00', '2027-01-10T11:00', 'open').closes).toBe(closingError);
   });
 });
+
+describe('ExamSettingsSection after Close now', () => {
+  it.each([
+    ['sl', 'Izpit se zapira. Študenti lahko oddajajo še 1 minuto.'],
+    ['en', 'The exam is closing. Students can still submit for 1 more minute.'],
+  ])('says in %s how long the grace period is, from LIMITS.graceMs', async (language, text) => {
+    await i18n.changeLanguage(language);
+    const settings = settingsOf(form, false, nothing);
+    render(
+      <ExamSettingsSection
+        exam={{ ...exam, state: 'open' }}
+        settings={{
+          ...settings,
+          close: { ...settings.close, isSuccess: true } as typeof settings.close,
+        }}
+      />,
+    );
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+});

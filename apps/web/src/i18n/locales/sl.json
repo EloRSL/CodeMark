@@ -198,7 +198,10 @@
     "publishNotePractice": "Odpre se {{opens}} in se ne zapre. Koda za pridružitev se pokaže po objavi.",
     "signOutUnsavedConfirm": "Sprememb ni bilo mogoče shraniti. Se želite vseeno odjaviti in jih izgubiti?",
     "closedNotice": "Izpit je zaprt. Sprememb nalog ni mogoče shraniti.",
-    "closingNow": "Izpit se zapira. Študenti lahko oddajajo še eno minuto.",
+    "closingNow_one": "Izpit se zapira. Študenti lahko oddajajo še {{count}} minuto.",
+    "closingNow_two": "Izpit se zapira. Študenti lahko oddajajo še {{count}} minuti.",
+    "closingNow_few": "Izpit se zapira. Študenti lahko oddajajo še {{count}} minute.",
+    "closingNow_other": "Izpit se zapira. Študenti lahko oddajajo še {{count}} minut.",
     "unsavedChangesSettingsSaving": "Nastavitve, ki se že shranjujejo, se bodo shranile.",
     "gradeLabel": "Ocena {{grade}}",
     "thresholds": "Pragovi za ocene",
@@ -284,7 +287,31 @@
     "resubmitHint": "Nalogo lahko oddate večkrat. Velja zadnja oddaja, po roku pa le, če jo profesor sprejme.",
     "deadline": "Rok oddaje: {{time}}",
     "nextTaskButton": "Naslednja naloga",
-    "close": "Zapri"
+    "close": "Zapri",
+    "finish": {
+      "button": "Zaključi izpit",
+      "title": "Zaključek izpita",
+      "submittedAt": "Oddana ob {{time}}",
+      "notSubmitted": "Ni oddana",
+      "warning": "Zaključek je dokončen: nič več ne morete oddati. Preverite naloge brez oddaje in naloge z neoddanimi spremembami.",
+      "back": "Nazaj na izpit",
+      "done": "Izpit ste zaključili: {{time}}. Ničesar več ne morete oddati."
+    },
+    "lateDecision": {
+      "pending": "Oddaja čaka na odločitev profesorja.",
+      "accepted": "Oddaja je sprejeta.",
+      "rejected": "Oddaja je zavrnjena."
+    },
+    "practice": "Vaje",
+    "savedAt": "Nazadnje shranjeno ob {{time}}",
+    "saveFailed": "Kode ni bilo mogoče shraniti v brskalniku.",
+    "upload": {
+      "button": "Naloži .txt",
+      "replace": "Datoteka bo zamenjala kodo v urejevalniku. Nadaljujem?",
+      "notText": "Naložite lahko samo datoteko .txt.",
+      "tooBig": "Datoteka je prevelika za oddajo.",
+      "unreadable": "Datoteke ni bilo mogoče prebrati."
+    }
   },
   "grading": {
     "title": "Ocenjevanje z umetno inteligenco",

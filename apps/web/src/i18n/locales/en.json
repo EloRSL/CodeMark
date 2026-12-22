@@ -198,7 +198,8 @@
     "publishNotePractice": "Opens {{opens}} and never closes. The join code shows after publishing.",
     "signOutUnsavedConfirm": "The changes couldn't be saved. Sign out anyway and lose them?",
     "closedNotice": "The exam is closed. Task changes can't be saved.",
-    "closingNow": "The exam is closing. Students can still submit for one more minute.",
+    "closingNow_one": "The exam is closing. Students can still submit for {{count}} more minute.",
+    "closingNow_other": "The exam is closing. Students can still submit for {{count}} more minutes.",
     "unsavedChangesSettingsSaving": "Settings that are already saving will be saved.",
     "gradeLabel": "Grade {{grade}}",
     "thresholds": "Grade thresholds",
@@ -278,7 +279,31 @@
     "resubmitHint": "You can submit a task more than once. The last submission counts, but after the deadline only if the professor accepts it.",
     "deadline": "Deadline: {{time}}",
     "nextTaskButton": "Next task",
-    "close": "Close"
+    "close": "Close",
+    "finish": {
+      "button": "Finish exam",
+      "title": "Finish the exam",
+      "submittedAt": "Submitted at {{time}}",
+      "notSubmitted": "Not submitted",
+      "warning": "Finishing is final: you can't submit anything more. Check the tasks without a submission and those with unsubmitted changes.",
+      "back": "Back to the exam",
+      "done": "You finished the exam: {{time}}. You can't submit anything more."
+    },
+    "lateDecision": {
+      "pending": "Waiting for the professor's decision.",
+      "accepted": "Your late submission was accepted.",
+      "rejected": "Your late submission was rejected."
+    },
+    "practice": "Practice",
+    "savedAt": "Last saved at {{time}}",
+    "saveFailed": "Your code couldn't be saved in the browser.",
+    "upload": {
+      "button": "Upload .txt",
+      "replace": "The file will replace the code in the editor. Go on?",
+      "notText": "Only a .txt file can be uploaded.",
+      "tooBig": "The file is too big to submit.",
+      "unreadable": "The file couldn't be read."
+    }
   },
   "grading": {
     "title": "AI grading",

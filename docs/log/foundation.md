@@ -80,3 +80,8 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Docs: `DESIGN.md` sections 2 and 3, `architecture.md` section 2.
 - Code: `index.css` has the design's colour tokens (`primary-hover`, `warning`, `warning-bg`, `destructive-bg`, `disabled-foreground`) and the fonts Figtree and IBM Plex Mono instead of Geist. Icons are Phosphor (`@phosphor-icons/react`), not lucide, as in the design; `lucide-react` is removed and `components.json` has `iconLibrary` phosphor, so the shadcn CLI installs Phosphor icons. The editor colours Python code with `@codemirror/language` and `@lezer/highlight`; Rok allowed new packages in #150.
 - Added: 2026-12-17, pull request #152.
+
+### Buttons next to sign-out
+- Where: `HeaderSlot` in `apps/web/src/components/ui/app-header.tsx`, prop `endActions`.
+- What: Puts a page's button on the right of the header, between the language switch and sign-out.
+- Added: 2026-12-22, pull request #191

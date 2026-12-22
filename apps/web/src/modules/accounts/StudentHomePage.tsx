@@ -22,11 +22,25 @@ export function StudentHomePage({ me }: { me: Me }) {
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState('');
   const [enrolmentNo, setEnrolmentNo] = useState('');
+  // set once the server refuses the account's number, so the student can correct it (#133)
+  const [correcting, setCorrecting] = useState(false);
+  const askNumber = me.enrolmentNo === null || correcting;
+  const number = askNumber ? enrolmentNo : me.enrolmentNo;
   const list = useQuery({ queryKey: ['exams'], queryFn: () => api('exams.list', {}) });
   const join = useMutation({
-    // The form asks for the number only while the account has none (flows.md section 3, step 1).
-    mutationFn: () =>
-      api('exams.join', { body: { joinCode, enrolmentNo: me.enrolmentNo ?? enrolmentNo } }),
+    // The form asks for the number while the account has none (flows.md section 3, step 1), and
+    // again when the server refuses it.
+    mutationFn: () => api('exams.join', { body: { joinCode, enrolmentNo: number ?? '' } }),
+    onError: (error) => {
+      if (
+        !askNumber &&
+        error instanceof ApiClientError &&
+        (error.code === 'ENROLMENT_NOT_LISTED' || error.code === 'ENROLMENT_TAKEN')
+      ) {
+        setEnrolmentNo(me.enrolmentNo ?? '');
+        setCorrecting(true);
+      }
+    },
     onSuccess: ({ examId }) => {
       void client.invalidateQueries({ queryKey: ['exams'] });
       void client.invalidateQueries({ queryKey: ME_QUERY_KEY }); // the join may have set the number
@@ -59,7 +73,7 @@ export function StudentHomePage({ me }: { me: Me }) {
                 onChange={(event) => setJoinCode(event.target.value)}
               />
             </Field>
-            {me.enrolmentNo === null && (
+            {askNumber && (
               <Field className="sm:w-[280px]">
                 <FieldLabel htmlFor="enrolment-no">{t('accounts.home.enrolmentNo')}</FieldLabel>
                 <Input
@@ -73,7 +87,7 @@ export function StudentHomePage({ me }: { me: Me }) {
             )}
             <Button
               type="submit"
-              disabled={join.isPending || (me.enrolmentNo === null && !/^\d{8}$/.test(enrolmentNo))}
+              disabled={join.isPending || (askNumber && !/^\d{8}$/.test(enrolmentNo))}
             >
               <PlusIcon aria-hidden="true" />
               {t('accounts.home.join')}

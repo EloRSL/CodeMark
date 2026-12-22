@@ -50,3 +50,13 @@ What this code adds to the docs, and where it differs from them. Read it before 
 - Code: The demo seed preserves existing users by ID. Unexpected email conflicts and conflicts in other tables still fail.
 - Why: The deployment already contains the four demo accounts. The full seed remains a one-time initialization.
 - Added: 2026-12-15, pull request #98.
+### Code saved in the browser (S14)
+- Where: `apps/web/src/modules/student/useCodeAutosave.ts`.
+- What: Saves each task's code to `localStorage` every 5 seconds and brings it back after a reload.
+- Differs from `roles/frontend.md`: the key is `exam:{examId}:task:{taskId}:{userId}`. Without the user, the next student on a shared computer would get the previous one's code.
+- Added: 2026-12-22, pull request #191
+
+### Finishing early, late decisions and `.txt` upload
+- Where: `FinishExam.tsx`, `ReceiptDetails.tsx`, `useLateDecisions.ts` and `CodeFileDrop.tsx` in `apps/web/src/modules/student/`.
+- What: The finish overview and the finished page (S53); the receipt, also with a late decision, which is read from the student's notices with `since=0` (S31); upload or drop of a `.txt` file (S13).
+- Added: 2026-12-22, pull request #191

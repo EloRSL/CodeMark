@@ -3,7 +3,7 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
 import { cn } from 'cn';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
@@ -46,10 +46,13 @@ export function PublicTests({
   task,
   code,
   results: container,
+  saveNote,
 }: {
   task: StudentTask;
   code: string;
   results?: HTMLElement | null;
+  /** When the code was last saved, next to the note about the results (Figma A3). */
+  saveNote?: ReactNode;
 }) {
   const { t } = useTranslation();
   const runner = useRunner();
@@ -100,7 +103,10 @@ export function PublicTests({
           <TabsTrigger value="tests">{t('student.testResults')}</TabsTrigger>
           <TabsTrigger value="output">{t('student.programOutput')}</TabsTrigger>
         </TabsList>
-        <p className="py-2 text-xs text-muted-foreground">{t('student.publicTestsNote')}</p>
+        <div className="flex flex-wrap gap-x-6 py-2 text-xs text-muted-foreground">
+          <p>{t('student.publicTestsNote')}</p>
+          {saveNote}
+        </div>
       </div>
 
       <div role="status" aria-busy={running} className="px-3 py-2.5">

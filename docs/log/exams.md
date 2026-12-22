@@ -38,3 +38,8 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 - Where: `apps/web/src/modules/exams/`; routes are wired in `apps/web/src/App.tsx`.
 - What: Professor list/editor with pagination, tabs, separate Markdown instructions/tips and starter code, student preview, grading indicators, time units, and Europe/Ljubljana settings.
 - Added: 2026-11-22, pull request #5
+
+### Task points, a new criterion and the closed state
+- Where: `apps/web/src/modules/exams/criteria.ts` (`pointsOf`, `newCriterion`) and `apps/web/src/lib/examState.ts` (`isClosed`).
+- What: One place for a task's points, for the criterion a new task starts with, and for "is the exam closed or released".
+- Added: 2026-12-22, pull request #191

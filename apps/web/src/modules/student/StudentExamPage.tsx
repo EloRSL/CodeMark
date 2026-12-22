@@ -1,10 +1,19 @@
-import type { ExamForStudent, MySubmissionsResponse, Notice } from '@codemark/contracts';
+import type {
+  ExamDetail,
+  ExamForStudent,
+  MySubmissionsResponse,
+  Notice,
+} from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
 import { TaskNav } from './TaskNav';
 import { useCountdown } from './useCountdown';
+import { FinishedExam, FinishExam } from './FinishExam';
+import { useLateDecisions } from './useLateDecisions';
+import { loadSavedCode, savedCodeKey } from './useCodeAutosave';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
@@ -17,10 +26,13 @@ import { Button } from '@/components/ui/button';
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.ceil(remainingMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
+  // 47:12 as in Figma A3; the hours show only when there are some
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+  return (hours > 0 ? [hours, minutes, seconds] : [minutes, seconds])
+    .map((value) => String(value).padStart(2, '0'))
+    .join(':');
 }
 
 export function StudentExamPage({
@@ -51,8 +63,15 @@ export function StudentExamPage({
       if (notice.kind === 'task_changed') {
         setTaskChange({ examId: exam.id, notice });
       }
+      if (notice.kind === 'late_decision') {
+        void queryClient.invalidateQueries({ queryKey: ['late-decisions', exam.id] });
+      }
     },
   });
+  // by user, exam and task, so nobody sees another's code
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(0);
+  const [finished, setFinished] = useState<{ key: string; at: string } | null>(null);
   const statusFailed = useRef(false);
   const picker = useRef<HTMLButtonElement>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -167,6 +186,29 @@ export function StudentExamPage({
     failedTaskIds.includes(task.id) && i !== index ? [{ task, number: i + 1 }] : [],
   );
 
+  const lateDecisions = useLateDecisions(
+    exam.id,
+    me?.id,
+    Boolean(submissions.data?.receipts.some((receipt) => receipt.late)) &&
+      !recoveryError &&
+      identityCheck === 'idle',
+  );
+  const userKey = `${me?.id}:${exam.id}`;
+  const storageKeyOf = (taskId: string) => savedCodeKey(exam.id, taskId, me?.id ?? '');
+  // typed now, or saved in this browser before a reload
+  const codeOf = (taskId: string) =>
+    codes[`${userKey}:${taskId}`] ?? loadSavedCode(storageKeyOf(taskId));
+  const finishedAt = detail.finishedAt ?? (finished?.key === userKey ? finished.at : null);
+  const state = status?.state ?? exam.state;
+  const canFinish = state === 'open' && !exam.practice && finishedAt === null && view !== null;
+
+  function showFinished(at: string) {
+    setFinished({ key: userKey, at });
+    queryClient.setQueryData<ExamDetail>(['exam', exam.id], (previous) =>
+      previous?.role === 'student' ? { ...previous, finishedAt: at } : previous,
+    );
+  }
+
   const timeLeft = remainingMs !== null && (
     <div
       className={cn('ml-auto text-right', remainingMs ? 'text-primary-hover' : 'text-destructive')}
@@ -205,6 +247,27 @@ export function StudentExamPage({
                 </Button>
               )
             }
+            endActions={
+              canFinish && (
+                <FinishExam
+                  examId={exam.id}
+                  tasks={tasks.map((task) => ({
+                    id: task.id,
+                    title: task.title,
+                    code: codeOf(task.id) ?? task.starterCode,
+                    receipt: receiptOf(task.id),
+                  }))}
+                  // a submission on its way must arrive first, and the overview needs receipts
+                  disabled={
+                    sending > 0 ||
+                    !submissions.isSuccess ||
+                    Boolean(recoveryError) ||
+                    identityCheck !== 'idle'
+                  }
+                  onFinished={showFinished}
+                />
+              )
+            }
           />
         )}
         {taskChangedNotice && (
@@ -230,14 +293,29 @@ export function StudentExamPage({
             <p>{t('student.submissionsUnavailable')}</p>
           </Alert>
         )}
+        {lateDecisions.isError && (
+          <Alert className="m-4 w-auto">{t(errorKey(lateDecisions.error))}</Alert>
+        )}
         {view === null ? (
           <p className="px-4 py-8 text-center">
             {t('student.opensAt', {
-              time: new Date(status?.opensAt ?? exam.opensAt).toLocaleString(i18n.language, {
-                timeZone: 'Europe/Ljubljana',
-              }),
+              time: formatExamDateTime(status?.opensAt ?? exam.opensAt, i18n.language),
             })}
           </p>
+        ) : finishedAt !== null ? (
+          <FinishedExam
+            finishedAt={finishedAt}
+            tasks={
+              submissions.isSuccess
+                ? tasks.map((task) => ({
+                    id: task.id,
+                    title: task.title,
+                    receipt: receiptOf(task.id),
+                  }))
+                : undefined
+            }
+            lateDecisions={lateDecisions.data}
+          />
         ) : (
           <>
             {failedElsewhere.map(({ task, number }) => (
@@ -273,8 +351,10 @@ export function StudentExamPage({
               {/* every panel stays mounted, so a switch keeps the code and a running submission */}
               {tasks.map((task, i) => {
                 const next = tasks[i + 1];
+                const codeKey = `${userKey}:${task.id}`;
+                const receipt = receiptOf(task.id);
                 return (
-                  <div key={`${me?.id}:${exam.id}:${task.id}`} hidden={i !== index}>
+                  <div key={codeKey} hidden={i !== index}>
                     <StudentTaskPanel
                       task={task}
                       autocomplete={autocomplete}
@@ -287,7 +367,22 @@ export function StudentExamPage({
                         Boolean(recoveryError) || identityCheck !== 'idle' || !me || i !== index
                       }
                       offScreen={hidden || i !== index}
-                      previousReceipt={receiptOf(task.id)}
+                      previousReceipt={receipt}
+                      lateDecision={
+                        receipt &&
+                        lateDecisions.data &&
+                        (lateDecisions.data[receipt.submissionId] ?? 'pending')
+                      }
+                      editedCode={codeOf(task.id)}
+                      storageKey={storageKeyOf(task.id)}
+                      practice={exam.practice}
+                      onCodeChange={(code) => setCodes((all) => ({ ...all, [codeKey]: code }))}
+                      onSubmittingChange={(submitting) =>
+                        setSending((count) => count + (submitting ? 1 : -1))
+                      }
+                      onExamClosed={() =>
+                        void queryClient.invalidateQueries({ queryKey: ['exam', exam.id] })
+                      }
                       onNext={
                         next &&
                         (() => {

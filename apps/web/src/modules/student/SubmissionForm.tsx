@@ -1,4 +1,4 @@
-import type { Receipt } from '@codemark/contracts';
+import type { LateDecision, Receipt } from '@codemark/contracts';
 import { sha256Hex } from '@codemark/core';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { PaperPlaneRightIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneRight';
@@ -16,7 +16,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { errorKey } from '@/lib/api';
+import { ApiClientError, errorKey } from '@/lib/api';
+import { ReceiptDetails, receiptTime } from './ReceiptDetails';
 import { submitCode } from './submitCode';
 
 export function SubmitCode({
@@ -29,8 +30,11 @@ export function SubmitCode({
   offScreen = false,
   code,
   receipt,
+  lateDecision,
   onSubmitted,
   onFailed,
+  onSubmittingChange,
+  onExamClosed,
   onNext,
 }: {
   examId: string;
@@ -43,9 +47,14 @@ export function SubmitCode({
   offScreen?: boolean;
   code: string;
   receipt?: Receipt;
+  /** The decision on `receipt`, when it is late and the decision is known. */
+  lateDecision?: LateDecision;
   onSubmitted: (receipt: Receipt) => void;
   /** The page says so while the student is on another task, where this panel's error is hidden. */
   onFailed?: () => void;
+  onSubmittingChange?: (submitting: boolean) => void;
+  /** The server says the exam is closed for this student, maybe finished in another tab (S53). */
+  onExamClosed?: () => void;
   onNext?: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -106,6 +115,7 @@ export function SubmitCode({
     }
 
     setSubmitting(true);
+    onSubmittingChange?.(true);
     setError(null);
 
     try {
@@ -118,38 +128,16 @@ export function SubmitCode({
       console.error(error);
       setError(errorKey(error));
       onFailed?.();
+      if (error instanceof ApiClientError && error.code === 'EXAM_CLOSED') onExamClosed?.();
     } finally {
+      onSubmittingChange?.(false);
       setSubmitting(false);
       setRetrying(false);
     }
   }
 
-  const time = (iso: string) =>
-    new Date(iso).toLocaleTimeString(i18n.language, {
-      timeZone: 'Europe/Ljubljana',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
-  const submittedAt = (shown: Receipt) => t('student.submittedAt', { time: time(shown.arrivedAt) });
-
-  const receiptDetails = (shown: Receipt) => (
-    <>
-      {shown.late && (
-        <p className="text-sm font-semibold text-destructive">{t('student.submittedLate')}</p>
-      )}
-      <dl className="space-y-1 text-[11px] text-muted-foreground">
-        <div>
-          <dt>{t('student.submissionId')}</dt>
-          <dd className="font-mono break-all">{shown.submissionId}</dd>
-        </div>
-        <div>
-          <dt>{t('student.submissionHash')}</dt>
-          <dd className="font-mono break-all">{shown.sha256}</dd>
-        </div>
-      </dl>
-    </>
-  );
+  const submittedAt = (shown: Receipt) =>
+    t('student.submittedAt', { time: receiptTime(shown.arrivedAt, i18n.language) });
 
   return (
     <section className="space-y-2">
@@ -208,7 +196,7 @@ export function SubmitCode({
       {receipt && (
         <div role="status" className="space-y-2 rounded-lg border p-3">
           <p className="font-semibold">{submittedAt(receipt)}</p>
-          {receiptDetails(receipt)}
+          <ReceiptDetails receipt={receipt} lateDecision={lateDecision} />
         </div>
       )}
 
@@ -230,10 +218,10 @@ export function SubmitCode({
             <DialogTitle>{submittedAt(justSubmitted)}</DialogTitle>
             {closesAt && (
               <p className="text-muted-foreground">
-                {t('student.deadline', { time: time(closesAt) })}
+                {t('student.deadline', { time: receiptTime(closesAt, i18n.language) })}
               </p>
             )}
-            {receiptDetails(justSubmitted)}
+            <ReceiptDetails receipt={justSubmitted} />
             <DialogFooter>
               {onNext ? (
                 <Button
