@@ -44,12 +44,16 @@ vi.mock('@/lib/status', () => ({
 }));
 
 vi.mock('@/lib/editor/CodeEditor', () => ({
-  CodeEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
-    <textarea
-      aria-label="Test editor"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
+  CodeEditor: ({
+    value,
+    onChange,
+    label,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    label?: string;
+  }) => (
+    <textarea aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
   ),
 }));
 
@@ -537,7 +541,7 @@ describe('StudentExamPage', () => {
     const panel = screen.getAllByRole('article')[0]!;
 
     const editor = within(panel).getByRole('textbox', {
-      name: 'Test editor',
+      name: 'Your Python code',
     });
 
     fireEvent.change(editor, {
@@ -558,7 +562,7 @@ describe('StudentExamPage', () => {
     expect(within(updatedPanel).getByText('New instructions.')).toBeTruthy();
 
     const updatedEditor = within(updatedPanel).getByRole('textbox', {
-      name: 'Test editor',
+      name: 'Your Python code',
     }) as HTMLTextAreaElement;
 
     expect(updatedEditor.value).toBe('print(123)');
@@ -629,11 +633,11 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Test editor' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
       target: { value: 'print(111)' },
     });
     nextTask();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Test editor' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
       target: { value: 'print(222)' },
     });
 
@@ -649,7 +653,7 @@ describe('StudentExamPage', () => {
     // the student stays on task B, which is now the first
     const panelB = screen.getByRole('article');
     expect(within(panelB).getByText('Task B')).toBeTruthy();
-    expect(within(panelB).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+    expect(within(panelB).getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
       'value',
       'print(222)',
     );
@@ -657,7 +661,7 @@ describe('StudentExamPage', () => {
     nextTask();
     const panelA = screen.getByRole('article');
     expect(within(panelA).getByText('Task A')).toBeTruthy();
-    expect(within(panelA).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+    expect(within(panelA).getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
       'value',
       'print(111)',
     );
@@ -676,7 +680,7 @@ describe('StudentExamPage', () => {
     await screen.findByText(receiptA.submissionId);
 
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    const editor = screen.getAllByRole('textbox', { name: 'Test editor' })[0]!;
+    const editor = screen.getAllByRole('textbox', { name: 'Your Python code' })[0]!;
 
     fireEvent.change(editor, {
       target: { value: 'print(123)' },
@@ -704,7 +708,7 @@ describe('StudentExamPage', () => {
     rerenderPage();
 
     const editors = await screen.findAllByRole('textbox', {
-      name: 'Test editor',
+      name: 'Your Python code',
     });
 
     expect(screen.queryByRole('alert')).toBeNull();
@@ -724,7 +728,7 @@ describe('StudentExamPage', () => {
     await screen.findByText(receiptA.submissionId);
 
     const editor = screen.getAllByRole('textbox', {
-      name: 'Test editor',
+      name: 'Your Python code',
     })[0]!;
 
     fireEvent.change(editor, {
@@ -745,7 +749,7 @@ describe('StudentExamPage', () => {
 
     expect(
       screen.getAllByRole('textbox', {
-        name: 'Test editor',
+        name: 'Your Python code',
       })[0],
     ).toBe(editor);
 
@@ -759,13 +763,13 @@ describe('StudentExamPage', () => {
 
     rerenderPage();
     await screen.findAllByRole('textbox', {
-      name: 'Test editor',
+      name: 'Your Python code',
     });
     expect(screen.queryByRole('alert')).toBeNull();
 
     expect(
       screen.getAllByRole('textbox', {
-        name: 'Test editor',
+        name: 'Your Python code',
       })[0],
     ).toBe(editor);
 
@@ -1234,7 +1238,7 @@ describe('StudentExamPage', () => {
     vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
     submissionsApi.mockResolvedValue({ receipts: [] });
     renderPage();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Test editor' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
       target: { value: 'print(7)' },
     });
     submitFrom(screen.getByRole('article'));

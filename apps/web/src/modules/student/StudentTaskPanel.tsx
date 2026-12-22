@@ -132,7 +132,12 @@ export function StudentTaskPanel({
         </div>
 
         <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-96! [&_.cm-editor]:rounded-lg! [&_.cm-editor]:bg-card">
-          <CodeEditor value={code} onChange={setCode} autocomplete={autocomplete} />
+          <CodeEditor
+            value={code}
+            onChange={setCode}
+            autocomplete={autocomplete}
+            label={t('student.code')}
+          />
         </div>
 
         <div ref={setResults} className="flex-1 border-t bg-card" />
