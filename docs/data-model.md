@@ -1,6 +1,6 @@
 # Data model
 
-CodeMark uses one D1 database with 15 tables. Each table has one owner module, and only that module's code writes to the table (G3).
+CodeMark uses one D1 database with 17 tables. Each table has one owner module, and only that module's code writes to the table (G3).
 
 Conventions:
 
@@ -19,7 +19,7 @@ Conventions:
 | bjaksic84 | accounts | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` |
 | timursic2 | platform | `jobs`, `notices` |
 | bjaksic84 | exams | `exams`, `exam_versions`, `task_adjustments` |
-| timursic2 | submissions | `submissions`, `hidden_results` |
+| timursic2 | submissions | `submissions`, `hidden_results`, `sandbox_queue`, `sandbox_status` |
 | bjaksic84 | grading | `ai_requests`, `grading_rounds` |
 | bjaksic84 | review | `score_records`, `score_history` |
 
@@ -204,10 +204,31 @@ Unique `(student_id, retry_key)`. Index `(exam_id, task_id, student_id, arrived_
 | results | text (JSON) | `StoredTestResult[]`, one per hidden test in the version's order |
 | passed | integer | not null |
 | total | integer | not null |
-| checked_by | text | not null, the professor's user ID |
+| checked_by | text | the professor's user ID; null when the server sandbox checked it (S44) |
 | created_at | integer | not null |
 
-Written only by `POST /api/exams/{examId}/recheck` (S22). Readers: review (check results) and grading (check summary).
+Written only by `recheck.submit` (S22) and `sandbox.submit` (S44). Readers: review (check results) and grading (check summary).
+
+### sandbox_queue
+
+The exams the server sandbox still has to check (S44).
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| exam_id | text | primary key |
+| queued_at | integer | not null; when the exam closed, or when late work of it was last accepted |
+| open_batches | integer | not null, default 0; batches `sandbox.next` handed out since `sandbox.submit` last stored results of the exam |
+
+Written by `sandboxQueueQuery` (in the batch of the cron's close and of an accepted `submissions.lateDecision`), by `sandbox.next`, which deletes the row once nothing of the exam is left to check or after `LIMITS.sandboxTries` batches without results, and by `sandbox.submit`. Exams closed before this table existed have no row, so the professor's browser checks them.
+
+### sandbox_status
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| id | integer | primary key; always 1, the one row |
+| seen_until | integer | not null; until when the professor's browser leaves the exams in `sandbox_queue` to the server sandbox (`api.md` #36) |
+
+Written only by `sandbox.next`. Read by `recheck.next` (`sandbox`).
 
 ## grading (bjaksic84)
 

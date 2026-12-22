@@ -62,6 +62,8 @@ const API_MD_ACCESS: Record<EndpointKey, string> = {
   'review.release': 'professor, exam',
   'review.myResults': 'student, exam',
   'exams.finish': 'student, exam',
+  'sandbox.next': 'sandbox',
+  'sandbox.submit': 'sandbox',
 };
 
 type Call = (method: string, path: string, body?: unknown) => Promise<Response>;
@@ -195,7 +197,7 @@ describe('access to every endpoint (S4, G8)', () => {
     },
   );
 
-  it.each(builtWhere((access) => access !== 'public'))(
+  it.each(builtWhere((access) => access !== 'public' && access !== 'sandbox'))(
     '%s answers 401 UNAUTHENTICATED to a signed-out caller',
     async (key) => {
       const res = await signedOut(endpoints[key].method, pathOf(key));
@@ -269,6 +271,52 @@ describe('access to every endpoint (S4, G8)', () => {
     const roleOf = async (caller: Call) =>
       ((await (await caller('GET', pathOf('exams.get'))).json()) as { role: string }).role;
     expect([await roleOf(promoted), await roleOf(demoted)]).toEqual(['student', 'professor']);
+  });
+
+  // S44, SEC-14: the server sandbox proves itself with SANDBOX_SECRET, never with a session.
+  const sandboxKeys = builtWhere((access) => access === 'sandbox');
+  const SECRET = 'test-sandbox-secret-0123456789abcdef';
+  const asSandbox =
+    (headers: Record<string, string>, secret: string | null = SECRET) =>
+    async (key: EndpointKey) => {
+      const { method } = endpoints[key];
+      const sandboxEnv = { ...env, SANDBOX_SECRET: secret ?? undefined };
+      return app.request(`/api${pathOf(key)}`, { method, headers }, sandboxEnv);
+    };
+
+  it('has the two sandbox endpoints', () => {
+    expect(sandboxKeys).toEqual(['sandbox.next', 'sandbox.submit']);
+  });
+
+  it.each(sandboxKeys)('%s answers 404 NOT_FOUND while SANDBOX_SECRET is unset', async (key) => {
+    const callers = [
+      asSandbox({}, null),
+      asSandbox({ Authorization: 'Bearer ' }, ''),
+      asSandbox({ Authorization: `Bearer ${SECRET}` }, null),
+    ];
+    const notFound = { status: 404, code: 'NOT_FOUND' };
+    for (const caller of callers) expect(await errorOf(await caller(key))).toEqual(notFound);
+    expect(await errorOf(await professor(endpoints[key].method, pathOf(key)))).toEqual(notFound);
+  });
+
+  it.each(sandboxKeys)('%s answers 401 UNAUTHENTICATED without the right secret', async (key) => {
+    const session = (await signIn('professor')).cookie;
+    const callers = [
+      asSandbox({}),
+      asSandbox({ Cookie: session, Origin: env.APP_ORIGIN }),
+      asSandbox({ Authorization: SECRET }),
+      asSandbox({ Authorization: `Bearer ${SECRET.slice(0, -1)}` }),
+      asSandbox({ Authorization: `Bearer ${SECRET}x` }),
+      asSandbox({ Authorization: `bearer ${SECRET}` }),
+    ];
+    for (const caller of callers) {
+      expect(await errorOf(await caller(key))).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+    }
+  });
+
+  it.each(sandboxKeys)('%s lets the sandbox through without an Origin header', async (key) => {
+    const res = await asSandbox({ Authorization: `Bearer ${SECRET}` })(key);
+    expect([...accessErrors, 403]).not.toContain(res.status);
   });
 
   it.each(NOT_BUILT)('%s is still a 501 stub; remove it from NOT_BUILT once built', async (key) => {

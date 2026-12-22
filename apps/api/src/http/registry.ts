@@ -34,6 +34,8 @@ const owners: Record<ModuleName, string> = {
 const endpointOwners: Partial<Record<EndpointKey, string>> = {
   'submissions.lateDecision': 'bjaksic84',
   'grading.trial': 'butarca',
+  'sandbox.next': 'bjaksic84',
+  'sandbox.submit': 'bjaksic84',
 };
 
 /** internal-interfaces.md section 1, with user, examId and membership narrowed by the registry. */
@@ -42,7 +44,7 @@ export type HandlerArgs<K extends Key> = {
   db: Db;
   env: Env;
   now: number;
-  user: Endpoints[K]['access'] extends 'public' ? SessionUser | null : SessionUser;
+  user: Endpoints[K]['access'] extends 'public' | 'sandbox' ? SessionUser | null : SessionUser;
   params: ParamsOf<K>;
   query: ParsedQueryOf<K>;
   body: ParsedBodyOf<K>;
@@ -58,9 +60,10 @@ export function implement<K extends Key>(
 ): void {
   const def = allEndpoints[key];
   app.on(def.method, `/api${def.path}`, async (c) => {
-    // API-5 in order. 1: Origin (SEC-4); the test endpoints skip it (api.md).
+    // API-5 in order. 1: Origin (SEC-4); the test endpoints and the server sandbox skip it (api.md).
     const isTest = key in testEndpoints;
-    if (def.method !== 'GET' && !isTest && c.req.header('Origin') !== c.env.APP_ORIGIN) {
+    const checksOrigin = def.method !== 'GET' && !isTest && def.access !== 'sandbox';
+    if (checksOrigin && c.req.header('Origin') !== c.env.APP_ORIGIN) {
       throw new ApiError('FORBIDDEN_ORIGIN', 'The Origin header must be APP_ORIGIN');
     }
     // 2 to 4: session, scope, role (SEC-3).

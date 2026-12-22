@@ -320,6 +320,22 @@ export async function resolveScopeExamId(
   return id === undefined ? null : resolve(db, id);
 }
 
+/** API-5 step 2 for the server sandbox (S44, SEC-14): SANDBOX_SECRET instead of a session. */
+async function checkSandboxSecret(c: Context<AppEnv>): Promise<void> {
+  // optional, so `wrangler types` doesn't type it: unset turns the sandbox off
+  const secret = (c.env as { SANDBOX_SECRET?: string }).SANDBOX_SECRET;
+  if (!secret) throw new ApiError('NOT_FOUND', 'The server sandbox is off');
+  // hashes have the same length, as timingSafeEqual needs, and compare in constant time
+  const [sent, expected] = await Promise.all(
+    [c.req.header('Authorization') ?? '', `Bearer ${secret}`].map((text) =>
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),
+    ),
+  );
+  if (!crypto.subtle.timingSafeEqual(sent!, expected!)) {
+    throw new ApiError('UNAUTHENTICATED', 'Wrong or missing sandbox secret');
+  }
+}
+
 /** SEC-3: API-5 steps 2 to 4 (session, scope, role) for every implemented route. */
 export async function checkAccess(
   c: Context<AppEnv>,
@@ -327,6 +343,10 @@ export async function checkAccess(
   scope: Scope,
 ): Promise<{ user: SessionUser | null; examId: string | null; membership: Membership | null }> {
   const db = c.get('db');
+  if (access === 'sandbox') {
+    await checkSandboxSecret(c);
+    return { user: null, examId: null, membership: null };
+  }
   let user: SessionUser | null = null;
   if (access !== 'public') {
     const token = getCookie(c, SESSION_COOKIE);

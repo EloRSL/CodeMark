@@ -139,4 +139,4 @@ print(total)
 | `...0503` | Cvetka | R - 1 h - 2 min | no | not checked | none |
 | `...0504` | Bor, fixed | R - 1 h + 5 min | yes, `pending` | waiting for a late decision | none |
 
-Locally, the cron runs only when someone triggers it with `pnpm cron`, so Bor's job stays queued until then. Accepting `...0504` makes it Bor's counted submission, which then needs a hidden-test check.
+Locally, the cron runs only when someone triggers it with `pnpm cron`, so Bor's job stays queued until then. Accepting `...0504` makes it Bor's counted submission, which then needs a hidden-test check. The seed sets the Closed exam's `closed_at` itself, so it starts without a `sandbox_queue` row and the professor's browser checks it; accepting `...0504` puts it on the queue, and the server sandbox (S44) then checks `...0503` and `...0504`.

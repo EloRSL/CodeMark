@@ -74,9 +74,24 @@ export const RecheckItem = z.object({
 });
 export type RecheckItem = z.infer<typeof RecheckItem>;
 
-/** remaining: unchecked after this batch. */
-export const RecheckBatch = z.object({ items: z.array(RecheckItem), remaining: z.number() });
+/**
+ * remaining: unchecked after this batch. sandbox: the server sandbox checks this exam now, so items
+ * is empty and the browser asks again later (S44).
+ */
+export const RecheckBatch = z.object({
+  items: z.array(RecheckItem),
+  remaining: z.number(),
+  sandbox: z.boolean(),
+});
 export type RecheckBatch = z.infer<typeof RecheckBatch>;
+
+/**
+ * The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after
+ * LIMITS.sandboxPollMs. examId with no items: that exam is done, ask again at once. A submission
+ * the sandbox itself failed on is left out of the results (api.md #36).
+ */
+export const SandboxBatch = z.object({ examId: Uuid.nullable(), items: z.array(RecheckItem) });
+export type SandboxBatch = z.infer<typeof SandboxBatch>;
 
 /** stdout and stderr at most LIMITS.storedOutputBytes (from RunResult). */
 export const CheckedOutput = RunResult.extend({ testId: Uuid });
@@ -89,6 +104,10 @@ export const RecheckSubmitBody = z.object({
     .max(LIMITS.recheckBatchSize),
 });
 export type RecheckSubmitBody = z.infer<typeof RecheckSubmitBody>;
+
+/** The exam of the results: the examId of the SandboxBatch they come from (S44). */
+export const SandboxSubmitBody = RecheckSubmitBody.extend({ examId: Uuid });
+export type SandboxSubmitBody = z.infer<typeof SandboxSubmitBody>;
 
 export const RecheckSubmitResponse = z.object({
   stored: z.number(),

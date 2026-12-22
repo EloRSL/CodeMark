@@ -7,6 +7,7 @@ import { implement } from '../../http/registry';
 import { clock } from '../../platform/clock';
 import { listNotices, runDueJobs, type JobHandlers } from './service';
 import { closeDueExams, getExam } from '../exams';
+import { queueClosedExam } from '../submissions';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -34,7 +35,7 @@ export function testRoutes(app: Hono<AppEnv>, jobHandlers: JobHandlers): void {
   });
 
   implement(app, 'test.runJobs', async ({ db, env, now }) => {
-    const examsClosed = await closeDueExams(db, now);
+    const examsClosed = await closeDueExams(db, now, queueClosedExam(db, now));
     let jobsRun = 0;
     while (jobsRun < LIMITS.jobsPerTestRun) {
       const run = await runDueJobs(db, env, now, LIMITS.jobsPerTestRun - jobsRun, jobHandlers);
