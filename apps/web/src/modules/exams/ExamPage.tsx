@@ -106,7 +106,7 @@ export function ExamPage() {
     return (
       <>
         {detail.isError && (
-          <div role="alert" className="text-destructive">
+          <div role="alert" className="mb-4 text-destructive sm:mb-6">
             <p>{t(errorKey(detail.error))}</p>
             {transientError && <p>{t('student.statusOutdated')}</p>}
           </div>
