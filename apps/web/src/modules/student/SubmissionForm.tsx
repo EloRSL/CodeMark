@@ -1,32 +1,67 @@
-import type { Receipt } from '@codemark/contracts';
+import type { LateDecision, Receipt } from '@codemark/contracts';
 import { sha256Hex } from '@codemark/core';
-import { useEffect, useState } from 'react';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
+import { PaperPlaneRightIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneRight';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { errorKey } from '@/lib/api';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { ApiClientError, errorKey } from '@/lib/api';
+import { ReceiptDetails, receiptTime } from './ReceiptDetails';
 import { submitCode } from './submitCode';
 
 export function SubmitCode({
   examId,
   taskId,
   version,
+  closesAt = null,
   timeIsUp,
   disabled = false,
+  offScreen = false,
   code,
   receipt,
+  lateDecision,
   onSubmitted,
+  onFailed,
+  onSubmittingChange,
+  onExamClosed,
+  onNext,
 }: {
   examId: string;
   taskId: string;
   version: number;
+  closesAt?: string | null;
   timeIsUp: boolean;
   disabled?: boolean;
+  /** The page or this task is hidden: the dialogs, which sit outside the page, close with it. */
+  offScreen?: boolean;
   code: string;
   receipt?: Receipt;
+  /** The decision on `receipt`, when it is late and the decision is known. */
+  lateDecision?: LateDecision;
   onSubmitted: (receipt: Receipt) => void;
+  /** The page says so while the student is on another task, where this panel's error is hidden. */
+  onFailed?: () => void;
+  onSubmittingChange?: (submitting: boolean) => void;
+  /** The server says the exam is closed for this student, maybe finished in another tab (S53). */
+  onExamClosed?: () => void;
+  onNext?: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState<Receipt | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitButton = useRef<HTMLButtonElement>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
   const [hashCheck, setHashCheck] = useState<{
@@ -61,16 +96,26 @@ export function SubmitCode({
     };
   }, [code, hasReceipt]);
 
+  // closed for good, so neither comes back later
+  if (asking && (disabled || offScreen)) setAsking(false);
+  if (justSubmitted && offScreen) setJustSubmitted(null);
+
+  // the confirm dialog couldn't give the focus back to the button while it was disabled
+  useEffect(() => {
+    if (error && !submitting && document.activeElement === document.body) {
+      submitButton.current?.focus();
+    }
+  }, [error, submitting]);
+
   async function submit() {
-    if (
-      disabled ||
-      submitting ||
-      !window.confirm(t(timeIsUp ? 'student.submitLateConfirm' : 'student.submitConfirm'))
-    ) {
+    setAsking(false);
+
+    if (disabled || submitting) {
       return;
     }
 
     setSubmitting(true);
+    onSubmittingChange?.(true);
     setError(null);
 
     try {
@@ -78,65 +123,126 @@ export function SubmitCode({
         setRetrying(true);
       });
       onSubmitted(result);
+      setJustSubmitted(result);
     } catch (error: unknown) {
       console.error(error);
       setError(errorKey(error));
+      onFailed?.();
+      if (error instanceof ApiClientError && error.code === 'EXAM_CLOSED') onExamClosed?.();
     } finally {
+      onSubmittingChange?.(false);
       setSubmitting(false);
       setRetrying(false);
     }
   }
 
+  const submittedAt = (shown: Receipt) =>
+    t('student.submittedAt', { time: receiptTime(shown.arrivedAt, i18n.language) });
+
   return (
-    <section className="space-y-3">
-      <Button type="button" disabled={submitting || disabled} onClick={() => void submit()}>
-        {t(submitting ? 'student.submitting' : 'student.submit')}
-      </Button>
-
-      {error && (
-        <p role="alert" className="text-destructive">
-          {t(error)}
-        </p>
-      )}
-
-      {retrying && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('student.retryingSubmission')}
-        </p>
-      )}
-
+    <section className="space-y-2">
       {receipt &&
         hashCheck &&
         (hashCheck.sha256 === null ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t('student.codeHashUnavailable')}
-          </p>
+          <Alert>{t('student.codeHashUnavailable')}</Alert>
         ) : hashCheck.sha256 !== receipt.sha256 ? (
-          <p role="status" className="text-sm text-destructive">
-            {t('student.unsubmittedChanges')}
-          </p>
+          <Alert variant="warning" role="status">
+            <p>{t('student.unsubmittedChanges')}</p>
+          </Alert>
         ) : null)}
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogTrigger asChild>
+          <Button
+            ref={submitButton}
+            type="button"
+            className="min-h-11 w-full"
+            disabled={submitting || disabled}
+          >
+            <PaperPlaneRightIcon aria-hidden="true" />
+            {t(submitting ? 'student.submitting' : 'student.submit')}
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogTitle>{t('student.submit')}</DialogTitle>
+          <DialogDescription>
+            {t(timeIsUp ? 'student.submitLateConfirm' : 'student.submitConfirm')}
+          </DialogDescription>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">
+                <XIcon aria-hidden="true" />
+                {t('common.cancel')}
+              </Button>
+            </DialogClose>
+            <Button type="button" onClick={() => void submit()}>
+              <PaperPlaneRightIcon aria-hidden="true" />
+              {t('student.submit')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <p className="text-xs text-muted-foreground">{t('student.resubmitHint')}</p>
+
+      {error && <Alert>{t(error)}</Alert>}
+
+      {retrying && (
+        <Alert variant="warning" role="status">
+          <p>{t('student.retryingSubmission')}</p>
+        </Alert>
+      )}
 
       {receipt && (
         <div role="status" className="space-y-2 rounded-lg border p-3">
-          <p className="font-medium">
-            {t('student.submittedAt', {
-              time: new Date(receipt.arrivedAt).toLocaleTimeString(i18n.language, {
-                timeZone: 'Europe/Ljubljana',
-                hour: '2-digit',
-                minute: '2-digit',
-                hourCycle: 'h23',
-              }),
-            })}
-          </p>
-          {receipt.late && <p className="text-sm text-destructive">{t('student.submittedLate')}</p>}
-          <p className="text-sm">{t('student.submissionId')}</p>
-          <p className="break-all font-mono text-sm">{receipt.submissionId}</p>
-
-          <p className="text-sm">{t('student.submissionHash')}</p>
-          <p className="break-all font-mono text-sm">{receipt.sha256}</p>
+          <p className="font-semibold">{submittedAt(receipt)}</p>
+          <ReceiptDetails receipt={receipt} lateDecision={lateDecision} />
         </div>
       )}
+
+      <Dialog
+        open={justSubmitted !== null}
+        onOpenChange={(open) => {
+          if (!open) setJustSubmitted(null);
+        }}
+      >
+        {justSubmitted && (
+          <DialogContent
+            aria-describedby={undefined}
+            // this dialog has no trigger to give the focus back to
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              submitButton.current?.focus();
+            }}
+          >
+            <DialogTitle>{submittedAt(justSubmitted)}</DialogTitle>
+            {closesAt && (
+              <p className="text-muted-foreground">
+                {t('student.deadline', { time: receiptTime(closesAt, i18n.language) })}
+              </p>
+            )}
+            <ReceiptDetails receipt={justSubmitted} />
+            <DialogFooter>
+              {onNext ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setJustSubmitted(null);
+                    onNext();
+                  }}
+                >
+                  {t('student.nextTaskButton')}
+                  <CaretRightIcon aria-hidden="true" />
+                </Button>
+              ) : (
+                <DialogClose asChild>
+                  <Button type="button">{t('student.close')}</Button>
+                </DialogClose>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </section>
   );
 }

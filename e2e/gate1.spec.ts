@@ -27,6 +27,7 @@ import {
 } from '@codemark/contracts';
 import { DEMO_USERS, DEMO_TASKS, DEMO_CODE } from '@codemark/core/demo';
 import { expectNoHiddenData, grade, sha256Hex } from '@codemark/core';
+import { formatExamDateTime } from '../apps/web/src/modules/exams/dateTime';
 import sl from '../apps/web/src/i18n/locales/sl.json' with { type: 'json' };
 
 // The Gate 1 script (docs/gate1.md) with the AI fake and the fake clock (GT-3). The demo users'
@@ -177,6 +178,13 @@ async function openSubmission(user: (typeof students)[number]): Promise<Submissi
   return review;
 }
 
+/** Presses the submit button and confirms in the dialog, after checking what the dialog asks. */
+const submit = async (page: Page, question: string) => {
+  await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(question, { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: sl.student.submit, exact: true }).click();
+};
 /** The professor's link to this run's exam in the exam list. */
 const examLink = () => pages.professor.locator(`a[href="/exams/${examId}"]`);
 
@@ -364,9 +372,7 @@ test.describe.serial('Gate 1', () => {
       await expect(page).toHaveURL(`${app}/exams/${examId}`);
       await expect(page.getByRole('heading', { name: 'Gate exam' })).toBeVisible();
 
-      const openingTime = new Date(opensAt).toLocaleString('sl', {
-        timeZone: 'Europe/Ljubljana',
-      });
+      const openingTime = formatExamDateTime(new Date(opensAt).toISOString(), 'sl'); // #192
 
       await expect(
         page.getByText(sl.student.opensAt.replace('{{time}}', openingTime), { exact: true }),
@@ -410,13 +416,14 @@ test.describe.serial('Gate 1', () => {
       if (deployed) {
         // The browser keeps the computer's clock; the countdown still follows the server's.
         const before = await serverNow(user);
-        const shown = await pages[user].getByText(/^\d\d:\d\d:\d\d$/).textContent();
+        // MM:SS under an hour, HH:MM:SS from an hour on
+        const shown = await pages[user].getByText(/^(\d\d:)?\d\d:\d\d$/).textContent();
         const after = await serverNow(user);
-        const [h, m, s] = shown!.split(':').map(Number);
-        const leftMs = ((h! * 60 + m!) * 60 + s!) * 1000;
+        const leftMs =
+          shown!.split(':').reduce((total, part) => total * 60 + Number(part), 0) * 1000;
         expectBetween(closesAt - leftMs, before, after, 2000);
       } else {
-        await expect(pages[user].getByText('00:59:00', { exact: true })).toBeVisible();
+        await expect(pages[user].getByText('59:00', { exact: true })).toBeVisible();
       }
     }
     await checkStudentResponses();
@@ -441,6 +448,8 @@ test.describe.serial('Gate 1', () => {
           timeout: wait,
         });
 
+        // stderr, the exit code and a timeout are in the second tab
+        await page.getByRole('tab', { name: sl.student.programOutput }).click();
         await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
       } else {
         await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
@@ -476,9 +485,7 @@ test.describe.serial('Gate 1', () => {
     });
 
     await page.locator('.cm-content').fill('print(42)');
-    page.once('dialog', (dialog) => dialog.accept());
-
-    await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+    await submit(page, sl.student.submitConfirm);
 
     await expect(page.getByText(sl.student.retryingSubmission)).toBeVisible();
     expect(requests).toHaveLength(1);
@@ -528,8 +535,6 @@ test.describe.serial('Gate 1', () => {
         });
       }
 
-      page.once('dialog', (dialog) => dialog.accept());
-
       const response = page.waitForResponse(
         (r) =>
           r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
@@ -537,7 +542,7 @@ test.describe.serial('Gate 1', () => {
       );
 
       const before = deployed ? await serverNow(user) : 0;
-      await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+      await submit(page, sl.student.submitConfirm);
 
       const receipt = Receipt.parse(await (await response).json());
       if (user === 'student1') {
@@ -567,6 +572,10 @@ test.describe.serial('Gate 1', () => {
           : '10:11',
       );
 
+      const receiptDialog = page.getByRole('dialog', { name: submittedAt });
+      await expect(receiptDialog.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+      // One task, so the dialog only closes; the receipt stays on the page.
+      await receiptDialog.getByRole('button', { name: sl.student.close }).click();
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
@@ -655,7 +664,7 @@ test.describe.serial('Gate 1', () => {
     if (deployed) expectBetween(exam.closesAt!, before, await serverNow('professor'));
     else expect(exam.closesAt).toBe(iso(T0 + 12 * MIN));
     closesAt = Date.parse(exam.closesAt!);
-    await expect(page.getByText(sl.exams.closingNow)).toBeVisible();
+    await expect(page.getByText(sl.exams.closingNow_one.replace('{{count}}', '1'))).toBeVisible();
   });
 
   test('10. The exam closes', async () => {
@@ -687,7 +696,7 @@ test.describe.serial('Gate 1', () => {
 
     await pages.student1.reload();
 
-    await expect(pages.student1.getByText('00:00:00', { exact: true })).toBeVisible();
+    await expect(pages.student1.getByText('00:00', { exact: true })).toBeVisible();
 
     await expect(pages.student1.getByText(sl.student.timeIsUp)).toBeVisible();
     const page = pages.student1;
@@ -696,11 +705,6 @@ test.describe.serial('Gate 1', () => {
     const taskId = content.tasks[0]!.id;
 
     await page.locator('.cm-content').fill(lateCode);
-
-    page.once('dialog', async (dialog) => {
-      expect(dialog.message()).toBe(sl.student.submitLateConfirm);
-      await dialog.accept();
-    });
 
     const response = page.waitForResponse(
       (r) =>
@@ -711,7 +715,7 @@ test.describe.serial('Gate 1', () => {
     await expect(page.getByRole('button', { name: sl.student.submit })).toBeEnabled();
 
     const before = deployed ? await serverNow('student1') : 0;
-    await page.getByRole('button', { name: sl.student.submit }).click();
+    await submit(page, sl.student.submitLateConfirm);
 
     const receipt = Receipt.parse(await (await response).json());
 
@@ -724,6 +728,7 @@ test.describe.serial('Gate 1', () => {
     if (deployed) expectBetween(receipt.arrivedAt, before, await serverNow('student1'));
     else expect(receipt.arrivedAt).toBe(iso(T0 + 13 * MIN + 1000));
 
+    await page.getByRole('dialog').getByRole('button', { name: sl.student.close }).click();
     await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 

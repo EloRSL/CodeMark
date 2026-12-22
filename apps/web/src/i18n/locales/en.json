@@ -49,7 +49,8 @@
       "join": "Join",
       "myExams": "My exams",
       "noExams": "You haven't joined an exam yet.",
-      "codeNotFound": "No exam has this join code. Check the code and try again."
+      "codeNotFound": "No exam has this join code. Check the code and try again.",
+      "checkNumber": "Check your enrolment number and join again."
     },
     "members": {
       "open": "Students",
@@ -198,7 +199,8 @@
     "publishNotePractice": "Opens {{opens}} and never closes. The join code shows after publishing.",
     "signOutUnsavedConfirm": "The changes couldn't be saved. Sign out anyway and lose them?",
     "closedNotice": "The exam is closed. Task changes can't be saved.",
-    "closingNow": "The exam is closing. Students can still submit for one more minute.",
+    "closingNow_one": "The exam is closing. Students can still submit for {{count}} more minute.",
+    "closingNow_other": "The exam is closing. Students can still submit for {{count}} more minutes.",
     "unsavedChangesSettingsSaving": "Settings that are already saving will be saved.",
     "gradeLabel": "Grade {{grade}}",
     "thresholds": "Grade thresholds",
@@ -258,7 +260,53 @@
     "opensAt": "The exam opens at {{time}}.",
     "statusOutdated": "The exam status may be out of date.",
     "taskChanged": "The exam tasks have changed.",
-    "canSubmitAgain": "This task changed. You can submit again."
+    "canSubmitAgain": "This task changed. You can submit again.",
+    "task": "Task {{number}}",
+    "nextTask": "Next",
+    "taskSubmitted": "Submitted",
+    "taskOpen": "Open",
+    "taskNotSubmitted": "Not submitted yet",
+    "taskChangedSubmitAgain": "Changed, submit it again",
+    "submitFailedElsewhere": "Task {{number}} couldn't be submitted.",
+    "openTask": "Open task {{number}}",
+    "testCrashed": "The program stopped with an error. The details are in the Program output tab.",
+    "taskPoints_one": "{{count}} point",
+    "taskPoints_two": "{{count}} points",
+    "taskPoints_few": "{{count}} points",
+    "taskPoints_other": "{{count}} points",
+    "testResults": "Public test results",
+    "programOutput": "Program output",
+    "noOutput": "Run the public tests to see the program output here.",
+    "resubmitHint": "You can submit a task more than once. The last submission counts, but after the deadline only if the professor accepts it.",
+    "deadline": "Deadline: {{time}}",
+    "nextTaskButton": "Next task",
+    "close": "Close",
+    "finish": {
+      "button": "Finish exam",
+      "title": "Finish the exam",
+      "submittedAt": "Submitted at {{time}}",
+      "notSubmitted": "Not submitted",
+      "warning": "Finishing is final: you can't submit anything more. Check the tasks without a submission and those with unsubmitted changes.",
+      "back": "Back to the exam",
+      "done": "You finished the exam: {{time}}. You can't submit anything more."
+    },
+    "lateDecision": {
+      "pending": "Waiting for the professor's decision.",
+      "accepted": "Your late submission was accepted.",
+      "rejected": "Your late submission was rejected.",
+      "unavailable": "The professor's decisions on late submissions couldn't be loaded. Reload to see them."
+    },
+    "practice": "Practice",
+    "savedAt": "Last saved at {{time}}",
+    "saveFailed": "Your code couldn't be saved in the browser. It is still in the editor, but it won't come back after a reload.",
+    "upload": {
+      "button": "Upload .txt",
+      "replace": "The file will replace the code in the editor. Go on?",
+      "notText": "Only a .txt file can be uploaded.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
+      "tooBig": "The file is too big to submit.",
+      "unreadable": "The file couldn't be read."
+    }
   },
   "grading": {
     "title": "AI grading",

@@ -4,6 +4,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### Buttons next to sign-out
+- Where: `HeaderSlot` in `apps/web/src/components/ui/app-header.tsx`, prop `endActions`.
+- What: Puts a page's button on the right of the header, between the language switch and sign-out.
+- Added: 2026-12-22.
+
 ### `EXAM_STATE_BADGE`
 - Where: `apps/web/src/components/ui/badge.tsx`.
 - What: the `Badge` variant of each exam state (`draft`, `scheduled`, `open`, `closed`, `released`). The exam list and the student's home page both use it, so a state looks the same on both.
