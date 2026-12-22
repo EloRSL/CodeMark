@@ -1481,7 +1481,7 @@ describe('StudentExamPage, finishing early (S53)', () => {
     let done: (value: { finishedAt: string }) => void = () => {};
     vi.mocked(api).mockImplementation(((key: string) =>
       key === 'exams.finish'
-        ? new Promise((resolve) => (done = resolve))
+        ? new Promise<{ finishedAt: string }>((resolve) => (done = resolve))
         : Promise.resolve({ receipts: [] })) as typeof api);
     renderPage();
     await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
