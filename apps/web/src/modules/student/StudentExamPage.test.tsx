@@ -1178,6 +1178,10 @@ describe('StudentExamPage', () => {
 
     expect(screen.getByRole('alert').textContent).toContain("Task 1 couldn't be submitted.");
     fireEvent.click(screen.getByRole('button', { name: 'Open task 1' }));
+    // the button goes away with the switch, so the picker gets the focus
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Task 1' })),
+    );
     expect(within(screen.getByRole('article')).getByText('Task A')).toBeTruthy();
     expect(screen.queryByText("Task 1 couldn't be submitted.")).toBeNull();
 

@@ -248,7 +248,11 @@ export function StudentExamPage({
                   variant="secondary"
                   size="sm"
                   className="mt-2"
-                  onClick={() => setSelectedTaskId(task.id)}
+                  onClick={() => {
+                    setSelectedTaskId(task.id);
+                    // the alert and this button go away with the switch
+                    setTimeout(() => picker.current?.focus());
+                  }}
                 >
                   {t('student.openTask', { number })}
                 </Button>
