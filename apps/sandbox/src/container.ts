@@ -1,0 +1,37 @@
+import { LIMITS } from '@codemark/contracts';
+
+export function containerArgs(name: string, image: string): string[] {
+  return [
+    'create',
+    '--name',
+    name,
+    '--pull=never',
+    '--interactive',
+    '--network=none',
+    '--read-only',
+    '--read-only-tmpfs=false',
+    '--tmpfs',
+    `/tmp:rw,noexec,nosuid,nodev,size=${LIMITS.sandboxTmpBytes}`,
+    '--user=65534:65534',
+    '--cap-drop=ALL',
+    '--security-opt=no-new-privileges',
+    '--memory',
+    String(LIMITS.sandboxMemoryBytes),
+    '--memory-swap',
+    String(LIMITS.sandboxMemoryBytes),
+    '--cpus',
+    String(LIMITS.sandboxCpus),
+    '--pids-limit',
+    String(LIMITS.sandboxPids),
+    '--http-proxy=false',
+    '--log-driver=none',
+    '--workdir=/tmp',
+    image,
+    'python',
+    '-I',
+    '-B',
+    '-u',
+    '-c',
+    'pass',
+  ];
+}
