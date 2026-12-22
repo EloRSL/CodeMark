@@ -36,8 +36,10 @@ PROFESSOR_EMAILS = ""
 required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
 
 # The cron (internal-interfaces.md section 4). Locally it runs only through pnpm cron.
+# Four ways to write every minute, so four runs start each minute: LIMITS.cronRunsPerMinute
+# (issue #185). The free plan allows 5 triggers for the whole account.
 [triggers]
-crons = ["* * * * *"]
+crons = ["* * * * *", "*/1 * * * *", "0-59 * * * *", "0-59/1 * * * *"]
 
 [ai]
 binding = "AI"

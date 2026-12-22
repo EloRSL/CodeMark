@@ -114,6 +114,19 @@ describe('runDueJobs', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it('lets four runs that start together take four different jobs (issue #185)', async () => {
+    for (const n of [1, 2, 3, 4, 5]) await enqueue(db, job(n, T - n), T);
+    const { handlers, run } = spyHandlers();
+    const counts = await Promise.all([1, 2, 3, 4].map(() => runDueJobs(db, env, T, 1, handlers)));
+    expect(counts).toEqual([1, 1, 1, 1]);
+    // the four oldest, each once; the newest waits for the next run
+    const ran = run.mock.calls.map(
+      ([payload]) => (payload as { submissionId: string }).submissionId,
+    );
+    expect(ran.sort()).toEqual([2, 3, 4, 5].map(sub));
+    expect((await row('grade:1')).status).toBe('queued');
+  });
+
   it('claims one job at a time, so only the running one is locked', async () => {
     await enqueue(db, job(1), T);
     await enqueue(db, job(2), T);
