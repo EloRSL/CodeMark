@@ -21,6 +21,25 @@ import { ApiClientError } from '@/lib/api';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 
+// The frame's header is tested in app-header.test.tsx; here it is a back link, and the page's sign-out question.
+const { signOutGuard } = vi.hoisted(() => ({
+  signOutGuard: { current: null as (() => Promise<boolean>) | null },
+}));
+vi.mock('@/components/ui/app-header', async () => {
+  const { Link } = await import('react-router');
+  return {
+    HeaderSlot: ({ back }: { back?: string }) => (back ? <Link to={back}>common.back</Link> : null),
+    useSignOutGuard: (guard: () => Promise<boolean>) => {
+      signOutGuard.current = guard;
+    },
+  };
+});
+
+// The server's clock is polled by exams.status, which these tests don't send.
+vi.mock('@/lib/status', () => ({
+  useExamStatus: () => ({ status: {}, serverOffsetMs: 0, error: null, refresh: () => undefined }),
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

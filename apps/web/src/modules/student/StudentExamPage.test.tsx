@@ -27,6 +27,18 @@ vi.mock('./useCountdown', () => ({
 
 vi.mock('@/lib/api', { spy: true });
 
+// The frame's header is tested in app-header.test.tsx; here the title and buttons stay in the page.
+vi.mock('@/components/ui/app-header', () => ({
+  HeaderSlot: ({ title, actions }: { title?: React.ReactNode; actions?: React.ReactNode }) => (
+    <>
+      {title && <h1>{title}</h1>}
+      {actions}
+    </>
+  ),
+  // ExamPage may ask the frame about signing out; there is no frame here
+  useSignOutGuard: () => undefined,
+}));
+
 vi.mock('@/lib/status', () => ({
   useExamStatus: vi.fn(),
 }));
@@ -138,6 +150,17 @@ function renderPage(examDetail: ExamForStudent = detail) {
         </QueryClientProvider>,
       ),
   };
+}
+
+function nextTask() {
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+}
+
+function submitFrom(panel: HTMLElement) {
+  fireEvent.click(within(panel).getByRole('button', { name: 'Submit for grading' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Submit for grading' }),
+  );
 }
 
 beforeEach(async () => {
@@ -292,15 +315,18 @@ describe('StudentExamPage', () => {
 
     await screen.findByText(receiptBNew.submissionId);
 
-    const [panelA, panelB] = screen.getAllByRole('article');
+    const panelA = screen.getByRole('article');
 
-    expect(within(panelA!).getByText('Task A')).toBeTruthy();
-    expect(within(panelA!).getByText(receiptA.submissionId)).toBeTruthy();
-    expect(within(panelA!).getByText('Submitted at 11:15')).toBeTruthy();
+    expect(within(panelA).getByText('Task A')).toBeTruthy();
+    expect(within(panelA).getByText(receiptA.submissionId)).toBeTruthy();
+    expect(within(panelA).getByText('Submitted at 11:15')).toBeTruthy();
 
-    expect(within(panelB!).getByText('Task B')).toBeTruthy();
-    expect(within(panelB!).getByText(receiptBNew.submissionId)).toBeTruthy();
-    expect(within(panelB!).getByText('Submitted at 11:30')).toBeTruthy();
+    nextTask();
+    const panelB = screen.getByRole('article');
+
+    expect(within(panelB).getByText('Task B')).toBeTruthy();
+    expect(within(panelB).getByText(receiptBNew.submissionId)).toBeTruthy();
+    expect(within(panelB).getByText('Submitted at 11:30')).toBeTruthy();
 
     expect(screen.queryByText(receiptBOld.submissionId)).toBeNull();
 
@@ -334,15 +360,12 @@ describe('StudentExamPage', () => {
       receipts: [receiptBNew],
     });
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-
     renderPage();
 
-    const panelB = screen.getAllByRole('article')[1]!;
+    nextTask();
+    submitFrom(screen.getByRole('article'));
 
-    fireEvent.click(within(panelB).getByRole('button', { name: 'Submit for grading' }));
-
-    await screen.findByText(receiptBNew.submissionId);
+    await screen.findByRole('dialog', { name: 'Submitted at 11:30' });
 
     expect(api).toHaveBeenCalledWith('submissions.create', {
       params: { examId, taskId: taskB.id },
@@ -470,11 +493,15 @@ describe('StudentExamPage', () => {
       exam: { ...detail.exam, currentVersion: 4 },
     });
 
-    const [panelA, panelB] = screen.getAllByRole('article');
+    const panelA = screen.getByRole('article');
 
-    expect(within(panelA!).getByText('This task changed. You can submit again.')).toBeTruthy();
+    expect(within(panelA).getByText('This task changed. You can submit again.')).toBeTruthy();
 
-    expect(within(panelB!).queryByText('This task changed. You can submit again.')).toBeNull();
+    nextTask();
+
+    expect(
+      within(screen.getByRole('article')).queryByText('This task changed. You can submit again.'),
+    ).toBeNull();
   });
   it('ignores notices unrelated to task changes', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
@@ -576,15 +603,9 @@ describe('StudentExamPage', () => {
       receipts: [newReceipt],
     });
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    submitFrom(panel);
 
-    fireEvent.click(
-      within(panel).getByRole('button', {
-        name: 'Submit for grading',
-      }),
-    );
-
-    await screen.findByText(newReceipt.submissionId);
+    await screen.findByRole('dialog');
     expect(api).toHaveBeenCalledWith('submissions.create', {
       params: { examId, taskId: taskA.id },
       body: {
@@ -600,13 +621,11 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    const [panelA, panelB] = screen.getAllByRole('article');
-
-    fireEvent.change(within(panelA!).getByRole('textbox', { name: 'Test editor' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Test editor' }), {
       target: { value: 'print(111)' },
     });
-
-    fireEvent.change(within(panelB!).getByRole('textbox', { name: 'Test editor' }), {
+    nextTask();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Test editor' }), {
       target: { value: 'print(222)' },
     });
 
@@ -619,17 +638,18 @@ describe('StudentExamPage', () => {
       },
     });
 
-    const [updatedPanelB, updatedPanelA] = screen.getAllByRole('article');
-
-    expect(within(updatedPanelB!).getByText('Task B')).toBeTruthy();
-    expect(within(updatedPanelA!).getByText('Task A')).toBeTruthy();
-
-    expect(within(updatedPanelB!).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+    // the student stays on task B, which is now the first
+    const panelB = screen.getByRole('article');
+    expect(within(panelB).getByText('Task B')).toBeTruthy();
+    expect(within(panelB).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
       'value',
       'print(222)',
     );
 
-    expect(within(updatedPanelA!).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
+    nextTask();
+    const panelA = screen.getByRole('article');
+    expect(within(panelA).getByText('Task A')).toBeTruthy();
+    expect(within(panelA).getByRole('textbox', { name: 'Test editor' })).toHaveProperty(
       'value',
       'print(111)',
     );
@@ -647,7 +667,7 @@ describe('StudentExamPage', () => {
 
     await screen.findByText(receiptA.submissionId);
 
-    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
     const editor = screen.getAllByRole('textbox', { name: 'Test editor' })[0]!;
 
     fireEvent.change(editor, {
@@ -713,7 +733,7 @@ describe('StudentExamPage', () => {
     rerenderPage();
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
 
     expect(
       screen.getAllByRole('textbox', {
@@ -763,13 +783,13 @@ describe('StudentExamPage', () => {
     );
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
   });
   it('updates starter code only in an untouched editor', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
     const { rerenderPage } = renderPage();
-    const [editorA, editorB] = screen.getAllByRole('textbox');
+    const [editorA, editorB] = screen.getAllByRole('textbox', { hidden: true });
 
     fireEvent.change(editorB!, {
       target: { value: 'print(123)' },
@@ -794,20 +814,18 @@ describe('StudentExamPage', () => {
   it('warns about a late submission when the countdown reaches zero', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
     vi.mocked(useCountdown).mockReturnValue(0);
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-
     renderPage();
 
     expect(screen.getByText('00:00:00')).toBeTruthy();
     expect(screen.getByText('Time is up')).toBeTruthy();
 
-    const panel = screen.getAllByRole('article')[0]!;
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Submit for grading' }));
-
-    expect(window.confirm).toHaveBeenCalledWith(
-      'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
-    );
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
+      ),
+    ).toBeTruthy();
   });
   it.each(
     [
@@ -1055,5 +1073,100 @@ describe('StudentExamPage', () => {
     await screen.findByText(receiptBNew.submissionId);
 
     expect(screen.queryByText(receiptA.submissionId)).toBeNull();
+  });
+  it('still says after a reload that a changed task can be submitted again', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [{ ...receiptA, version: 2 }] });
+
+    renderPage();
+
+    expect(await screen.findByText('This task changed. You can submit again.')).toBeTruthy();
+  });
+
+  it('lists every task with its state in the picker and opens the chosen one', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [receiptA] });
+
+    renderPage();
+    await screen.findByText(receiptA.submissionId);
+    nextTask();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Task 2' }), { key: 'Enter' });
+
+    const [first, second] = screen.getAllByRole('menuitem');
+    expect(first!.textContent).toBe('Task ASubmitted');
+    expect(second!.textContent).toBe('2Task BOpen');
+
+    fireEvent.click(first!);
+
+    expect(within(screen.getByRole('article')).getByText('Task A')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveProperty('disabled', true);
+  });
+
+  it('goes to the next task from the receipt of a submission', async () => {
+    const receipt = makeReceipt(taskA.id, '2026-12-08T10:45:00.000Z');
+    // one `api` mock for both calls: the list first, then the submission, then the list again
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receipt);
+    submissionsApi.mockResolvedValue({ receipts: [receipt] });
+
+    renderPage();
+    submitFrom(screen.getByRole('article'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Submitted at 11:45' });
+    expect(within(dialog).getByText(receipt.submissionId)).toBeTruthy();
+    expect(within(dialog).getByText('Deadline: 13:00')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next task' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(screen.getByRole('article')).getByText('Task B')).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Task 2' })),
+    );
+  });
+
+  it('keeps the receipt dialog of a task that was left while it was submitting away', async () => {
+    let finish: (value: Receipt) => void = () => {};
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockReturnValueOnce(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    renderPage();
+    submitFrom(screen.getByRole('article'));
+    await vi.waitFor(() =>
+      expect(api).toHaveBeenCalledWith('submissions.create', expect.anything()),
+    );
+    nextTask();
+    await act(async () => finish(makeReceipt(taskA.id, '2026-12-08T10:45:00.000Z')));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the student on the first task when a new version puts another before it', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    const { rerenderPage } = renderPage();
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: { schemaVersion: 1, tasks: [taskB, taskA] },
+    });
+
+    expect(within(screen.getByRole('article')).getByText('Task A')).toBeTruthy();
+  });
+
+  it('gives no task state in the picker when the receipts could not be loaded', async () => {
+    submissionsApi.mockRejectedValue(new ApiClientError('INTERNAL', 500, 'failed'));
+
+    renderPage();
+    await screen.findByText(/earlier submissions/i);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Task 1' }), { key: 'Enter' });
+
+    const [first, second] = screen.getAllByRole('menuitem');
+    expect(first!.textContent).toBe('1Task AOpen');
+    expect(second!.textContent).toBe('2Task B');
   });
 });

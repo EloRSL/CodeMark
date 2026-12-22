@@ -179,6 +179,13 @@ async function openSubmission(user: (typeof students)[number]): Promise<Submissi
 }
 
 /** The professor's link to this run's exam in the exam list. */
+/** Presses the submit button and confirms in the dialog, after checking what the dialog asks. */
+const submit = async (page: Page, question: string) => {
+  await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(question, { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: sl.student.submit, exact: true }).click();
+};
 const examLink = () => pages.professor.locator(`a[href="/exams/${examId}"]`);
 
 /** The section of one criterion on the professor's submission screen. */
@@ -383,6 +390,8 @@ test.describe.serial('Gate 1', () => {
           timeout: wait,
         });
 
+        // stderr, the exit code and a timeout are in the second tab
+        await page.getByRole('tab', { name: sl.student.programOutput }).click();
         await expect(page.getByText(/SyntaxError/)).toHaveCount(2);
       } else {
         await expect(page.getByText(sl.student.testPassed, { exact: true })).toHaveCount(2, {
@@ -418,9 +427,7 @@ test.describe.serial('Gate 1', () => {
     });
 
     await page.locator('.cm-content').fill('print(42)');
-    page.once('dialog', (dialog) => dialog.accept());
-
-    await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+    await submit(page, sl.student.submitConfirm);
 
     await expect(page.getByText(sl.student.retryingSubmission)).toBeVisible();
     expect(requests).toHaveLength(1);
@@ -470,8 +477,6 @@ test.describe.serial('Gate 1', () => {
         });
       }
 
-      page.once('dialog', (dialog) => dialog.accept());
-
       const response = page.waitForResponse(
         (r) =>
           r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
@@ -479,7 +484,7 @@ test.describe.serial('Gate 1', () => {
       );
 
       const before = deployed ? await serverNow(user) : 0;
-      await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
+      await submit(page, sl.student.submitConfirm);
 
       const receipt = Receipt.parse(await (await response).json());
       if (user === 'student1') {
@@ -509,6 +514,10 @@ test.describe.serial('Gate 1', () => {
           : '10:11',
       );
 
+      const receiptDialog = page.getByRole('dialog', { name: submittedAt });
+      await expect(receiptDialog.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+      // One task, so the dialog only closes; the receipt stays on the page.
+      await receiptDialog.getByRole('button', { name: sl.student.close }).click();
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
@@ -639,11 +648,6 @@ test.describe.serial('Gate 1', () => {
 
     await page.locator('.cm-content').fill(lateCode);
 
-    page.once('dialog', async (dialog) => {
-      expect(dialog.message()).toBe(sl.student.submitLateConfirm);
-      await dialog.accept();
-    });
-
     const response = page.waitForResponse(
       (r) =>
         r.url() === `${app}/api/exams/${examId}/tasks/${taskId}/submissions` &&
@@ -653,7 +657,7 @@ test.describe.serial('Gate 1', () => {
     await expect(page.getByRole('button', { name: sl.student.submit })).toBeEnabled();
 
     const before = deployed ? await serverNow('student1') : 0;
-    await page.getByRole('button', { name: sl.student.submit }).click();
+    await submit(page, sl.student.submitLateConfirm);
 
     const receipt = Receipt.parse(await (await response).json());
 
@@ -666,6 +670,7 @@ test.describe.serial('Gate 1', () => {
     if (deployed) expectBetween(receipt.arrivedAt, before, await serverNow('student1'));
     else expect(receipt.arrivedAt).toBe(iso(T0 + 13 * MIN + 1000));
 
+    await page.getByRole('dialog').getByRole('button', { name: sl.student.close }).click();
     await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 

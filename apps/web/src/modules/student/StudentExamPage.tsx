@@ -3,11 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
+import { TaskNav } from './TaskNav';
 import { useCountdown } from './useCountdown';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { Link } from 'react-router';
+import { cn } from 'cn';
+import { Alert } from '@/components/ui/alert';
+import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
 
 function formatCountdown(remainingMs: number): string {
@@ -50,6 +54,8 @@ export function StudentExamPage({
     },
   });
   const statusFailed = useRef(false);
+  const picker = useRef<HTMLButtonElement>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
   useEffect(() => {
     if (error) {
@@ -129,76 +135,89 @@ export function StudentExamPage({
     enabled: Boolean(me) && !recoveryError && identityCheck === 'idle',
   });
 
+  const hidden =
+    accessDenied ||
+    identityCheck === 'blocked' ||
+    identityCheck === 'pending' ||
+    (identityCheck === 'offline' && !recoveryError) ||
+    !me;
+  const tasks = view?.tasks ?? [];
+  // by id, so a reordered version keeps the student on their task; set from the first load on,
+  // also for a student who never used the navigation
+  const first = tasks[0];
+  if (first && !tasks.some((task) => task.id === selectedTaskId)) setSelectedTaskId(first.id);
+  const index = Math.max(
+    0,
+    tasks.findIndex((task) => task.id === selectedTaskId),
+  );
+  const receiptOf = (taskId: string) =>
+    submissions.data?.receipts.find((receipt) => receipt.taskId === taskId);
+
+  const timeLeft = remainingMs !== null && (
+    <div
+      className={cn('ml-auto text-right', remainingMs ? 'text-primary-hover' : 'text-destructive')}
+    >
+      <p className="flex flex-wrap items-center justify-end gap-x-1.5">
+        <span className="text-sm">{t('student.timeLeft')}</span>
+        <span className="text-2xl font-bold tabular-nums">{formatCountdown(remainingMs)}</span>
+      </p>
+      {remainingMs === 0 && <p className="text-sm">{t('student.timeIsUp')}</p>}
+    </div>
+  );
+
   return (
-    <>
+    <div className="-m-4 bg-card sm:-m-6">
       {accessDenied && showStatusError && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(error))}
-        </p>
+        <Alert className="m-4 w-auto">{t(errorKey(error))}</Alert>
       )}
       {identityError && !accessDenied && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(identityError))}
-        </p>
+        <Alert className="m-4 w-auto">{t(errorKey(identityError))}</Alert>
       )}
 
-      {identityCheck === 'pending' && <p>{t('common.loading')}</p>}
+      {identityCheck === 'pending' && (
+        <p className="p-4 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+      )}
 
-      <div
-        hidden={
-          accessDenied ||
-          identityCheck === 'blocked' ||
-          identityCheck === 'pending' ||
-          (identityCheck === 'offline' && !recoveryError) ||
-          !me
-        }
-        className="mx-auto max-w-7xl space-y-6"
-      >
-        {' '}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">{exam.title}</h1>
-          {status?.state === 'released' && (
-            <Button asChild>
-              <Link to="results">{t('results.open')}</Link>
-            </Button>
-          )}
-
-          {remainingMs !== null && (
-            <div className="rounded-lg border px-4 py-2">
-              <p className="text-sm text-muted-foreground">{t('student.timeLeft')}</p>
-
-              <p className="font-mono text-2xl font-semibold tabular-nums">
-                {formatCountdown(remainingMs)}
-              </p>
-
-              {remainingMs === 0 && (
-                <p className="text-sm text-destructive">{t('student.timeIsUp')}</p>
-              )}
-            </div>
-          )}
-        </header>
+      <div hidden={hidden}>
+        {/* not while hidden: the header is outside this div */}
+        {!hidden && (
+          <HeaderSlot
+            back="/"
+            title={exam.title}
+            actions={
+              status?.state === 'released' && (
+                <Button asChild size="sm">
+                  <Link to="results">{t('results.open')}</Link>
+                </Button>
+              )
+            }
+          />
+        )}
         {taskChangedNotice && (
-          <div role="status" className="space-y-2 rounded-lg border p-4">
-            <p className="font-semibold">{t('student.taskChanged')}</p>
-
-            <p className="whitespace-pre-wrap">{taskChangedNotice.payload.note}</p>
+          <div role="status" className="bg-warning-bg px-4 py-2.5 text-center text-sm text-warning">
+            {/* one line as in Figma A3; the note is the professor's own text, in their language */}
+            <p className="font-semibold whitespace-pre-wrap">
+              <span>{t('student.taskChanged')}</span> <span>{taskChangedNotice.payload.note}</span>
+            </p>
           </div>
         )}
         {error && showStatusError && (
-          <div role="alert" className="text-destructive">
+          <Alert className="m-4 w-auto">
             <p>{t(errorKey(error))}</p>
             <p>{t('student.statusOutdated')}</p>
-          </div>
+          </Alert>
         )}
-        {!status && !error && <p>{t('common.loading')}</p>}
+        {!status && !error && (
+          <p className="px-4 py-2 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+        )}
         {submissions.isError && !recoveryError && identityCheck === 'idle' && (
-          <div role="alert" className="text-destructive">
+          <Alert className="m-4 w-auto">
             <p>{t(errorKey(submissions.error))}</p>
             <p>{t('student.submissionsUnavailable')}</p>
-          </div>
+          </Alert>
         )}
         {view === null ? (
-          <p>
+          <p className="px-4 py-8 text-center">
             {t('student.opensAt', {
               time: new Date(status?.opensAt ?? exam.opensAt).toLocaleString(i18n.language, {
                 timeZone: 'Europe/Ljubljana',
@@ -206,40 +225,72 @@ export function StudentExamPage({
             })}
           </p>
         ) : (
-          view.tasks.map((task) => (
-            <StudentTaskPanel
-              key={`${me?.id}:${exam.id}:${task.id}`}
-              task={task}
-              autocomplete={autocomplete}
-              examId={exam.id}
-              version={exam.currentVersion}
-              taskChangedVersion={taskChangedNotice?.payload.version}
-              timeIsUp={remainingMs === 0}
-              submissionDisabled={Boolean(recoveryError) || identityCheck !== 'idle' || !me}
-              previousReceipt={submissions.data?.receipts.find(
-                (receipt) => receipt.taskId === task.id,
-              )}
-              onSubmitted={(receipt) => {
-                queryClient.setQueryData<MySubmissionsResponse>(
-                  ['my-submissions', exam.id, me?.id],
-                  (previous) => ({
-                    receipts: [
-                      receipt,
-                      ...(previous?.receipts.filter(
-                        (item) => item.submissionId !== receipt.submissionId,
-                      ) ?? []),
-                    ],
-                  }),
-                );
+          <div className="relative">
+            {/* one navigation for every panel, so a switch keeps the keyboard focus on it */}
+            <div className="lg:absolute lg:top-0 lg:left-0 lg:w-[540px] lg:border-r">
+              <TaskNav
+                tasks={tasks}
+                index={index}
+                submittedIds={
+                  submissions.isSuccess
+                    ? new Set(submissions.data.receipts.map((receipt) => receipt.taskId))
+                    : undefined
+                }
+                onSelect={setSelectedTaskId}
+                pickerRef={picker}
+              />
+            </div>
+            {/* every panel stays mounted, so a switch keeps the code and a running submission */}
+            {tasks.map((task, i) => {
+              const next = tasks[i + 1];
+              return (
+                <div key={`${me?.id}:${exam.id}:${task.id}`} hidden={i !== index}>
+                  <StudentTaskPanel
+                    task={task}
+                    autocomplete={autocomplete}
+                    examId={exam.id}
+                    version={exam.currentVersion}
+                    closesAt={status?.closesAt ?? exam.closesAt}
+                    timeIsUp={remainingMs === 0}
+                    timeLeft={i === index && timeLeft}
+                    submissionDisabled={
+                      Boolean(recoveryError) || identityCheck !== 'idle' || !me || i !== index
+                    }
+                    offScreen={hidden || i !== index}
+                    previousReceipt={receiptOf(task.id)}
+                    onNext={
+                      next &&
+                      (() => {
+                        setSelectedTaskId(next.id);
+                        // once the receipt dialog, which holds the focus, is gone
+                        setTimeout(() => picker.current?.focus());
+                      })
+                    }
+                    onSubmitted={(receipt) => {
+                      queryClient.setQueryData<MySubmissionsResponse>(
+                        ['my-submissions', exam.id, me?.id],
+                        (previous) => ({
+                          receipts: [
+                            receipt,
+                            ...(previous?.receipts.filter(
+                              (item) => item.submissionId !== receipt.submissionId,
+                            ) ?? []),
+                          ],
+                        }),
+                      );
 
-                void queryClient.invalidateQueries({
-                  queryKey: ['my-submissions', exam.id, me?.id],
-                });
-              }}
-            />
-          ))
+                      void queryClient.invalidateQueries({
+                        queryKey: ['my-submissions', exam.id, me?.id],
+                      });
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
         )}
+        {view === null && timeLeft}
       </div>
-    </>
+    </div>
   );
 }
