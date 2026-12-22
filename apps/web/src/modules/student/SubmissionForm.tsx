@@ -30,6 +30,7 @@ export function SubmitCode({
   code,
   receipt,
   onSubmitted,
+  onFailed,
   onNext,
 }: {
   examId: string;
@@ -43,6 +44,8 @@ export function SubmitCode({
   code: string;
   receipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
+  /** The page says so while the student is on another task, where this panel's error is hidden. */
+  onFailed?: () => void;
   onNext?: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -114,6 +117,7 @@ export function SubmitCode({
     } catch (error: unknown) {
       console.error(error);
       setError(errorKey(error));
+      onFailed?.();
     } finally {
       setSubmitting(false);
       setRetrying(false);

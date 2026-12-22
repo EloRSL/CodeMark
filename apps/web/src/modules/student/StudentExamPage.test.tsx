@@ -21,11 +21,6 @@ import {
 import { useCountdown } from './useCountdown';
 import { ExamPage } from '@/modules/exams/ExamPage';
 
-// ExamPage asks the frame about signing out; this test renders it without one.
-vi.mock('@/components/ui/app-header', async (original) => ({
-  ...(await original<typeof import('@/components/ui/app-header')>()),
-  useSignOutGuard: () => undefined,
-}));
 vi.mock('./useCountdown', () => ({
   useCountdown: vi.fn(),
 }));
@@ -271,6 +266,7 @@ describe('StudentExamPage', () => {
     expect(recovered[0]).toHaveProperty('value', 'print(123)');
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
   it('links to the results once they are released, and not before', async () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -311,6 +307,7 @@ describe('StudentExamPage', () => {
       (await screen.findByRole('link', { name: 'See your results' })).getAttribute('href'),
     ).toBe(`/exams/${examId}/results`);
   });
+
   it('displays the latest receipt for each task', async () => {
     submissionsApi.mockResolvedValueOnce({
       receipts: [receiptBNew, receiptA, receiptBOld],
@@ -440,6 +437,7 @@ describe('StudentExamPage', () => {
 
     expect(invalidate).not.toHaveBeenCalled();
   });
+
   it('shows the task-change banner with the professor note', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -468,6 +466,7 @@ describe('StudentExamPage', () => {
 
     expect(screen.getByText('Instructions have been updated.')).toBeTruthy();
   });
+
   it('warns only students who submitted an older version', async () => {
     submissionsApi.mockResolvedValue({
       receipts: [receiptA],
@@ -508,6 +507,7 @@ describe('StudentExamPage', () => {
       within(screen.getByRole('article')).queryByText('This task changed. You can submit again.'),
     ).toBeNull();
   });
+
   it('ignores notices unrelated to task changes', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -528,6 +528,7 @@ describe('StudentExamPage', () => {
 
     expect(screen.queryByText('The exam tasks have changed.')).toBeNull();
   });
+
   it('preserves student code when the exam version changes', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -562,6 +563,7 @@ describe('StudentExamPage', () => {
 
     expect(updatedEditor.value).toBe('print(123)');
   });
+
   it('removes the task-change warning after resubmission', async () => {
     submissionsApi.mockResolvedValue({
       receipts: [receiptA],
@@ -621,6 +623,7 @@ describe('StudentExamPage', () => {
     });
     expect(within(panel).queryByText('This task changed. You can submit again.')).toBeNull();
   });
+
   it('preserves each task code when tasks are reordered', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -768,6 +771,7 @@ describe('StudentExamPage', () => {
 
     expect(editor).toHaveProperty('value', 'print(123)');
   });
+
   it('does not repeat a status warning already shown by the parent', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -790,6 +794,7 @@ describe('StudentExamPage', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(1);
   });
+
   it('updates starter code only in an untouched editor', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -930,6 +935,7 @@ describe('StudentExamPage', () => {
     expect(api).toHaveBeenCalledWith('me.get', {});
     expect(editors[0]).toHaveProperty('value', 'print(42)');
   });
+
   it('keeps the editor hidden when identity verification fails', async () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
     submissionsApi.mockResolvedValueOnce({ receipts: [receiptA] });
@@ -978,6 +984,7 @@ describe('StudentExamPage', () => {
 
     expect(editors[0]).toHaveProperty('value', 'print(42)');
   });
+
   it('keeps the editor hidden until both requests recover after access denial', async () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
 
@@ -1018,6 +1025,7 @@ describe('StudentExamPage', () => {
 
     expect(editors[0]).toHaveProperty('value', 'print(42)');
   });
+
   it('discards outstanding receipt requests during account recovery', async () => {
     submissionsApi.mockResolvedValueOnce({ receipts: [receiptA] });
 
@@ -1079,6 +1087,7 @@ describe('StudentExamPage', () => {
 
     expect(screen.queryByText(receiptA.submissionId)).toBeNull();
   });
+
   it('still says after a reload that a changed task can be submitted again', async () => {
     submissionsApi.mockResolvedValue({ receipts: [{ ...receiptA, version: 2 }] });
 
@@ -1130,7 +1139,7 @@ describe('StudentExamPage', () => {
     );
   });
 
-  it('keeps the receipt dialog of a task that was left while it was submitting away', async () => {
+  it('does not show the receipt dialog of a task that was left while it was submitting', async () => {
     let finish: (value: Receipt) => void = () => {};
     submissionsApi.mockResolvedValueOnce({ receipts: [] });
     vi.mocked(api<'submissions.create'>).mockReturnValueOnce(
@@ -1148,6 +1157,199 @@ describe('StudentExamPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says on the other tasks that a submission failed, and opens that task', async () => {
+    let fail: (error: Error) => void = () => {};
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    renderPage();
+    submitFrom(screen.getByRole('article'));
+    await vi.waitFor(() =>
+      expect(api).toHaveBeenCalledWith('submissions.create', expect.anything()),
+    );
+    nextTask();
+    await act(async () => fail(new ApiClientError('EXAM_CLOSED', 409, 'closed')));
+
+    expect(screen.getByRole('alert').textContent).toContain("Task 1 couldn't be submitted.");
+    fireEvent.click(screen.getByRole('button', { name: 'Open task 1' }));
+    expect(within(screen.getByRole('article')).getByText('Task A')).toBeTruthy();
+    expect(screen.queryByText("Task 1 couldn't be submitted.")).toBeNull();
+
+    // a later submission that works takes the warning away for good
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
+    submitFrom(screen.getByRole('article'));
+    await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
+    fireEvent.click(screen.getByRole('button', { name: 'Next task' }));
+    expect(screen.queryByText("Task 1 couldn't be submitted.")).toBeNull();
+  });
+
+  it('calls a task submitted on an older version changed in the picker, not submitted', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [receiptA, { ...receiptBOld, version: 2 }] });
+
+    renderPage();
+    await screen.findByText(receiptA.submissionId);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Task 1' }), { key: 'Enter' });
+
+    const [, second] = screen.getAllByRole('menuitem');
+    expect(second!.textContent).toBe('2Task BChanged, submit it again');
+  });
+
+  it('shows the rubric, the points and the tips of a task', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    const task: StudentTask = {
+      ...taskA,
+      tips: 'Use a loop.',
+      criteria: [
+        {
+          id: crypto.randomUUID(),
+          name: 'Correctness',
+          kind: 'runs',
+          description: '',
+          maxPoints: 4,
+        },
+        { id: crypto.randomUUID(), name: 'Style', kind: 'ai', description: '', maxPoints: 2 },
+      ],
+    };
+    renderPage({ ...detail, view: { schemaVersion: 1, tasks: [task, taskB] } });
+
+    const panel = within(screen.getByRole('article'));
+    expect(panel.getByText('Use a loop.')).toBeTruthy();
+    expect(panel.getByText('Style')).toBeTruthy();
+    expect(panel.getByText('4')).toBeTruthy();
+    expect(panel.getByText('(6 points)')).toBeTruthy();
+  });
+
+  it('submits the code from the editor, not the starter code', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Test editor' }), {
+      target: { value: 'print(7)' },
+    });
+    submitFrom(screen.getByRole('article'));
+    await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
+    expect(api).toHaveBeenCalledWith(
+      'submissions.create',
+      expect.objectContaining({ body: expect.objectContaining({ code: 'print(7)' }) }),
+    );
+  });
+
+  it('shows the public test results and their note in the task', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage();
+    expect(
+      within(screen.getByRole('article')).getByText(
+        'Public test results do not decide your grade.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows the time left on every task, not only the first', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(useCountdown).mockReturnValue(0);
+    renderPage();
+    nextTask();
+    expect(within(screen.getByRole('article')).getByText('00:00:00')).toBeTruthy();
+  });
+
+  it('shows the time left before the exam opens', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(useCountdown).mockReturnValue(3_600_000);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, state: 'scheduled' },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+    renderPage({ ...detail, exam: { ...detail.exam, state: 'scheduled' }, view: null });
+    expect(screen.getByText('01:00:00')).toBeTruthy();
+  });
+
+  it('closes the confirm dialog when access is lost', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    const { rerenderPage } = renderPage();
+    fireEvent.click(
+      within(screen.getByRole('article')).getByRole('button', { name: 'Submit for grading' }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+      refresh: vi.fn(),
+    });
+    rerenderPage();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers Close, not Next task, after submitting the last task', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptBNew);
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage();
+    nextTask();
+    submitFrom(screen.getByRole('article'));
+    const dialog = await screen.findByRole('dialog', { name: 'Submitted at 11:30' });
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
+  it('gives the deadline from the server status', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: { ...openStatus, closesAt: '2026-12-08T13:00:00.000Z' },
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage();
+    submitFrom(screen.getByRole('article'));
+    const dialog = await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
+    expect(within(dialog).getByText('Deadline: 14:00')).toBeTruthy();
+  });
+
+  it('closes the receipt dialog when access is lost', async () => {
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
+    submissionsApi.mockResolvedValue({ receipts: [receiptA] });
+    const { rerenderPage } = renderPage();
+    submitFrom(screen.getByRole('article'));
+    await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+      refresh: vi.fn(),
+    });
+    rerenderPage();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('takes the exam title out of the frame when access is lost', () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    const { rerenderPage } = renderPage();
+    expect(screen.getByText('Test exam')).toBeTruthy();
+    vi.mocked(api<'me.get'>).mockResolvedValueOnce(studentA);
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: new ApiClientError('FORBIDDEN', 403, 'Access denied'),
+      refresh: vi.fn(),
+    });
+    rerenderPage();
+    // the stub renders in place, so only a text query (which ignores `hidden`) sees it
+    expect(screen.queryByText('Test exam')).toBeNull();
   });
 
   it('keeps the student on the first task when a new version puts another before it', () => {

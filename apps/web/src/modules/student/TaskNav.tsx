@@ -14,6 +14,7 @@ export function TaskNav({
   tasks,
   index,
   submittedIds,
+  changedIds,
   onSelect,
   pickerRef,
 }: {
@@ -21,6 +22,8 @@ export function TaskNav({
   index: number;
   /** Undefined while the receipts are unknown: the picker then says nothing about them. */
   submittedIds?: ReadonlySet<string>;
+  /** Submitted on an older version of the exam: the student may submit them again (S24). */
+  changedIds?: ReadonlySet<string>;
   onSelect: (taskId: string) => void;
   pickerRef?: Ref<HTMLButtonElement>;
 }) {
@@ -57,11 +60,14 @@ export function TaskNav({
           >
             {tasks.map((task, i) => {
               const current = i === index;
-              const submitted = submittedIds?.has(task.id);
+              const changed = changedIds?.has(task.id);
+              const submitted = submittedIds?.has(task.id) && !changed;
               const state = current
                 ? 'student.taskOpen'
-                : submittedIds &&
-                  (submitted ? 'student.taskSubmitted' : 'student.taskNotSubmitted');
+                : changed
+                  ? 'student.taskChangedSubmitAgain'
+                  : submittedIds &&
+                    (submitted ? 'student.taskSubmitted' : 'student.taskNotSubmitted');
               return (
                 <DropdownMenu.Item
                   key={task.id}
@@ -88,8 +94,13 @@ export function TaskNav({
                     {state && (
                       <span className="block text-xs text-muted-foreground">
                         {t(state)}
-                        {current && submitted && (
-                          <span className="sr-only">, {t('student.taskSubmitted')}</span>
+                        {current && (submitted || changed) && (
+                          <span className="sr-only">
+                            ,{' '}
+                            {t(
+                              changed ? 'student.taskChangedSubmitAgain' : 'student.taskSubmitted',
+                            )}
+                          </span>
                         )}
                       </span>
                     )}

@@ -249,6 +249,29 @@ it('warns when the task changes while public tests are running', async () => {
   expect(screen.queryByText('Actual output:')).toBeNull();
 });
 
+it('says in the test results that the program crashed, not only in the program output', async () => {
+  const runner = createFakeRunner();
+  vi.spyOn(runner, 'run').mockResolvedValueOnce([
+    {
+      stdout: '',
+      stderr: 'NameError: name x is not defined',
+      exitCode: 1,
+      timedOut: false,
+      durationMs: 5,
+    },
+  ]);
+  vi.mocked(useRunner).mockReturnValue(runner);
+  render(<PublicTests task={{ ...task, publicTests: [task.publicTests[0]!] }} code="print(x)" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
+
+  expect(
+    await screen.findByText(
+      'The program stopped with an error. The details are in the Program output tab.',
+    ),
+  ).toBeTruthy();
+});
+
 it('displays timeout and exit code for individual results', async () => {
   const runner = createFakeRunner();
 
@@ -276,6 +299,8 @@ it('displays timeout and exit code for individual results', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
 
   await screen.findByText('Passed');
+  // in the test results too, or the timeout would look like an empty output
+  expect(within(screen.getAllByRole('article')[0]!).getByText('Time limit exceeded')).toBeTruthy();
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Program output' }));
 
   const [first, second] = screen.getAllByRole('article');

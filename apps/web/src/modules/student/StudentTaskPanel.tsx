@@ -27,6 +27,7 @@ export function StudentTaskPanel({
   offScreen = false,
   previousReceipt,
   onSubmitted,
+  onFailed,
   onNext,
 }: {
   task: StudentTask;
@@ -40,6 +41,7 @@ export function StudentTaskPanel({
   offScreen?: boolean;
   previousReceipt?: Receipt;
   onSubmitted: (receipt: Receipt) => void;
+  onFailed?: () => void;
   onNext?: () => void;
 }) {
   const { t } = useTranslation();
@@ -118,6 +120,7 @@ export function StudentTaskPanel({
           code={code}
           receipt={previousReceipt}
           onSubmitted={onSubmitted}
+          onFailed={onFailed}
           onNext={onNext}
         />
       </div>

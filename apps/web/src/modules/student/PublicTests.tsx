@@ -151,6 +151,12 @@ export function PublicTests({
                     />
                   )}
                   <Output label={t('student.expectedOutput')} value={test.expectedOutput} />
+                  {/* without this, a crash would look like a program that printed nothing */}
+                  {result && !result.passed && (result.timedOut || result.stderr) && (
+                    <p className="font-sans text-destructive">
+                      {t(result.timedOut ? 'student.testTimedOut' : 'student.testCrashed')}
+                    </p>
+                  )}
                 </div>
               </article>
             );

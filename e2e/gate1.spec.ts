@@ -177,7 +177,6 @@ async function openSubmission(user: (typeof students)[number]): Promise<Submissi
   return review;
 }
 
-/** The professor's link to this run's exam in the exam list. */
 /** Presses the submit button and confirms in the dialog, after checking what the dialog asks. */
 const submit = async (page: Page, question: string) => {
   await page.getByRole('button', { name: sl.student.submit, exact: true }).click();
@@ -185,6 +184,7 @@ const submit = async (page: Page, question: string) => {
   await expect(dialog.getByText(question, { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: sl.student.submit, exact: true }).click();
 };
+/** The professor's link to this run's exam in the exam list. */
 const examLink = () => pages.professor.locator(`a[href="/exams/${examId}"]`);
 
 /** The section of one criterion on the professor's submission screen. */

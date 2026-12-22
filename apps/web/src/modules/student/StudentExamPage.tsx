@@ -56,6 +56,8 @@ export function StudentExamPage({
   const statusFailed = useRef(false);
   const picker = useRef<HTMLButtonElement>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  // submissions that failed: shown above the task while the student is on another one
+  const [failedTaskIds, setFailedTaskIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (error) {
@@ -152,6 +154,18 @@ export function StudentExamPage({
   );
   const receiptOf = (taskId: string) =>
     submissions.data?.receipts.find((receipt) => receipt.taskId === taskId);
+  // the newest receipt of each task; one of an older version may be submitted again (S24)
+  const submittedIds = submissions.isSuccess
+    ? new Set(tasks.filter((task) => receiptOf(task.id)).map((task) => task.id))
+    : undefined;
+  const changedIds = new Set(
+    tasks
+      .filter((task) => (receiptOf(task.id)?.version ?? exam.currentVersion) < exam.currentVersion)
+      .map((task) => task.id),
+  );
+  const failedElsewhere = tasks.flatMap((task, i) =>
+    failedTaskIds.includes(task.id) && i !== index ? [{ task, number: i + 1 }] : [],
+  );
 
   const timeLeft = remainingMs !== null && (
     <div
@@ -225,69 +239,86 @@ export function StudentExamPage({
             })}
           </p>
         ) : (
-          <div className="relative">
-            {/* one navigation for every panel, so a switch keeps the keyboard focus on it */}
-            <div className="lg:absolute lg:top-0 lg:left-0 lg:w-[540px] lg:border-r">
-              <TaskNav
-                tasks={tasks}
-                index={index}
-                submittedIds={
-                  submissions.isSuccess
-                    ? new Set(submissions.data.receipts.map((receipt) => receipt.taskId))
-                    : undefined
-                }
-                onSelect={setSelectedTaskId}
-                pickerRef={picker}
-              />
-            </div>
-            {/* every panel stays mounted, so a switch keeps the code and a running submission */}
-            {tasks.map((task, i) => {
-              const next = tasks[i + 1];
-              return (
-                <div key={`${me?.id}:${exam.id}:${task.id}`} hidden={i !== index}>
-                  <StudentTaskPanel
-                    task={task}
-                    autocomplete={autocomplete}
-                    examId={exam.id}
-                    version={exam.currentVersion}
-                    closesAt={status?.closesAt ?? exam.closesAt}
-                    timeIsUp={remainingMs === 0}
-                    timeLeft={i === index && timeLeft}
-                    submissionDisabled={
-                      Boolean(recoveryError) || identityCheck !== 'idle' || !me || i !== index
-                    }
-                    offScreen={hidden || i !== index}
-                    previousReceipt={receiptOf(task.id)}
-                    onNext={
-                      next &&
-                      (() => {
-                        setSelectedTaskId(next.id);
-                        // once the receipt dialog, which holds the focus, is gone
-                        setTimeout(() => picker.current?.focus());
-                      })
-                    }
-                    onSubmitted={(receipt) => {
-                      queryClient.setQueryData<MySubmissionsResponse>(
-                        ['my-submissions', exam.id, me?.id],
-                        (previous) => ({
-                          receipts: [
-                            receipt,
-                            ...(previous?.receipts.filter(
-                              (item) => item.submissionId !== receipt.submissionId,
-                            ) ?? []),
-                          ],
-                        }),
-                      );
+          <>
+            {failedElsewhere.map(({ task, number }) => (
+              <Alert key={task.id} className="m-4 w-auto">
+                <p>{t('student.submitFailedElsewhere', { number })}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => setSelectedTaskId(task.id)}
+                >
+                  {t('student.openTask', { number })}
+                </Button>
+              </Alert>
+            ))}
+            <div className="relative">
+              {/* one navigation for every panel, so a switch keeps the keyboard focus on it */}
+              <div className="lg:absolute lg:top-0 lg:left-0 lg:w-[540px] lg:border-r">
+                <TaskNav
+                  tasks={tasks}
+                  index={index}
+                  submittedIds={submittedIds}
+                  changedIds={changedIds}
+                  onSelect={setSelectedTaskId}
+                  pickerRef={picker}
+                />
+              </div>
+              {/* every panel stays mounted, so a switch keeps the code and a running submission */}
+              {tasks.map((task, i) => {
+                const next = tasks[i + 1];
+                return (
+                  <div key={`${me?.id}:${exam.id}:${task.id}`} hidden={i !== index}>
+                    <StudentTaskPanel
+                      task={task}
+                      autocomplete={autocomplete}
+                      examId={exam.id}
+                      version={exam.currentVersion}
+                      closesAt={status?.closesAt ?? exam.closesAt}
+                      timeIsUp={remainingMs === 0}
+                      timeLeft={i === index && timeLeft}
+                      submissionDisabled={
+                        Boolean(recoveryError) || identityCheck !== 'idle' || !me || i !== index
+                      }
+                      offScreen={hidden || i !== index}
+                      previousReceipt={receiptOf(task.id)}
+                      onNext={
+                        next &&
+                        (() => {
+                          setSelectedTaskId(next.id);
+                          // once the receipt dialog, which holds the focus, is gone
+                          setTimeout(() => picker.current?.focus());
+                        })
+                      }
+                      onFailed={() =>
+                        setFailedTaskIds((ids) => (ids.includes(task.id) ? ids : [...ids, task.id]))
+                      }
+                      onSubmitted={(receipt) => {
+                        setFailedTaskIds((ids) => ids.filter((id) => id !== task.id));
+                        queryClient.setQueryData<MySubmissionsResponse>(
+                          ['my-submissions', exam.id, me?.id],
+                          (previous) => ({
+                            receipts: [
+                              receipt,
+                              ...(previous?.receipts.filter(
+                                (item) => item.submissionId !== receipt.submissionId,
+                              ) ?? []),
+                            ],
+                          }),
+                        );
 
-                      void queryClient.invalidateQueries({
-                        queryKey: ['my-submissions', exam.id, me?.id],
-                      });
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
+                        void queryClient.invalidateQueries({
+                          queryKey: ['my-submissions', exam.id, me?.id],
+                        });
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
         {view === null && timeLeft}
       </div>
