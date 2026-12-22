@@ -11,7 +11,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### `SignInDemo`: the editor demo on the sign-in page
 - Where: `apps/web/src/modules/accounts/SignInDemo.tsx`.
-- What: it loops from 1024 px up, also with reduced motion (`DESIGN.md` section 8). When `navigator.webdriver` is set (e2e), it shows only its last frame. It has `translate="no"`: text React changes on a timer must not be rewritten by a browser's translator.
+- What: it loops from 1024 px up. With reduced motion, or when `navigator.webdriver` is set (e2e), it shows only its last frame (`DESIGN.md` section 8). It has `translate="no"`: text React changes on a timer must not be rewritten by a browser's translator.
 - Added: 2026-12-20, pull request #172.
 
 ### Sign-out reload

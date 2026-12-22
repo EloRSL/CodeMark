@@ -1,0 +1,86 @@
+import { LIMITS, type Task } from '@codemark/contracts';
+import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { cn } from 'cn';
+
+const pointsOf = (task: Task) => task.criteria.reduce((sum, c) => sum + (c.maxPoints || 0), 0);
+
+/** The tasks of the exam, to pick one to edit, add or remove (A2-urejanje, "Naloge izpita"). */
+export function TaskList({
+  tasks,
+  activeTaskId,
+  onSelect,
+  onRemove,
+  onAdd,
+}: {
+  tasks: Task[];
+  activeTaskId: string | null;
+  onSelect: (id: string) => void;
+  onRemove: (id: string) => void;
+  onAdd: () => void;
+}) {
+  const { t } = useTranslation();
+  const total = tasks.reduce((sum, task) => sum + pointsOf(task), 0);
+  return (
+    <aside className="flex flex-col gap-2 self-start rounded-xl border border-primary bg-card p-4 lg:sticky lg:top-[calc(var(--sticky-header,0px)+1rem)] lg:max-h-[calc(100vh-var(--sticky-header,0px)-2rem)] lg:overflow-y-auto">
+      <h2 className="text-lg font-bold">{t('exams.tasks')}</h2>
+      <p className="text-[13px] text-muted-foreground">
+        {t('exams.taskCount', { count: tasks.length })} · {t('exams.pointCount', { count: total })}
+      </p>
+      <div role="list" aria-label={t('exams.tasks')} className="flex flex-col gap-2">
+        {tasks.map((task, index) => {
+          const active = task.id === activeTaskId;
+          return (
+            <div
+              key={task.id}
+              role="listitem"
+              className={cn(
+                'flex items-center gap-2 rounded-lg py-2.5 pr-2.5 pl-3',
+                active ? 'bg-accent' : 'bg-background',
+              )}
+            >
+              <button
+                type="button"
+                aria-current={active ? 'true' : undefined}
+                className="flex min-w-0 flex-1 flex-col gap-0.5 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+                onClick={() => onSelect(task.id)}
+              >
+                <span
+                  className={cn(
+                    'text-sm font-bold',
+                    active ? 'text-primary-hover' : 'text-foreground',
+                  )}
+                >
+                  {t('exams.task')} {index + 1}
+                </span>
+                <span className="text-[13px] break-words">{task.title}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t('exams.pointCount', { count: pointsOf(task) })} ·{' '}
+                  {t('exams.testCount', { count: task.tests.length })}
+                </span>
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`${t('exams.removeTask')}: ${task.title || `${t('exams.task')} ${index + 1}`}`}
+                onClick={() => onRemove(task.id)}
+              >
+                <MinusCircleIcon aria-hidden="true" />
+                {t('exams.remove')}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+      {tasks.length < LIMITS.tasksPerExam && (
+        <Button type="button" variant="outline" className="w-full" onClick={onAdd}>
+          <PlusIcon aria-hidden="true" />
+          {t('exams.addTask')}
+        </Button>
+      )}
+    </aside>
+  );
+}

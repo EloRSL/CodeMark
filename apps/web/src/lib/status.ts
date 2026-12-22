@@ -27,7 +27,7 @@ export function nextCursor(cursor: number | null, status: ExamStatus): number {
  */
 export function useExamStatus(
   examId: string,
-  options?: { onNotice?: (notice: Notice) => void },
+  options?: { onNotice?: (notice: Notice) => void; enabled?: boolean },
 ): { status: ExamStatus | null; serverOffsetMs: number; error: Error | null; refresh(): void } {
   const client = useQueryClient();
   const queryKey = ['exams.status', examId];
@@ -43,6 +43,7 @@ export function useExamStatus(
       const serverOffsetMs = serverOffset(status.serverTime, sentAt, Date.now());
       return { status, serverOffsetMs, cursor: nextCursor(cursor, status) };
     },
+    enabled: options?.enabled,
     refetchInterval: LIMITS.pollIntervalMs, // react-query skips it while the tab is hidden
   });
 
