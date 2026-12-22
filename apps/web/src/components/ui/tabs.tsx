@@ -16,7 +16,8 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
-      className={cn('flex items-center gap-6 overflow-x-auto border-b', className)}
+      // no overflow-x-auto: the active line hangs 1 px below, and a scrolling list shows a scrollbar for it
+      className={cn('flex items-center gap-6 border-b', className)}
       {...props}
     />
   );

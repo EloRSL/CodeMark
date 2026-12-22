@@ -99,7 +99,7 @@ export function PublicTests({
   const tabs = (
     <Tabs defaultValue="tests" className="gap-0">
       <div className="flex flex-wrap items-center justify-between gap-x-6 border-b px-5">
-        <TabsList className="overflow-visible border-b-0">
+        <TabsList className="border-b-0">
           <TabsTrigger value="tests">{t('student.testResults')}</TabsTrigger>
           <TabsTrigger value="output">{t('student.programOutput')}</TabsTrigger>
         </TabsList>
