@@ -32,6 +32,8 @@ describe('useLateDecisions (S31)', () => {
     });
 
     await waitFor(() => expect(result.current.data?.last).toBe('accepted'));
+    // the key the page invalidates when a new decision arrives
+    expect(client.getQueryData(['late-decisions', 'exam', 'user'])).toEqual(result.current.data);
     expect(api).toHaveBeenLastCalledWith('exams.status', {
       params: { examId: 'exam' },
       query: { since: full.length },

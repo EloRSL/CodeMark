@@ -13,6 +13,12 @@ describe('newCriterion', () => {
   it('gives every new criterion its own id and one point', () => {
     const [first, second] = [newCriterion(), newCriterion()];
     expect(first.id).not.toBe(second.id);
-    expect(first).toMatchObject({ name: 'Correctness', maxPoints: 1, kind: 'ai' });
+    expect(first).toEqual({
+      id: first.id,
+      name: 'Correctness',
+      description: '',
+      maxPoints: 1,
+      kind: 'ai',
+    });
   });
 });
