@@ -304,7 +304,7 @@ describe('review.queue', () => {
     return ReviewQueue.parse(await res.json());
   };
 
-  it('lists counted submissions in task, enrolment order, with each filter', async () => {
+  it('lists counted submissions by student, then task, with each filter', async () => {
     const [first, second] = [makeTask('First'), makeTask('Second')];
     const { examId } = await makeExam({ versions: [[first, second]] });
     await submit(examId, first, ana.me.id, { arrivedAt: T0 + 1000 }); // not counted
@@ -349,6 +349,7 @@ describe('review.queue', () => {
         disagrees: false,
         rounds: 0,
       },
+      expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({
         submissionId: borFirst,
         studentName: 'Bor Kranjc',
@@ -357,10 +358,15 @@ describe('review.queue', () => {
         ai: 'waiting',
         confirmed: 0,
       }),
-      expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({ submissionId: borSecond, ai: 'done', confirmed: 3 }),
     ]);
     expect(all).toMatchObject({ nextCursor: null, notChecked: 1 });
+    // After Ana's last task comes Bor's first, though its task position is lower.
+    const afterAna = btoa(JSON.stringify({ t: 1, e: '63240001', s: anaSecond }));
+    expect((await queue(examId, `?filter=all&cursor=${afterAna}`)).items).toEqual([
+      expect.objectContaining({ submissionId: borFirst }),
+      expect.objectContaining({ submissionId: borSecond }),
+    ]);
 
     const ids = async (query: string) =>
       (await queue(examId, query)).items.map((i) => i.submissionId);
