@@ -40,7 +40,7 @@ The screens and the server always disagree somewhere. When they do:
 ### By 2026-12-26
 
 2. The shared parts first, by 2026-12-20: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. Don't wait for the merge: start the next screen from this branch.
-3. The screens of the Core items, one pull request each, in the order an exam goes, up to the exam editor by 2026-12-23: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 is the checklist for the list and the editor; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page (its checklist is in issue #133), the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
+3. The screens of the Core items, one pull request each, in the order an exam goes, up to the exam editor by 2026-12-23: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 is the checklist for the list and the editor; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page (its checklist is in issue #133), the review screen with one submission's page, and the results page. The members page comes last.
 
 ### By 2026-12-30
 
@@ -70,7 +70,7 @@ A waiting screen always comes before tasks 5 and 6. If the screens leave you no 
 
 ## Where tzuntar helps
 
-tzuntar has no tasks of their own with a date. They help where it is needed:
+tzuntar has no tasks of their own with a date, except making the AI's answers valid more often (issue #91). They help where it is needed:
 
 - **Design.** Until 2026-12-19, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
 - **Reviews.** When nobody on a `.github/CODEOWNERS` line can review within a working day, or when butarca has more than two screens waiting. Rok, or the one who can't keep up, asks tzuntar. The review follows the same section of `review.md` as the person they step in for. GitHub doesn't count this approval on files with another name on their line, so Rok merges those (`conventions.md` section 12, step 5).
@@ -99,7 +99,7 @@ tzuntar has no tasks of their own with a date. They help where it is needed:
 - Decide in the browser whether a submission is late. The server decides; the page only warns.
 - Run student code anywhere but through `useRunner` (G13), or show it other than as text in CodeMirror (SEC-9).
 - Use `dangerouslySetInnerHTML`, or load a font, a script or a picture from another site.
-- Add a dependency without Rok's approval (G16). shadcn/ui components are fine.
+- Merge a new dependency without Rok's approval (G16). You don't have to ask first: add it and its line in the stack table in your pull request, and he approves both there. shadcn/ui components are fine.
 
 ## Done when
 
