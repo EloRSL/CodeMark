@@ -1439,30 +1439,50 @@ describe('StudentExamPage, finishing early (S53)', () => {
     expect(finishButton()).toBeNull();
   });
 
-  it('shows the public test result only for the code that was run', async () => {
+  it('shows the public test result only for the code and task that were run', async () => {
     open();
     vi.mocked(api).mockImplementation((() => Promise.resolve({ receipts: [] })) as typeof api);
     const tested: StudentTask = {
       ...taskA,
       publicTests: [{ id: crypto.randomUUID(), input: '1\n', expectedOutput: '42\n' }],
     };
-    renderPage({ ...detail, view: { schemaVersion: 1, tasks: [tested, taskB] } });
+    const { rerenderPage } = renderPage({
+      ...detail,
+      view: { schemaVersion: 1, tasks: [tested, taskB] },
+    });
     await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
-    const firstRow = async () => {
+    const rows = async () => {
       fireEvent.click(finishButton()!);
       const dialog = within(screen.getByRole('dialog'));
-      const text = (await dialog.findAllByRole('listitem'))[0]!.textContent;
+      const texts = (await dialog.findAllByRole('listitem')).map((row) => row.textContent);
       fireEvent.click(dialog.getByRole('button', { name: 'Back to the exam' }));
-      return text;
+      return texts;
+    };
+    // runs the tests and waits for the overview to show their result
+    const run = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
+      const verdict = await screen.findByText(/^(Passed|Failed)$/);
+      const passed = verdict.textContent === 'Passed' ? 1 : 0;
+      await vi.waitFor(async () => expect((await rows())[0]).toContain(`Tests: ${passed} of 1`));
     };
 
-    expect(await firstRow()).toContain('Not checked');
-    fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
-    await vi.waitFor(() => expect(screen.getByText(/^(Passed|Failed)$/)).toBeTruthy());
-    expect(await firstRow()).toMatch(/Tests: [01] of 1/);
+    const [first, second] = await rows();
+    expect(first).toContain('Not checked');
+    // a task without public tests says neither
+    expect(second).not.toMatch(/Not checked|Tests:/);
+    await run();
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'print(1)' } });
-    expect(await firstRow()).toContain('Not checked');
+    expect((await rows())[0]).toContain('Not checked');
+
+    // the same code, run again, then a new version of the task
+    await run();
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: { schemaVersion: 1, tasks: [{ ...tested }, taskB] },
+    });
+    expect((await rows())[0]).toContain('Not checked');
   });
 
   it('keeps the overview open and says why finishing failed', async () => {
