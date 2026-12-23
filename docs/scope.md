@@ -105,7 +105,7 @@ If time runs short, the Part 2 items that aren't Core are left out first, from t
 
 ## Part 1 items
 
-"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; only the items with an M6 in that column, S40's data on the deployment and S41 are still open. Whose code it is today is in `conventions.md` section 6, not here.
+"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; what is still open is under "State" in `conventions.md` section 12. Whose code it is today is in section 6 there.
 
 ### Accounts and language
 

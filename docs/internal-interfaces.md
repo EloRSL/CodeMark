@@ -432,6 +432,8 @@ Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_
 
 Translation keys are typed from `en.json`: a key that isn't in the files fails typecheck, so add the key to both files before you use it.
 
+In Slovene, the names Google and GitHub aren't declined: "Prijava z Google", "z Google ali GitHub" (lukaazman, #177). The privacy page (`apps/web/privacy.html`) follows this too.
+
 ## 6. Runner protocol [timursic2]
 
 The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
