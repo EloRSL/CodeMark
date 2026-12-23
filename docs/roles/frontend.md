@@ -70,7 +70,7 @@ A waiting screen always comes before tasks 5 and 6. If the screens leave you no 
 
 ## Where tzuntar helps
 
-tzuntar has no tasks of their own with a date. They help where it is needed:
+tzuntar has no tasks of their own with a date, except making the AI's answers valid more often (issue #91). They help where it is needed:
 
 - **Design.** Until 2026-12-19, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
 - **Reviews.** When nobody on a `.github/CODEOWNERS` line can review within a working day, or when butarca has more than two screens waiting. Rok, or the one who can't keep up, asks tzuntar. The review follows the same section of `review.md` as the person they step in for. GitHub doesn't count this approval on files with another name on their line, so Rok merges those (`conventions.md` section 12, step 5).
@@ -99,7 +99,7 @@ tzuntar has no tasks of their own with a date. They help where it is needed:
 - Decide in the browser whether a submission is late. The server decides; the page only warns.
 - Run student code anywhere but through `useRunner` (G13), or show it other than as text in CodeMirror (SEC-9).
 - Use `dangerouslySetInnerHTML`, or load a font, a script or a picture from another site.
-- Add a dependency without Rok's approval (G16). shadcn/ui components are fine.
+- Merge a new dependency without Rok's approval (G16). You don't have to ask first: add it and its line in the stack table in your pull request, and he approves both there. shadcn/ui components are fine.
 
 ## Done when
 

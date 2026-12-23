@@ -90,7 +90,7 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 | --- | --- |
 | On 2026-12-23 the exam editor isn't open yet | Rok decides the same day which screens keep their old look, and whether butarca also writes the small missing ones (S11, S13, S14), which lukaazman then approves |
 | No AI model passes all six quality bars by 2026-12-23 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
-| `recheck.submit` or the grading job goes over 10 ms of CPU | A lower limit in `LIMITS`, approved by Rok, before Gate 1 |
+| Cloudflare stops a run because of its CPU time (`exceededCpu` in the logs) | Both `recheck.submit` and the grading job go over 10 ms, but the measurement had no stopped run, and a smaller batch doesn't get under it (#173). So the limits stay. Rok checks the live site's logs before Gate 1 and decides again if a run was stopped |
 | The trial run of the Gate 1 script fails | Its fixes come before S44, S45 and S46 |
 | The Gate 1 run fails on 2026-12-30 | What breaks an exam is fixed first. Rok repeats the run on 2027-01-02 |
 | The sandbox program doesn't run on its server by 2026-12-28 | It has to be finished before the hand-in, so Rok decides the same day who helps timursic2 and which tasks move for it |
