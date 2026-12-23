@@ -74,14 +74,17 @@ jobs:
       fail-fast: false
       matrix:
         # The last part of each config leaves out exactly the globs of its other parts, so a new
-        # file is never missed. Change them together.
+        # file is never missed. Change them together. A part's `break` sits just under its own
+        # score: raise it, never lower it. A part without one uses its config's.
         include:
           - part: contracts-exam
             config: stryker.config.mjs
             files: 'packages/contracts/src/exam*.ts'
+            break: 93
           - part: contracts-api
             config: stryker.config.mjs
             files: 'packages/contracts/src/api/**/*.ts'
+            break: 92
           - part: core
             config: stryker.config.mjs
             files: 'packages/core/src/*.ts'
@@ -109,6 +112,7 @@ jobs:
         run: pnpm exec stryker run ${{ matrix.config }}
         env:
           MUTATE_PART: ${{ matrix.files }}
+          MUTATE_BREAK: ${{ matrix.break }}
       - name: Keep the mutation report
         if: ${{ !cancelled() && steps.mutate.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

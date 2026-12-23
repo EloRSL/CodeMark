@@ -16,6 +16,7 @@ export const inPart = (globs) =>
   part.some((g) => !g.startsWith('!'))
     ? [...part, ...globs.filter((g) => g.startsWith('!'))]
     : [...globs, ...part];
+export const partBreak = (fullRun) => Number(process.env.MUTATE_BREAK || fullRun);
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
@@ -50,8 +51,8 @@ export default {
   // node_modules links, which lead to the real files, and never see those packages' mutants.
   inPlace: true,
   // The full run's break sits just under the score on 2026-12-03 (65.67%): raise it, never lower it.
-  // Each nightly part is held to it on its own: if every part reaches it, so does the whole.
-  thresholds: { high: 95, low: 85, break: changedLines ? 80 : 65 },
+  // Each nightly part is held on its own to this one, or to its higher one in mutation.yml.
+  thresholds: { high: 95, low: 85, break: changedLines ? 80 : partBreak(65) },
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: 'coverage/mutation/packages.html' },
   jsonReporter: { fileName: 'coverage/mutation/packages.json' },
