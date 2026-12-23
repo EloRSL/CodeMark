@@ -3,6 +3,7 @@ import { isClosed } from '@/lib/examState';
 import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -83,7 +84,8 @@ export function ExamHeader({
           </Button>
         )}
         {closed && (
-          <Button variant="secondary" onClick={onReview}>
+          <Button onClick={onReview}>
+            <PencilSimpleIcon aria-hidden="true" />
             {t('review.open')}
           </Button>
         )}
