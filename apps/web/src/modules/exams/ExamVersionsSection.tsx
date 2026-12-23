@@ -1,4 +1,5 @@
 import { NewVersionBody, type ExamForProfessor } from '@codemark/contracts';
+import { isClosed } from '@/lib/examState';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -69,7 +70,7 @@ export function ExamVersionsSection({
           </Button>
         </div>
       )}
-      {(state === 'closed' || state === 'released') && (
+      {isClosed(state) && (
         <div className="flex flex-col gap-3">
           {professor.finalVersionTasks.map((task) => {
             const adjustment = professor.adjustments.find((item) => item.taskId === task.id);

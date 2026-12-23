@@ -4,8 +4,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
-
-const pointsOf = (task: Task) => task.criteria.reduce((sum, c) => sum + (c.maxPoints || 0), 0);
+import { pointsOf } from './criteria';
 
 /** The tasks of the exam, to pick one to edit, add or remove (A2-urejanje, "Naloge izpita"). */
 export function TaskList({

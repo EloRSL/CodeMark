@@ -26,6 +26,7 @@ import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 const HeaderSlotsContext = createContext<{
   title: HTMLElement | null;
   actions: HTMLElement | null;
+  end: HTMLElement | null;
 } | null>(null);
 
 /** A page with unsaved work puts its question here: sign-out waits for it and stops when it answers false. */
@@ -109,6 +110,7 @@ export function AppFrame({
   const client = useQueryClient();
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
   const signOutGuard = useRef<(() => Promise<boolean>) | null>(null);
   // true while a page's guard asks and saves: a second click would ask and save again
   const [asking, setAsking] = useState(false);
@@ -137,7 +139,7 @@ export function AppFrame({
   });
 
   return (
-    <HeaderSlotsContext.Provider value={{ title, actions }}>
+    <HeaderSlotsContext.Provider value={{ title, actions, end }}>
       <SignOutGuardContext.Provider value={signOutGuard}>
         <header className="flex items-center gap-3 border-b bg-card px-4 py-2 max-sm:flex-wrap max-sm:gap-2 sm:min-h-15 sm:gap-4 sm:px-6 sm:py-0">
           <Logo />
@@ -149,6 +151,7 @@ export function AppFrame({
           <div className="ml-auto" />
           <UserLabel me={me} />
           <LanguageSwitch />
+          <div ref={setEnd} className="flex items-center gap-3 empty:hidden" />
           <Button
             variant="secondary"
             size="sm"
@@ -188,12 +191,15 @@ export function HeaderSlot({
   backLabel,
   title,
   actions,
+  endActions,
 }: {
   back?: string;
   /** The back link's text, when "Back" isn't enough. */
   backLabel?: string;
   title?: ReactNode;
   actions?: ReactNode;
+  /** Buttons on the right, next to sign-out. */
+  endActions?: ReactNode;
 }) {
   const { t } = useTranslation();
   const slots = useContext(HeaderSlotsContext);
@@ -217,6 +223,7 @@ export function HeaderSlot({
           slots.title,
         )}
       {actions && slots.actions && createPortal(actions, slots.actions)}
+      {endActions && slots.end && createPortal(endActions, slots.end)}
     </>
   );
 }

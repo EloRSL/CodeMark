@@ -66,6 +66,12 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Changed
 
+### `flows.md` section 3, step 1: the enrolment number
+- Docs: the join form asks for the number only while the account has none.
+- Code: when `exams.join` answers `ENROLMENT_NOT_LISTED` or `ENROLMENT_TAKEN`, `StudentHomePage.tsx` shows the field again with the account's number.
+- Why: a student whose number was wrong couldn't join at all; #133 asks for the correction.
+- Added: 2026-12-22.
+
 ### `api.md` #30 and #31: `409 CONFLICT` when a score changed meanwhile
 - Docs: the errors of `review.confirm` and `review.confirmAll` list `409 CONFLICT` only for an exam that isn't closed or released, and #31 confirms every suggested record.
 - Code: when a record changed between the endpoint's read and its write (a new suggestion, a confirm in another tab: any column a suggestion or a confirm writes), nothing is written and the answer is `409 CONFLICT` "The score changed while it was being confirmed; reload it". A release meanwhile isn't such a change; the record is then released.
