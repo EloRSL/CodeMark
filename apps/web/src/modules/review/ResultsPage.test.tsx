@@ -257,5 +257,21 @@ describe('ResultsPage', () => {
     expect(screen.getByRole('link', { name: 'back' }).getAttribute('href')).toBe(
       `/exams/${EXAM}/results`,
     );
+    // one criterion has no points yet, so the task has none either: the task and that criterion
+    expect(screen.getAllByText('results.noPoints')).toHaveLength(2);
+    cleanup();
+
+    renderPage(`/exams/${EXAM}/results/${id('a2')}`);
+    // the task's total and its one criterion
+    expect(await screen.findAllByText('results.points {"points":0.5,"max":1}')).toHaveLength(2);
+  });
+
+  it('says a task in the address is unknown, and its links still open the right task', async () => {
+    apiMock.mockResolvedValue(released);
+    renderPage(`/exams/${EXAM}/results/${id('a9')}`);
+    expect(await screen.findByText('errors.NOT_FOUND')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /results\.code.*Sum of digits/ }).getAttribute('href'),
+    ).toBe(`/exams/${EXAM}/results/${id('a1')}`);
   });
 });

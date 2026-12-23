@@ -63,14 +63,18 @@ export function ResultsPage() {
         ) : open ? (
           <TaskDetail task={open} number={index + 1} />
         ) : (
-          <Overview results={results.data} />
+          <>
+            {/* an old link, or a task the final version doesn't have */}
+            {taskId && <Alert>{t('errors.NOT_FOUND')}</Alert>}
+            <Overview results={results.data} examId={examId} />
+          </>
         )}
       </div>
     </div>
   );
 }
 
-function Overview({ results }: { results: MyResults }) {
+function Overview({ results, examId }: { results: MyResults; examId: string }) {
   const { t } = useTranslation();
   const { tasks, total, max, percent, grade } = results;
   return (
@@ -89,7 +93,7 @@ function Overview({ results }: { results: MyResults }) {
           action={
             task.code !== null && (
               <Button asChild variant="secondary" size="sm">
-                <Link to={task.taskId}>
+                <Link to={`/exams/${examId}/results/${task.taskId}`}>
                   {t('results.code')}
                   <span className="sr-only">: {task.title}</span>
                   <CaretRightIcon aria-hidden="true" />
