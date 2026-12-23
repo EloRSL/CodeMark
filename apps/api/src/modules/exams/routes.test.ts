@@ -13,7 +13,7 @@ import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, notices, taskAdjustments, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
 import { buildGradesCsvRows } from './routes';
-import { getExam, getExamDetail } from './service';
+import { closeDueExams, getExam, getExamDetail } from './service';
 
 const db = createDb(env.DB);
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
@@ -87,6 +87,7 @@ describe('exams endpoints', () => {
       [
         { userId: 'student-1', name: 'Ana-Marija', enrolmentNo: '63240001' },
         { userId: 'student-2', name: '=SUM(1)', enrolmentNo: '63240002' },
+        { userId: 'student-3', name: 'Cene', enrolmentNo: null },
       ],
       tasks,
       [
@@ -107,6 +108,7 @@ describe('exams endpoints', () => {
     expect(rows).toEqual([
       ['63240001', 'Ana-Marija', '4,00', '3,00', '3,00', '6,00', '50,00', '6'],
       ['63240002', '=SUM(1)', '', '6,00', '6,00', '6,00', '100,00', '10'],
+      ['', 'Cene', '', '', '0,00', '6,00', '0,00', '5'],
     ]);
   });
 
@@ -1013,6 +1015,8 @@ describe('exams endpoints', () => {
     expect(
       await db.select().from(taskAdjustments).where(eq(taskAdjustments.examId, exam.id)),
     ).toContainEqual(expect.objectContaining({ taskId, removed: true, keepAsBonus: true }));
+    // no student has a grade to change before the release
+    expect(await db.select().from(notices).where(eq(notices.examId, exam.id))).toEqual([]);
     const student = await signIn('student2');
     await db.insert(examMembers).values({
       examId: exam.id,
@@ -1159,5 +1163,197 @@ describe('exams endpoints', () => {
     expect(secondRun.status).toBe(200);
     expect(await secondRun.json()).toMatchObject({ examsClosed: 0 });
     expect(await db.select().from(notices).where(eq(notices.examId, exam.id))).toHaveLength(1);
+  });
+});
+
+describe('what each exam state allows', () => {
+  const HOUR = 3600000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  type Client = Awaited<ReturnType<typeof signIn>>;
+
+  const draftWith = (title: string) => ({
+    schemaVersion: 1,
+    tasks: [
+      {
+        id: '00000000-0000-4000-8000-0000000000a1',
+        title,
+        instructions: '',
+        tips: '',
+        starterCode: '',
+        timeLimitMs: 2000,
+        criteria: [
+          {
+            id: '00000000-0000-4000-8000-0000000000a2',
+            name: 'Correctness',
+            description: '',
+            maxPoints: 1,
+            kind: 'ai',
+          },
+        ],
+        tests: [],
+      },
+    ],
+  });
+
+  /** An exam from T0 + 1 hour to T0 + 2 hours, published unless told otherwise. */
+  async function newExam(professor: Client, publish = true): Promise<string> {
+    const create = await professor.request('POST', '/exams', {
+      title: 'States',
+      opensAt: iso(T0 + HOUR),
+      closesAt: iso(T0 + 2 * HOUR),
+      practice: false,
+    });
+    const { id } = (await create.json()) as { id: string };
+    await professor.request('PUT', `/exams/${id}/draft`, draftWith('First'));
+    if (publish) {
+      expect((await professor.request('POST', `/exams/${id}/publish`)).status).toBe(200);
+    }
+    return id;
+  }
+
+  const setPhase = (id: string, fields: Partial<typeof exams.$inferInsert>) =>
+    db.update(exams).set(fields).where(eq(exams.id, id));
+
+  it('stores a new title in every state, the release included', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor, false);
+    const rename = async (title: string) => {
+      const res = await professor.request('PATCH', `/exams/${id}/settings`, { title });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ title });
+      expect((await getExam(db, id))?.title).toBe(title);
+    };
+    await rename('Draft title');
+    await setPhase(id, { phase: 'released', closedAt: T0, releasedAt: T0 });
+    await rename('Released title');
+  });
+
+  it('stores the grading settings until the release', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    const save = async (six: number) => {
+      const settings = {
+        scale: 'points' as const,
+        thresholds: { '6': six, '7': 60, '8': 70, '9': 80, '10': 120 },
+        autocomplete: false,
+      };
+      const res = await professor.request('PATCH', `/exams/${id}/settings`, { settings });
+      expect(res.status).toBe(200);
+      expect((await getExam(db, id))?.settings).toEqual(settings);
+    };
+    await save(1); // scheduled
+    clock.set(T0 + HOUR);
+    await save(2); // open
+    await setPhase(id, { closedAt: T0 + HOUR });
+    await save(3); // closed
+  });
+
+  it('moves both times of a scheduled exam, and the closing time of an open one', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    const move = async (body: { opensAt?: string; closesAt?: string }) => {
+      const res = await professor.request('PATCH', `/exams/${id}/settings`, body);
+      expect(res.status).toBe(200);
+      return res.json();
+    };
+    const times = { opensAt: iso(T0 + HOUR / 2), closesAt: iso(T0 + 3 * HOUR) };
+    expect(await move(times)).toMatchObject({ ...times, state: 'scheduled' });
+
+    clock.set(T0 + HOUR);
+    const later = iso(T0 + 4 * HOUR);
+    expect(await move({ closesAt: later })).toMatchObject({ closesAt: later, state: 'open' });
+    expect(await getExam(db, id)).toMatchObject({
+      opensAt: T0 + HOUR / 2,
+      closesAt: T0 + 4 * HOUR,
+    });
+
+    // a time that has passed closes the exam now, never earlier (api.md #15 rule 4)
+    await move({ closesAt: iso(T0 + HOUR - 1) });
+    expect((await getExam(db, id))?.closesAt).toBe(T0 + HOUR);
+  });
+
+  it('refuses a closing time equal to the opening time', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    const res = await professor.request('PATCH', `/exams/${id}/settings`, {
+      closesAt: iso(T0 + HOUR),
+    });
+    expect(await errorCode(res)).toEqual({ status: 400, code: 'BAD_REQUEST' });
+    expect((await getExam(db, id))?.closesAt).toBe(T0 + 2 * HOUR);
+  });
+
+  it('refuses a draft once the exam closes, also before the release', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    clock.set(T0 + HOUR);
+    const save = (title: string) =>
+      professor.request('PUT', `/exams/${id}/draft`, draftWith(title));
+    expect((await save('Open')).status).toBe(200);
+    await setPhase(id, { closedAt: T0 + HOUR });
+    expect(await errorCode(await save('Closed'))).toEqual({ status: 409, code: 'EXAM_CLOSED' });
+    const stored = await db.select().from(exams).where(eq(exams.id, id)).get();
+    expect(stored?.draft.tasks[0]?.title).toBe('Open');
+  });
+
+  it('refuses a new version after the release, and still exports the grades', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    await setPhase(id, {
+      phase: 'released',
+      closedAt: T0,
+      releasedAt: T0,
+      draft: { ...(draftWith('Changed') as typeof exams.$inferSelect.draft) },
+    });
+    const version = await professor.request('POST', `/exams/${id}/versions`, { note: 'Late' });
+    expect(await errorCode(version)).toEqual({ status: 409, code: 'EXAM_CLOSED' });
+    expect((await professor.request('GET', `/exams/${id}/grades.csv`)).status).toBe(200);
+  });
+
+  it('publishes version 1 without a note', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    expect(await (await professor.request('GET', `/exams/${id}`)).json()).toMatchObject({
+      versions: [{ version: 1, createdAt: iso(T0), note: '' }],
+    });
+  });
+
+  it('gives up after five join codes that are all taken', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    await setPhase(id, { joinCode: 'CCCC-CCCC' });
+    let generated = 0;
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      generated++;
+      if (array instanceof Uint8Array) array.fill(2);
+      return array;
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const create = await professor.request('POST', '/exams', {
+      title: 'No free code',
+      opensAt: iso(T0),
+      closesAt: iso(T0 + HOUR),
+      practice: false,
+    });
+    expect(await errorCode(create)).toEqual({ status: 500, code: 'INTERNAL' });
+    expect(generated).toBe(5);
+  });
+
+  it('counts an exam that two runs close at once only once', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const now = T0 + 3 * HOUR;
+    while ((await closeDueExams(db, now)) > 0); // the exams of the tests above
+    const id = await newExam(professor);
+    const closed = await Promise.all([closeDueExams(db, now), closeDueExams(db, now)]);
+    expect(closed[0] + closed[1]).toBe(1);
+    expect(await db.select().from(notices).where(eq(notices.examId, id))).toHaveLength(1);
   });
 });

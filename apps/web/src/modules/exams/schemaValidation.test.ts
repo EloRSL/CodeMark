@@ -67,6 +67,15 @@ describe('schemaValidationKey', () => {
     expect(result.error?.issues.map(schemaValidationKey)).toEqual([`exams.validation.${key}`]);
   });
 
+  it('says that the text is too long also for the eleventh test', () => {
+    const issue = {
+      code: 'custom',
+      path: ['tests', 10, 'input'],
+      message: 'At most 10 KB',
+    } as const;
+    expect(schemaValidationKey(issue)).toBe('exams.validation.textTooLong');
+  });
+
   it('uses invalidValue for a contract check it does not know', () => {
     expect(schemaValidationKey({ code: 'custom', path: ['tests'], message: 'New check' })).toBe(
       'exams.validation.invalidValue',

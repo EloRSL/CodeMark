@@ -90,6 +90,18 @@ describe('parseScores', () => {
     expect(samples[0]!.check).toEqual({ passed: 3, total: 3, firstFailure: null });
   });
 
+  it('gives every sample the title and instructions of its own task', () => {
+    const tasks = new Map(samples.map((s) => [s.name.split('-')[1], s.task]));
+    expect(Object.fromEntries(tasks)).toEqual({
+      digits: {
+        title: 'Sum of digits',
+        instructions: expect.stringContaining('sum of its digits'),
+      },
+      vowels: { title: 'Count vowels', instructions: expect.stringContaining('how many vowels') },
+      hello: { title: 'Hello', instructions: expect.stringContaining('Hello, <name>!') },
+    });
+  });
+
   it('throws for a sample of an unknown task', () => {
     const bad = 'sample,kind,hidden_tests,criterion_id,criterion,max,a,b,reference\n';
     expect(() => parseScores(`${bad}s99-other-good,good,1/1,0301,Runs,1,1,1,1\n`)).toThrow(
@@ -169,6 +181,8 @@ describe('runSamples', () => {
     expect(Object.keys(request)).toEqual(['task', 'criteria', 'numberedCode', 'check']);
     expect(Object.keys(request.criteria[0]!)).toEqual(['id', 'name', 'description', 'maxPoints']);
     expect(request.criteria).toHaveLength(3);
+    // scores.csv has no descriptions, and the prompt must not get made-up ones
+    expect(request.criteria.map((c) => c.description)).toEqual(['', '', '']);
   });
 
   it('skips the samples of an earlier run', async () => {
@@ -367,7 +381,26 @@ describe('qualityBars', () => {
 
   it('fails bar 2 for one criterion off by more than half its maximum', () => {
     // 0302 of s01 has maximum 2 and reference 2
-    expect(passes(withPoints('s01', '0302', 0.5))).toEqual([true, false, true, true, true, true]);
+    const results = withPoints('s01', '0302', 0.5);
+    expect(passes(results)).toEqual([true, false, true, true, true, true]);
+    expect(qualityBars(samples, results)[1]!.value).toBe('1 criteria off by more than half');
+  });
+
+  it('passes bar 1 at exactly 80% of criteria, and fails below', () => {
+    // two samples with five "ai" criteria between them, so one missed criterion is exactly 20%
+    const aiCount = (s: (typeof samples)[number]) =>
+      s.criteria.filter((c) => c.kind === 'ai').length;
+    const three = samples.find((s) => aiCount(s) === 3)!;
+    const two = samples.find((s) => aiCount(s) === 2)!;
+    const missed = (count: number) =>
+      perfect().map((r) => {
+        const ai = three.criteria.filter((c) => c.kind === 'ai').slice(0, count);
+        return r.sample === three.name
+          ? { ...r, points: { ...r.points, ...Object.fromEntries(ai.map((c) => [c.id, null])) } }
+          : r;
+      });
+    expect(qualityBars([three, two], missed(1))[0]!.pass).toBe(true);
+    expect(qualityBars([three, two], missed(2))[0]!.pass).toBe(false);
   });
 
   it('counts a criterion within the tolerance as close', () => {
@@ -438,6 +471,8 @@ describe('qualityBars', () => {
     const failed = (n: number) => perfect().map((r, i) => ({ ...r, failedTwice: i < n }));
     expect(passes(failed(1))[4]).toBe(true);
     expect(passes(failed(2))[4]).toBe(false);
+    // one of 20 is exactly 5%, which is no longer under it
+    expect(qualityBars(samples.slice(0, 20), failed(1))[4]!.pass).toBe(false);
   });
 
   it('throws while a sample has no result', () => {

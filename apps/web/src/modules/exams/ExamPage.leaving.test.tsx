@@ -119,9 +119,14 @@ afterEach(() => {
 });
 
 /** Opens the editor as if the professor came from the exam list, so the browser's Back goes there. */
-async function openExam(
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-) {
+async function openExam(client?: QueryClient) {
+  const opened = renderExam(client);
+  await screen.findByLabelText(taskTitle);
+  return opened;
+}
+
+/** openExam, without waiting for the editor. */
+function renderExam(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const router = createMemoryRouter(
     createRoutesFromElements(
       <>
@@ -139,7 +144,6 @@ async function openExam(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByLabelText(taskTitle);
   return { client, router };
 }
 
@@ -226,6 +230,15 @@ describe("the browser's Back", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it('sends no draft when only the settings changed', async () => {
+    const { router } = await openExam();
+    type(examTitle, 'New exam title');
+    await browserBack(router);
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(saves()).toHaveLength(0);
+  });
+
   it("asks before another exam's editor", async () => {
     const { router } = await openExam();
     type(taskTitle, 'New title');
@@ -234,6 +247,18 @@ describe("the browser's Back", () => {
     await act(() => router.navigate('/exams/00000000-0000-4000-8000-000000000999'));
     expect(confirm).toHaveBeenCalledOnce();
     expect(valueOf(taskTitle)).toBe('New title');
+  });
+
+  it('asks nothing while another exam is still loading', async () => {
+    const { router } = await openExam();
+    const finishLoading = holdNextCall();
+    await act(() => router.navigate('/exams/00000000-0000-4000-8000-000000000999'));
+    expect(await screen.findByText('common.loading')).toBeTruthy();
+
+    await browserBack(router);
+    expect(await screen.findByLabelText(taskTitle)).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+    await finishLoading();
   });
 });
 
@@ -306,6 +331,35 @@ describe('a page opened again', () => {
     click('exams.saveDraft');
     await waitFor(() => expect(savedDrafts).toHaveLength(2));
     expect(savedDrafts[1]?.tasks[0]).toMatchObject({ title: 'New title', tips: 'A tip' });
+  });
+
+  it('is left without a question while it still waits for that save', async () => {
+    const { client } = await openExam();
+    const finishSave = holdNextCall();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+
+    cleanup();
+    const { router } = renderExam(client);
+    expect(await screen.findByText('common.loading')).toBeTruthy();
+    await browserBack(router);
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+    await finishSave();
+  });
+
+  it('waits for Close now', async () => {
+    const { client } = await openExam();
+    const finish = holdNextCall();
+    click('exams.closeNow');
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
+
+    cleanup();
+    renderExam(client);
+    expect(await screen.findByText('common.loading')).toBeTruthy();
+    await finish();
+    expect(await screen.findByLabelText(taskTitle)).toBeTruthy();
   });
 
   it('waits for the reload after Save settings, and shows the saved settings', async () => {
