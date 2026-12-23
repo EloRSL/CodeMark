@@ -15,9 +15,11 @@ import type { CodeEditorProps } from '@/lib/editor';
 import { ReviewLayout, ReviewPage } from './ReviewPage';
 import { SubmissionReviewPage } from './SubmissionReviewPage';
 
-const { apiMock, checkMounts } = vi.hoisted(() => ({
+const { apiMock, checkMounts, signOut } = vi.hoisted(() => ({
   apiMock: vi.fn(),
   checkMounts: { count: 0 },
+  // the page's guard, which the header's sign-out runs
+  signOut: { guard: null as null | (() => Promise<boolean>) },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -34,7 +36,9 @@ vi.mock('@/components/ui/app-header', () => ({
       {actions}
     </header>
   ),
-  useSignOutGuard: () => {},
+  useSignOutGuard: (guard: () => Promise<boolean>) => {
+    signOut.guard = guard;
+  },
 }));
 vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
@@ -714,6 +718,40 @@ describe('SubmissionReviewPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: /^Ana/ }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith('review.unsavedConfirm'));
     expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S1 } });
+  });
+
+  it('signs out after a score on its way is stored, without asking', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    let store = () => {};
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) => {
+      const stored = { ...review.scoreRecords[0]!, state: 'confirmed' as const, points: 2 };
+      if (key === 'review.confirm')
+        return new Promise((resolve) => {
+          store = () => resolve(stored);
+        });
+      if (key === 'review.submission' && callsOf('review.confirm').length > 0)
+        return Promise.resolve({ ...review, scoreRecords: [stored, review.scoreRecords[1]] });
+      return base(key, args);
+    });
+    renderAt(fromQueue(S1));
+    // clicking Sign out leaves the field, so the save starts first
+    leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+    await waitFor(() => expect(callsOf('review.confirm')).toHaveLength(1));
+    const signingOut = signOut.guard!();
+    store();
+    expect(await signingOut).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('asks before signing out from points that cannot be stored', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    renderAt(fromQueue(S1));
+    leave((await screen.findAllByLabelText('review.points'))[0]!, '9');
+    expect(await signOut.guard!()).toBe(false);
+    expect(confirm).toHaveBeenCalledWith('review.unsavedConfirm');
   });
 
   it('does not accept all over points whose save failed', async () => {

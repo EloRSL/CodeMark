@@ -80,7 +80,22 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
     if (unsaved.current.size === 0 || askLeave()) blocker.proceed();
     else blocker.reset();
   });
-  useSignOutGuard(async () => unsaved.current.size === 0 || askLeave());
+  // Signing out reloads the page, so the router never sees it: it waits for those saves too (each
+  // ends within LIMITS.requestMs).
+  const savesDone = () =>
+    new Promise<void>((resolve) => {
+      const done = () => client.isMutating({ mutationKey: ['review.save', submissionId] }) === 0;
+      if (done()) return resolve();
+      const stop = client.getMutationCache().subscribe(() => {
+        if (!done()) return;
+        stop();
+        resolve();
+      });
+    });
+  useSignOutGuard(async () => {
+    await savesDone();
+    return unsaved.current.size === 0 || askLeave();
+  });
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (unsaved.current.size > 0) event.preventDefault();
@@ -296,6 +311,9 @@ function CriterionReview({
   const storedComment = record?.comment ?? '';
   const comment = typedComment ?? storedComment;
   const dirty = points !== storedPoints || comment !== storedComment;
+  // what is typed now, for a save that ends before the next render
+  const typedNow = useRef({ points: typedPoints, comment: typedComment });
+  typedNow.current = { points: typedPoints, comment: typedComment };
   // half points from 0 to the criterion's maximum (ConfirmBody, api.md #30)
   const value = Number(points);
   const ok = points !== '' && value >= 0 && value <= criterion.maxPoints && value % 0.5 === 0;
@@ -317,6 +335,13 @@ function CriterionReview({
       const reloaded = await onSaved();
       // After a failed save or reload the typed values stay, not the old ones.
       if (error || !reloaded) return;
+      // Stored as typed: not unsaved any more, already for a sign-out waiting for this save.
+      const now = typedNow.current;
+      if (
+        (now.points ?? sent.points) === sent.points &&
+        (now.comment ?? sent.comment) === sent.comment
+      )
+        onUnsaved(false, false);
       // What was typed after the save started stays.
       setTypedPoints((now) => (now === sent.points ? null : now));
       setTypedComment((now) => (now === sent.comment ? null : now));
