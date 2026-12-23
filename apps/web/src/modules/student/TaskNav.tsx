@@ -43,7 +43,7 @@ export function TaskNav({
         onClick={() => select(index - 1)}
       >
         <CaretLeftIcon aria-hidden="true" />
-        {t('common.back')}
+        {t('student.previousTask')}
       </Button>
 
       <DropdownMenu.Root>

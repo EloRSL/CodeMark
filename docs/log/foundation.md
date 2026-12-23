@@ -14,6 +14,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: the page of A1 "Politika zasebnosti" with the app's styles, header and saved language. It stays at `/privacy.html`, a page without React. Without JavaScript both languages show.
 - Added: 2026-12-23.
 
+### `TestCase`: one test with its input and outputs
+- Where: `apps/web/src/components/ui/test-case.tsx`; the public tests of the exam page and the hidden tests on the review screen use it.
+- What: the input, the actual output after a run, the expected output and why a run stopped, as `DESIGN.md` section 5 has them. Its texts are the `student.*` test keys. Never give it a hidden test on a student's screen (SEC-1).
+- Added: 2026-12-22.
+
 ### Buttons next to sign-out
 - Where: `HeaderSlot` in `apps/web/src/components/ui/app-header.tsx`, prop `endActions`.
 - What: Puts a page's button on the right of the header, between the language switch and sign-out.

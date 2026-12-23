@@ -9,7 +9,7 @@ import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { Instructions } from '@/modules/exams/Instructions';
 import { pointsOf } from '@/modules/exams/criteria';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
-import { PublicTests } from './PublicTests';
+import { PublicTests, type TestRun } from './PublicTests';
 import { SubmitCode } from './SubmissionForm';
 import { CodeFileDrop } from './CodeFileDrop';
 import { receiptTime } from './ReceiptDetails';
@@ -38,6 +38,7 @@ export function StudentTaskPanel({
   lateDecision,
   editedCode,
   onCodeChange,
+  onTested,
   onSubmitted,
   onFailed,
   onSubmittingChange,
@@ -62,6 +63,7 @@ export function StudentTaskPanel({
   /** What the student typed; undefined before that. The page keeps it for the finish overview. */
   editedCode?: string;
   onCodeChange: (code: string) => void;
+  onTested?: (run: TestRun) => void;
   onSubmitted: (receipt: Receipt) => void;
   onFailed?: () => void;
   onSubmittingChange: (submitting: boolean) => void;
@@ -144,6 +146,7 @@ export function StudentTaskPanel({
           task={task}
           code={code}
           results={results}
+          onTested={onTested}
           saveNote={
             saved === 'failed' ? (
               <p>{t('student.autosaveOff')}</p>

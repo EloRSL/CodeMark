@@ -159,7 +159,7 @@
       "instructions": "Instructions",
       "tips": "Tips",
       "starterCode": "Starter code",
-      "solvingTime": "Solving time",
+      "solvingTime": "Run time limit",
       "timeUnit": "Unit",
       "scale": "Grading scale",
       "criterionName": "Criterion name",
@@ -182,8 +182,8 @@
       "numberGreaterThan": "More than {{minimum}}.",
       "numberMaximum": "At most {{maximum}}.",
       "numberMultipleOf": "Use increments of {{divisor, number}}.",
-      "timeLimitMinimum": "The time limit must be at least {{minimum}} milliseconds.",
-      "timeLimitMaximum": "The time limit must be at most {{maximum}} milliseconds.",
+      "timeLimitMinimum": "The run time limit must be at least {{minimum}} milliseconds.",
+      "timeLimitMaximum": "The run time limit must be at most {{maximum}} milliseconds.",
       "invalidFormat": "The value has an invalid format.",
       "invalidValue": "The value is invalid.",
       "invalidType": "The value has an invalid type.",
@@ -313,7 +313,9 @@
       "notSubmitted": "Not submitted",
       "warning": "Finishing is final: you can't submit anything more. Check the tasks without a submission and those with unsubmitted changes.",
       "back": "Back to the exam",
-      "done": "You finished the exam: {{time}}. You can't submit anything more."
+      "done": "You finished the exam: {{time}}. You can't submit anything more.",
+      "tests": "Tests: {{passed}} of {{total}}",
+      "notTested": "Not checked"
     },
     "lateDecision": {
       "pending": "Waiting for the professor's decision.",
@@ -334,7 +336,8 @@
       "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
       "tooBig": "The file is too big to submit.",
       "unreadable": "The file couldn't be read."
-    }
+    },
+    "previousTask": "Previous"
   },
   "grading": {
     "title": "AI grading",
@@ -347,7 +350,6 @@
   "results": {
     "title": "Results",
     "open": "See your results",
-    "backToExam": "Back to the exam",
     "notReleased": "Your results aren't released yet.",
     "label": "Suggested by AI, confirmed by your professor",
     "grade": "Grade: {{grade}}",
@@ -363,7 +365,10 @@
       "comment": "Comment"
     },
     "points": "{{points, number}} of {{max, number}}",
-    "noPoints": "No released points"
+    "noPoints": "No released points",
+    "code": "Code and errors",
+    "submittedCode": "Submitted code",
+    "criteria": "Points by criterion"
   },
   "submissions": {
     "hiddenTestCheck": "Hidden-test check",
@@ -421,9 +426,7 @@
     "INTERNAL": "Something went wrong. Try again."
   },
   "review": {
-    "title": "Review",
     "open": "Review and grade",
-    "backToExam": "Back to the exam",
     "backToQueue": "Back to the list",
     "notClosed": "The review opens once the exam has closed.",
     "filter": "Show",
@@ -434,13 +437,6 @@
       "all": "All"
     },
     "empty": "No submissions here.",
-    "columns": {
-      "student": "Student",
-      "task": "Task",
-      "check": "Hidden tests",
-      "ai": "AI",
-      "confirmed": "Confirmed"
-    },
     "late": "Late",
     "checked": "Checked",
     "notCheckedYet": "Not checked",
@@ -454,13 +450,12 @@
     "releaseConfirm": "Release the results to every student? This can't be undone.",
     "released": "The results are released.",
     "releasedAt": "The results were released at {{time}}.",
-    "notReady": "Not ready yet. Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
+    "notReady": "Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
     "arrivedAt": "submitted at {{time}}",
-    "acceptAll": "Accept all",
-    "next": "Next submission",
+    "acceptAll": "Accept all and confirm",
     "check": "Hidden tests: {{passed}} of {{total}} passed",
     "checkMissing": "Hidden tests: not checked yet",
-    "maxPoints": "(max {{max, number}})",
+    "maxPoints": "of {{max, number}}",
     "waiting": "Waiting for grading.",
     "suggested": "Suggested points: {{points, number}}",
     "noSuggestion": "No suggestion: grade it yourself.",
@@ -469,6 +464,31 @@
     "newSuggestion": "A new suggestion arrived after you confirmed this score.",
     "points": "Points",
     "comment": "Comment",
-    "confirm": "Confirm"
+    "queue": "Submissions",
+    "notCheckedCount": "Not checked: {{count}}",
+    "gradedCount": "Graded: {{graded}} of {{total}}",
+    "disagrees": "AI gradings disagree",
+    "rounds": "AI gradings: {{rounds}} of {{total}}",
+    "disagreesPoints": "AI gradings disagree: {{points}} points",
+    "notReadyTitle": "Not ready yet",
+    "pick": "Choose a submission from the list.",
+    "code": "Submitted code",
+    "hiddenTest": "Hidden test {{number}}",
+    "sourceNone": "no suggestion",
+    "sourceTests": "from the tests",
+    "sourceAi": "AI suggestion",
+    "autosave": "Changes are saved automatically.",
+    "unsavedConfirm": "The score isn't saved. Leave the page anyway?",
+    "total": "Total: {{total, number}} of {{max, number}}",
+    "confirmAndNext": "Confirm score and continue",
+    "pointsInvalid": "Enter points from 0 to {{max, number}}, in half points.",
+    "history": "Score history",
+    "actorTests": "Tests",
+    "confirmedState": "confirmed",
+    "gradedTotal": "Graded: {{graded}} of {{total}}",
+    "countsFailed": "The graded submissions couldn't be counted.",
+    "confirmNew": "Confirm",
+    "actorAi": "AI",
+    "testCrashed": "The program stopped with an error."
   }
 }

@@ -80,14 +80,14 @@ describe('TaskEditor limits', () => {
   it.each([
     ['milliseconds', String(timeLimitMs.min), String(timeLimitMs.max)],
     ['seconds', String(timeLimitMs.min / 1000), String(timeLimitMs.max / 1000)],
-  ] as const)('sets the solving time limits in %s', (unit, min, max) => {
+  ] as const)('sets the run time limits in %s', (unit, min, max) => {
     renderTask({}, unit);
     const input = screen.getByLabelText(i18n.t('exams.fields.solvingTime'));
     expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([min, max]);
   });
 });
 
-describe('TaskEditor solving time', () => {
+describe('TaskEditor run time limit', () => {
   it('shows 2000 ms as 2.000 s and sends 2500 ms for 2.5 s', () => {
     const onChange = vi.fn();
     renderTask({ timeLimitMs: 2000 }, 'seconds', onChange);
@@ -267,14 +267,14 @@ describe('TaskEditor validation messages', () => {
     [
       { timeLimitMs: timeLimitMs.min - 1 },
       'solvingTime' as const,
-      `Čas reševanja mora biti najmanj ${timeLimitMs.min} ms.`,
-      `The time limit must be at least ${timeLimitMs.min} milliseconds.`,
+      `Časovna omejitev izvajanja testa mora biti najmanj ${timeLimitMs.min} ms.`,
+      `The run time limit must be at least ${timeLimitMs.min} milliseconds.`,
     ],
     [
       { timeLimitMs: timeLimitMs.max + 1 },
       'solvingTime' as const,
-      `Čas reševanja mora biti največ ${timeLimitMs.max} ms.`,
-      `The time limit must be at most ${timeLimitMs.max} milliseconds.`,
+      `Časovna omejitev izvajanja testa mora biti največ ${timeLimitMs.max} ms.`,
+      `The run time limit must be at most ${timeLimitMs.max} milliseconds.`,
     ],
     [
       { starterCode: 'x'.repeat(LIMITS.codeBytes + 1) },

@@ -9,6 +9,11 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 - What: uploads a `.txt` file with one enrolment number per line, or removes the list after a question. A wrong or empty file sends nothing. `exams.classList` has no read, so the form can't show the stored list.
 - Added: 2026-12-23.
 
+### The results page's task view
+- Where: `apps/web/src/modules/review/ResultsPage.tsx`.
+- What: `/exams/:examId/results/:taskId` shows one task: its points, the graded code and the criteria, from the same `review.myResults`. A task with no submission has no link to it.
+- Added: 2026-12-22.
+
 ### `LanguageSwitch({ segmented? })`
 - Where: `apps/web/src/modules/accounts/LanguageSwitch.tsx`.
 - What: `segmented` gives the switch the sign-in page's look: both languages in a box, the chosen one on white ("SL" and "EN" on a phone).
@@ -40,9 +45,9 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 - Added: 2026-12-07, pull request #80.
 
 ### The review screen's routes
-- Where: `apps/web/src/modules/review/ReviewPage.tsx` and `SubmissionReviewPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to the first one once the exam is closed.
-- What: `/exams/:examId/review` is the queue with the filters and the Release button, and `/exams/:examId/review/:submissionId` is one submission. Both are children of `ReviewLayout`, which runs `HiddenTestCheck` at the top of both, so opening a submission doesn't stop the check. A link to the second one that passes `{ queue: string[] }` (the queue page's submission IDs) as its location state gets a Next button.
-- Added: 2026-12-07, pull request #79.
+- Where: `apps/web/src/modules/review/ReviewPage.tsx`, `ReviewQueueList.tsx` and `SubmissionReviewPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page and exam list link to the first one once the exam is closed.
+- What: `ReviewLayout` is one screen (Figma A4): the queue by student on the left, and on the right the hidden-test check, the AI status and the open submission. `/exams/:examId/review` has no submission open, `/exams/:examId/review/:submissionId` has one. Release and the grades CSV are in the header. A link to a submission that passes `{ queue: string[] }` (the queue page's submission IDs) as its location state makes the green button step to the next one.
+- Added: 2026-12-07, pull request #79; changed 2026-12-22.
 
 ### `MembersPage` at `/exams/:examId/students`
 - Where: `apps/web/src/modules/accounts/MembersPage.tsx`, routed in `apps/web/src/App.tsx`. The professor's exam page links to it from publishing on, with a Students button (text `accounts.members.open`) that asks and saves like Back.
@@ -71,6 +76,24 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Changed
 
+### The header's graded count (`ReviewPage.tsx`)
+- Docs: `api.md` #28 has no count of graded submissions.
+- Code: the header shows "Graded: x of y" with a ring (Figma A4), and the queue the same per student. The screen reads every page of the queue with `filter=all` (query key `review.all`) and counts the submissions whose criteria are all confirmed.
+- Why: it needs no contract change; a count in the answer can replace it once exams reach many pages.
+- Added: 2026-12-23.
+
+### A new suggestion keeps a Confirm button (`SubmissionReviewPage.tsx`)
+- Docs: none; scores are saved without a Confirm button (see below).
+- Code: a record with `newSuggestion` shows one, which calls `review.confirm` with the current points.
+- Why: keeping the points changes no field, so nothing would save, and the submission would stay "Needs review".
+- Added: 2026-12-23.
+
+### Scores are saved without a Confirm button
+- Docs: `flows.md` has the professor confirm each suggestion.
+- Code: changing a criterion's points or comment confirms it (`review.confirm`) when the professor leaves the criterion; the green button under the submission confirms every other suggestion (`review.confirmAll`) and stays at a criterion that still has no points. There is no button per criterion. Leaving the screen with points that weren't stored asks first, and the green button does nothing while a row has points it can't store.
+- Why: Figma A4 says changes are saved automatically (lukaazman chose this, 2026-12-22).
+- Added: 2026-12-22.
+
 ### `flows.md` section 3, step 1: the enrolment number
 - Docs: the join form asks for the number only while the account has none.
 - Code: when `exams.join` answers `ENROLMENT_NOT_LISTED` or `ENROLMENT_TAKEN`, `StudentHomePage.tsx` shows the field again with the account's number.
@@ -82,4 +105,3 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 - Code: when a record changed between the endpoint's read and its write (a new suggestion, a confirm in another tab: any column a suggestion or a confirm writes), nothing is written and the answer is `409 CONFLICT` "The score changed while it was being confirmed; reload it". A release meanwhile isn't such a change; the record is then released.
 - Why: otherwise the write undoes the other one, or confirms a suggestion the professor never saw. Rok asked for it in pull request #49.
 - Added: 2026-12-06, pull request #49.
-
