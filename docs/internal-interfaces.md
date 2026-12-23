@@ -63,7 +63,7 @@ const clock: {
 };
 ```
 
-A middleware sets `c.set('now', clock.now())` once per request. Apart from test files and the seed script (`apps/api/seed/generate.ts`), this file is the only place in `apps/api` allowed to call `Date.now()` (G4).
+A middleware sets `c.set('now', clock.now())` once per request. Apart from test files and the seed scripts (`apps/api/seed/generate.ts` and `apps/api/seed/generate-reset.ts`), this file is the only place in `apps/api` allowed to call `Date.now()` (G4).
 
 ## 2. packages/core (pure functions)
 

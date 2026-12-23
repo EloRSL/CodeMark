@@ -3,7 +3,7 @@
 The full demo seed gives every role data at each stage of an exam, for testing. The constants live in `packages/core/src/demo/` (owned by timursic2). `apps/api/seed/generate.ts` turns them into `apps/api/seed/demo.sql`. All times are relative to the moment `generate.ts` runs, called R below.
 
 - `pnpm db:reset` (local): drop the local database, apply the migrations, generate the seed with R = now, and apply the seed.
-- Deployment: the demo reset (issue #183), as often as needed. From `apps/api`, `pnpm exec tsx seed/generate-reset.ts` writes `seed/demo-reset.sql`, and `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo-reset.sql` applies it. It deletes every exam the demo professor created, with everything that belongs to it, also the exams of the Gate 1 script and of visitors, then adds the seed again. It keeps the users, their sessions and the real `ai_requests` rows, from which today's Neurons are counted, and deletes the AI fake's. The Demo exam then closes on 2027-01-06 at 23:00 UTC instead of R + 2 h, after the hand-in. Only a Cloudflare administrator runs it, after a backup, and never during a gate run or while a grading job runs: `pnpm exec wrangler d1 execute codemark-db --remote --command "SELECT id FROM jobs WHERE status = 'running'"` must return no row, because a running job would write its results into the new seed. The seed queues a grading job for Bor, so wait for it before a second reset.
+- Deployment: the demo reset (issue #183), as often as needed. From `apps/api`, `pnpm exec tsx seed/generate-reset.ts` writes `seed/demo-reset.sql`, and `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo-reset.sql` applies it. It deletes every exam the demo professor created, with everything that belongs to it, also the exams of the Gate 1 script and of visitors, then adds the seed again. It keeps the users, their sessions and the real `ai_requests` rows, from which today's Neurons are counted, and deletes the AI fake's. The Demo exam then closes on 2027-01-06 at 23:00 UTC instead of R + 2 h, after the hand-in; a reset after that closes it at R + 2 h, so it never closes before it opens. Only a Cloudflare administrator runs it, after a backup, and never during a gate run or while a grading job runs: `pnpm exec wrangler d1 execute codemark-db --remote --command "SELECT id FROM jobs WHERE status = 'running'"` must return no row, because a running job would write its results into the new seed. The seed queues a grading job for Bor, so wait for it before a second reset.
 - Tests: the Vitest and Playwright setups apply the same seed to a fresh database.
 
 All IDs below are fixed, so tests can use them. They are valid UUID version 4 strings.
@@ -89,7 +89,7 @@ All three exams are created by the demo professor and published at version 1 wit
 | Practice | `...0102` | `PRACTICE` | yes | R - 1 day | null | null | Hello |
 | Closed exam | `...0103` | `CLOSED-2026` | no | R - 3 h | R - 1 h | R - 1 h + 60 s | Sum of digits |
 
-The Demo exam is Open for two hours after `pnpm db:reset` (from R to R + 2 h), and until 2027-01-06 after the demo reset on the deployment. The Closed exam is in the Closed state and has data at every stage of grading.
+The Demo exam is Open for two hours after `pnpm db:reset` (from R to R + 2 h), and after the demo reset on the deployment until 2027-01-06 23:00 UTC, or until R + 2 h when that is later. The Closed exam is in the Closed state and has data at every stage of grading.
 
 ## Student code (also used by the Gate 1 script)
 

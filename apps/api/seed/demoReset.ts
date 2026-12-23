@@ -4,6 +4,9 @@ import { demoSeedSql } from './sql';
 /** After the hand-in on 2027-01-05, so nobody has to move it after a reset (issue #183). */
 export const DEMO_EXAM_CLOSES_AT = Date.parse('2027-01-06T23:00:00Z');
 
+/** A reset after that date keeps the seed's two hours, so the exam never closes before it opens. */
+export const demoExamClosesAt = (r: number) => Math.max(DEMO_EXAM_CLOSES_AT, r + 2 * 60 * 60_000);
+
 // Every exam the demo professor created, its submissions and their score records. The tables
 // have no foreign keys, so each one that holds an exam's rows is listed (demoReset.test.ts checks).
 const EXAMS = `SELECT id FROM exams WHERE created_by = '${DEMO_USERS.professor.id}'`;
@@ -33,6 +36,6 @@ export function demoResetSql(r: number): string[] {
     `DELETE FROM exam_versions WHERE exam_id IN (${EXAMS});`,
     `DELETE FROM exams WHERE created_by = '${DEMO_USERS.professor.id}';`,
     ...demoSeedSql(r),
-    `UPDATE exams SET closes_at = ${DEMO_EXAM_CLOSES_AT} WHERE id = '${DEMO_EXAM_IDS.demo}';`,
+    `UPDATE exams SET closes_at = ${demoExamClosesAt(r)} WHERE id = '${DEMO_EXAM_IDS.demo}';`,
   ];
 }

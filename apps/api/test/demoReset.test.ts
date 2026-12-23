@@ -112,6 +112,15 @@ describe('demoResetSql', () => {
     ).toEqual(fresh);
   });
 
+  it('keeps two hours for the Demo exam when it resets after 2027-01-06', async () => {
+    const later = Date.parse('2027-01-10T09:00:00Z');
+    await run(demoResetSql(later));
+    const demo = await env.DB.prepare('SELECT opens_at, closes_at FROM exams WHERE id = ?')
+      .bind(DEMO_EXAM_IDS.demo)
+      .first<{ opens_at: number; closes_at: number }>();
+    expect(demo).toEqual({ opens_at: later, closes_at: later + 2 * 60 * 60_000 });
+  });
+
   it('deletes from every table that holds an exam or a submission', async () => {
     const reset = demoResetSql(R).join('\n');
     for (const table of await tables()) {
