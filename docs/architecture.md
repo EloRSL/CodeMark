@@ -133,6 +133,27 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 
 The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
 
+The CPU benchmark (#173) ran on 2026-12-21 to 2026-12-23 on a temporary Worker with a separate D1 database, using commit `1271fa3`. CPU times were measured using `$workers.cpuTimeMs` in Workers Logs. The large exam snapshot was 524,160 bytes, and the normal snapshot was 655 bytes. The maximum recheck workload used 16 hidden tests per submission, with 10 KiB of stdout and stderr per test.
+
+| Scenario | Runs | Min (ms) | Median (ms) | Max (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Recheck, 10 large submissions | 5 | 30 | 35 | 48 |
+| Recheck, 5 large submissions | 5 | 32 | 36 | 70 |
+| Recheck, 2 large submissions | 5 | 14 | 20 | 20 |
+| Recheck, 1 large submission | 5 | 13 | 14 | 17 |
+| Recheck, 10 normal submissions | 1 | 10 | 10 | 10 |
+| Fake AI, large | 10 | 18 | 32.5 | 56 |
+| Fake AI, normal | 10 | 14 | 16.5 | 59 |
+| Workers AI, large, round 1 | 5 | 41 | 44 | 68 |
+| Workers AI, large, round 2 | 5 | 29 | 31 | 53 |
+| Workers AI, large, round 3 | 5 | 19 | 26 | 44 |
+| Workers AI, normal, round 1 | 5 | 18 | 26 | 32 |
+| Workers AI, normal, round 2 | 5 | 15 | 25 | 65 |
+| Workers AI, normal, round 3 | 5 | 13 | 17 | 76 |
+| Idle cron, single trigger | 6 | 4 | 6.5 | 10 |
+
+All 30 Workers AI grading rounds succeeded using `@cf/google/gemma-4-26b-a4b-it`, with a total recorded usage of 224.212 Neurons. No measured invocation ended with `exceededCpu`. However, all maximum-workload recheck requests and all grading invocations exceeded 10 ms. Reducing the recheck batch size alone is insufficient, because even a single large submission exceeded 10 ms. The CPU limit should not be lowered without further investigation. No limits were changed as part of this benchmark. The temporary Worker and database were deleted after testing.
+
 ## 5. Environments and configuration
 
 | Environment | Runs on | `APP_ENV` | Data | AI | Clock |
