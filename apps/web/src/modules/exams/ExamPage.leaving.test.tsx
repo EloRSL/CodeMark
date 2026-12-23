@@ -139,6 +139,7 @@ async function openExam(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.tasks' }));
   await screen.findByLabelText(taskTitle);
   return { client, router };
 }
@@ -316,7 +317,9 @@ describe('a page opened again', () => {
     apiMock.mockImplementationOnce(get); // exams.updateSettings
     apiMock.mockReturnValueOnce(reload.promise); // the exams.get after it
     click('exams.saveSettings');
-    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(apiMock.mock.calls.filter(([key]) => key !== 'submissions.list')).toHaveLength(3),
+    );
 
     cleanup();
     const reopened = openExam(client);
@@ -341,6 +344,7 @@ describe('a page opened again', () => {
     await waitFor(() => expect(client.isMutating()).toBe(0));
 
     fireEvent.click(screen.getByText('Open the exam'));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.tasks' }));
     await screen.findByLabelText(taskTitle);
     expect(valueOf(examTitle)).toBe('New exam title');
   });

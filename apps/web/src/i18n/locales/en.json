@@ -13,7 +13,8 @@
     "loading": "Loading …",
     "networkError": "The server isn't answering. Check your connection and try again.",
     "notFound": "There's no page at {{path}}.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "close": "Close"
   },
   "accounts": {
     "signIn": {
@@ -55,7 +56,6 @@
     "members": {
       "open": "Students",
       "title": "Students",
-      "backToExam": "Back to the exam",
       "empty": "No student has joined yet.",
       "name": "Name",
       "enrolmentNo": "Enrolment number (8 digits)",
@@ -63,6 +63,23 @@
       "save": "Save",
       "saved": "Saved.",
       "enrolmentTaken": "Another student on this exam already uses this enrolment number."
+    },
+    "classList": {
+      "title": "Class list",
+      "note": "Only enrolment numbers on the list can join. Without a list, anyone can join.",
+      "file": "A .txt file, one enrolment number per line",
+      "upload": "Upload list",
+      "remove": "Remove list",
+      "removeTitle": "Remove the list?",
+      "removeConfirm": "Then anyone with the code can join.",
+      "saved_one": "List saved: {{count}} enrolment number.",
+      "saved_other": "List saved: {{count}} enrolment numbers.",
+      "removed": "The list is removed.",
+      "emptyFile": "The file has no enrolment numbers.",
+      "invalidLine": "Line {{line}} is not an enrolment number (8 digits).",
+      "tooMany": "A list can have at most {{max}} enrolment numbers.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
+      "unreadable": "The file couldn't be read."
     }
   },
   "exams": {
@@ -220,7 +237,16 @@
     "pointCount_one": "{{count}} point",
     "pointCount_other": "{{count}} points",
     "testCount_one": "{{count}} test",
-    "testCount_other": "{{count}} tests"
+    "testCount_other": "{{count}} tests",
+    "overview": {
+      "tab": "Progress",
+      "copyCode": "Copy code",
+      "copied": "Code copied.",
+      "copyFailed": "The code couldn't be copied. Type it instead.",
+      "opensAt": "Opening time: {{time}}",
+      "saveClosing": "Save closing time",
+      "tasksInGrade": "Tasks in the grade"
+    }
   },
   "student": {
     "instructions": "Instructions",
@@ -300,10 +326,13 @@
     },
     "practice": "Practice",
     "savedAt": "Last saved at {{time}}",
-    "saveFailed": "Your code couldn't be saved in the browser. It is still in the editor, but it won't come back after a reload.",
+    "saveFailed": "Your code is not being saved in this browser, because its storage is full or blocked. Submit it before you close the page.",
+    "autosaveOff": "Autosave is not working",
     "upload": {
       "button": "Upload .txt",
-      "replace": "The file will replace the code in the editor. Go on?",
+      "replaceTitle": "Replace the code?",
+      "replace": "The editor already has code. The file {{file}} will replace it.",
+      "replaceConfirm": "Replace code",
       "notText": "Only a .txt file can be uploaded.",
       "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
       "tooBig": "The file is too big to submit.",
@@ -348,7 +377,36 @@
     "checkSandbox": "The server is checking these submissions. Keep this page open: it takes over if the server stops.",
     "checkSlow": "Still checking this submission. Keep this page open.",
     "checkDone": "Hidden-test check complete.",
-    "checkFailed": "Hidden-test check stopped. Reopen this page to continue."
+    "checkFailed": "Hidden-test check stopped. Reopen this page to continue.",
+    "list": {
+      "students": "Students",
+      "student": "Student",
+      "enrolmentNo": "Enrolment number",
+      "submitted": "Submitted tasks",
+      "submittedAndFinished": "Submitted tasks · finished",
+      "of": "{{done}} of {{total}}",
+      "finishedAt": "finished at {{time}}",
+      "joined": "Students joined: {{count}}",
+      "allDone": "Students who submitted every task: {{count}}",
+      "tasksDone": "Submitted tasks: {{done}} of {{total}}"
+    },
+    "late": {
+      "title": "Late submissions",
+      "task": "Task",
+      "taskNumber": "Task {{number}}",
+      "arrived": "Submitted",
+      "afterClosing": "{{time}} · {{minutes}} min",
+      "state": "State",
+      "decision": "Decision",
+      "pending": "Waiting",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "accept": "Accept",
+      "reject": "Reject",
+      "acceptFor": "Accept: {{name}}, task {{number}}, {{time}}",
+      "rejectFor": "Reject: {{name}}, task {{number}}, {{time}}",
+      "alreadyDecided": "This submission has already been decided."
+    }
   },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",

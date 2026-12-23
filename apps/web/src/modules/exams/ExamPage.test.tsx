@@ -153,6 +153,7 @@ describe('a saved draft', () => {
         />
       </QueryClientProvider>,
     );
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.tasks' }));
     await screen.findByLabelText(taskTitle);
     return client;
   }

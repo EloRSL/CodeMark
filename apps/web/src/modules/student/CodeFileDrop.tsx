@@ -1,10 +1,20 @@
 import { LIMITS } from '@codemark/contracts';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { cn } from 'cn';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 type Problem = 'notText' | 'notUtf8' | 'tooBig' | 'unreadable';
 
@@ -27,6 +37,9 @@ export function CodeFileDrop({
 }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  // the file waiting for the answer to "replace the code?"
+  const [asked, setAsked] = useState<{ name: string; text: string } | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [dragging, setDragging] = useState(false);
   // what the editor holds once the file is read, which may be later than the click or the drop
@@ -63,7 +76,7 @@ export function CodeFileDrop({
     // the editor shows \n only, and the submission and its SHA-256 must be what it shows
     const text = read.replace(/\r\n?/g, '\n');
     const current = latest.current;
-    if (current.trim() && current !== text && !window.confirm(t('student.upload.replace'))) return;
+    if (current.trim() && current !== text) return setAsked({ name: file.name, text });
     onCode(text);
   }
 
@@ -89,7 +102,13 @@ export function CodeFileDrop({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-3 pb-1">
         {header}
-        <Button type="button" variant="ghost" size="sm" onClick={() => input.current?.click()}>
+        <Button
+          ref={button}
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => input.current?.click()}
+        >
           <UploadSimpleIcon aria-hidden="true" />
           {t('student.upload.button')}
         </Button>
@@ -106,6 +125,38 @@ export function CodeFileDrop({
       </div>
       {problem && <Alert className="mx-5 w-auto">{t(`student.upload.${problem}`)}</Alert>}
       {children}
+      <Dialog open={asked !== null} onOpenChange={(open) => !open && setAsked(null)}>
+        <DialogContent
+          // opened without a trigger, so the dialog doesn't know where the focus goes back to
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            button.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t('student.upload.replaceTitle')}</DialogTitle>
+            <DialogDescription className="wrap-anywhere">
+              {t('student.upload.replace', { file: asked?.name })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">
+                <XIcon aria-hidden="true" />
+                {t('common.cancel')}
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={() => {
+                if (asked) onCode(asked.text);
+                setAsked(null);
+              }}
+            >
+              {t('student.upload.replaceConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

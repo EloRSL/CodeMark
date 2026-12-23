@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### The overview tab of a published exam
+- Where: `ExamOverview.tsx` and `closing.tsx` in `apps/web/src/modules/exams/`.
+- What: the first tab from publishing on: the join code, the closing time, the live list and the versions; after the exam the tasks in the grade. The CSV link is in the exam's header. `useExamSettings().saveClosingTime` saves the closing time and no other changed setting.
+- Added: 2026-12-23.
+
 ### Task points, a new criterion and the closed state
 - Where: `apps/web/src/modules/exams/criteria.ts` (`pointsOf`, `newCriterion`) and `apps/web/src/lib/examState.ts` (`isClosed`).
 - What: One place for a task's points, for the criterion a new task starts with, and for "is the exam closed or released".

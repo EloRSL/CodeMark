@@ -1748,29 +1748,52 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
     act(() => {
       window.dispatchEvent(new Event('pagehide'));
     });
-    expect(
-      within(screen.getByRole('article')).getByText(/Your code couldn't be saved in the browser/),
-    ).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/not being saved in this browser/);
+    expect(within(screen.getByRole('article')).getByText('Autosave is not working')).toBeTruthy();
+  });
+
+  it("keeps the banner on another task while one task's code isn't saved", () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+      target: { value: 'print(1)' },
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    nextTask();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      expect.stringMatching(/not being saved in this browser/),
+    ]);
+
+    // the first task's next save works
+    setItem.mockRestore();
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('puts an uploaded file into its own task and submits it', async () => {
     submissionsApi.mockResolvedValueOnce({ receipts: [] });
     vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
     submissionsApi.mockResolvedValue({ receipts: [] });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true); // it replaces the starter code
     renderPage();
     const article = screen.getByRole('article');
     const chosen = Object.assign(new File([], 'a.txt'), {
       text: () => Promise.resolve('print(9)'),
     });
     fireEvent.change(article.querySelector('input[type=file]')!, { target: { files: [chosen] } });
-    await vi.waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
-        'value',
-        'print(9)',
-      ),
+    // it replaces the starter code
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace code' }));
+    expect(screen.getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
+      'value',
+      'print(9)',
     );
-    expect(confirm).toHaveBeenCalled();
 
     submitFrom(article);
     await screen.findByRole('dialog', { name: 'Submitted at 11:15' });

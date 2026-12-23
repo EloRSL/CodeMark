@@ -141,6 +141,12 @@ export function useExamSettings({
     onError: reloadWhenClosed,
   });
 
+  const send = (values: SettingsForm) => {
+    close.reset(); // its message is about a closing time this save may change
+    pendingSave.current = update.mutateAsync(values);
+    pendingSave.current.catch(() => undefined); // the error shows from `update.error`
+  };
+
   return {
     form,
     setForm: (next: SettingsForm) => {
@@ -160,10 +166,11 @@ export function useExamSettings({
     update,
     close,
     save: () => {
-      if (!form) return;
-      close.reset(); // its message is about a closing time this save may change
-      pendingSave.current = update.mutateAsync(form);
-      pendingSave.current.catch(() => undefined); // the error shows from `update.error`
+      if (form) send(form);
+    },
+    /** Saves the closing time only: other unsaved settings stay in the form, unsaved. */
+    saveClosingTime: () => {
+      if (form && saved) send({ ...saved, closesAt: form.closesAt });
     },
     /** Close now, at the server's time: the server replaces only a past time with its own now. */
     closeNow: () => {

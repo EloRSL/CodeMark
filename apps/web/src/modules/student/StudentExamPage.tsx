@@ -16,7 +16,7 @@ import { useLateDecisions } from './useLateDecisions';
 import { forgetSavedCode, loadSavedCode, savedCodeKey } from './useCodeAutosave';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { Link } from 'react-router';
 import { cn } from 'cn';
@@ -74,6 +74,13 @@ export function StudentExamPage({
   // the last public test run of each task, only for the finish overview: nothing stores it
   const [testRuns, setTestRuns] = useState<Record<string, TestRun>>({});
   const [sending, setSending] = useState(0);
+  // by storage key: a task whose code the browser couldn't save, shown once above every task (S14)
+  const [saveFailed, setSaveFailed] = useState<Record<string, boolean>>({});
+  const onSaveFailedChange = useCallback(
+    (key: string, failed: boolean) =>
+      setSaveFailed((all) => (Boolean(all[key]) === failed ? all : { ...all, [key]: failed })),
+    [],
+  );
   const [finished, setFinished] = useState<{ key: string; at: string } | null>(null);
   const statusFailed = useRef(false);
   const picker = useRef<HTMLButtonElement>(null);
@@ -290,6 +297,14 @@ export function StudentExamPage({
             }
           />
         )}
+        {Object.values(saveFailed).some(Boolean) && (
+          <p
+            role="alert"
+            className="bg-warning-bg px-4 py-2.5 text-center text-sm font-semibold text-warning"
+          >
+            {t('student.saveFailed')}
+          </p>
+        )}
         {taskChangedNotice && (
           <div role="status" className="bg-warning-bg px-4 py-2.5 text-center text-sm text-warning">
             {/* one line as in Figma A3; the note is the professor's own text, in their language */}
@@ -399,6 +414,7 @@ export function StudentExamPage({
                       editedCode={codeOf(task.id)}
                       storageKey={storageKeyOf(task.id)}
                       practice={exam.practice}
+                      onSaveFailedChange={onSaveFailedChange}
                       onCodeChange={(code) => setCodes((all) => ({ ...all, [codeKey]: code }))}
                       onTested={(run) => setTestRuns((all) => ({ ...all, [task.id]: run }))}
                       onSubmittingChange={(submitting) =>

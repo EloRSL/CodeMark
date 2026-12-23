@@ -627,6 +627,8 @@ test.describe.serial('Gate 1', () => {
     await student.locator('.cm-content').fill(studentCode);
 
     await professor.reload();
+    // a published exam opens on its overview
+    await professor.getByRole('tab', { name: sl.exams.tasks, exact: true }).click();
 
     await professor
       .getByRole('textbox', {
@@ -634,7 +636,7 @@ test.describe.serial('Gate 1', () => {
         exact: true,
       })
       .fill(instructions, { timeout: 10_000 });
-    await professor.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
+    await professor.getByRole('tab', { name: sl.exams.overview.tab, exact: true }).click();
     await professor.getByLabel(sl.exams.versionNote).fill(note);
 
     await professor.getByRole('button', { name: sl.exams.newVersion, exact: true }).click();
@@ -740,6 +742,12 @@ test.describe.serial('Gate 1', () => {
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
     await checkStudentResponses();
+
+    // The professor's live list has the late submission, waiting for a decision (S31).
+    await pages.professor.reload();
+    await expect(
+      pages.professor.getByRole('row').filter({ hasText: sl.submissions.late.pending }),
+    ).toContainText(DEMO_USERS.student1.name);
   });
 
   test('11. Hidden-test check', async () => {
@@ -1052,7 +1060,6 @@ test.describe.serial('Gate 1', () => {
   test('16. CSV', async () => {
     const page = pages.professor;
     await page.goto(`${app}/exams/${examId}`);
-    await page.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: sl.exams.downloadCsv }).click();
     const csv = await readFile(await (await download).path(), 'utf8');
