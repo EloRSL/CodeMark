@@ -1,4 +1,5 @@
 import type { ExamForProfessor, UpdateSettingsBody } from '@codemark/contracts';
+import { isClosed } from '@/lib/examState';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiClientError } from '@/lib/api';
@@ -61,7 +62,7 @@ export function useExamSettings({
     const { state } = professor.exam;
     const locked = [
       ...(state === 'draft' || state === 'scheduled' ? [] : ['opensAt']),
-      ...(state === 'closed' || state === 'released' ? ['closesAt'] : []),
+      ...(isClosed(state) ? ['closesAt'] : []),
       ...(state === 'released' ? ['scale', 'thresholds', 'autocomplete'] : []),
     ];
     const taken = { ...current };

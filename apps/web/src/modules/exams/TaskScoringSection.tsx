@@ -12,6 +12,7 @@ import { Field, FieldError, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from './formParts';
 import { SectionCard } from './SectionCard';
+import { newCriterion, pointsOf } from './criteria';
 
 /** Section 3 of a task: its criteria and their points (A2-urejanje; R6, R11). */
 export function TaskScoringSection({
@@ -31,7 +32,7 @@ export function TaskScoringSection({
       ),
     });
   const criteriaError = errorText('criteria');
-  const total = task.criteria.reduce((sum, criterion) => sum + (criterion.maxPoints || 0), 0);
+  const total = pointsOf(task);
 
   return (
     <SectionCard number={3} title={t('exams.sections.scoring')}>
@@ -129,16 +130,7 @@ export function TaskScoringSection({
           className="w-fit"
           onClick={() =>
             update({
-              criteria: [
-                ...task.criteria,
-                {
-                  id: crypto.randomUUID(),
-                  name: 'Correctness',
-                  description: '',
-                  maxPoints: 1,
-                  kind: 'ai',
-                },
-              ],
+              criteria: [...task.criteria, newCriterion()],
             })
           }
         >

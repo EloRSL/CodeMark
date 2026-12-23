@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### Task points, a new criterion and the closed state
+- Where: `apps/web/src/modules/exams/criteria.ts` (`pointsOf`, `newCriterion`) and `apps/web/src/lib/examState.ts` (`isClosed`).
+- What: One place for a task's points, for the criterion a new task starts with, and for "is the exam closed or released".
+- Added: 2026-12-22.
+
 ### `getDraft(db: Db, examId: string): Promise<ExamContent | null>`
 - Where: `apps/api/src/modules/exams/service.ts`, exported from the module's `index.ts`.
 - What: the exam's draft, in every state, for `grading.trial`. Only for the professor's requests (CAP-5). `null` when the exam doesn't exist.

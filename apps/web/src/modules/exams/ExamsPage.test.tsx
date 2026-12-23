@@ -296,6 +296,9 @@ describe('ExamsPage list', () => {
     const choose = (label: string, value: string) =>
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     expect(titles().join('')).toBe('ECADBF');
+    for (const label of ['Razvrsti', 'Izpitov na stran'])
+      // the shared Select, with its own arrow (#193)
+      expect(screen.getByLabelText(label).className).toContain('appearance-none');
     choose('Razvrsti', 'opening-oldest');
     expect(titles().join('')).toBe('FBDACE');
     choose('Razvrsti', 'title-desc');

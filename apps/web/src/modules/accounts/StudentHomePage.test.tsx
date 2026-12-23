@@ -168,7 +168,9 @@ describe('StudentHomePage', () => {
     renderPage(ana, [], () => Promise.reject(errors.shift()));
     type(sl.accounts.home.joinCode, 'AB12CD');
     submit();
-    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.ENROLMENT_TAKEN);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      sl.errors.ENROLMENT_TAKEN + sl.accounts.home.checkNumber,
+    );
 
     submit();
     await screen.findByText(sl.accounts.home.codeNotFound);
@@ -176,5 +178,43 @@ describe('StudentHomePage', () => {
       sl.accounts.home.codeNotFound,
     ]);
     expect(screen.queryByText('exam page')).toBeNull();
+  });
+});
+
+describe('StudentHomePage, a refused enrolment number', () => {
+  it.each(['ENROLMENT_NOT_LISTED', 'ENROLMENT_TAKEN'] as const)(
+    'asks for the number again after %s and sends the corrected one (#133)',
+    async (code) => {
+      let calls = 0;
+      renderPage(ana, [], () =>
+        ++calls === 1
+          ? Promise.reject(new ApiClientError(code, 409, 'refused'))
+          : Promise.resolve({ examId }),
+      );
+      expect(field(sl.accounts.home.enrolmentNo)).toBeNull();
+
+      type(sl.accounts.home.joinCode, 'ABCD');
+      submit();
+      await screen.findByText(sl.errors[code]);
+      expect(field(sl.accounts.home.enrolmentNo)).toHaveProperty('value', '63240001');
+      expect(document.activeElement).toBe(field(sl.accounts.home.enrolmentNo));
+      expect(screen.getByText(sl.accounts.home.checkNumber)).toBeTruthy();
+
+      type(sl.accounts.home.enrolmentNo, '63240002');
+      submit();
+      await screen.findByText('exam page');
+      expect(api).toHaveBeenCalledWith('exams.join', {
+        body: { joinCode: 'ABCD', enrolmentNo: '63240002' },
+      });
+    },
+  );
+
+  it('keeps the number hidden after another error, as a wrong join code', async () => {
+    renderPage(ana, [], () => Promise.reject(new ApiClientError('NOT_FOUND', 404, 'no exam')));
+    type(sl.accounts.home.joinCode, 'ABCD');
+    submit();
+    await screen.findByText(sl.accounts.home.codeNotFound);
+    expect(field(sl.accounts.home.enrolmentNo)).toBeNull();
+    expect(screen.queryByText(sl.accounts.home.checkNumber)).toBeNull();
   });
 });

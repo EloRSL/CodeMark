@@ -13,6 +13,7 @@ import { TaskEditor, type TimeUnit } from './TaskEditor';
 import { TaskList } from './TaskList';
 import type { useDraftSaving } from './useDraftSaving';
 import type { useExamSettings } from './useExamSettings';
+import { newCriterion } from './criteria';
 
 function defaultTask(title: string): Task {
   return {
@@ -22,15 +23,7 @@ function defaultTask(title: string): Task {
     tips: '',
     starterCode: '',
     timeLimitMs: LIMITS.timeLimitMs.default,
-    criteria: [
-      {
-        id: crypto.randomUUID(),
-        name: 'Correctness',
-        description: '',
-        maxPoints: 1,
-        kind: 'ai',
-      },
-    ],
+    criteria: [newCriterion()],
     tests: [],
   };
 }

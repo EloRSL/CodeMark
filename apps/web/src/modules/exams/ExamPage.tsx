@@ -1,4 +1,5 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isClosed } from '@/lib/examState';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useParams } from 'react-router';
@@ -22,7 +23,7 @@ export function ExamPage() {
   const isPreviewRoute = useMatch('/exams/:examId/preview') !== null;
   const professorDetail = detail.data?.role === 'professor' ? detail.data : null;
   const state = detail.data?.exam.state;
-  const closed = state === 'closed' || state === 'released';
+  const closed = isClosed(state);
   // All state lives in these hooks, not in the sections: the editor unmounts while the preview shows.
   const drafting = useDraftSaving({ examId, autosave: !isPreviewRoute && !closed });
   const settings = useExamSettings({ examId, professor: professorDetail });
@@ -106,7 +107,7 @@ export function ExamPage() {
     return (
       <>
         {detail.isError && (
-          <div role="alert" className="text-destructive">
+          <div role="alert" className="mb-4 text-destructive sm:mb-6">
             <p>{t(errorKey(detail.error))}</p>
             {transientError && <p>{t('student.statusOutdated')}</p>}
           </div>
