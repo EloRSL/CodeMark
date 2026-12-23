@@ -135,7 +135,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `classListMax` | 2000 | enrolment numbers in one class list |
 | `reviewPageSize` | 50 | review queue items per page |
 
-The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, so four runs a minute (`cronRunsPerMinute`) grade four jobs a minute within them (issue #185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
+The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, and `cronRunsPerMinute` starts four runs a minute (issue #185). On 2026-12-22 four triggers started exactly four runs a minute with no job due: 4 to 13 ms of CPU, and Cloudflare stopped none. Runs with real grading jobs are still to be measured (#185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
 
 ## 5. Environments and configuration
 
@@ -180,7 +180,7 @@ Deployment names: Worker `codemark`, Pages project `codemark-runner`, D1 databas
 | App and API | `https://codemark.elorsl.workers.dev`, the Worker `codemark` on the account's `elorsl.workers.dev` subdomain |
 | Runner site | `https://codemark-runner.pages.dev`, the production branch (`main`) of the Pages project `codemark-runner`. Each deploy also gets its own address, `https://<hash>.codemark-runner.pages.dev`; the app never uses those. |
 | Database | D1 `codemark-db` in Western Europe (`WEUR`); its ID is in `apps/api/wrangler.toml` |
-| Cron | the Cron Trigger `* * * * *` from `apps/api/wrangler.toml` |
+| Cron | the four Cron Triggers from `apps/api/wrangler.toml`, which each mean every minute (`LIMITS.cronRunsPerMinute`) |
 | Deploy | `.github/workflows/deploy.yml`, on every push to `main` (`conventions.md` section 12) |
 
 The deploy workflow runs these steps. When one fails, the ones after it don't run.
