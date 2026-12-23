@@ -4,6 +4,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `TestCase`: one test with its input and outputs
+- Where: `apps/web/src/components/ui/test-case.tsx`; the public tests of the exam page and the hidden tests on the review screen use it.
+- What: the input, the actual output after a run, the expected output and why a run stopped, as `DESIGN.md` section 5 has them. Its texts are the `student.*` test keys. Never give it a hidden test on a student's screen (SEC-1).
+- Added: 2026-12-22.
+
 ### Buttons next to sign-out
 - Where: `HeaderSlot` in `apps/web/src/components/ui/app-header.tsx`, prop `endActions`.
 - What: Puts a page's button on the right of the header, between the language switch and sign-out.
@@ -68,11 +73,6 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Where: `apps/web/src/components/ui/app-header.tsx`.
 - What: the text of the back link in the header, in the page's own words (`Nazaj v urejevalnik`); without it the link says `Nazaj`.
 - Added: 2026-12-20.
-
-### `TestCase`: one test with its input and outputs
-- Where: `apps/web/src/components/ui/test-case.tsx`; the public tests of the exam page and the hidden tests on the review screen use it.
-- What: the input, the actual output after a run, the expected output and why a run stopped, as `DESIGN.md` section 5 has them. Its texts are the `student.*` test keys. Never give it a hidden test on a student's screen (SEC-1).
-- Added: 2026-12-22.
 
 ### `CodeEditor` props `label` and `fitContent`
 - Where: `apps/web/src/lib/editor/CodeEditor.tsx`.
