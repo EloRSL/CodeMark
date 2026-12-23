@@ -1,10 +1,12 @@
 import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
+import { Instructions } from '@/modules/exams/Instructions';
 import { pointsOf } from '@/modules/exams/criteria';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
 import { PublicTests } from './PublicTests';
@@ -41,6 +43,7 @@ export function StudentTaskPanel({
   onSubmittingChange,
   onExamClosed,
   onNext,
+  bannerSlot,
 }: {
   task: StudentTask;
   autocomplete: boolean;
@@ -64,6 +67,8 @@ export function StudentTaskPanel({
   onSubmittingChange: (submitting: boolean) => void;
   onExamClosed: () => void;
   onNext?: () => void;
+  /** Above the task and the editor: where the page shows what concerns both. */
+  bannerSlot?: HTMLElement | null;
 }) {
   const { t, i18n } = useTranslation();
   const saved = useCodeAutosave(storageKey, editedCode);
@@ -73,6 +78,18 @@ export function StudentTaskPanel({
 
   return (
     <article className={cn('grid lg:grid-cols-[540px_minmax(0,1fr)]', FILL_WINDOW)}>
+      {saved === 'failed' &&
+        !offScreen &&
+        bannerSlot &&
+        createPortal(
+          <p
+            role="alert"
+            className="bg-warning-bg px-4 py-2.5 text-center text-sm font-semibold text-warning"
+          >
+            {t('student.saveFailed')}
+          </p>,
+          bannerSlot,
+        )}
       <div className="min-w-0 space-y-3.5 px-4 py-5 sm:px-6 lg:border-r lg:pt-[69px]">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5">
@@ -87,7 +104,7 @@ export function StudentTaskPanel({
 
         <section className="text-[15px]">
           <h3 className="sr-only">{t('student.instructions')}</h3>
-          <MarkdownContent source={task.instructions} />
+          <Instructions source={task.instructions} />
         </section>
 
         {task.tips && (
@@ -129,9 +146,7 @@ export function StudentTaskPanel({
           results={results}
           saveNote={
             saved === 'failed' ? (
-              <p role="alert" className="font-semibold text-destructive">
-                {t('student.saveFailed')}
-              </p>
+              <p>{t('student.autosaveOff')}</p>
             ) : (
               saved !== null && (
                 <p>{t('student.savedAt', { time: receiptTime(saved, i18n.language) })}</p>

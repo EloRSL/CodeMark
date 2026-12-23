@@ -46,7 +46,7 @@ The screens and the server always disagree somewhere. When they do:
 
 4. The Part 1 screens that don't exist yet, one pull request each. Their contracts are all in `api.md`, so build them without waiting for the endpoints of S3, S10 and S31. Issue #133 says what the late decisions and the class list must do for a student:
    - the live submissions list with the late decisions (S31). It comes first, because without it the professor can't accept late work in the app; its endpoint comes by 2026-12-20;
-   - saving the editor's code in the browser every 5 seconds, under the key `exam:{examId}:task:{taskId}` (S14);
+   - saving the editor's code in the browser every 5 seconds, under the key `exam:{examId}:task:{taskId}:{userId}`, removed once the student finishes (S14, S53);
    - uploading or dropping a `.txt` file, which asks before it replaces code (S13);
    - where each score came from (the AI, the tests or the professor), and its history (S35);
    - the class list's upload form (S3);

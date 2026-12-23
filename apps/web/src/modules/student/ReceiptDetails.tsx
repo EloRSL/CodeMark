@@ -29,16 +29,21 @@ export function ReceiptDetails({
       {receipt.late && lateDecision && (
         <p className="text-sm">{t(`student.lateDecision.${lateDecision}`)}</p>
       )}
-      <dl className="space-y-1 text-[11px] text-muted-foreground">
-        <div>
-          <dt>{t('student.submissionId')}</dt>
-          <dd className="font-mono break-all">{receipt.submissionId}</dd>
-        </div>
-        <div>
-          <dt>{t('student.submissionHash')}</dt>
-          <dd className="font-mono break-all">{receipt.sha256}</dd>
-        </div>
-      </dl>
+      <details className="text-[11px] text-muted-foreground">
+        <summary className="w-fit cursor-pointer py-1 text-sm">
+          {t('student.receiptDetails')}
+        </summary>
+        <dl className="space-y-1">
+          <div>
+            <dt>{t('student.submissionId')}</dt>
+            <dd className="font-mono break-all">{receipt.submissionId}</dd>
+          </div>
+          <div>
+            <dt>{t('student.submissionHash')}</dt>
+            <dd className="font-mono break-all">{receipt.sha256}</dd>
+          </div>
+        </dl>
+      </details>
     </>
   );
 }

@@ -71,6 +71,7 @@ export function StudentExamPage({
   // by user, exam and task, so nobody sees another's code
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(0);
+  const [bannerSlot, setBannerSlot] = useState<HTMLDivElement | null>(null);
   const [finished, setFinished] = useState<{ key: string; at: string } | null>(null);
   const statusFailed = useRef(false);
   const picker = useRef<HTMLButtonElement>(null);
@@ -276,6 +277,7 @@ export function StudentExamPage({
             }
           />
         )}
+        <div ref={setBannerSlot} />
         {taskChangedNotice && (
           <div role="status" className="bg-warning-bg px-4 py-2.5 text-center text-sm text-warning">
             {/* one line as in Figma A3; the note is the professor's own text, in their language */}
@@ -385,6 +387,7 @@ export function StudentExamPage({
                       editedCode={codeOf(task.id)}
                       storageKey={storageKeyOf(task.id)}
                       practice={exam.practice}
+                      bannerSlot={bannerSlot}
                       onCodeChange={(code) => setCodes((all) => ({ ...all, [codeKey]: code }))}
                       onSubmittingChange={(submitting) =>
                         setSending((count) => count + (submitting ? 1 : -1))

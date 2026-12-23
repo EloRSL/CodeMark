@@ -36,7 +36,6 @@ const nothing = () => undefined;
 function renderVersions(note: string, newVersionDisabled = false) {
   render(
     <ExamVersionsSection
-      examId={professor.exam.id}
       professor={professor}
       note={note}
       onNoteChange={nothing}

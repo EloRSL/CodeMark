@@ -141,10 +141,24 @@ describe('ExamPage settings', () => {
     await act(async () => finishSave());
 
     await waitFor(() => expect(server.exam.closesAt).toBe(now));
-    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3)); // get, save, reload
+    await waitFor(() =>
+      expect(apiMock.mock.calls.filter(([key]) => key !== 'submissions.list')).toHaveLength(3),
+    ); // get, save, reload
     expect(closesAt.value).toBe('2026-12-01T14:00');
     expect(saveButton()).toHaveProperty('disabled', false);
     expect(screen.queryByText('exams.settingsSaveSuccess')).toBeNull();
+  });
+
+  it('closes the saved message with its x, and keeps the saved values', async () => {
+    renderPage();
+    const closesAt = await settingsField('exams.fields.closesAt');
+    fireEvent.change(closesAt, { target: { value: '2026-12-01T10:00' } });
+    fireEvent.click(saveButton());
+    await screen.findByText('exams.settingsSaveSuccess');
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.close' }));
+    await waitFor(() => expect(screen.queryByText('exams.settingsSaveSuccess')).toBeNull());
+    expect(closesAt.value).toBe('2026-12-01T11:30');
   });
 
   it('saves a practice exam, which has no closing time', async () => {

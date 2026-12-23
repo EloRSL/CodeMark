@@ -4,6 +4,11 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### `ClassListForm({ examId })` (S3)
+- Where: `apps/web/src/modules/accounts/ClassListForm.tsx`, on the exam's Settings tab.
+- What: uploads a `.txt` file with one enrolment number per line, or removes the list after a question. A wrong or empty file sends nothing. `exams.classList` has no read, so the form can't show the stored list.
+- Added: 2026-12-23.
+
 ### `LanguageSwitch({ segmented? })`
 - Where: `apps/web/src/modules/accounts/LanguageSwitch.tsx`.
 - What: `segmented` gives the switch the sign-in page's look: both languages in a box, the chosen one on white ("SL" and "EN" on a phone).

@@ -13,7 +13,8 @@
     "loading": "Nalaganje …",
     "networkError": "Strežnik se ne odziva. Preverite povezavo in poskusite znova.",
     "notFound": "Na naslovu {{path}} ni nobene strani.",
-    "signOut": "Odjava"
+    "signOut": "Odjava",
+    "close": "Zapri"
   },
   "accounts": {
     "signIn": {
@@ -55,7 +56,6 @@
     "members": {
       "open": "Študenti",
       "title": "Študenti",
-      "backToExam": "Nazaj na izpit",
       "empty": "Pridružil se še ni noben študent.",
       "name": "Ime",
       "enrolmentNo": "Vpisna številka (8 števk)",
@@ -63,6 +63,23 @@
       "save": "Shrani",
       "saved": "Shranjeno.",
       "enrolmentTaken": "To vpisno številko na tem izpitu že uporablja drug študent."
+    },
+    "classList": {
+      "title": "Seznam študentov",
+      "note": "Pridružijo se lahko samo vpisne številke s seznama. Brez seznama se lahko pridruži vsak.",
+      "file": "Datoteka .txt, ena vpisna številka v vrstici",
+      "upload": "Naloži seznam",
+      "remove": "Odstrani seznam",
+      "removeTitle": "Odstranim seznam?",
+      "removeConfirm": "Potem se lahko pridruži vsak, ki ima kodo.",
+      "saved_one": "Seznam je shranjen: {{count}} vpisna številka.",
+      "saved_two": "Seznam je shranjen: {{count}} vpisni številki.",
+      "saved_few": "Seznam je shranjen: {{count}} vpisne številke.",
+      "saved_other": "Seznam je shranjen: {{count}} vpisnih številk.",
+      "removed": "Seznam je odstranjen.",
+      "emptyFile": "V datoteki ni nobene vpisne številke.",
+      "invalidLine": "Vrstica {{line}} ni vpisna številka (8 števk).",
+      "tooMany": "Seznam ima lahko največ {{max}} vpisnih številk."
     }
   },
   "exams": {
@@ -228,7 +245,16 @@
     "testCount_one": "{{count}} test",
     "testCount_two": "{{count}} testa",
     "testCount_few": "{{count}} testi",
-    "testCount_other": "{{count}} testov"
+    "testCount_other": "{{count}} testov",
+    "overview": {
+      "tab": "Potek",
+      "copyCode": "Kopiraj kodo",
+      "copied": "Koda je kopirana.",
+      "copyFailed": "Kode ni bilo mogoče kopirati. Prepišite jo.",
+      "opensAt": "Čas odpiranja: {{time}}",
+      "saveClosing": "Shrani čas zapiranja",
+      "tasksInGrade": "Naloge v oceni"
+    }
   },
   "student": {
     "instructions": "Navodila",
@@ -259,6 +285,7 @@
     "codeHashUnavailable": "Neoddanih sprememb ni bilo mogoče preveriti.",
     "submitting": "Oddajanje...",
     "submittedAt": "Oddano ob {{time}}",
+    "receiptDetails": "Podrobnosti",
     "submissionId": "ID oddaje",
     "submissionHash": "SHA-256",
     "retryingSubmission": "Povezava je prekinjena. Ponovno pošiljanje oddaje...",
@@ -306,10 +333,13 @@
     },
     "practice": "Vaje",
     "savedAt": "Nazadnje shranjeno ob {{time}}",
-    "saveFailed": "Kode ni bilo mogoče shraniti v brskalniku. Še vedno je v urejevalniku, a po ponovnem nalaganju strani je ne bo več.",
+    "saveFailed": "Koda se ne shranjuje v tem brskalniku, ker je pomnilnik poln ali blokiran. Oddajte jo pred zapiranjem strani.",
+    "autosaveOff": "Samodejno shranjevanje ne deluje",
     "upload": {
       "button": "Naloži .txt",
-      "replace": "Datoteka bo zamenjala kodo v urejevalniku. Nadaljujem?",
+      "replaceTitle": "Zamenjam kodo?",
+      "replace": "Urejevalnik že vsebuje kodo. Datoteka {{file}} jo bo nadomestila.",
+      "replaceConfirm": "Zamenjaj kodo",
       "notText": "Naložite lahko samo datoteko .txt.",
       "notUtf8": "Datoteka ni navadno besedilo v kodiranju UTF-8. Shranite jo kot UTF-8 in poskusite znova.",
       "tooBig": "Datoteka je prevelika za oddajo.",
@@ -351,7 +381,36 @@
     "checkSandbox": "Te oddaje preverja strežnik. Stran pustite odprto: če strežnik preneha, preverjanje nadaljuje ta stran.",
     "checkSlow": "Preverjanje te oddaje še poteka. Stran pustite odprto.",
     "checkDone": "Preverjanje skritih testov je končano.",
-    "checkFailed": "Preverjanje skritih testov je bilo prekinjeno. Ponovno odprite stran za nadaljevanje."
+    "checkFailed": "Preverjanje skritih testov je bilo prekinjeno. Ponovno odprite stran za nadaljevanje.",
+    "list": {
+      "students": "Študenti",
+      "student": "Študent",
+      "enrolmentNo": "Vpisna številka",
+      "submitted": "Oddane naloge",
+      "submittedAndFinished": "Oddane naloge · zaključek",
+      "of": "{{done}} od {{total}}",
+      "finishedAt": "zaključek ob {{time}}",
+      "joined": "Pridruženi študenti: {{count}}",
+      "allDone": "Študenti, ki so oddali vse naloge: {{count}}",
+      "tasksDone": "Oddane naloge: {{done}} od {{total}}"
+    },
+    "late": {
+      "title": "Oddaje po roku",
+      "task": "Naloga",
+      "taskNumber": "{{number}}. naloga",
+      "arrived": "Oddano",
+      "afterClosing": "{{time}} · {{minutes}} min",
+      "state": "Stanje",
+      "decision": "Odločitev",
+      "pending": "Čaka na odločitev",
+      "accepted": "Sprejeto",
+      "rejected": "Zavrnjeno",
+      "accept": "Sprejmi",
+      "reject": "Zavrni",
+      "acceptFor": "Sprejmi: {{name}}, {{number}}. naloga, {{time}}",
+      "rejectFor": "Zavrni: {{name}}, {{number}}. naloga, {{time}}",
+      "alreadyDecided": "O tej oddaji je že bilo odločeno."
+    }
   },
   "errors": {
     "BAD_REQUEST": "Podatki niso veljavni.",

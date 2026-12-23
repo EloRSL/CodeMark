@@ -129,7 +129,7 @@ export function SignInPage() {
           )}
           {signIn.isError && <Alert>{t(errorKey(signIn.error))}</Alert>}
         </div>
-        {/* A static file in public/, not a route. Google needs it before anyone can sign in. */}
+        {/* A page of its own (apps/web/privacy.html), not a route. Google needs it before anyone can sign in. */}
         <a
           href="/privacy.html"
           className="w-fit rounded-sm text-xs text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-3.5"

@@ -11,6 +11,11 @@ import { MembersPage } from './MembersPage';
 
 vi.mock('@/lib/api', { spy: true });
 
+// The frame's header is tested in app-header.test.tsx.
+vi.mock('@/components/ui/app-header', () => ({
+  HeaderSlot: ({ back, title }: { back: string; title?: string }) => <a href={back}>{title}</a>,
+}));
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -37,11 +42,13 @@ const savedAna = (enrolmentNo: string) => ({
 /** Answers submissions.list with `members` (or its error) and members.update with `update`. */
 function renderPage(members: SubmissionListMember[] | Error, update: () => Promise<unknown>) {
   vi.mocked(api).mockImplementation(((key: string) =>
-    key !== 'submissions.list'
-      ? update()
-      : members instanceof Error
-        ? Promise.reject(members)
-        : Promise.resolve({ members })) as typeof api);
+    key === 'exams.get'
+      ? Promise.resolve({ exam: { title: 'Kolokvij' } })
+      : key !== 'submissions.list'
+        ? update()
+        : members instanceof Error
+          ? Promise.reject(members)
+          : Promise.resolve({ members })) as typeof api);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -74,6 +81,12 @@ describe('MembersPage', () => {
       `Ana${sl.accounts.members.save}`,
     ]);
     expect(api).toHaveBeenCalledWith('submissions.list', { params: { examId } });
+  });
+
+  it('has the exam title and the way back to the exam in the header', async () => {
+    renderPage([bor, ana], () => Promise.reject(new Error('no update')));
+    const back = await screen.findByRole('link', { name: 'Kolokvij' });
+    expect(back.getAttribute('href')).toBe(`/exams/${examId}`);
   });
 
   it('says so when the list fails to load', async () => {
@@ -157,8 +170,12 @@ describe('MembersPage', () => {
   it('shows the stored number after a reload, so Save never writes an old one', async () => {
     const client = renderPage([bor, ana], () => Promise.reject(new Error('no update')));
     const field = await fieldOf('Ana');
-    vi.mocked(api).mockImplementation((() =>
-      Promise.resolve({ members: [bor, { ...ana, enrolmentNo: '63240009' }] })) as typeof api);
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(
+        key === 'exams.get'
+          ? { exam: { title: 'Kolokvij' } }
+          : { members: [bor, { ...ana, enrolmentNo: '63240009' }] },
+      )) as typeof api);
     await client.invalidateQueries();
     expect((await fieldOf('Ana')).value).toBe('63240009');
     expect(saveIn(rowOf(field)).disabled).toBe(true);

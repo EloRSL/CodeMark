@@ -15,6 +15,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 - What: the editor's syntax colours (`DESIGN.md` section 2), for code shown outside `CodeEditor`, such as the sign-in demo.
 - Added: 2026-12-20, pull request #172.
 
+### The example box of the instructions
+- Where: `apps/web/src/modules/exams/Instructions.tsx`, used by the student page and the preview.
+- What: a line of a task's instructions that starts with "Primer:" or "Example:" is shown as the grey box of A3, the rest of the line in the code font and not as Markdown; the backticks of inline code are dropped. A line inside a code block stays in it (#194).
+- Added: 2026-12-23.
+
 ### Full demo seed
 - Where: `packages/core/src/demo/`, exported through `@codemark/core/demo`, and `apps/api/seed/sql.ts`.
 - What: Shared demo exams, tasks, submissions and hidden-test results for the seed and Gate 1; the separate export keeps hidden demo fixtures out of the web bundle.
@@ -37,11 +42,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Changed
 
-### `flows.md` section 3, step 5, and `roles/frontend.md`: the key of saved code (S14)
-- Docs: `localStorage` key `exam:{examId}:task:{taskId}`.
-- Code: `useCodeAutosave.ts` uses `exam:{examId}:task:{taskId}:{userId}`, and removes the keys once the student finishes (S53).
-- Why: without the user, the next student on a shared computer would get the previous one's code.
-- Added: 2026-12-22.
+### The receipt of Figma A3: ID and hash behind "Details"
+- Docs: Figma A3 shows the submission ID and the SHA-256 on the receipt.
+- Code: `ReceiptDetails.tsx` puts both under "Details" ("Podrobnosti"), closed at first (S20).
+- Why: lukaazman's choice; the two long strings pushed out what the student reads.
+- Added: 2026-12-23.
 
 ### Gate 1 step 10
 - Docs: gate1.md, step 10.

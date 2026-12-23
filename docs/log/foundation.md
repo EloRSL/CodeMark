@@ -4,6 +4,16 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `SavedAlert` and `Table`
+- Where: `apps/web/src/components/ui/alert.tsx` and `table.tsx`.
+- What: `SavedAlert` is a success message that closes after 5 seconds or with its x (#196). `Table`, `Th` and `Td` are a table that scrolls sideways in its card.
+- Added: 2026-12-23.
+
+### The privacy page is a second page of the web app
+- Where: `apps/web/privacy.html` (before: `public/privacy.html`), `src/privacy.ts`, `vite.config.ts` (`build.rolldownOptions.input`), `.github/CODEOWNERS`.
+- What: the page of A1 "Politika zasebnosti" with the app's styles, header and saved language. It stays at `/privacy.html`, a page without React. Without JavaScript both languages show.
+- Added: 2026-12-23.
+
 ### Buttons next to sign-out
 - Where: `HeaderSlot` in `apps/web/src/components/ui/app-header.tsx`, prop `endActions`.
 - What: Puts a page's button on the right of the header, between the language switch and sign-out.
