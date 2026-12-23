@@ -1,21 +1,50 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import page from '../privacy.html?raw';
 
-describe('the privacy page', () => {
-  it('shows the saved language and remembers the one chosen', async () => {
-    localStorage.setItem('locale', 'en');
-    const parsed = new DOMParser().parseFromString(page, 'text/html');
-    document.body.innerHTML = parsed.body.innerHTML;
-    await import('./privacy');
-    const button = (locale: string) =>
-      document.querySelector<HTMLButtonElement>(`button[data-locale="${locale}"]`)!;
+const button = (locale: string) =>
+  document.querySelector<HTMLButtonElement>(`button[data-locale="${locale}"]`)!;
 
-    expect(document.documentElement.lang).toBe('en');
-    expect(button('en').getAttribute('aria-pressed')).toBe('true');
+const pressed = () => ['sl', 'en'].map((locale) => button(locale).getAttribute('aria-pressed'));
+
+/** The page as the browser opens it, with this language saved from the app. */
+async function open(saved: 'sl' | 'en') {
+  localStorage.setItem('locale', saved);
+  document.body.innerHTML = new DOMParser().parseFromString(page, 'text/html').body.innerHTML;
+  await import('./privacy');
+}
+
+describe('the privacy page', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    delete document.documentElement.dataset.ready;
+  });
+
+  it.each([
+    ['sl', ['true', 'false']],
+    ['en', ['false', 'true']],
+  ] as const)('opens in the saved language, %s', async (saved, state) => {
+    await open(saved);
+
+    expect(document.documentElement.lang).toBe(saved);
+    expect(pressed()).toEqual(state);
+    // the styles show one language only once the script has run
+    expect(document.documentElement.dataset.ready).toBe('');
+  });
+
+  it('shows and remembers the language chosen', async () => {
+    await open('en');
+
     button('sl').click();
-    expect(document.documentElement.lang).toBe('sl');
-    expect(localStorage.getItem('locale')).toBe('sl');
+    expect([document.documentElement.lang, localStorage.getItem('locale')]).toEqual(['sl', 'sl']);
+    button('en').click();
+    expect([document.documentElement.lang, localStorage.getItem('locale')]).toEqual(['en', 'en']);
+    expect(pressed()).toEqual(['false', 'true']);
+  });
+
+  it('says the same in both languages, point by point', async () => {
+    await open('sl');
+
     expect(document.querySelectorAll('section[lang="sl"] li')).toHaveLength(
       document.querySelectorAll('section[lang="en"] li').length,
     );
