@@ -635,6 +635,14 @@ describe('SubmissionReviewPage', () => {
     expect(callsOf('review.confirm')).toHaveLength(2);
   });
 
+  it('drops the focus on a wheel, which would change the points', async () => {
+    renderAt(fromQueue(S1));
+    const [points] = await screen.findAllByLabelText('review.points');
+    points!.focus();
+    fireEvent.wheel(points!);
+    expect(document.activeElement).not.toBe(points);
+  });
+
   it('names the suggested points only once the field says otherwise', async () => {
     renderAt(fromQueue(S1));
     const [points] = await screen.findAllByLabelText('review.points');

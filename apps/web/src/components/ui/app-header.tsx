@@ -150,9 +150,8 @@ export function AppFrame({
             className="flex min-w-0 flex-1 items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full"
           />
           <div ref={setActions} className="flex items-center gap-3 empty:hidden" />
-          {/* from lg one box, so the page's buttons stand one gap from the user, not two */}
-          <div className="ml-auto lg:hidden" />
-          <div className="contents lg:ml-auto lg:flex lg:items-center lg:gap-4">
+          {/* one box: it wraps as a whole and stays on the right, next to sign-out */}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-4">
             <UserLabel me={me} />
             <LanguageSwitch />
             <div ref={setEnd} className="flex items-center gap-3 empty:hidden" />
