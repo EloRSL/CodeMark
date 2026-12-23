@@ -194,7 +194,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 
 | GitHub                                     | Team       | Area                                                                                        | Role file                                   |
 | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen                                                     | [`frontend.md`](docs/roles/frontend.md)     |
+| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen, with what it needs from the server                 | [`frontend.md`](docs/roles/frontend.md)     |
 | [butarca](https://github.com/butarca)      | Frontend   | Reviewing, fixing and merging the screens; their bugs                                       | [`frontend.md`](docs/roles/frontend.md)     |
 | [timursic2](https://github.com/timursic2)  | Backend    | Submissions, jobs, the code runner, the server sandbox, the deployment, the AI quality test | [`backend.md`](docs/roles/backend.md)       |
 | [bjaksic84](https://github.com/bjaksic84)  | Backend    | Accounts, exams, AI grading and drafts, review and results                                  | [`backend.md`](docs/roles/backend.md)       |

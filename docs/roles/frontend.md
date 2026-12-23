@@ -2,7 +2,7 @@
 
 **Goal:** one clear, consistent design on every screen, with every feature of the server reachable from it.
 
-Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
+Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen, with what it needs from the server, and opens its pull request. butarca takes the whole pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
 
 **Read before your first task, and later only what a task needs:** `apps/web/src/DESIGN.md` (how every screen looks, with the link to the design in Figma), `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
 
@@ -20,9 +20,9 @@ Since 2026-12-16 you do the frontend. While no screen waits for a review, butarc
 The screens and the server always disagree somewhere. When they do:
 
 - **The server does something other than `api.md` says:** open an issue that says which endpoint, what you sent and what came back, and assign it to the module's owner (`conventions.md` section 6).
-- **A small server change is all your screen needs** (a missing sort, a wrong error code): make it in the same pull request. timursic2 or bjaksic84 then approves the server files (`review.md` section 6).
+- **A screen or a new frontend feature of the design needs something from the server** (a sort, a field, an endpoint): lukaazman builds it in the same pull request, with the tests `backend.md` asks for and nothing its "MUST NOT" forbids. A contract change comes first: write it, ask Rok, and build on it meanwhile (`conventions.md` section 2). butarca reviews the server part with the rest, and timursic2 or bjaksic84 approves its files, checking only that nothing of theirs breaks (`review.md` section 6).
+- **timursic2 or bjaksic84 already has it as a task** (`backend.md`, or an issue): it stays theirs, like everything on the server that no screen needs. Its contract is enough to start the screen.
 - **A backend pull request changes a file in `apps/web/`** (a translation, for example): butarca approves it, as `review.md` section 6 says.
-- **A response doesn't have what the screen needs:** that is a contract change. Open an issue for the module's owner that says what the screen needs and why, and build the rest of the screen meanwhile.
 
 ## Tasks of lukaazman, in order
 
