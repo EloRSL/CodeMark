@@ -1,16 +1,29 @@
-import { type ExamForProfessor, ReviewFilter } from '@codemark/contracts';
-import { isClosed } from '@/lib/examState';
+import type { ExamForProfessor } from '@codemark/contracts';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { MegaphoneIcon } from '@phosphor-icons/react/dist/csr/Megaphone';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import { Outlet, useOutletContext, useParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ApiClientError, api, errorKey } from '@/lib/api';
+import { isClosed } from '@/lib/examState';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { AiStatusPanel } from '@/modules/grading';
 import { HiddenTestCheck } from '@/modules/submissions/HiddenTestCheck';
-
-/** The location state a queue link passes on, so "Next" steps through the page it came from. */
-export type QueueState = { queue: string[] };
+import { isGraded, ReviewQueueList, useAllSubmissions } from './ReviewQueueList';
 
 /** The counts api.md #32 puts in RELEASE_NOT_READY's details, or null for any other error. */
 function notReadyCounts(error: unknown): { notChecked: number; notConfirmed: number } | null {
@@ -23,8 +36,9 @@ function notReadyCounts(error: unknown): { notChecked: number; notConfirmed: num
 }
 
 /**
- * The frame of the review screen, around the queue and each submission: the hidden-test check
- * runs at its top while the professor is anywhere on the screen (flows.md, after-exam step 2).
+ * The frame of the review screen (S32, S34, S36): the queue on the left, and on the right the
+ * hidden-test check, which runs while the professor is anywhere on the screen (flows.md,
+ * after-exam step 2), the AI status and the open submission.
  */
 export function ReviewLayout() {
   const { examId = '' } = useParams();
@@ -36,205 +50,190 @@ export function ReviewLayout() {
   });
 
   // A failed refetch keeps the old data, so the screen and the running check stay.
-  const detailError = detail.isError && (
-    <p role="alert" className="mx-auto max-w-7xl text-destructive">
-      {t(errorKey(detail.error))}
-    </p>
-  );
+  const detailError = detail.isError && <Alert>{t(errorKey(detail.error))}</Alert>;
   if (!detail.data) return detailError || <p>{t('common.loading')}</p>;
-  if (detail.data.role !== 'professor')
-    return (
-      <p role="alert" className="text-destructive">
-        {t('errors.FORBIDDEN')}
-      </p>
-    );
-  const state = detail.data.exam.state;
+  if (detail.data.role !== 'professor') return <Alert>{t('errors.FORBIDDEN')}</Alert>;
+  const exam = detail.data;
+  const state = exam.exam.state;
+  const closed = isClosed(state);
 
   return (
-    <div className="space-y-6">
-      {detailError}
-      {isClosed(state) && (
-        <div className="mx-auto max-w-7xl">
-          <HiddenTestCheck
-            examId={examId}
-            // The check stores results and queues grading jobs, so the queue, a submission's check
-            // and the AI status change.
-            onDone={() => {
-              void client.invalidateQueries({ queryKey: ['review.queue', examId] });
-              void client.invalidateQueries({ queryKey: ['review.submission'] });
-              void client.invalidateQueries({ queryKey: ['grading.aiStatus', examId] });
-            }}
-          />
+    <div className="-m-4 grid bg-background sm:-m-6 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[340px_minmax(0,1fr)]">
+      <aside className="max-h-96 min-w-0 overflow-y-auto border-b bg-card lg:max-h-none lg:overflow-visible lg:border-r lg:border-b-0">
+        {/* the list stays in view while the submission scrolls */}
+        <div className="lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto">
+          {closed && <ReviewQueueList key={examId} exam={exam} />}
         </div>
-      )}
-      <Outlet context={detail.data} />
+      </aside>
+
+      <div className="flex min-w-0 flex-col">
+        <div className="space-y-3 px-4 pt-4 sm:px-6">
+          {detailError}
+          {/* Another exam starts without the last one's release result. */}
+          <ReleaseControls key={examId} examId={examId} exam={exam} />
+          {/* two cards while there is work, one line once there is none */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {closed && (
+              <HiddenTestCheck
+                examId={examId}
+                // The check stores results and queues grading jobs, so the queue, a submission's
+                // check and the AI status change.
+                onDone={() => {
+                  void client.invalidateQueries({ queryKey: ['review.queue', examId] });
+                  void client.invalidateQueries({ queryKey: ['review.all', examId] });
+                  void client.invalidateQueries({ queryKey: ['review.submission'] });
+                  void client.invalidateQueries({ queryKey: ['grading.aiStatus', examId] });
+                }}
+              />
+            )}
+            <AiStatusPanel examId={examId} />
+          </div>
+        </div>
+        <Outlet context={exam} />
+      </div>
     </div>
   );
 }
 
-/** The review screen (S32, S34, S36): the queue of counted submissions and the release. */
-export function ReviewPage() {
-  const { examId = '' } = useParams();
-  const exam = useOutletContext<ExamForProfessor>();
-  // Another exam starts again from its first page, so no cursor goes to the wrong exam.
-  return <ReviewQueue key={examId} examId={examId} exam={exam} />;
+/** A ring filled by the graded share. */
+function GradedRing({ graded, total }: { graded: number; total: number }) {
+  return (
+    <svg viewBox="0 0 20 20" className="size-5 shrink-0 -rotate-90" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="8" strokeWidth="3.5" className="stroke-border" />
+      {graded > 0 && (
+        <circle
+          cx="10"
+          cy="10"
+          r="8"
+          strokeWidth="3.5"
+          pathLength={total}
+          strokeDasharray={`${graded} ${total}`}
+          className="stroke-primary"
+        />
+      )}
+    </svg>
+  );
 }
 
-function ReviewQueue({ examId, exam }: { examId: string; exam: ExamForProfessor }) {
+/** The header's title and buttons, the release with its confirmation (S36), and its answer. */
+function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfessor }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
-  const [filter, setFilter] = useState<ReviewFilter>('needs-review');
-  // The cursor of each page so far; the last one is the page shown (undefined: the first page).
-  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
-  const cursor = cursors[cursors.length - 1];
-
-  const state = exam.exam.state;
-  const reviewable = isClosed(state);
-
-  const queue = useQuery({
-    queryKey: ['review.queue', examId, filter, cursor],
-    queryFn: () => api('review.queue', { params: { examId }, query: { filter, cursor } }),
-    enabled: reviewable,
-  });
-
+  const [asking, setAsking] = useState(false);
   const release = useMutation({
     mutationFn: () => api('review.release', { params: { examId } }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
-
-  const taskTitle = new Map(exam.finalVersionTasks.map((task) => [task.id, task.title]));
-  const items = queue.data?.items ?? [];
+  const state = exam.exam.state;
   const notReady = notReadyCounts(release.error);
+  const all = useAllSubmissions(examId, isClosed(state));
+  const count = all.data && { graded: all.data.filter(isGraded).length, total: all.data.length };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" asChild>
-            <Link to={`/exams/${examId}`}>{t('review.backToExam')}</Link>
-          </Button>
-          <h1 className="text-2xl font-semibold">
-            {t('review.title')}: {exam.exam.title}
-          </h1>
-        </div>
-        {state === 'closed' && (
-          <Button
-            disabled={release.isPending}
-            onClick={() => {
-              if (window.confirm(t('review.releaseConfirm'))) release.mutate();
-            }}
-          >
-            {t('review.release')}
-          </Button>
-        )}
-      </div>
+    <>
+      <HeaderSlot
+        back={`/exams/${examId}`}
+        title={exam.exam.title}
+        actions={
+          <>
+            {count && (
+              // no room on a phone: the queue still says who is graded
+              <span className="flex items-center gap-2 text-sm font-semibold whitespace-nowrap max-sm:sr-only">
+                <GradedRing {...count} />
+                <span className="lg:max-xl:sr-only">{t('review.gradedTotal', count)}</span>
+                {/* the short form where the sentence would cut the exam's title */}
+                <span aria-hidden="true" className="hidden lg:max-xl:inline">
+                  {count.graded}/{count.total}
+                </span>
+              </span>
+            )}
+            {isClosed(state) && (
+              <Button asChild variant="secondary" size="sm">
+                <a href={`/api/exams/${examId}/grades.csv`}>
+                  <DownloadSimpleIcon aria-hidden="true" />
+                  {/* the icon alone where the header would cut the exam's title */}
+                  <span className="max-xl:sr-only">{t('exams.downloadCsv')}</span>
+                </a>
+              </Button>
+            )}
+            {state === 'closed' && (
+              <Button size="sm" disabled={release.isPending} onClick={() => setAsking(true)}>
+                <MegaphoneIcon aria-hidden="true" />
+                {t('review.release')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      <AiStatusPanel examId={examId} />
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent>
+          <DialogTitle>{t('review.release')}</DialogTitle>
+          <DialogDescription>{t('review.releaseConfirm')}</DialogDescription>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">
+                <XIcon aria-hidden="true" />
+                {t('common.cancel')}
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={() => {
+                setAsking(false);
+                release.mutate();
+              }}
+            >
+              <MegaphoneIcon aria-hidden="true" />
+              {t('review.release')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* The counts of a release that isn't ready (api.md #32). */}
+      <Dialog open={!!notReady} onOpenChange={(open) => !open && release.reset()}>
+        <DialogContent>
+          <DialogTitle>{t('review.notReadyTitle')}</DialogTitle>
+          <DialogDescription>{notReady && t('review.notReady', notReady)}</DialogDescription>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">
+                <ArrowLeftIcon aria-hidden="true" />
+                {t('review.backToQueue')}
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {release.isSuccess && (
-        <p role="status">
+        <Alert variant="success">
           {t('review.releasedAt', {
-            time: new Date(release.data.releasedAt).toLocaleString(i18n.language, {
-              timeZone: 'Europe/Ljubljana',
-            }),
+            time: formatExamDateTime(release.data.releasedAt, i18n.language),
           })}
-        </p>
+        </Alert>
       )}
-      {state === 'released' && !release.isSuccess && <p role="status">{t('review.released')}</p>}
-      {release.isError && (
-        <p role="alert" className="text-destructive">
-          {notReady ? t('review.notReady', notReady) : t(errorKey(release.error))}
-        </p>
+      {state === 'released' && !release.isSuccess && (
+        <Alert variant="success">{t('review.released')}</Alert>
       )}
-
-      {!reviewable ? (
-        <p>{t('review.notClosed')}</p>
-      ) : (
-        <>
-          <div role="tablist" aria-label={t('review.filter')} className="flex flex-wrap gap-2">
-            {ReviewFilter.options.map((option) => (
-              <Button
-                key={option}
-                role="tab"
-                aria-selected={option === filter}
-                variant={option === filter ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => {
-                  setFilter(option);
-                  setCursors([undefined]);
-                }}
-              >
-                {t(`review.filters.${option}`)}
-              </Button>
-            ))}
-          </div>
-
-          {queue.isLoading && <p>{t('common.loading')}</p>}
-          {queue.isError && (
-            <p role="alert" className="text-destructive">
-              {t(errorKey(queue.error))}
-            </p>
-          )}
-          {queue.data && items.length === 0 && <p>{t('review.empty')}</p>}
-          {items.length > 0 && (
-            <table className="w-full text-left text-sm">
-              <thead className="border-b text-muted-foreground">
-                <tr>
-                  <th className="py-2">{t('review.columns.student')}</th>
-                  <th>{t('review.columns.task')}</th>
-                  <th>{t('review.columns.check')}</th>
-                  <th>{t('review.columns.ai')}</th>
-                  <th>{t('review.columns.confirmed')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.submissionId} className="border-b">
-                    <td className="py-2">
-                      <Link
-                        className="text-blue-700 underline"
-                        to={item.submissionId}
-                        state={{ queue: items.map((i) => i.submissionId) } satisfies QueueState}
-                      >
-                        {item.studentName}
-                      </Link>{' '}
-                      <span className="text-muted-foreground">{item.enrolmentNo}</span>
-                      {item.late && (
-                        <span className="ml-2 text-destructive">{t('review.late')}</span>
-                      )}
-                    </td>
-                    <td>{taskTitle.get(item.taskId)}</td>
-                    <td>{item.checked ? t('review.checked') : t('review.notCheckedYet')}</td>
-                    <td>{t(`review.ai.${item.ai}`)}</td>
-                    <td>
-                      {t('review.confirmedCount', {
-                        confirmed: item.confirmed,
-                        criteria: item.criteria,
-                      })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          <div className="flex gap-2">
-            {cursors.length > 1 && (
-              <Button variant="outline" onClick={() => setCursors(cursors.slice(0, -1))}>
-                {t('exams.previousPage')}
-              </Button>
-            )}
-            {queue.data?.nextCursor && (
-              <Button
-                variant="outline"
-                onClick={() => setCursors([...cursors, queue.data.nextCursor ?? undefined])}
-              >
-                {t('exams.nextPage')}
-              </Button>
-            )}
-          </div>
-        </>
+      {release.isError && !notReady && <Alert>{t(errorKey(release.error))}</Alert>}
+      {all.isError && (
+        <Alert>
+          <p>{t('review.countsFailed')}</p>
+          <p>{t(errorKey(all.error))}</p>
+        </Alert>
       )}
-    </div>
+    </>
+  );
+}
+
+/** The review screen with no submission open yet. */
+export function ReviewPage() {
+  const { t } = useTranslation();
+  const exam = useOutletContext<ExamForProfessor>();
+  return (
+    <p className="px-4 py-6 text-sm text-muted-foreground sm:px-6">
+      {t(isClosed(exam.exam.state) ? 'review.pick' : 'review.notClosed')}
+    </p>
   );
 }

@@ -141,38 +141,42 @@ export function AppFrame({
   return (
     <HeaderSlotsContext.Provider value={{ title, actions, end }}>
       <SignOutGuardContext.Provider value={signOutGuard}>
-        <header className="flex items-center gap-3 border-b bg-card px-4 py-2 max-sm:flex-wrap max-sm:gap-2 sm:min-h-15 sm:gap-4 sm:px-6 sm:py-0">
+        {/* Under lg the back link and title get their own row: beside the buttons they shrank to
+            nothing and lay under the user's name. */}
+        <header className="flex items-center gap-3 border-b bg-card px-4 py-2 max-lg:flex-wrap max-sm:gap-2 sm:min-h-15 sm:gap-4 sm:px-6 lg:py-0">
           <Logo />
           <div
             ref={setTitle}
-            className="flex min-w-0 flex-1 items-center gap-3 empty:hidden max-sm:order-last max-sm:basis-full"
+            className="flex min-w-0 flex-1 items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full"
           />
           <div ref={setActions} className="flex items-center gap-3 empty:hidden" />
-          <div className="ml-auto" />
-          <UserLabel me={me} />
-          <LanguageSwitch />
-          <div ref={setEnd} className="flex items-center gap-3 empty:hidden" />
-          <Button
-            variant="secondary"
-            size="sm"
-            className="leading-4"
-            disabled={signOut.isPending || asking}
-            onClick={async () => {
-              setGuardError(null);
-              setAsking(true);
-              try {
-                if (signOutGuard.current && !(await signOutGuard.current())) return;
-                signOut.mutate();
-              } catch (error) {
-                setGuardError(error); // G21: a guard that throws is shown, not swallowed
-              } finally {
-                setAsking(false);
-              }
-            }}
-          >
-            <SignOutIcon aria-hidden="true" />
-            <span className="max-sm:sr-only">{t('common.signOut')}</span>
-          </Button>
+          {/* one box: it wraps as a whole and stays on the right, next to sign-out */}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-4">
+            <UserLabel me={me} />
+            <LanguageSwitch />
+            <div ref={setEnd} className="flex items-center gap-3 empty:hidden" />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="leading-4"
+              disabled={signOut.isPending || asking}
+              onClick={async () => {
+                setGuardError(null);
+                setAsking(true);
+                try {
+                  if (signOutGuard.current && !(await signOutGuard.current())) return;
+                  signOut.mutate();
+                } catch (error) {
+                  setGuardError(error); // G21: a guard that throws is shown, not swallowed
+                } finally {
+                  setAsking(false);
+                }
+              }}
+            >
+              <SignOutIcon aria-hidden="true" />
+              <span className="max-sm:sr-only">{t('common.signOut')}</span>
+            </Button>
+          </div>
         </header>
         {(signOut.isError || guardError !== null) && (
           <Alert className="mx-4 mt-3 w-auto sm:mx-6">

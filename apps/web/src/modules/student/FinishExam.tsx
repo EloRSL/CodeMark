@@ -29,6 +29,8 @@ interface FinishTask {
   title: string;
   code: string;
   receipt?: Receipt;
+  /** The public tests' result for this code; null: not run for it. Absent without public tests. */
+  tests?: { passed: number; total: number } | null;
 }
 
 /**
@@ -103,7 +105,7 @@ export function FinishExam({
               return (
                 <li key={task.id} className="flex items-start gap-2.5 py-2.5">
                   <Icon aria-hidden="true" className={cn('mt-0.5 size-4.5 shrink-0', colour)} />
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold break-words">
                       {t('student.task', { number: index + 1 })} · {task.title}
                     </span>
@@ -124,6 +126,16 @@ export function FinishExam({
                       </span>
                     )}
                   </span>
+                  {task.tests !== undefined && (
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {task.tests
+                        ? t('student.finish.tests', {
+                            passed: task.tests.passed,
+                            total: task.tests.total,
+                          })
+                        : t('student.finish.notTested')}
+                    </span>
+                  )}
                 </li>
               );
             })}
