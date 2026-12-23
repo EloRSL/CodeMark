@@ -1,10 +1,11 @@
 import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
 import { cn } from 'cn';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
+import { Instructions } from '@/modules/exams/Instructions';
 import { pointsOf } from '@/modules/exams/criteria';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
 import { PublicTests, type TestRun } from './PublicTests';
@@ -42,6 +43,7 @@ export function StudentTaskPanel({
   onSubmittingChange,
   onExamClosed,
   onNext,
+  onSaveFailedChange,
 }: {
   task: StudentTask;
   autocomplete: boolean;
@@ -66,9 +68,16 @@ export function StudentTaskPanel({
   onSubmittingChange: (submitting: boolean) => void;
   onExamClosed: () => void;
   onNext?: () => void;
+  /** The page shows one banner while the code of any task can't be saved. */
+  onSaveFailedChange?: (storageKey: string, failed: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const saved = useCodeAutosave(storageKey, editedCode);
+  const saveFailed = saved === 'failed';
+  useEffect(() => {
+    onSaveFailedChange?.(storageKey, saveFailed);
+    return () => onSaveFailedChange?.(storageKey, false);
+  }, [onSaveFailedChange, storageKey, saveFailed]);
   const [results, setResults] = useState<HTMLDivElement | null>(null);
   const code = editedCode ?? task.starterCode;
   const points = pointsOf(task);
@@ -89,7 +98,7 @@ export function StudentTaskPanel({
 
         <section className="text-[15px]">
           <h3 className="sr-only">{t('student.instructions')}</h3>
-          <MarkdownContent source={task.instructions} />
+          <Instructions source={task.instructions} />
         </section>
 
         {task.tips && (
@@ -132,9 +141,7 @@ export function StudentTaskPanel({
           onTested={onTested}
           saveNote={
             saved === 'failed' ? (
-              <p role="alert" className="font-semibold text-destructive">
-                {t('student.saveFailed')}
-              </p>
+              <p>{t('student.autosaveOff')}</p>
             ) : (
               saved !== null && (
                 <p>{t('student.savedAt', { time: receiptTime(saved, i18n.language) })}</p>

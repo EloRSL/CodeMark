@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Alert } from '@/components/ui/alert';
+import { Alert, SavedAlert } from '@/components/ui/alert';
 import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -241,7 +241,9 @@ export function ExamsPage() {
           </Dialog>
         )}
       </div>
-      {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
+      {create.isSuccess && (
+        <SavedAlert onClose={create.reset}>{t('exams.createSuccess')}</SavedAlert>
+      )}
 
       {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
       {/* Not after a create: the new exam isn't in the list until it is loaded again. */}

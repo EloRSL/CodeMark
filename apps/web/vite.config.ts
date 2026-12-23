@@ -10,6 +10,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: { alias: { '@': '/src' } },
     define: { 'import.meta.env.VITE_DEMO_MODE': JSON.stringify(demoMode) },
+    // the privacy page is a page of its own, with the app's styles
+    build: { rolldownOptions: { input: ['index.html', 'privacy.html'] } },
     server: {
       port: 5173,
       strictPort: true,

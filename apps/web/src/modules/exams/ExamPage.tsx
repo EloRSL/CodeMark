@@ -6,7 +6,7 @@ import { Outlet, useMatch, useParams } from 'react-router';
 import { HeaderSlot, useSignOutGuard } from '@/components/ui/app-header';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { StudentExamPage } from '@/modules/student/StudentExamPage';
-import { ExamEditor } from './ExamEditor';
+import { ExamEditor, type ExamTab } from './ExamEditor';
 import type { TimeUnit } from './TaskEditor';
 import { useDraftSaving } from './useDraftSaving';
 import { useExamSettings } from './useExamSettings';
@@ -29,6 +29,8 @@ export function ExamPage() {
   const settings = useExamSettings({ examId, professor: professorDetail });
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  // Null until the professor picks one: a published exam opens on its overview.
+  const [tab, setTab] = useState<ExamTab | null>(null);
   const [timeUnit, setTimeUnit] = useState<TimeUnit>('milliseconds');
   // A page opened again while a draft or settings save of this exam still runs (on the page closed
   // before) fills its form only after that save, or it would show and later save the old values.
@@ -191,6 +193,8 @@ export function ExamPage() {
     <ExamEditor
       examId={examId}
       professor={professorDetail}
+      tab={tab ?? (professorDetail.exam.state === 'draft' ? 'tasks' : 'overview')}
+      onTabChange={setTab}
       drafting={drafting}
       settings={settings}
       closed={closed}

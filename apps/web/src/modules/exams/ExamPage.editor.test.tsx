@@ -123,6 +123,7 @@ afterEach(() => {
 
 async function openExam(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  { onTasks = true } = {},
 ) {
   const router = createMemoryRouter(
     createRoutesFromElements(
@@ -142,11 +143,15 @@ async function openExam(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByLabelText(taskTitle);
+  const tasks = await screen.findByRole('tab', { name: 'exams.tasks' });
+  if (onTasks) {
+    fireEvent.mouseDown(tasks);
+    await screen.findByLabelText(taskTitle);
+  }
   return { client, router };
 }
 
-const show = (tab: 'exams.tasks' | 'exams.settings') =>
+const show = (tab: 'exams.overview.tab' | 'exams.tasks' | 'exams.settings') =>
   fireEvent.mouseDown(screen.getByRole('tab', { name: tab }));
 const typeTask = (value: string) => {
   show('exams.tasks');
@@ -207,9 +212,10 @@ describe('a closed exam', () => {
       server = detail({ state: 'closed' });
       throw new ApiClientError('EXAM_CLOSED', 409, 'closed');
     };
-    show('exams.settings');
+    show('exams.overview.tab');
     fireEvent.change(screen.getByLabelText('exams.versionNote'), { target: { value: 'Fix' } });
     press('exams.newVersion');
+    show('exams.tasks'); // the overview has no editor, so no notice about it
     expect(await screen.findByText('exams.closedNotice')).toBeTruthy();
   });
 
@@ -729,6 +735,67 @@ describe('the draft', () => {
   });
 });
 
+describe('the overview of a published exam', () => {
+  it('is the first thing shown, with the join code and no draft buttons', async () => {
+    await openExam(undefined, { onTasks: false });
+    expect(screen.getByText(server.joinCode)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'exams.saveDraft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'exams.preview' })).toBeNull();
+  });
+
+  it('saves only the closing time, and keeps another unsaved setting unsaved', async () => {
+    handlers['exams.updateSettings'] = () => server.exam;
+    await openExam();
+    typeSetting('title', 'Not saved yet');
+    show('exams.overview.tab');
+    fireEvent.change(screen.getByLabelText('exams.fields.closesAt'), {
+      target: { value: '2027-12-05T10:00' },
+    });
+    press('exams.overview.saveClosing');
+    await waitFor(() => expect(calls('exams.updateSettings')).toHaveLength(1));
+    expect(calls('exams.updateSettings')[0]![1]).toMatchObject({
+      body: { closesAt: '2027-12-05T09:00:00.000Z' },
+    });
+    expect(calls('exams.updateSettings')[0]![1]).not.toHaveProperty('body.title');
+  });
+
+  it('checks the closing time against the stored opening time, not an unsaved one', async () => {
+    server = detail({
+      state: 'scheduled',
+      opensAt: '2027-12-01T09:00:00.000Z',
+      closesAt: '2027-12-02T09:00:00.000Z',
+    });
+    await openExam();
+    typeSetting('opensAt', '2027-12-10T10:00');
+    show('exams.overview.tab');
+    fireEvent.change(screen.getByLabelText('exams.fields.closesAt'), {
+      target: { value: '2027-12-05T10:00' },
+    });
+    expect(screen.getByRole('button', { name: 'exams.overview.saveClosing' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    expect(screen.queryByText('exams.validation.closingAfterOpening')).toBeNull();
+  });
+
+  it.each([
+    ['copies the join code', () => Promise.resolve(), 'exams.overview.copied'],
+    [
+      'says when the code can not be copied',
+      () => Promise.reject(new Error('no')),
+      'exams.overview.copyFailed',
+    ],
+  ])('%s', async (_, writeText, message) => {
+    const write = vi.fn(writeText);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } });
+    await openExam();
+    show('exams.overview.tab');
+    press('exams.overview.copyCode');
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(write).toHaveBeenCalledWith(server.joinCode);
+  });
+});
+
 describe('the settings form', () => {
   it.each<[string, () => void, object]>([
     [
@@ -811,6 +878,7 @@ describe('the settings form', () => {
       true,
     );
 
+    show('exams.overview.tab');
     fireEvent.change(screen.getByLabelText('exams.versionNote'), { target: { value: 'Fix' } });
     press('exams.newVersion');
     await waitFor(() => expect(calls('exams.newVersion')).toHaveLength(1));
@@ -907,7 +975,7 @@ describe('the settings form', () => {
       await versioning.promise;
       return server.exam;
     };
-    show('exams.settings');
+    show('exams.overview.tab');
     const note = () => screen.getByLabelText<HTMLInputElement>('exams.versionNote');
     fireEvent.change(note(), { target: { value: 'Fix' } });
     press('exams.newVersion');

@@ -121,6 +121,7 @@ afterEach(() => {
 /** Opens the editor as if the professor came from the exam list, so the browser's Back goes there. */
 async function openExam(client?: QueryClient) {
   const opened = renderExam(client);
+  fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.tasks' }));
   await screen.findByLabelText(taskTitle);
   return opened;
 }
@@ -359,7 +360,7 @@ describe('a page opened again', () => {
     renderExam(client);
     expect(await screen.findByText('common.loading')).toBeTruthy();
     await finish();
-    expect(await screen.findByLabelText(taskTitle)).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'exams.tasks' })).toBeTruthy();
   });
 
   it('waits for the reload after Save settings, and shows the saved settings', async () => {
@@ -370,7 +371,9 @@ describe('a page opened again', () => {
     apiMock.mockImplementationOnce(get); // exams.updateSettings
     apiMock.mockReturnValueOnce(reload.promise); // the exams.get after it
     click('exams.saveSettings');
-    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(apiMock.mock.calls.filter(([key]) => key !== 'submissions.list')).toHaveLength(3),
+    );
 
     cleanup();
     const reopened = openExam(client);
@@ -395,6 +398,7 @@ describe('a page opened again', () => {
     await waitFor(() => expect(client.isMutating()).toBe(0));
 
     fireEvent.click(screen.getByText('Open the exam'));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.tasks' }));
     await screen.findByLabelText(taskTitle);
     expect(valueOf(examTitle)).toBe('New exam title');
   });

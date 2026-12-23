@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="sl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>CodeMark: zasebnost / privacy</title>
+    <link rel="stylesheet" href="/src/index.css" />
+    <style>
+      /* one language at a time once the script runs; without it, both texts show */
+      html[data-ready][lang='sl'] body [lang='en'],
+      html[data-ready][lang='en'] body [lang='sl'],
+      html:not([data-ready]) header [lang='en'],
+      html:not([data-ready]) header [data-locale] {
+        display: none;
+      }
+    </style>
+  </head>
+  <!-- A static page, not a route of the app: Google needs it before anyone can sign in. -->
+  <body>
+    <header class="flex min-h-15 items-center gap-4 border-b bg-card px-6 max-sm:gap-2 max-sm:px-4">
+      <a
+        href="/"
+        class="flex items-center gap-2 rounded-lg text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <svg viewBox="0 0 256 256" fill="currentColor" class="size-7" aria-hidden="true">
+          <path d="M192.2 219.7 A112 112 0 1 1 192.2 36.3 L170.4 67.4 A74 74 0 1 0 170.4 188.6 Z" />
+          <path d="M72.7 137.3 L122.0 186.6 L239.3 69.3 L216.7 46.7 L122.0 141.4 L95.3 114.7 Z" />
+        </svg>
+        <span class="text-xl font-bold text-foreground">CodeMark</span>
+      </a>
+      <a
+        href="/"
+        class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground hover:bg-secondary max-sm:min-h-11 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <svg viewBox="0 0 256 256" fill="currentColor" class="size-3.5" aria-hidden="true">
+          <path
+            d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"
+          />
+        </svg>
+        <span lang="sl">Nazaj</span>
+        <span lang="en">Back</span>
+      </a>
+      <div class="ml-auto flex items-center text-[13px]">
+        <svg
+          viewBox="0 0 256 256"
+          fill="currentColor"
+          class="mr-1 size-4 text-muted-foreground"
+          aria-hidden="true"
+        >
+          <path
+            d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z"
+          />
+        </svg>
+        <button
+          type="button"
+          data-locale="sl"
+          aria-label="SL Slovenščina"
+          class="cursor-pointer rounded-sm px-0.5 text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground max-sm:min-h-11 max-sm:min-w-9 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          SL
+        </button>
+        <span aria-hidden="true" class="px-px text-muted-foreground">·</span>
+        <button
+          type="button"
+          data-locale="en"
+          aria-label="EN English"
+          class="cursor-pointer rounded-sm px-0.5 text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground max-sm:min-h-11 max-sm:min-w-9 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          EN
+        </button>
+      </div>
+    </header>
+
+    <main class="mx-auto flex max-w-[1008px] flex-col gap-6 px-6 py-8 max-sm:px-4">
+      <section lang="sl" class="rounded-xl border bg-card p-6 text-sm max-sm:p-4">
+        <h1 class="text-2xl font-bold">Politika zasebnosti</h1>
+        <p class="mt-2 text-xs text-muted-foreground">Zadnja sprememba: 23. 12. 2026</p>
+        <p class="mt-2 max-w-[680px] text-muted-foreground">
+          CodeMark je študentski projekt za izpite iz programiranja v Pythonu, narejen pri
+          univerzitetnem predmetu. Je predstavitvena različica: ne uporabljajte ga za pravi izpit in
+          ne vnašajte osebnih podatkov, razen tistih, ki jih potrebuje prijava.
+        </p>
+
+        <h2 class="mt-4 pt-3 text-lg font-bold">Kaj shranimo</h2>
+        <ul class="mt-2 max-w-[680px] list-disc space-y-1 pl-4">
+          <li>
+            Ob prijavi z Googlom ali GitHubom vaše ime, e-poštni naslov in ID vašega računa pri tem
+            ponudniku. Drugih podatkov od njiju ne zahtevamo.
+          </li>
+          <li>
+            Vašo vlogo (študent ali profesor), jezik vmesnika in vpisno številko, ki jo vnesete ob
+            pridružitvi izpitu.
+          </li>
+          <li>
+            Vaše delo na izpitu: oddano kodo, čas oddaje, rezultate testov, točke, ocene in predloge
+            točk, ki jih da AI.
+          </li>
+          <li>
+            Dva piškotka, ki ju potrebuje prijava: piškotek seje (14 dni, ob odjavi se izbriše) in
+            piškotek, ki velja samo med prijavo (10 minut). Oglaševalskih ali sledilnih piškotkov
+            ni. Izbrani jezik si zapomni vaš brskalnik. Med izpitom hrani tudi vašo kodo, dokler
+            izpita ne zaključite ali ne izbrišete podatkov brskalnika.
+          </li>
+        </ul>
+
+        <h2 class="mt-4 pt-3 text-lg font-bold">Kdo jih vidi</h2>
+        <ul class="mt-2 max-w-[680px] list-disc space-y-1 pl-4">
+          <li>
+            Vi vidite svoje delo. Profesor izpita vidi ime, vpisno številko in delo študentov na
+            svojem izpitu.
+          </li>
+          <li>
+            Model AI, ki predlaga točke (Cloudflare Workers AI), dobi kodo in nalogo, ne pa vašega
+            imena, e-poštnega naslova ali vpisne številke.
+          </li>
+          <li>
+            Aplikacija in njena baza tečeta pri Cloudflaru. Ob prijavi sodeluje Google ali GitHub.
+          </li>
+        </ul>
+        <p class="mt-2">Podatkov ne prodajamo in jih ne dajemo nikomur drugemu.</p>
+
+        <h2 class="mt-4 pt-3 text-lg font-bold">Izbris</h2>
+        <p class="mt-2 max-w-[680px]">
+          Podatke hranimo, dokler projekt teče. Če želite, da izbrišemo vaš račun in podatke,
+          odprite zahtevek (issue) na
+          <a
+            href="https://github.com/EloRSL/CodeMark/issues"
+            class="rounded-sm break-words text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >github.com/EloRSL/CodeMark/issues</a
+          >
+          in povejte, s katerim ponudnikom ste se prijavili. Ne pišite vanj e-poštnega naslova;
+          povedali vam bomo, kako potrdite, da je račun vaš.
+        </p>
+      </section>
+
+      <section lang="en" id="en" class="rounded-xl border bg-card p-6 text-sm max-sm:p-4">
+        <h1 class="text-2xl font-bold">Privacy policy</h1>
+        <p class="mt-2 text-xs text-muted-foreground">Last updated: 23 December 2026</p>
+        <p class="mt-2 max-w-[680px] text-muted-foreground">
+          CodeMark is a student project for programming exams in Python, made for a university
+          course. It is a demo: don't use it for a real exam, and don't enter personal data beyond
+          what signing in needs.
+        </p>
+
+        <h2 class="mt-4 pt-3 text-lg font-bold">What we store</h2>
+        <ul class="mt-2 max-w-[680px] list-disc space-y-1 pl-4">
+          <li>
+            When you sign in with Google or GitHub: your name, your email address and your account
+            ID at that provider. We ask them for nothing else.
+          </li>
+          <li>
+            Your role (student or professor), your interface language, and the enrolment number you
+            enter when you join an exam.
+          </li>
+          <li>
+            Your exam work: the code you submit, when it arrived, its test results, points, grades
+            and the AI's suggested points.
+          </li>
+          <li>
+            Two cookies that signing in needs: a session cookie (14 days, deleted when you sign out)
+            and one that lasts only while you sign in (10 minutes). There are no advertising or
+            tracking cookies. Your browser remembers the language you chose. During an exam it also
+            keeps your code, until you finish the exam or clear the browser's data.
+          </li>
+        </ul>
+
+        <h2 class="mt-4 pt-3 text-lg font-bold">Who sees it</h2>
+        <ul class="mt-2 max-w-[680px] list-disc space-y-1 pl-4">
+          <li>
+            You see your own work. An exam's professor sees the name, enrolment number and work of
+            the students in that exam.
+          </li>
+          <li>
+            The AI model that suggests points (Cloudflare Workers AI) gets the code and the task,
+            not your name, email address or enrolment number.
+          </li>
+          <li>
+            The app and its database run on Cloudflare. Google or GitHub takes part when you sign
+            in.
+          </li>
+        </ul>
+        <p class="mt-2">We don't sell your data or give it to anyone else.</p>
+
+        <h2 class="mt-4 pt-3 text-lg font-bold">Deletion</h2>
+        <p class="mt-2 max-w-[680px]">
+          We keep the data while the project runs. To have your account and data deleted, open an
+          issue at
+          <a
+            href="https://github.com/EloRSL/CodeMark/issues"
+            class="rounded-sm break-words text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >github.com/EloRSL/CodeMark/issues</a
+          >
+          and say which provider you signed in with. Don't put your email address in it; we'll tell
+          you how to confirm the account is yours.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="/src/privacy.ts"></script>
+  </body>
+</html>

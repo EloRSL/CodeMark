@@ -38,6 +38,7 @@ function renderHeader(patch: Partial<ExamForProfessor['exam']> = {}, saved = fal
       saved={saved}
       publishing={false}
       onPreview={nothing}
+      overview={false}
       onStudents={nothing}
       onReview={nothing}
       onSaveDraft={nothing}

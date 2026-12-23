@@ -4,6 +4,11 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### `ClassListForm({ examId })` (S3)
+- Where: `apps/web/src/modules/accounts/ClassListForm.tsx`, on the exam's Settings tab.
+- What: uploads a `.txt` file with one enrolment number per line, or removes the list after a question. A wrong or empty file sends nothing. `exams.classList` has no read, so the form can't show the stored list.
+- Added: 2026-12-23.
+
 ### The results page's task view
 - Where: `apps/web/src/modules/review/ResultsPage.tsx`.
 - What: `/exams/:examId/results/:taskId` shows one task: its points, the graded code and the criteria, from the same `review.myResults`. A task with no submission has no link to it.
