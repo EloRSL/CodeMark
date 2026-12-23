@@ -768,6 +768,64 @@ describe('SubmissionReviewPage', () => {
     expect(confirm).toHaveBeenCalledWith('review.unsavedConfirm');
   });
 
+  it('leaves after a score on its way is stored, without asking', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    let store = () => {};
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) => {
+      const stored = { ...review.scoreRecords[0]!, state: 'confirmed' as const, points: 2 };
+      if (key === 'review.queue')
+        return Promise.resolve({ items: [item(S0, 'Ana')], nextCursor: null, notChecked: 0 });
+      if (key === 'review.confirm')
+        return new Promise((resolve) => {
+          store = () => resolve(stored);
+        });
+      if (key === 'review.submission' && callsOf('review.confirm').length > 0)
+        return Promise.resolve({ ...review, scoreRecords: [stored, review.scoreRecords[1]] });
+      return base(key, args);
+    });
+    renderAt(fromQueue(S1));
+    leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+    await waitFor(() => expect(callsOf('review.confirm')).toHaveLength(1));
+    // the save is still on its way when the professor clicks
+    fireEvent.click(await screen.findByRole('link', { name: /^Ana/ }));
+    store();
+    await waitFor(() =>
+      expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S0 } }),
+    );
+    expect(callsOf('review.confirm')).toHaveLength(1);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('warns before the tab closes on points that cannot be stored', async () => {
+    renderAt(fromQueue(S1));
+    leave((await screen.findAllByLabelText('review.points'))[0]!, '9');
+    const closing = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(closing.defaultPrevented).toBe(true);
+  });
+
+  it('keeps what is typed while a save is on its way', async () => {
+    let store = () => {};
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.confirm'
+        ? new Promise((resolve) => {
+            store = () => resolve(review.scoreRecords[0]);
+          })
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1));
+    const [field] = await screen.findAllByLabelText('review.points');
+    leave(field!, '2');
+    await waitFor(() => expect(callsOf('review.confirm')).toHaveLength(1));
+    fireEvent.change(field!, { target: { value: '1.5' } });
+    store();
+    await waitFor(() => expect(callsOf('review.submission').length).toBeGreaterThan(1));
+    expect((field as HTMLInputElement).value).toBe('1.5');
+  });
+
   it('does not accept all over points whose save failed', async () => {
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) =>
