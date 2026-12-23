@@ -1,7 +1,6 @@
 import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
 import { cn } from 'cn';
-import { useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -44,7 +43,7 @@ export function StudentTaskPanel({
   onSubmittingChange,
   onExamClosed,
   onNext,
-  bannerSlot,
+  onSaveFailedChange,
 }: {
   task: StudentTask;
   autocomplete: boolean;
@@ -69,29 +68,22 @@ export function StudentTaskPanel({
   onSubmittingChange: (submitting: boolean) => void;
   onExamClosed: () => void;
   onNext?: () => void;
-  /** Above the task and the editor: where the page shows what concerns both. */
-  bannerSlot?: HTMLElement | null;
+  /** The page shows one banner while the code of any task can't be saved. */
+  onSaveFailedChange?: (storageKey: string, failed: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const saved = useCodeAutosave(storageKey, editedCode);
+  const saveFailed = saved === 'failed';
+  useEffect(() => {
+    onSaveFailedChange?.(storageKey, saveFailed);
+    return () => onSaveFailedChange?.(storageKey, false);
+  }, [onSaveFailedChange, storageKey, saveFailed]);
   const [results, setResults] = useState<HTMLDivElement | null>(null);
   const code = editedCode ?? task.starterCode;
   const points = pointsOf(task);
 
   return (
     <article className={cn('grid lg:grid-cols-[540px_minmax(0,1fr)]', FILL_WINDOW)}>
-      {saved === 'failed' &&
-        !offScreen &&
-        bannerSlot &&
-        createPortal(
-          <p
-            role="alert"
-            className="bg-warning-bg px-4 py-2.5 text-center text-sm font-semibold text-warning"
-          >
-            {t('student.saveFailed')}
-          </p>,
-          bannerSlot,
-        )}
       <div className="min-w-0 space-y-3.5 px-4 py-5 sm:px-6 lg:border-r lg:pt-[69px]">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5">

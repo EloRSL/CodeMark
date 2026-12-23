@@ -1752,6 +1752,32 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
     expect(within(screen.getByRole('article')).getByText('Autosave is not working')).toBeTruthy();
   });
 
+  it("keeps the banner on another task while one task's code isn't saved", () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+      target: { value: 'print(1)' },
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    nextTask();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      expect.stringMatching(/not being saved in this browser/),
+    ]);
+
+    // the first task's next save works
+    setItem.mockRestore();
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('puts an uploaded file into its own task and submits it', async () => {
     submissionsApi.mockResolvedValueOnce({ receipts: [] });
     vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
