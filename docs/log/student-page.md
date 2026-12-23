@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### Test results in the finish overview
+- Where: `apps/web/src/modules/student/FinishExam.tsx`, `StudentExamPage.tsx`, `PublicTests.tsx` (`onTested`, `TestRun`).
+- What: a task with public tests shows the result of its last run, or that it wasn't checked: no run, a change of code or task since, or a reload. Nothing stores the result (#194).
+- Added: 2026-12-22.
+
 ### Finishing early, late decisions and `.txt` upload
 - Where: `FinishExam.tsx`, `ReceiptDetails.tsx`, `useLateDecisions.ts` and `CodeFileDrop.tsx` in `apps/web/src/modules/student/`.
 - What: The finish overview and the finished page (S53); the receipt, also with a late decision, which is read from the student's notices with `since=0` (S31); upload or drop of a `.txt` file (S13).

@@ -11,6 +11,7 @@ import { StudentTaskPanel } from './StudentTaskPanel';
 import { TaskNav } from './TaskNav';
 import { useCountdown } from './useCountdown';
 import { FinishedExam, FinishExam } from './FinishExam';
+import type { TestRun } from './PublicTests';
 import { useLateDecisions } from './useLateDecisions';
 import { forgetSavedCode, loadSavedCode, savedCodeKey } from './useCodeAutosave';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
@@ -70,6 +71,8 @@ export function StudentExamPage({
   });
   // by user, exam and task, so nobody sees another's code
   const [codes, setCodes] = useState<Record<string, string>>({});
+  // the last public test run of each task, only for the finish overview: nothing stores it
+  const [testRuns, setTestRuns] = useState<Record<string, TestRun>>({});
   const [sending, setSending] = useState(0);
   const [finished, setFinished] = useState<{ key: string; at: string } | null>(null);
   const statusFailed = useRef(false);
@@ -246,32 +249,43 @@ export function StudentExamPage({
           <HeaderSlot
             back="/"
             title={exam.title}
-            actions={
-              status?.state === 'released' && (
+            endActions={
+              // both belong beside sign-out, and a released exam can't be finished
+              status?.state === 'released' ? (
                 <Button asChild size="sm">
                   <Link to="results">{t('results.open')}</Link>
                 </Button>
-              )
-            }
-            endActions={
-              canFinish && (
-                <FinishExam
-                  examId={exam.id}
-                  tasks={tasks.map((task) => ({
-                    id: task.id,
-                    title: task.title,
-                    code: codeOf(task.id) ?? task.starterCode,
-                    receipt: receiptOf(task.id),
-                  }))}
-                  // a submission on its way must arrive first, and the overview needs receipts
-                  disabled={
-                    sending > 0 ||
-                    !submissions.isSuccess ||
-                    Boolean(recoveryError) ||
-                    identityCheck !== 'idle'
-                  }
-                  onFinished={showFinished}
-                />
+              ) : (
+                canFinish && (
+                  <FinishExam
+                    examId={exam.id}
+                    tasks={tasks.map((task) => {
+                      const code = codeOf(task.id) ?? task.starterCode;
+                      const run = testRuns[task.id];
+                      return {
+                        id: task.id,
+                        title: task.title,
+                        code,
+                        receipt: receiptOf(task.id),
+                        // null: the run is of other code or of an older task, or there was none
+                        tests:
+                          task.publicTests.length === 0
+                            ? undefined
+                            : run?.task === task && run.code === code
+                              ? run
+                              : null,
+                      };
+                    })}
+                    // a submission on its way must arrive first, and the overview needs receipts
+                    disabled={
+                      sending > 0 ||
+                      !submissions.isSuccess ||
+                      Boolean(recoveryError) ||
+                      identityCheck !== 'idle'
+                    }
+                    onFinished={showFinished}
+                  />
+                )
               )
             }
           />
@@ -386,6 +400,7 @@ export function StudentExamPage({
                       storageKey={storageKeyOf(task.id)}
                       practice={exam.practice}
                       onCodeChange={(code) => setCodes((all) => ({ ...all, [codeKey]: code }))}
+                      onTested={(run) => setTestRuns((all) => ({ ...all, [task.id]: run }))}
                       onSubmittingChange={(submitting) =>
                         setSending((count) => count + (submitting ? 1 : -1))
                       }

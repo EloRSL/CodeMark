@@ -144,7 +144,7 @@
       "instructions": "Navodila",
       "tips": "Namigi",
       "starterCode": "Začetna koda",
-      "solvingTime": "Čas reševanja",
+      "solvingTime": "Časovna omejitev izvajanja testa",
       "timeUnit": "Enota",
       "scale": "Ocenjevalna lestvica",
       "criterionName": "Ime merila",
@@ -167,8 +167,8 @@
       "numberGreaterThan": "Več kot {{minimum}}.",
       "numberMaximum": "Največ {{maximum}}.",
       "numberMultipleOf": "V korakih po {{divisor, number}}.",
-      "timeLimitMinimum": "Čas reševanja mora biti najmanj {{minimum}} ms.",
-      "timeLimitMaximum": "Čas reševanja mora biti največ {{maximum}} ms.",
+      "timeLimitMinimum": "Časovna omejitev izvajanja testa mora biti najmanj {{minimum}} ms.",
+      "timeLimitMaximum": "Časovna omejitev izvajanja testa mora biti največ {{maximum}} ms.",
       "invalidFormat": "Vrednost ima neveljavno obliko.",
       "invalidValue": "Vrednost ni veljavna.",
       "invalidType": "Vrednost ima neveljavno vrsto.",
@@ -296,7 +296,9 @@
       "notSubmitted": "Ni oddana",
       "warning": "Zaključek je dokončen: nič več ne morete oddati. Preverite naloge brez oddaje in naloge z neoddanimi spremembami.",
       "back": "Nazaj na izpit",
-      "done": "Izpit ste zaključili: {{time}}. Ničesar več ne morete oddati."
+      "done": "Izpit ste zaključili: {{time}}. Ničesar več ne morete oddati.",
+      "tests": "Testi: {{passed}} od {{total}}",
+      "notTested": "Ni preverjena"
     },
     "lateDecision": {
       "pending": "Oddaja čaka na odločitev profesorja.",
@@ -314,7 +316,8 @@
       "notUtf8": "Datoteka ni navadno besedilo v kodiranju UTF-8. Shranite jo kot UTF-8 in poskusite znova.",
       "tooBig": "Datoteka je prevelika za oddajo.",
       "unreadable": "Datoteke ni bilo mogoče prebrati."
-    }
+    },
+    "previousTask": "Prejšnja"
   },
   "grading": {
     "title": "Ocenjevanje z umetno inteligenco",
@@ -327,7 +330,6 @@
   "results": {
     "title": "Rezultati",
     "open": "Poglejte rezultate",
-    "backToExam": "Nazaj na izpit",
     "notReleased": "Vaši rezultati še niso objavljeni.",
     "label": "Predlagala umetna inteligenca, potrdil vaš profesor",
     "grade": "Ocena: {{grade}}",
@@ -343,7 +345,10 @@
       "comment": "Komentar"
     },
     "points": "{{points, number}} od {{max, number}}",
-    "noPoints": "Ni objavljenih točk"
+    "noPoints": "Ni objavljenih točk",
+    "code": "Koda in napake",
+    "submittedCode": "Oddana koda",
+    "criteria": "Točke po merilih"
   },
   "submissions": {
     "hiddenTestCheck": "Preverjanje skritih testov",
@@ -372,9 +377,7 @@
     "INTERNAL": "Prišlo je do napake. Poskusite znova."
   },
   "review": {
-    "title": "Pregled",
     "open": "Preglej in oceni",
-    "backToExam": "Nazaj na izpit",
     "backToQueue": "Nazaj na seznam",
     "notClosed": "Pregled bo na voljo, ko se izpit zapre.",
     "filter": "Prikaži",
@@ -385,13 +388,6 @@
       "all": "Vse"
     },
     "empty": "Tu ni oddaj.",
-    "columns": {
-      "student": "Študent",
-      "task": "Naloga",
-      "check": "Skriti preizkusi",
-      "ai": "UI",
-      "confirmed": "Potrjeno"
-    },
     "late": "Prepozno",
     "checked": "Preverjeno",
     "notCheckedYet": "Ni preverjeno",
@@ -405,13 +401,12 @@
     "releaseConfirm": "Ali želite rezultate objaviti vsem študentom? Tega ni mogoče preklicati.",
     "released": "Rezultati so objavljeni.",
     "releasedAt": "Rezultati so bili objavljeni {{time}}.",
-    "notReady": "Še ni pripravljeno. Nepreverjene oddaje: {{notChecked}}. Ne povsem potrjene: {{notConfirmed}}.",
+    "notReady": "Nepreverjene oddaje: {{notChecked}}. Ne povsem potrjene: {{notConfirmed}}.",
     "arrivedAt": "oddano {{time}}",
-    "acceptAll": "Sprejmi vse",
-    "next": "Naslednja oddaja",
+    "acceptAll": "Sprejmi vse in potrdi",
     "check": "Skriti preizkusi: uspešnih {{passed}} od {{total}}",
     "checkMissing": "Skriti preizkusi: še ni preverjeno",
-    "maxPoints": "(največ {{max, number}})",
+    "maxPoints": "od {{max, number}}",
     "waiting": "Čaka na ocenjevanje.",
     "suggested": "Predlagane točke: {{points, number}}",
     "noSuggestion": "Ni predloga: ocenite sami.",
@@ -420,6 +415,31 @@
     "newSuggestion": "Po vaši potrditvi je prispel nov predlog.",
     "points": "Točke",
     "comment": "Komentar",
-    "confirm": "Potrdi"
+    "queue": "Oddaje",
+    "notCheckedCount": "Nepreverjene oddaje: {{count}}",
+    "gradedCount": "Ocenjene: {{graded}} od {{total}}",
+    "disagrees": "Ocene UI se razlikujejo",
+    "rounds": "ocenjevanj UI: {{rounds}} od {{total}}",
+    "disagreesPoints": "Ocene UI se razlikujejo: {{points}} točk",
+    "notReadyTitle": "Še ni pripravljeno",
+    "pick": "Izberite oddajo na seznamu.",
+    "code": "Oddana koda",
+    "hiddenTest": "Skriti test {{number}}",
+    "sourceNone": "brez predloga",
+    "sourceTests": "iz testov",
+    "sourceAi": "predlog UI",
+    "autosave": "Spremembe se shranijo samodejno.",
+    "unsavedConfirm": "Ocena ni shranjena. Želite vseeno zapustiti stran?",
+    "total": "Skupaj: {{total, number}} od {{max, number}}",
+    "confirmAndNext": "Potrdi oceno in nadaljuj",
+    "pointsInvalid": "Vpišite točke od 0 do {{max, number}}, na pol točke natančno.",
+    "history": "Zgodovina ocen",
+    "actorTests": "Testi",
+    "confirmedState": "potrjeno",
+    "gradedTotal": "Ocenjeno: {{graded}} od {{total}}",
+    "countsFailed": "Ocenjenih oddaj ni bilo mogoče prešteti.",
+    "confirmNew": "Potrdi",
+    "actorAi": "UI",
+    "testCrashed": "Program se je končal z napako."
   }
 }
