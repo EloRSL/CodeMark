@@ -285,7 +285,6 @@
     "codeHashUnavailable": "Neoddanih sprememb ni bilo mogoče preveriti.",
     "submitting": "Oddajanje...",
     "submittedAt": "Oddano ob {{time}}",
-    "receiptDetails": "Podrobnosti",
     "submissionId": "ID oddaje",
     "submissionHash": "SHA-256",
     "retryingSubmission": "Povezava je prekinjena. Ponovno pošiljanje oddaje...",

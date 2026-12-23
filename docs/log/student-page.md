@@ -47,12 +47,6 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Changed
 
-### The receipt of Figma A3: ID and hash behind "Details"
-- Docs: Figma A3 shows the submission ID and the SHA-256 on the receipt.
-- Code: `ReceiptDetails.tsx` puts both under "Details" ("Podrobnosti"), closed at first (S20).
-- Why: lukaazman's choice; the two long strings pushed out what the student reads.
-- Added: 2026-12-23.
-
 ### Gate 1 step 10
 - Docs: gate1.md, step 10.
 - Code: The test also verifies late submission confirmation and receipt.

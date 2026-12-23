@@ -580,13 +580,11 @@ test.describe.serial('Gate 1', () => {
       );
 
       const receiptDialog = page.getByRole('dialog', { name: submittedAt });
-      await receiptDialog.getByText(sl.student.receiptDetails, { exact: true }).click();
       await expect(receiptDialog.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       // One task, so the dialog only closes; the receipt stays on the page.
       await receiptDialog.getByRole('button', { name: sl.student.close }).click();
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
-      await page.getByText(sl.student.receiptDetails, { exact: true }).click();
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
       await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
@@ -607,7 +605,6 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
-      await page.getByText(sl.student.receiptDetails, { exact: true }).click();
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
@@ -742,7 +739,6 @@ test.describe.serial('Gate 1', () => {
 
     await page.getByRole('dialog').getByRole('button', { name: sl.student.close }).click();
     await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
-    await page.getByText(sl.student.receiptDetails, { exact: true }).click();
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
     await checkStudentResponses();

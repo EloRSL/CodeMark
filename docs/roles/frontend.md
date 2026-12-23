@@ -12,7 +12,7 @@ Since 2026-12-16 you do the frontend. While no screen waits for a review, butarc
 
 | Kind | What |
 | --- | --- |
-| Web | `apps/web/src/` with its tests, the translations (`src/i18n/`), the shared components (`src/components/ui/`) and the description of the design (`src/DESIGN.md`) included; `apps/web/index.html` and `apps/web/public/` (Rok approves `privacy.html`, because Google's sign-in depends on it) |
+| Web | `apps/web/src/` with its tests, the translations (`src/i18n/`), the shared components (`src/components/ui/`) and the description of the design (`src/DESIGN.md`) included; `apps/web/index.html`, `apps/web/public/` and `apps/web/privacy.html` (Rok approves it, because Google's sign-in depends on it) |
 | Not yours | `apps/web/src/lib/runner/`, and `checkSubmission.ts` and `runHiddenTestCheck.ts` in `apps/web/src/modules/submissions/`: the code around student programs and the hidden-test check is the backend team's |
 
 ## Working with the backend team
