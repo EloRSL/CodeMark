@@ -217,7 +217,12 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
         <Alert variant="success">{t('review.released')}</Alert>
       )}
       {release.isError && !notReady && <Alert>{t(errorKey(release.error))}</Alert>}
-      {all.isError && <Alert>{t(errorKey(all.error))}</Alert>}
+      {all.isError && (
+        <Alert>
+          <p>{t('review.countsFailed')}</p>
+          <p>{t(errorKey(all.error))}</p>
+        </Alert>
+      )}
     </>
   );
 }

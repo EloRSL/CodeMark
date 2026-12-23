@@ -437,6 +437,7 @@
     "actorTests": "Testi",
     "confirmedState": "potrjeno",
     "gradedTotal": "Ocenjeno: {{graded}} od {{total}}",
+    "countsFailed": "Ocenjenih oddaj ni bilo mogoče prešteti.",
     "confirmNew": "Potrdi",
     "actorAi": "UI",
     "testCrashed": "Program se je končal z napako."

@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError } from '@/lib/api';
+import { ApiClientError, NetworkError } from '@/lib/api';
 import type { CodeEditorProps } from '@/lib/editor';
 import { ReviewLayout, ReviewPage } from './ReviewPage';
 import { SubmissionReviewPage } from './SubmissionReviewPage';
@@ -295,6 +295,20 @@ describe('ReviewPage', () => {
     );
     renderAt(`/exams/${EXAM}/review`);
     expect(await screen.findByText('review.gradedTotal {"graded":1,"total":3}')).toBeTruthy();
+  });
+
+  it('says the graded counts failed when a page of all the work fails, and keeps the queue', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: { query?: { cursor?: string } }) =>
+      key === 'review.queue' && args.query?.cursor
+        ? Promise.reject(new NetworkError())
+        : base(key, args),
+    );
+    renderAt(`/exams/${EXAM}/review`);
+    const alert = await screen.findByText('review.countsFailed');
+    expect(alert.parentElement?.textContent).toBe('review.countsFailedcommon.networkError');
+    expect(screen.getByRole('link', { name: /^Ana/ })).toBeTruthy();
+    expect(screen.queryByText(/review\.gradedTotal/)).toBeNull();
   });
 
   it('counts what a student has graded from all their work, not the filtered page', async () => {

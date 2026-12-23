@@ -429,6 +429,7 @@
     "actorTests": "Tests",
     "confirmedState": "confirmed",
     "gradedTotal": "Graded: {{graded}} of {{total}}",
+    "countsFailed": "The graded submissions couldn't be counted.",
     "confirmNew": "Confirm",
     "actorAi": "AI",
     "testCrashed": "The program stopped with an error."
