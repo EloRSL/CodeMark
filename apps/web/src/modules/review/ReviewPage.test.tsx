@@ -879,6 +879,45 @@ describe('SubmissionReviewPage', () => {
     expect(await screen.findByRole('button', { name: 'review.acceptAll' })).toBeTruthy();
   });
 
+  // a third criterion's record that the AI left without a suggestion
+  const open = {
+    ...review.scoreRecords[0]!,
+    id: id('d3'),
+    criterionId: C3,
+    suggestion: null,
+  } satisfies SubmissionReview['scoreRecords'][number];
+
+  it('stays at a criterion without points after accepting the others', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) =>
+      key === 'review.submission'
+        ? base(key, args).then((got: SubmissionReview) => ({
+            ...got,
+            scoreRecords: [...got.scoreRecords, open],
+          }))
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1));
+    fireEvent.click(await screen.findByRole('button', { name: 'review.confirmAndNext' }));
+    await waitFor(() => expect(document.activeElement?.id).toBe(`criterion-${C3}-points`));
+    expect(callsOf('review.confirmAll')).toHaveLength(1);
+    expect(callsOf('review.submission').map((call) => call.params.submissionId)).not.toContain(S2);
+  });
+
+  it('stays at a criterion without points when nothing is left to accept', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission'
+        ? Promise.resolve({ ...review, scoreRecords: [review.scoreRecords[1], open] })
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1));
+    fireEvent.click(await screen.findByRole('button', { name: 'review.confirmAndNext' }));
+    await waitFor(() => expect(document.activeElement?.id).toBe(`criterion-${C3}-points`));
+    expect(callsOf('review.confirmAll')).toHaveLength(0);
+    expect(callsOf('review.submission').map((call) => call.params.submissionId)).not.toContain(S2);
+  });
+
   it('has no Next when opened without a queue page', async () => {
     renderAt(`/exams/${EXAM}/review/${S1}`);
     await screen.findByTestId('code');

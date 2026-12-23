@@ -137,18 +137,28 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
   const goNext = () => {
     if (next) void navigate(`/exams/${examId}/review/${next}`, { state: location.state });
   };
+  // A criterion without a suggestion still waits for the professor's points, unless they are on
+  // their way: its field gets the focus instead of the next submission.
+  const goOn = (records: ScoreRecord[]) => {
+    const open = records.find(
+      (record) =>
+        record.state !== 'confirmed' &&
+        !record.suggestion &&
+        !unsaved.current.has(record.criterionId),
+    );
+    if (open) showStuck(open.criterionId);
+    else goNext();
+  };
   const confirmAndGo = () => {
     // Points that can't be stored keep the professor here, at their field.
     const [invalid] = refused.current;
     if (invalid) return showStuck(invalid);
-    if (!canAcceptAll) return goNext();
+    if (!canAcceptAll) return goOn(scoreRecords);
     acceptAll.mutate(undefined, {
       onSuccess: (accepted) => {
         const id = stuck();
         if (!accepted) return id && showStuck(id);
-        // A criterion without a suggestion still waits for the professor's points.
-        const records = client.getQueryData<Review>(reviewKey)?.scoreRecords ?? [];
-        if (records.every((record) => record.state === 'confirmed' || record.suggestion)) goNext();
+        goOn(client.getQueryData<Review>(reviewKey)?.scoreRecords ?? []);
       },
     });
   };
