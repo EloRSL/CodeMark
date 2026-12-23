@@ -249,43 +249,43 @@ export function StudentExamPage({
           <HeaderSlot
             back="/"
             title={exam.title}
-            actions={
-              status?.state === 'released' && (
+            endActions={
+              // both belong beside sign-out, and a released exam can't be finished
+              status?.state === 'released' ? (
                 <Button asChild size="sm">
                   <Link to="results">{t('results.open')}</Link>
                 </Button>
-              )
-            }
-            endActions={
-              canFinish && (
-                <FinishExam
-                  examId={exam.id}
-                  tasks={tasks.map((task) => {
-                    const code = codeOf(task.id) ?? task.starterCode;
-                    const run = testRuns[task.id];
-                    return {
-                      id: task.id,
-                      title: task.title,
-                      code,
-                      receipt: receiptOf(task.id),
-                      // null: the run is of other code or of an older task, or there was none
-                      tests:
-                        task.publicTests.length === 0
-                          ? undefined
-                          : run?.task === task && run.code === code
-                            ? run
-                            : null,
-                    };
-                  })}
-                  // a submission on its way must arrive first, and the overview needs receipts
-                  disabled={
-                    sending > 0 ||
-                    !submissions.isSuccess ||
-                    Boolean(recoveryError) ||
-                    identityCheck !== 'idle'
-                  }
-                  onFinished={showFinished}
-                />
+              ) : (
+                canFinish && (
+                  <FinishExam
+                    examId={exam.id}
+                    tasks={tasks.map((task) => {
+                      const code = codeOf(task.id) ?? task.starterCode;
+                      const run = testRuns[task.id];
+                      return {
+                        id: task.id,
+                        title: task.title,
+                        code,
+                        receipt: receiptOf(task.id),
+                        // null: the run is of other code or of an older task, or there was none
+                        tests:
+                          task.publicTests.length === 0
+                            ? undefined
+                            : run?.task === task && run.code === code
+                              ? run
+                              : null,
+                      };
+                    })}
+                    // a submission on its way must arrive first, and the overview needs receipts
+                    disabled={
+                      sending > 0 ||
+                      !submissions.isSuccess ||
+                      Boolean(recoveryError) ||
+                      identityCheck !== 'idle'
+                    }
+                    onFinished={showFinished}
+                  />
+                )
               )
             }
           />
