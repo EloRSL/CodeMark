@@ -1225,7 +1225,13 @@ describe('what each exam state allows', () => {
       expect((await getExam(db, id))?.title).toBe(title);
     };
     await rename('Draft title');
-    await setPhase(id, { phase: 'released', closedAt: T0, releasedAt: T0 });
+    await professor.request('POST', `/exams/${id}/publish`);
+    await rename('Scheduled title');
+    clock.set(T0 + HOUR);
+    await rename('Open title');
+    await setPhase(id, { closedAt: T0 + HOUR });
+    await rename('Closed title');
+    await setPhase(id, { phase: 'released', releasedAt: T0 + HOUR });
     await rename('Released title');
   });
 

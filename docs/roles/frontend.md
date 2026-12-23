@@ -20,7 +20,7 @@ Since 2026-12-16 you do the frontend. While no screen waits for a review, butarc
 The screens and the server always disagree somewhere. When they do:
 
 - **The server does something other than `api.md` says:** open an issue that says which endpoint, what you sent and what came back, and assign it to the module's owner (`conventions.md` section 6).
-- **A screen or a new frontend feature of the design needs something from the server** (a sort, a field, an endpoint): lukaazman builds it in the same pull request, with the tests `backend.md` asks for and nothing its "MUST NOT" forbids. A contract change comes first: write it, ask Rok, and build on it meanwhile (`conventions.md` section 2). butarca reviews the server part with the rest, and timursic2 or bjaksic84 approves its files, checking only that nothing of theirs breaks (`review.md` section 6).
+- **A screen or a new frontend feature of the design needs something from the server** (a missing sort, a wrong error code, a field, an endpoint): lukaazman builds it in the same pull request, with the tests `backend.md` asks for and nothing its "MUST NOT" forbids. A contract change comes first: write it, ask Rok, and build on it meanwhile (`conventions.md` section 2). butarca reviews the server part with the rest, and timursic2 or bjaksic84 approves its files, checking only that nothing of theirs breaks (`review.md` section 6).
 - **timursic2 or bjaksic84 already has it as a task** (`backend.md`, or an issue): it stays theirs, like everything on the server that no screen needs. Its contract is enough to start the screen.
 - **A backend pull request changes a file in `apps/web/`** (a translation, for example): butarca approves it, as `review.md` section 6 says.
 

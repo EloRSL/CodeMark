@@ -23,7 +23,7 @@ When Rok is away, he says so beforehand. Until he is back, timursic2 decides for
 3. Build the feature on the same branch. If the contract changes again after Rok approved it, ask him again: GitHub keeps the old approval.
 4. If other code already uses what you change, name it in the description. The people who own that code check it (`review.md` section 6).
 
-What a screen or a new frontend feature of the design needs from the server, its author builds in the same pull request, a contract change included (`roles/frontend.md`, "Working with the backend team"). Nobody changes a contract only to make finished code pass.
+What a screen or a new frontend feature of the design needs from the server beyond the backend team's own tasks, its author builds in the same pull request, a contract change included (`roles/frontend.md`, "Working with the backend team"). Nobody changes a contract only to make finished code pass.
 
 Every question, to Rok or to a teammate, goes in an issue labelled `question`: assigned to whoever should answer and to you, saying what you need to know and where (file, task or pull request), and linked from the pull request it is for once that exists. Never ask only in a comment or with an @mention: a comment scrolls away, and nobody is reminded of it. The one exception is a question between the author and a reviewer about the pull request under review: it stays in the review, where the other one answers it, and `review.md` section 3 turns one still unanswered at merge into an issue. Whoever is asked answers in the issue within one working day, and the asker closes it once they have read the answer. Before any task, every agent tells its person about their open questions (`AGENTS.md`).
 
@@ -51,7 +51,7 @@ Since 2026-12-16 the team works as two teams:
 | `EloRSL` (Rok, lead) | | plans, writes the docs, approves the contracts and the other files `.github/CODEOWNERS` gives him, runs Gate 1 and Gate 2 | `roles/foundation.md` |
 | `tzuntar` | helps both | helps lukaazman with the design, reviews when a team needs it (section 12, step 4), and is one of the Cloudflare administrators | `roles/frontend.md`, "Where tzuntar helps" |
 
-The frontend is `apps/web/`, except the few files around student code that `roles/backend.md` lists. Everything else is the backend. It is the backend team's work, except what a screen or a new frontend feature of the design needs from it. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names. Who built what until then is in the README's roadmap.
+The frontend is `apps/web/`, except the few files around student code that `roles/backend.md` lists. Everything else is the backend. It is the backend team's work, except what a screen or a new frontend feature of the design needs beyond that team's own tasks. The docs name people by their GitHub name, and `.github/CODEOWNERS` uses the same names. Who built what until then is in the README's roadmap.
 
 **A name in the docs is a default, not a lock.** It says who does something when nobody has decided otherwise. An issue assigned to you, or Rok telling you, is enough to do work that a doc gives to someone else, and no doc has to change first. Two people who want to swap tasks reassign the issue or tell each other. What a swap never changes: who approves which files (`.github/CODEOWNERS`), what only Rok decides (section 2), who has access to what (section 12), and the global rules.
 

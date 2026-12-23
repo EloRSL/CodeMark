@@ -113,6 +113,9 @@ jobs:
         env:
           MUTATE_PART: ${{ matrix.files }}
           MUTATE_BREAK: ${{ matrix.break }}
+      # With no files Stryker has no score, and no score passes every threshold.
+      - name: Check that the part mutated something
+        run: jq -e '.files | length > 0' coverage/mutation/*.json
       - name: Keep the mutation report
         if: ${{ !cancelled() && steps.mutate.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

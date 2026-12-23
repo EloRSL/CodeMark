@@ -344,6 +344,7 @@ describe('a page opened again', () => {
     cleanup();
     const { router } = renderExam(client);
     expect(await screen.findByText('common.loading')).toBeTruthy();
+    expect(screen.queryAllByRole('tab')).toEqual([]); // the page itself, not a list on it
     await browserBack(router);
     expect(await screen.findByText('Open the exam')).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
@@ -359,6 +360,7 @@ describe('a page opened again', () => {
     cleanup();
     renderExam(client);
     expect(await screen.findByText('common.loading')).toBeTruthy();
+    expect(screen.queryAllByRole('tab')).toEqual([]);
     await finish();
     expect(await screen.findByRole('tab', { name: 'exams.tasks' })).toBeTruthy();
   });
