@@ -68,12 +68,35 @@ jobs:
   everything:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    # A full run takes about an hour; GitHub stops any job after six.
+    # A part takes up to about three hours, on a slow runner; GitHub stops any job after six.
     timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
-        config: [stryker.config.mjs, stryker.api.config.mjs]
+        # The last part of each config leaves out exactly the globs of its other parts, so a new
+        # file is never missed. Change them together.
+        include:
+          - part: contracts-exam
+            config: stryker.config.mjs
+            files: 'packages/contracts/src/exam*.ts'
+          - part: contracts-api
+            config: stryker.config.mjs
+            files: 'packages/contracts/src/api/**/*.ts'
+          - part: core
+            config: stryker.config.mjs
+            files: 'packages/core/src/*.ts'
+          - part: core-demo
+            config: stryker.config.mjs
+            files: 'packages/core/src/demo/**/*.ts'
+          - part: web-and-rest
+            config: stryker.config.mjs
+            files: '!packages/contracts/src/exam*.ts,!packages/contracts/src/api/**/*.ts,!packages/core/src/*.ts,!packages/core/src/demo/**/*.ts'
+          - part: api-grading
+            config: stryker.api.config.mjs
+            files: 'apps/api/src/modules/grading/**/*.ts'
+          - part: api-rest
+            config: stryker.api.config.mjs
+            files: '!apps/api/src/modules/grading/**/*.ts'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -84,10 +107,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - id: mutate
         run: pnpm exec stryker run ${{ matrix.config }}
+        env:
+          MUTATE_PART: ${{ matrix.files }}
       - name: Keep the mutation report
         if: ${{ !cancelled() && steps.mutate.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-report-${{ matrix.config }}
+          name: mutation-report-${{ matrix.part }}
           path: coverage/mutation/
           retention-days: 30
