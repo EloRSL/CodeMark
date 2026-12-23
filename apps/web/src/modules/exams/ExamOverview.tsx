@@ -74,7 +74,8 @@ function JoinCode({ code }: { code: string }) {
         <CopyIcon aria-hidden="true" />
         {t('exams.overview.copyCode')}
       </Button>
-      <p role="status" className="text-[13px] text-primary-hover empty:hidden">
+      {/* in the page while empty: a live region that appears with its text may not be read */}
+      <p role="status" className="text-[13px] text-primary-hover empty:sr-only">
         {copied && t(`exams.overview.${copied}`)}
       </p>
     </div>

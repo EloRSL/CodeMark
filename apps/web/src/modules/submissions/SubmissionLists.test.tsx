@@ -182,6 +182,9 @@ describe('SubmissionLists', () => {
       params: { submissionId: lateId },
       body: { decision: 'accepted' },
     });
+    // nobody joins or closes it any more
+    expect(screen.queryByText('ABCD-1234')).toBeNull();
+    expect(screen.queryByLabelText(sl.exams.fields.closesAt)).toBeNull();
   });
 
   it('says that someone else already decided, and reloads the list', async () => {
