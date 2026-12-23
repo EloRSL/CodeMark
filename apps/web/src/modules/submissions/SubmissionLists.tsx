@@ -2,7 +2,7 @@ import { LIMITS, type LateDecision, type SubmissionListMember } from '@codemark/
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'cn';
 import { Alert } from '@/components/ui/alert';
@@ -138,6 +138,7 @@ function Late({
   // shortcut: the list has only the waiting ones, so a decided row stays only until this tab or
   // page is left; show the older decisions once submissions.list returns them.
   const [decided, setDecided] = useState<LateRow[]>([]);
+  const heading = useRef<HTMLHeadingElement>(null);
   const reload = () => client.invalidateQueries({ queryKey: ['submissions.list', examId] });
   const decide = useMutation({
     mutationFn: ({ row, decision }: { row: LateRow; decision: 'accepted' | 'rejected' }) =>
@@ -147,6 +148,7 @@ function Late({
       }),
     onSuccess: (_, { row, decision }) => {
       setDecided((rows) => [...rows, { ...row, state: decision }]);
+      heading.current?.focus(); // the pressed button is gone with its row's decision
       return reload();
     },
     onError: reload, // someone else decided it, or the list is old
@@ -172,7 +174,9 @@ function Late({
 
   return (
     <section className={CARD}>
-      <h2 className="text-lg font-bold">{t('submissions.late.title')}</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-lg font-bold">
+        {t('submissions.late.title')}
+      </h2>
       {decide.isError && (
         <Alert className="my-2">
           {t(conflict ? 'submissions.late.alreadyDecided' : errorKey(decide.error))}

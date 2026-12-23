@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SubmissionListMember } from '@codemark/contracts';
+import { DEFAULT_SETTINGS, type SubmissionListMember } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import '@/i18n';
 import i18n from 'i18next';
 import sl from '@/i18n/locales/sl.json';
 import { api, ApiClientError } from '@/lib/api';
+import { ExamOverview } from '@/modules/exams/ExamOverview';
 import { SubmissionCounts, SubmissionLists } from './SubmissionLists';
 
 vi.mock('@/lib/api', { spy: true });
@@ -121,6 +122,66 @@ describe('SubmissionLists', () => {
       body: { decision },
     });
     await waitFor(() => expect(screen.queryByRole('button', { name: button })).toBeNull());
+  });
+
+  it('lists late work by arrival with its task, and a decision takes only its own row', async () => {
+    const borLate = { ...bor, tasks: [task(1, '2026-12-15T10:32:00.000Z'), task(0)] };
+    // the list still has Ana's: a poll that started before the decision
+    renderLists(() => Promise.resolve({ members: [ana, borLate] }));
+    const [, late] = await tables();
+    expect(rows(late!).slice(1)).toEqual([
+      expect.stringMatching(/^Bor1\. naloga15\. 12\. 2026 11:32 · 2 min/),
+      expect.stringMatching(/^Ana2\. naloga15\. 12\. 2026 11:34 · 4 min/),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: acceptName }));
+    expect(await screen.findByText(sl.submissions.late.accepted)).toBeTruthy();
+    expect(rows(late!)).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Sprejmi: Bor, 1. naloga, 15. 12. 2026 11:32' }));
+    expect(screen.queryByRole('button', { name: acceptName })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: sl.submissions.late.title }),
+    );
+  });
+
+  it('decides late work on a released exam too', async () => {
+    vi.mocked(api).mockImplementation(((key: string) =>
+      Promise.resolve(
+        key === 'submissions.list' ? { members: [ana, bor] } : { ok: true },
+      )) as typeof api);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ExamOverview
+          professor={{
+            role: 'professor',
+            joinCode: 'ABCD-1234',
+            exam: {
+              id: examId,
+              title: 'Exam',
+              state: 'released',
+              opensAt: '2026-12-15T08:30:00.000Z',
+              closesAt,
+              currentVersion: 1,
+              role: 'professor',
+              practice: false,
+            },
+            settings: DEFAULT_SETTINGS,
+            draft: { schemaVersion: 1, tasks: [] },
+            versions: [],
+            finalVersionTasks: [],
+            adjustments: [],
+          }}
+          // a closed exam's overview has no settings to change
+          settings={{} as never}
+          versions={null}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: acceptName }));
+    expect(await screen.findByText(sl.submissions.late.accepted)).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('submissions.lateDecision', {
+      params: { submissionId: lateId },
+      body: { decision: 'accepted' },
+    });
   });
 
   it('says that someone else already decided, and reloads the list', async () => {
