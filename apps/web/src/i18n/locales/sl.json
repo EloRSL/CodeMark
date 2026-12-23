@@ -79,7 +79,9 @@
       "removed": "Seznam je odstranjen.",
       "emptyFile": "V datoteki ni nobene vpisne številke.",
       "invalidLine": "Vrstica {{line}} ni vpisna številka (8 števk).",
-      "tooMany": "Seznam ima lahko največ {{max}} vpisnih številk."
+      "tooMany": "Seznam ima lahko največ {{max}} vpisnih številk.",
+      "notUtf8": "Datoteka ni navadno besedilo v kodiranju UTF-8. Shranite jo kot UTF-8 in poskusite znova.",
+      "unreadable": "Datoteke ni bilo mogoče prebrati."
     }
   },
   "exams": {

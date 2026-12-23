@@ -77,7 +77,9 @@
       "removed": "The list is removed.",
       "emptyFile": "The file has no enrolment numbers.",
       "invalidLine": "Line {{line}} is not an enrolment number (8 digits).",
-      "tooMany": "A list can have at most {{max}} enrolment numbers."
+      "tooMany": "A list can have at most {{max}} enrolment numbers.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
+      "unreadable": "The file couldn't be read."
     }
   },
   "exams": {

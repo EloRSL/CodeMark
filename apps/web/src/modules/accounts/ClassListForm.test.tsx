@@ -62,6 +62,38 @@ describe('ClassListForm', () => {
     expect(sent()).toHaveLength(0);
   });
 
+  it('reads old Mac line ends as lines', async () => {
+    vi.mocked(api).mockResolvedValue({ count: 2 } as never);
+    renderForm();
+    upload('63240001\r63240002');
+    await screen.findByText('Seznam je shranjen: 2 vpisni številki.');
+    expect(sent()[0]![1]).toMatchObject({ body: { enrolmentNos: ['63240001', '63240002'] } });
+  });
+
+  it('says so for a file that is not UTF-8 or cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderForm();
+    // what Notepad saves as "Unicode": UTF-16 with its byte order mark
+    const utf16 = new Uint8Array([
+      0xff,
+      0xfe,
+      ...[...'63240001'].flatMap((c) => [c.charCodeAt(0), 0]),
+    ]);
+    fireEvent.change(screen.getByLabelText(sl.accounts.classList.file), {
+      target: { files: [new File([utf16], 'list.txt')] },
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe(sl.accounts.classList.notUtf8);
+
+    const broken = Object.assign(new File([], 'list.txt'), {
+      text: () => Promise.reject(new DOMException('gone', 'NotReadableError')),
+    });
+    fireEvent.change(screen.getByLabelText(sl.accounts.classList.file), {
+      target: { files: [broken] },
+    });
+    await screen.findByText(sl.accounts.classList.unreadable);
+    expect(sent()).toHaveLength(0);
+  });
+
   it('removes the list only after the dialog is confirmed', async () => {
     vi.mocked(api).mockResolvedValue({ count: 0 } as never);
     renderForm();

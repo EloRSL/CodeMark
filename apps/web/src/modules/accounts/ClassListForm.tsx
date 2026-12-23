@@ -24,7 +24,7 @@ import { api, errorKey } from '@/lib/api';
 /** A file the page won't send: the text says why. */
 class FileProblem extends Error {
   constructor(
-    readonly key: 'emptyFile' | 'invalidLine' | 'tooMany',
+    readonly key: 'emptyFile' | 'invalidLine' | 'tooMany' | 'notUtf8' | 'unreadable',
     readonly line = 0,
   ) {
     super(key);
@@ -33,8 +33,10 @@ class FileProblem extends Error {
 
 /** The numbers of a file with one per line, each once. */
 function numbersOf(text: string): string[] {
+  // UTF-16 (Notepad's "Unicode") or binary would only show as a wrong first line
+  if (/[\uFFFD\0]/.test(text)) throw new FileProblem('notUtf8');
   const numbers = new Set<string>();
-  text.split('\n').forEach((raw, index) => {
+  text.split(/\r\n?|\n/).forEach((raw, index) => {
     const line = raw.trim();
     if (!line) return;
     if (!EnrolmentNo.safeParse(line).success) throw new FileProblem('invalidLine', index + 1);
@@ -56,7 +58,11 @@ export function ClassListForm({ examId }: { examId: string }) {
   const save = useMutation({
     mutationFn: async (file: File | null) => {
       setRemoved(file === null);
-      const enrolmentNos = file ? numbersOf(await file.text()) : [];
+      const text = await file?.text().catch((error: unknown) => {
+        console.error(error);
+        throw new FileProblem('unreadable');
+      });
+      const enrolmentNos = text === undefined ? [] : numbersOf(text);
       return api('exams.classList', { params: { examId }, body: { enrolmentNos } });
     },
   });
