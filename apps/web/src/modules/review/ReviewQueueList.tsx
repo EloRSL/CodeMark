@@ -23,7 +23,8 @@ const sameStudent = (a: ReviewQueueItem, b: ReviewQueueItem) =>
 /**
  * A page's submissions by student, in the order each student first appears, each in task order.
  * shortcut: the queue is ordered by task first (api.md #28, rule 4), so on an exam of several pages
- * a student shows on each page that has some of their work; by student first needs Rok (#Q197).
+ * a student shows on each page that has some of their work; by student first is a contract change
+ * (question on #197).
  */
 function byStudent(items: ReviewQueueItem[]) {
   const groups: ReviewQueueItem[][] = [];
