@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
 import { ExamVersionsSection } from './ExamVersionsSection';
@@ -62,5 +62,44 @@ describe('ExamVersionsSection new version', () => {
     ['a note while saving', 'Fixed task 1', true, true],
   ])('with %s', (_, note, newVersionDisabled, disabled) => {
     expect(renderVersions(note, newVersionDisabled).button).toHaveProperty('disabled', disabled);
+  });
+});
+
+describe('ExamVersionsSection tasks in the grade', () => {
+  it('sends what each button says', () => {
+    const [kept, dropped] = [crypto.randomUUID(), crypto.randomUUID()];
+    const onAdjustTask = vi.fn();
+    render(
+      <ExamVersionsSection
+        professor={{
+          ...professor,
+          exam: { ...professor.exam, state: 'closed' },
+          finalVersionTasks: [
+            { id: kept, title: 'Sum' },
+            { id: dropped, title: 'Max' },
+          ],
+          adjustments: [
+            {
+              taskId: dropped,
+              removed: true,
+              keepAsBonus: false,
+              decidedAt: professor.exam.closesAt!,
+            },
+          ],
+        }}
+        note=""
+        onNoteChange={nothing}
+        newVersionDisabled={false}
+        onNewVersion={nothing}
+        onAdjustTask={onAdjustTask}
+      />,
+    );
+    for (const name of ['Sum: Odstrani iz ocene', 'Sum: Obdrži kot bonus', 'Max: Vrni nalogo'])
+      fireEvent.click(screen.getByRole('button', { name }));
+    expect(onAdjustTask.mock.calls).toEqual([
+      [{ taskId: kept, removed: true, keepAsBonus: false }],
+      [{ taskId: kept, removed: true, keepAsBonus: true }],
+      [{ taskId: dropped, removed: false, keepAsBonus: false }],
+    ]);
   });
 });
