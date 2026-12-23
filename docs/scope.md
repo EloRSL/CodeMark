@@ -2,7 +2,7 @@
 
 Part 1 is the basic platform. It supports Python only, and no student code runs on our server: the server stores data, checks results and calls the AI.
 
-Part 2 adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Since 2026-12-16 it is built next to what is left of Part 1, by two teams (`conventions.md` section 4): the backend team builds the server side of both parts, and the frontend team every screen. Everything is handed in on 2027-01-05, and both parts are used only with demo and test users.
+Part 2 adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Since 2026-12-16 it is built next to what is left of Part 1, by two teams (`conventions.md` section 4): the backend team builds the server side of both parts, and the frontend team every screen, with what the design still needs from the server. Everything is handed in on 2027-01-05, and both parts are used only with demo and test users.
 
 Rules for this file:
 

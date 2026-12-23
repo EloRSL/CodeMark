@@ -216,6 +216,23 @@ describe('implement turns errors into ApiErrorBody', () => {
     await expectError(logout(), 500, 'INTERNAL');
   });
 
+  it('production sends a response without the check, which costs CPU time', async () => {
+    logoutResult = async () => ({ ok: 'yes' });
+    const res = await app.request(
+      '/api/auth/logout',
+      {
+        method: 'POST',
+        headers: {
+          Cookie: `__Host-session=${people.student.token}`,
+          Origin: env.APP_ORIGIN,
+        },
+      },
+      { ...env, APP_ENV: 'production' },
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: 'yes' });
+  });
+
   it('an unknown route is a JSON 404', async () => {
     await expectError(send('GET', '/nowhere'), 404, 'NOT_FOUND');
   });

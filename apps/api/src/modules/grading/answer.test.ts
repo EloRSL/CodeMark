@@ -1,8 +1,13 @@
 import type { AiProvider, GradingRequest } from '@codemark/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { askAi } from './answer';
+import { AiUnavailableError, askAi } from './answer';
 
 const request = {} as GradingRequest;
+
+it('keeps the provider error behind AiUnavailableError, for the log', () => {
+  const cause = new Error('3036: daily quota used up');
+  expect(new AiUnavailableError(cause).cause).toBe(cause);
+});
 
 describe('askAi', () => {
   it('throws the provider error when recording the failed call fails too', async () => {

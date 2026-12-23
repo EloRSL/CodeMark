@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
 import { ExamSettingsSection } from './ExamSettingsSection';
-import type { SettingsForm } from './settingsForm';
+import { settingsFormOf, type SettingsForm } from './settingsForm';
 import type { useExamSettings } from './useExamSettings';
 
 afterEach(() => {
@@ -108,6 +108,8 @@ describe('ExamSettingsSection save button', () => {
   });
 
   it('saves a practice exam without a closing time', () => {
+    const practice = { exam: { ...exam, closesAt: null }, settings: DEFAULT_SETTINGS };
+    expect(settingsFormOf(practice as ExamForProfessor).closesAt).toBe('');
     renderSettings({ closesAt: '' }, true, { practice: true, closesAt: null });
     const save = screen.getByRole('button', { name: i18n.t('exams.saveSettings') });
     expect(save).toHaveProperty('disabled', false);

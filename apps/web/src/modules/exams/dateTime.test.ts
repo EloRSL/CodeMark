@@ -10,6 +10,7 @@ describe('formatExamDateTime', () => {
   it('writes the date as Figma has it in Slovene, and in full in English, without seconds', () => {
     expect(formatExamDateTime('2026-12-15T09:00:00.000Z', 'sl')).toBe('15. 12. 2026 10:00');
     expect(formatExamDateTime('2026-12-15T09:00:00.000Z', 'en')).toBe('15 December 2026 10:00');
+    expect(formatExamDateTime('2026-12-15T09:00:00.000Z', 'en-GB')).toBe('15 December 2026 10:00');
   });
 
   it('uses Ljubljana time, a day and month without a leading zero, and a 24-hour clock', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -114,6 +114,37 @@ describe('CodeEditor', () => {
 
     expect(highlighted).toHaveLength(1);
     expect(highlighted[0]?.textContent).toBe('x = 2');
+  });
+
+  it('highlights the first and the last line in any order, and follows a new list', () => {
+    const editor = (lines: number[]) => (
+      <CodeEditor value={'x = 1\nx = 2\nprint(x)'} autocomplete={false} highlightLines={lines} />
+    );
+    const { container, rerender } = render(editor([3, 1]));
+    const highlighted = () =>
+      [...container.querySelectorAll('.cm-highlighted-code-line')].map((line) => line.textContent);
+    expect(highlighted()).toEqual(['x = 1', 'print(x)']);
+    rerender(editor([2]));
+    expect(highlighted()).toEqual(['x = 2']);
+  });
+
+  it('undoes what was typed, but never brings back the code of another task', () => {
+    const { container, rerender } = render(<CodeEditor value="first task" autocomplete={false} />);
+    rerender(<CodeEditor value="second task" autocomplete={false} />);
+    const view = getEditor(container);
+    act(() => view.dispatch({ changes: { from: 0, insert: '# ' } }));
+    const undo = () => fireEvent.keyDown(view.contentDOM, { key: 'z', ctrlKey: true });
+    undo();
+    expect(view.state.doc.toString()).toBe('second task');
+    undo();
+    expect(view.state.doc.toString()).toBe('second task');
+  });
+
+  it('is destroyed with its component, listeners included', () => {
+    const { container, unmount } = render(<CodeEditor value="x = 1" autocomplete={false} />);
+    const destroy = vi.spyOn(getEditor(container), 'destroy');
+    unmount();
+    expect(destroy).toHaveBeenCalledOnce();
   });
 });
 

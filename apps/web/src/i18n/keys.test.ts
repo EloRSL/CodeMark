@@ -22,9 +22,18 @@ describe('check:i18n', () => {
     expect(checkLocales({ a: 'x' }, { a: 'x', d: 'z' })).toEqual(['sl.json is missing d']);
   });
 
+  it('takes an empty value as a key, not as a group of keys', () => {
+    expect(flatKeys({ a: { b: null } })).toEqual(['a.b']);
+  });
+
   it('compares plural keys without their suffixes', () => {
     const slovene = { files_one: '', files_two: '', files_few: '', files_other: '' };
     expect(checkLocales(slovene, { files_one: '', files_other: '' })).toEqual([]);
+    expect(checkLocales(slovene, { files: '' })).toEqual([]);
+  });
+
+  it('takes a plural suffix only at the end of a key', () => {
+    expect(checkLocales({ step_one_title: '' }, { step_one_title: '' })).toEqual([]);
   });
 
   it('fails when a Slovene plural lacks one of its four forms', () => {

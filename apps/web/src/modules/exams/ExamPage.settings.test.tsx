@@ -180,6 +180,11 @@ describe('ExamPage settings', () => {
     await settingsField('exams.fields.title');
     const [grade6] = screen.getAllByRole<HTMLInputElement>('spinbutton');
     fireEvent.change(grade6!, { target: { value: '55' } });
+    const scale = screen.getByLabelText<HTMLSelectElement>('exams.fields.scale');
+    fireEvent.change(scale, { target: { value: 'points' } });
+    const autocomplete = screen.getByRole('checkbox', { name: 'exams.autocomplete' });
+    fireEvent.click(autocomplete);
+    expect(autocomplete.getAttribute('aria-checked')).toBe('false');
     expect(saveButton()).toHaveProperty('disabled', false);
 
     server = { ...server, exam: { ...server.exam, state: 'released' } };
@@ -187,6 +192,8 @@ describe('ExamPage settings', () => {
 
     await waitFor(() => expect(grade6!.disabled).toBe(true));
     expect(grade6!.value).toBe('50');
+    expect(scale.value).toBe('percent');
+    expect(autocomplete.getAttribute('aria-checked')).toBe('true');
     expect(saveButton()).toHaveProperty('disabled', true);
   });
 });
