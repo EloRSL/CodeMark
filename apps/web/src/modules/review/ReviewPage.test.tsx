@@ -335,6 +335,42 @@ describe('ReviewPage', () => {
     expect(bor.textContent).not.toContain('review.disagrees');
   });
 
+  it('groups a student across the page, which comes by task, and steps through it as shown', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) => {
+      // the server's order (api.md #28, rule 4): task, then enrolment number
+      if (key === 'review.queue')
+        return Promise.resolve({
+          items: [
+            item(S0, 'Ana'),
+            item(S1, 'Bor', { enrolmentNo: '63240002' }),
+            item(S2, 'Ana', { taskId: TASK2 }),
+          ],
+          nextCursor: null,
+          notChecked: 0,
+        });
+      // nothing left to accept, so the green button only steps on
+      if (key === 'review.submission')
+        return Promise.resolve({ ...review, scoreRecords: [review.scoreRecords[1]] });
+      return base(key, args);
+    });
+    renderAt(`/exams/${EXAM}/review`);
+    await screen.findByText(/review\.gradedTotal/);
+
+    const students = screen.getAllByRole('link', { name: /^(Ana|Bor)/ });
+    expect(students.map((link) => link.textContent?.slice(0, 3))).toEqual(['Ana', 'Bor']);
+    const ana = students[0]!.closest('li')!;
+    expect(ana.textContent).toContain('student.task {"number":1} · Digits');
+    expect(ana.textContent).toContain('student.task {"number":2} · Sums');
+    expect(ana.textContent).toContain('review.gradedCount {"graded":0,"total":2}');
+
+    fireEvent.click(screen.getAllByRole('link', { name: /Digits/ })[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'review.confirmAndNext' }));
+    await waitFor(() =>
+      expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S2 } }),
+    );
+  });
+
   it('opens a submission with Next to the following one of the page', async () => {
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) =>

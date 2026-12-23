@@ -20,12 +20,16 @@ export type QueueState = { queue: string[] };
 const sameStudent = (a: ReviewQueueItem, b: ReviewQueueItem) =>
   a.studentName === b.studentName && a.enrolmentNo === b.enrolmentNo;
 
-/** The queue is ordered by student, then task, so a student's submissions follow each other. */
+/**
+ * A page's submissions by student, in the order each student first appears, each in task order.
+ * shortcut: the queue is ordered by task first (api.md #28, rule 4), so on an exam of several pages
+ * a student shows on each page that has some of their work; by student first needs Rok (#Q197).
+ */
 function byStudent(items: ReviewQueueItem[]) {
   const groups: ReviewQueueItem[][] = [];
   for (const item of items) {
-    const last = groups.at(-1);
-    if (last && sameStudent(last[0]!, item)) last.push(item);
+    const group = groups.find((one) => sameStudent(one[0]!, item));
+    if (group) group.push(item);
     else groups.push([item]);
   }
   return groups;
@@ -83,7 +87,8 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
   const items = queue.data?.items ?? [];
   const groups = byStudent(items);
   const openInPage = items.some((item) => item.submissionId === submissionId);
-  const state = { queue: items.map((item) => item.submissionId) } satisfies QueueState;
+  // "Next" steps through the page as it's shown
+  const state = { queue: groups.flat().map((item) => item.submissionId) } satisfies QueueState;
   const tasks = exam.finalVersionTasks;
 
   return (
