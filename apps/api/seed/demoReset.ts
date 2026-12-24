@@ -18,9 +18,15 @@ const RECORDS = `SELECT id FROM score_records WHERE submission_id IN (${SUBMISSI
  * belongs to it, then add the demo seed again with R = r. Keeps the users, their sessions and
  * the real ai_requests rows, from which today's Neurons are counted. Exams are deleted last,
  * because every other statement finds its rows through them.
+ *
+ * The first statement fails when a job of one of these submissions is running, because it would
+ * write its results into the new seed. The file is applied as one transaction, so then nothing
+ * changes, and no run of the cron can claim a job between this check and the deletes.
  */
 export function demoResetSql(r: number): string[] {
   return [
+    // SQLite raises errors only in triggers; a bad JSON path fails too, and its message shows the text
+    `SELECT json_extract('{}', 'job ' || id || ' is still running, nothing was reset') FROM jobs WHERE status = 'running' AND json_extract(payload, '$.submissionId') IN (${SUBMISSIONS});`,
     `DELETE FROM score_history WHERE score_record_id IN (${RECORDS});`,
     `DELETE FROM score_records WHERE submission_id IN (${SUBMISSIONS});`,
     `DELETE FROM grading_rounds WHERE submission_id IN (${SUBMISSIONS});`,

@@ -112,6 +112,19 @@ describe('demoResetSql', () => {
     ).toEqual(fresh);
   });
 
+  it("changes nothing while a job of the demo professor's exams runs, and ignores other jobs", async () => {
+    const job = (submission: string) =>
+      `INSERT INTO jobs (id, type, payload, status, attempts, run_after, locked_until, last_error, dedupe_key, created_at, updated_at) VALUES ('${crypto.randomUUID()}', 'grade.submission', '{"submissionId":"${submission}"}', 'running', 1, ${R}, ${R}, NULL, 'running:${submission}', ${R}, ${R});`;
+    await run([...demoResetSql(R), job(crypto.randomUUID())]);
+    await run(demoResetSql(R)); // the other job runs on, and the reset goes through
+
+    await run([job(ana)]);
+    const before = await snapshot();
+    await expect(run(demoResetSql(R + 1000))).rejects.toThrow(/still running, nothing was reset/);
+    expect(await snapshot()).toEqual(before);
+    await run(["DELETE FROM jobs WHERE dedupe_key LIKE 'running:%';"]);
+  });
+
   it('keeps two hours for the Demo exam when it resets after 2027-01-06', async () => {
     const later = Date.parse('2027-01-10T09:00:00Z');
     await run(demoResetSql(later));

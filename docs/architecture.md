@@ -210,7 +210,7 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
 - The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set. `SANDBOX_SECRET` is set the same way but isn't required: without it the sandbox is off.
 - The `AI` binding is in `wrangler.toml`. The deployment grades with Workers AI (issue #91). To go back to the AI fake, set `AI_PROVIDER` to `fake` and deploy again.
-- The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #91. A Cloudflare administrator loads it, and puts it back as often as needed, with the demo reset of `docs/demo-data.md` (issue #183). Only a Cloudflare administrator runs it, after a backup, and never during a gate run or while a grading job runs.
+- The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #91. A Cloudflare administrator loads it, and puts it back as often as needed, with the demo reset of `docs/demo-data.md` (issue #183). Only a Cloudflare administrator runs it, after a backup, and never during a gate run; while a grading job of these exams runs, it changes nothing and says so.
 
 ## 6. Security rules
 
