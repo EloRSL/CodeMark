@@ -431,11 +431,13 @@ export function StudentExamPage({
                       onSubmittingChange={(submitting) =>
                         setSending((count) => count + (submitting ? 1 : -1))
                       }
-                      onRetryingChange={(retrying) =>
+                      onRetryingChange={(retrying) => {
                         setRetryingTaskIds((ids) =>
                           retrying ? [...ids, task.id] : ids.filter((id) => id !== task.id),
-                        )
-                      }
+                        );
+                        // an earlier failure of this task is over: this submission is on its way
+                        if (retrying) setFailedTaskIds((ids) => ids.filter((id) => id !== task.id));
+                      }}
                       onExamClosed={() =>
                         void queryClient.invalidateQueries({ queryKey: ['exam', exam.id] })
                       }
