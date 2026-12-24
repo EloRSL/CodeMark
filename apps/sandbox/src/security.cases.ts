@@ -85,6 +85,127 @@ export function securityCases(runner: Runner): void {
       ]);
     });
 
+    it('blocks external network access', async () => {
+      const results = await runner.run(
+        [
+          'import socket',
+          'try:',
+          '    with socket.create_connection(("192.0.2.1", 443), timeout=1):',
+          '        print(False)',
+          'except OSError:',
+          '    print(True)',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'True\n',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('enforces the configured memory and swap limits', async () => {
+      const results = await runner.run(
+        [
+          'from pathlib import Path',
+          'print(Path("/sys/fs/cgroup/memory.max").read_text().strip())',
+          'print(Path("/sys/fs/cgroup/memory.swap.max").read_text().strip())',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: `${LIMITS.sandboxMemoryBytes}\n0\n`,
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('enforces the configured CPU limit', async () => {
+      const results = await runner.run(
+        [
+          'from pathlib import Path',
+          'quota, period = map(int, Path("/sys/fs/cgroup/cpu.max").read_text().split())',
+          'print(quota / period)',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: `${LIMITS.sandboxCpus.toFixed(1)}\n`,
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('enforces the configured process limit', async () => {
+      const results = await runner.run(
+        [
+          'from pathlib import Path',
+          'print(Path("/sys/fs/cgroup/pids.max").read_text().strip())',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: `${LIMITS.sandboxPids}\n`,
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('enforces the temporary storage limit', async () => {
+      const results = await runner.run(
+        ['import os', 'info = os.statvfs("/tmp")', 'print(info.f_blocks * info.f_frsize)'].join(
+          '\n',
+        ),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: `${LIMITS.sandboxTmpBytes}\n`,
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('drops capabilities and prevents privilege escalation', async () => {
+      const results = await runner.run(
+        [
+          'from pathlib import Path',
+          'status = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines())',
+          'print(int(status["CapEff"].strip(), 16) == 0)',
+          'print(status["NoNewPrivs"].strip() == "1")',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'True\nTrue\n',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
     it('limits both standard output and standard error', async () => {
       const results = await runner.run(
         [
