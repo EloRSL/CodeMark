@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### Test results in the finish overview
+- Where: `apps/web/src/modules/student/FinishExam.tsx`, `StudentExamPage.tsx`, `PublicTests.tsx` (`onTested`, `TestRun`).
+- What: a task with public tests shows the result of its last run, or that it wasn't checked: no run, a change of code or task since, or a reload. Nothing stores the result (#194).
+- Added: 2026-12-22.
+
 ### Finishing early, late decisions and `.txt` upload
 - Where: `FinishExam.tsx`, `ReceiptDetails.tsx`, `useLateDecisions.ts` and `CodeFileDrop.tsx` in `apps/web/src/modules/student/`.
 - What: The finish overview and the finished page (S53); the receipt, also with a late decision, which is read from the student's notices with `since=0` (S31); upload or drop of a `.txt` file (S13).
@@ -14,6 +19,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 - Where: `apps/web/src/lib/editor/pythonColours.ts`.
 - What: the editor's syntax colours (`DESIGN.md` section 2), for code shown outside `CodeEditor`, such as the sign-in demo.
 - Added: 2026-12-20, pull request #172.
+
+### The example box of the instructions
+- Where: `apps/web/src/modules/exams/Instructions.tsx`, used by the student page and the preview.
+- What: a line of a task's instructions that starts with "Primer:" or "Example:" is shown as the grey box of A3, the rest of the line in the code font and not as Markdown; the backticks of inline code are dropped. A line inside a code block stays in it (#194).
+- Added: 2026-12-23.
 
 ### Full demo seed
 - Where: `packages/core/src/demo/`, exported through `@codemark/core/demo`, and `apps/api/seed/sql.ts`.
@@ -36,12 +46,6 @@ What this code adds to the docs, and where it differs from them. Read it before 
 - Added: 2026-11-28, pull request #20.
 
 ## Changed
-
-### `flows.md` section 3, step 5, and `roles/frontend.md`: the key of saved code (S14)
-- Docs: `localStorage` key `exam:{examId}:task:{taskId}`.
-- Code: `useCodeAutosave.ts` uses `exam:{examId}:task:{taskId}:{userId}`, and removes the keys once the student finishes (S53).
-- Why: without the user, the next student on a shared computer would get the previous one's code.
-- Added: 2026-12-22.
 
 ### Gate 1 step 10
 - Docs: gate1.md, step 10.

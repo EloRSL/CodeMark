@@ -2,7 +2,7 @@
 
 **Goal:** finish the server side of Part 1, pass Gate 1, and build Part 2's server side: the sandbox, the AI drafts and repeated grading.
 
-Since 2026-12-16 you build everything on the server that isn't done yet, split about evenly. timursic2 takes what needs the Cloudflare account, but EloRSL and tzuntar have access too and can take any of it over (`conventions.md` section 4). The screens are the frontend team's (`roles/frontend.md`): you deliver the endpoint, they build the page. butarca takes the Gate 1 script for the deployment and `grading.trial` over from you. You approve each other's pull requests, and the author runs the reviews, fixes what they find and merges (`review.md` sections 1 to 3).
+Since 2026-12-16 you build everything on the server that isn't done yet, split about evenly. timursic2 takes what needs the Cloudflare account, but EloRSL and tzuntar have access too and can take any of it over (`conventions.md` section 4). The screens are the frontend team's (`roles/frontend.md`): you deliver the endpoint, they build the page. What a screen or a new frontend feature of the design needs beyond your tasks, lukaazman builds in the screen's pull request, and butarca reviews and merges it; one of you only checks that it breaks nothing of yours (`review.md` section 6). butarca takes the Gate 1 script for the deployment and `grading.trial` over from you. You approve each other's pull requests, and the author runs the reviews, fixes what they find and merges (`review.md` sections 1 to 3).
 
 **Read before your first task, and later only what a task needs:** `conventions.md`, `glossary.md`, `review.md`, `architecture.md` (sections 4 to 7), `data-model.md`, the `api.md` rows and `types.md` shapes of your task, `internal-interfaces.md` (sections 1 to 4, and 6 for the runner), `flows.md`, every ADR, and the role log of every module your task touches.
 
@@ -39,7 +39,7 @@ The dates are targets that keep the order ("Who finishes what by when" in `scope
 
 ### By 2026-12-30
 
-6. The sandbox runs the hidden-test check (S44): connect the program to bjaksic84's API side and put the sandbox's secret in the Worker's Cloudflare secrets and on the server. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/public/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. This has to be finished before the hand-in, so tell Rok as soon as you see it slip, and he finds you help.
+6. The sandbox runs the hidden-test check (S44): connect the program to bjaksic84's API side and put the sandbox's secret in the Worker's Cloudflare secrets and on the server. The results of the demo exam are the same as with the browser runner. With the sandbox turned off, the professor's browser runs the check. The same pull request corrects the privacy page (`apps/web/privacy.html`): it says that everything runs on Cloudflare and nobody else gets the code. This has to be finished before the hand-in, so tell Rok as soon as you see it slip, and he finds you help.
 7. The full demo seed on the deployment (issue #91), after the switch to Workers AI, with a backup of the database first and with the reset of issue #183, so that it can be loaded again. Check that the Demo exam closes after the hand-in, because a closed exam can't be opened again.
 
 ## Tasks of bjaksic84, in order

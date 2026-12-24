@@ -165,16 +165,23 @@ const names = {
 /** Opens a student's submission from the professor's queue; returns what the screen loaded. */
 async function openSubmission(user: (typeof students)[number]): Promise<SubmissionReview> {
   const page = pages.professor;
-  const link = page.getByRole('link', { name: names[user], exact: true });
+  // the student's row of the queue; its name is followed by the number and the graded count
+  const link = page.getByRole('link', { name: new RegExp(`^${names[user]}`) });
   // This student's submission only: a reload of the one opened before can still arrive.
   const submissionId = (await link.getAttribute('href'))!.split('/').pop()!;
+  const heading = page.getByRole('heading', { name: new RegExp(`^${names[user]}`) });
+  // The screen may have stepped here by itself. Then its load ends first, and a reload loads it
+  // again, because a click on the open submission loads nothing.
+  const open = page.url().endsWith(submissionId);
+  if (open) await expect(heading).toBeVisible();
   const response = page.waitForResponse((r) =>
     r.url().endsWith(`/api/submissions/${submissionId}/review`),
   );
-  await link.click();
+  if (open) await page.reload();
+  else await link.click();
   const review = SubmissionReview.parse(await (await response).json());
   expect(review.submission.submissionId).toBe(submissionId);
-  await expect(page.getByRole('heading', { name: new RegExp(`^${names[user]}`) })).toBeVisible();
+  await expect(heading).toBeVisible();
   return review;
 }
 
@@ -620,6 +627,8 @@ test.describe.serial('Gate 1', () => {
     await student.locator('.cm-content').fill(studentCode);
 
     await professor.reload();
+    // a published exam opens on its overview
+    await professor.getByRole('tab', { name: sl.exams.tasks, exact: true }).click();
 
     await professor
       .getByRole('textbox', {
@@ -627,7 +636,7 @@ test.describe.serial('Gate 1', () => {
         exact: true,
       })
       .fill(instructions, { timeout: 10_000 });
-    await professor.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
+    await professor.getByRole('tab', { name: sl.exams.overview.tab, exact: true }).click();
     await professor.getByLabel(sl.exams.versionNote).fill(note);
 
     await professor.getByRole('button', { name: sl.exams.newVersion, exact: true }).click();
@@ -733,6 +742,12 @@ test.describe.serial('Gate 1', () => {
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
     await checkStudentResponses();
+
+    // The professor's live list has the late submission, waiting for a decision (S31).
+    await pages.professor.reload();
+    await expect(
+      pages.professor.getByRole('row').filter({ hasText: sl.submissions.late.pending }),
+    ).toContainText(DEMO_USERS.student1.name);
   });
 
   test('11. Hidden-test check', async () => {
@@ -760,7 +775,9 @@ test.describe.serial('Gate 1', () => {
     await page.getByRole('tab', { name: sl.review.filters.all }).click();
     for (const user of students) {
       await expect(
-        page.getByRole('row').filter({ has: page.getByRole('link', { name: names[user] }) }),
+        page
+          .getByRole('listitem')
+          .filter({ has: page.getByRole('link', { name: new RegExp(`^${names[user]}`) }) }),
       ).toContainText(sl.review.checked);
     }
 
@@ -777,8 +794,6 @@ test.describe.serial('Gate 1', () => {
       if (user === 'student2') {
         expect(check!.tests.find((t) => !t.passed)).toMatchObject({ exitCode: 1, timedOut: false });
       }
-      await page.getByRole('link', { name: sl.review.backToQueue }).click();
-      await page.getByRole('tab', { name: sl.review.filters.all }).click();
     }
   });
 
@@ -818,7 +833,6 @@ test.describe.serial('Gate 1', () => {
             );
           }
         }
-        await pages.professor.getByRole('link', { name: sl.review.backToQueue }).click();
       }
       // A valid answer names every criterion, so manual records mean the AI failed on that
       // submission; a run where it never answered isn't a run with the AI.
@@ -854,7 +868,6 @@ test.describe.serial('Gate 1', () => {
       for (const record of review.scoreRecords.filter((r) => r.suggestion?.source === 'ai')) {
         expect(record.suggestion!.quotes.map((q) => q.line)).toEqual([1]);
       }
-      await page.getByRole('link', { name: sl.review.backToQueue }).click();
     }
   });
 
@@ -862,8 +875,15 @@ test.describe.serial('Gate 1', () => {
     const page = pages.professor;
     const acceptAll = async (confirmed: number) => {
       const response = page.waitForResponse((r) => r.url().endsWith('/confirm-all'));
-      await page.getByRole('button', { name: sl.review.acceptAll }).click();
+      const button = page.getByRole('button', {
+        name: new RegExp(`^(${sl.review.acceptAll}|${sl.review.confirmAndNext})$`),
+      });
+      const steps = (await button.textContent()) === sl.review.confirmAndNext;
+      const url = page.url();
+      await button.click();
       expect(ConfirmAllResponse.parse(await (await response).json())).toEqual({ confirmed });
+      // with a next submission in the queue, the screen steps on to it
+      if (steps) await expect(page).not.toHaveURL(url);
     };
     const criteria = content.tasks[0]!.criteria;
     /**
@@ -885,7 +905,8 @@ test.describe.serial('Gate 1', () => {
         const response = page.waitForResponse((r) =>
           r.url().endsWith(`/score-records/${record.id}/confirm`),
         );
-        await section.getByRole('button', { name: sl.review.confirm }).click();
+        // leaving the criterion stores it
+        await section.getByLabel(sl.review.comment).blur();
         expect(ScoreRecord.parse(await (await response).json())).toMatchObject({
           state: 'confirmed',
           points: 0,
@@ -899,7 +920,6 @@ test.describe.serial('Gate 1', () => {
     };
 
     await confirmRest('student1', (await openSubmission('student1')).scoreRecords);
-    await page.getByRole('link', { name: sl.review.backToQueue }).click();
 
     const bor = (await openSubmission('student2')).scoreRecords;
     const loopId = criteria.find((c) => c.name === 'Uses a loop over the digits')!.id;
@@ -909,7 +929,7 @@ test.describe.serial('Gate 1', () => {
       .getByLabel(sl.review.comment)
       .fill('Correct loop; negative numbers are scored separately.');
     const confirmed = page.waitForResponse((r) => r.url().endsWith('/confirm'));
-    await loop.getByRole('button', { name: sl.review.confirm }).click();
+    await loop.getByLabel(sl.review.comment).blur();
     const record = ScoreRecord.parse(await (await confirmed).json());
     expect(record).toMatchObject({
       state: 'confirmed',
@@ -935,34 +955,32 @@ test.describe.serial('Gate 1', () => {
       }),
       expect.objectContaining({ newPoints: aiPoints, newState: 'suggested', actorName: 'AI' }),
     ]);
-    await page.getByRole('link', { name: sl.review.backToQueue }).click();
 
     await confirmRest('student3', (await openSubmission('student3')).scoreRecords);
-    await page.getByRole('link', { name: sl.review.backToQueue }).click();
 
-    // Every record is confirmed: nothing needs review, and "All" shows 4 of 4 for each.
+    // Every record is confirmed: nothing needs review, and "All" shows each student graded.
     await expect(page.getByText(sl.review.empty)).toBeVisible();
     await page.getByRole('tab', { name: sl.review.filters.all }).click();
     for (const user of students) {
       await expect(
-        page.getByRole('row').filter({ has: page.getByRole('link', { name: names[user] }) }),
-      ).toContainText(
-        sl.review.confirmedCount.replace('{{confirmed}}', '4').replace('{{criteria}}', '4'),
-      );
+        page
+          .getByRole('listitem')
+          .filter({ has: page.getByRole('link', { name: new RegExp(`^${names[user]}`) }) }),
+      ).toContainText(sl.review.gradedCount.replace('{{graded}}', '1').replace('{{total}}', '1'));
     }
   });
 
   test('14. Release', async () => {
     test.setTimeout(LIMITS.pollIntervalMs + 30_000); // it waits for the students' next poll
     const page = pages.professor;
-    page.once('dialog', (dialog) => dialog.accept());
     const response = page.waitForResponse(`${app}/api/exams/${examId}/release`);
     const before = deployed ? await serverNow('professor') : 0;
     await page.getByRole('button', { name: sl.review.release }).click();
+    await page.getByRole('dialog').getByRole('button', { name: sl.review.release }).click();
     const { releasedAt } = ReleaseResponse.parse(await (await response).json());
     if (deployed) expectBetween(releasedAt, before, await serverNow('professor'));
     else expect(releasedAt).toBe(iso(T0 + 13 * MIN + 1000));
-    const time = new Date(releasedAt).toLocaleString('sl', { timeZone: 'Europe/Ljubljana' });
+    const time = formatExamDateTime(releasedAt, 'sl');
     await expect(page.getByText(sl.review.releasedAt.replace('{{time}}', time))).toBeVisible();
     await expect(page.getByRole('button', { name: sl.review.release })).not.toBeVisible();
 
@@ -1042,7 +1060,6 @@ test.describe.serial('Gate 1', () => {
   test('16. CSV', async () => {
     const page = pages.professor;
     await page.goto(`${app}/exams/${examId}`);
-    await page.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: sl.exams.downloadCsv }).click();
     const csv = await readFile(await (await download).path(), 'utf8');

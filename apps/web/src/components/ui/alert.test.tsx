@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { Alert } from './alert';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '@/i18n';
+import sl from '@/i18n/locales/sl.json';
+import { Alert, SavedAlert } from './alert';
 
 afterEach(cleanup);
 
@@ -21,5 +23,28 @@ describe('Alert', () => {
 
     expect(screen.getByRole('status').textContent).toBe('Shranjeno');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('SavedAlert', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('closes itself after a few seconds', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<SavedAlert onClose={onClose}>Shranjeno</SavedAlert>);
+    act(() => void vi.advanceTimersByTime(4999));
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes with its x', () => {
+    const onClose = vi.fn();
+    render(<SavedAlert onClose={onClose}>Shranjeno</SavedAlert>);
+    fireEvent.click(screen.getByRole('button', { name: sl.common.close }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

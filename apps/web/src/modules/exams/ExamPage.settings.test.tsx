@@ -141,10 +141,24 @@ describe('ExamPage settings', () => {
     await act(async () => finishSave());
 
     await waitFor(() => expect(server.exam.closesAt).toBe(now));
-    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3)); // get, save, reload
+    await waitFor(() =>
+      expect(apiMock.mock.calls.filter(([key]) => key !== 'submissions.list')).toHaveLength(3),
+    ); // get, save, reload
     expect(closesAt.value).toBe('2026-12-01T14:00');
     expect(saveButton()).toHaveProperty('disabled', false);
     expect(screen.queryByText('exams.settingsSaveSuccess')).toBeNull();
+  });
+
+  it('closes the saved message with its x, and keeps the saved values', async () => {
+    renderPage();
+    const closesAt = await settingsField('exams.fields.closesAt');
+    fireEvent.change(closesAt, { target: { value: '2026-12-01T10:00' } });
+    fireEvent.click(saveButton());
+    await screen.findByText('exams.settingsSaveSuccess');
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.close' }));
+    await waitFor(() => expect(screen.queryByText('exams.settingsSaveSuccess')).toBeNull());
+    expect(closesAt.value).toBe('2026-12-01T11:30');
   });
 
   it('saves a practice exam, which has no closing time', async () => {
@@ -166,6 +180,11 @@ describe('ExamPage settings', () => {
     await settingsField('exams.fields.title');
     const [grade6] = screen.getAllByRole<HTMLInputElement>('spinbutton');
     fireEvent.change(grade6!, { target: { value: '55' } });
+    const scale = screen.getByLabelText<HTMLSelectElement>('exams.fields.scale');
+    fireEvent.change(scale, { target: { value: 'points' } });
+    const autocomplete = screen.getByRole('checkbox', { name: 'exams.autocomplete' });
+    fireEvent.click(autocomplete);
+    expect(autocomplete.getAttribute('aria-checked')).toBe('false');
     expect(saveButton()).toHaveProperty('disabled', false);
 
     server = { ...server, exam: { ...server.exam, state: 'released' } };
@@ -173,6 +192,8 @@ describe('ExamPage settings', () => {
 
     await waitFor(() => expect(grade6!.disabled).toBe(true));
     expect(grade6!.value).toBe('50');
+    expect(scale.value).toBe('percent');
+    expect(autocomplete.getAttribute('aria-checked')).toBe('true');
     expect(saveButton()).toHaveProperty('disabled', true);
   });
 });

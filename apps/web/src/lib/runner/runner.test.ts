@@ -12,6 +12,38 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const RUNNER_ORIGIN = 'http://localhost:5174';
+const READY = { type: 'ready', pyodideVersion: '314.0.8' };
+const helloResult = {
+  stdout: 'hello\n',
+  stderr: '',
+  exitCode: 0,
+  timedOut: false,
+  durationMs: 1,
+};
+const answerFrom = (frame: HTMLIFrameElement, data: unknown) =>
+  window.dispatchEvent(
+    new MessageEvent('message', { origin: RUNNER_ORIGIN, source: frame.contentWindow, data }),
+  );
+
+/** A runner whose iframe has started, and has answered one run. */
+async function startedRunner() {
+  vi.stubEnv('VITE_RUNNER_ORIGIN', RUNNER_ORIGIN);
+  const runner = createIframeRunner();
+  const first = runner.run('print("hello")', [''], 2000);
+  await vi.waitFor(() => expect(document.querySelector('iframe')).not.toBeNull());
+  const iframe = document.querySelector('iframe')!;
+  const post = vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation(() => {});
+  const requests = () => post.mock.calls.map(([request]) => RunnerRequest.parse(request));
+  const answer = (data: unknown) => answerFrom(iframe, data);
+  answer(READY);
+  await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  answer({ type: 'result', requestId: requests()[0]!.requestId, results: [helloResult] });
+  await first;
+  post.mockClear();
+  return { runner, iframe, answer, requests };
+}
+
 describe('createFakeRunner', () => {
   it('echoes each input without executing code', async () => {
     const runner = createFakeRunner();
@@ -502,6 +534,77 @@ it.each(['error', 'unscoped error', 'ready'] as const)(
     await errorType;
   },
 );
+
+it("runs on after an answer that is not its own, another run's error included", async () => {
+  const { runner, answer, requests } = await startedRunner();
+  const pending = runner.run('print("hello")', [''], 2000);
+  await vi.waitFor(() => expect(requests()).toHaveLength(1));
+  const error = { type: 'error', code: 'RUNNER_CRASHED', message: 'of an old run' };
+  answer({ ...error, requestId: crypto.randomUUID() });
+  answer({ type: 'result', requestId: requests()[0]!.requestId, results: [helloResult] });
+  expect(await pending).toEqual([helloResult]);
+});
+
+it('keeps the started iframe whatever happens to it later', async () => {
+  const { iframe } = await startedRunner();
+  iframe.dispatchEvent(new Event('error'));
+  expect(document.querySelector('iframe')).toBe(iframe);
+});
+
+describe('a run that fails', () => {
+  // A timer left behind would remove the iframe of a later run.
+  const fails: [string, boolean, (frame: HTMLIFrameElement) => void][] = [
+    ['the iframe does not load', false, (frame) => frame.dispatchEvent(new Event('error'))],
+    ['the first answer is broken', false, (frame) => answerFrom(frame, { type: 'invalid' })],
+    ['the iframe never answers', false, () => vi.advanceTimersByTime(LIMITS.runnerReadyMs)],
+    ['the result is broken', true, (frame) => answerFrom(frame, { type: 'invalid' })],
+    ['the iframe reloads', true, (frame) => answerFrom(frame, READY)],
+  ];
+  it.each(fails)('because %s leaves no timer or listener behind', async (_, started, breakIt) => {
+    vi.useFakeTimers();
+    vi.stubEnv('VITE_RUNNER_ORIGIN', RUNNER_ORIGIN);
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const pending = createIframeRunner().run('print("hello")', [''], 2000);
+    const rejection = expect(pending).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = document.querySelector('iframe')!;
+    if (started) {
+      vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => {});
+      answerFrom(frame, READY);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    breakIt(frame);
+    await rejection;
+
+    expect(vi.getTimerCount()).toBe(0);
+    const messageListeners = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => type === 'message').map(([, listener]) => listener);
+    expect(messageListeners(added)).toHaveLength(started ? 2 : 1);
+    expect(messageListeners(removed)).toEqual(messageListeners(added));
+  });
+});
+
+describe('without VITE_RUNNER_ORIGIN', () => {
+  it('uses the local runner in development', async () => {
+    vi.stubEnv('VITE_RUNNER_ORIGIN', '');
+    const pending = createIframeRunner().run('print("hello")', [''], 2000);
+    const rejection = expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(document.querySelector('iframe')).not.toBeNull());
+    const frame = document.querySelector('iframe')!;
+    expect(frame.src).toBe('http://localhost:5174/');
+    frame.dispatchEvent(new Event('error'));
+    await rejection;
+  });
+
+  it('says what is missing in a build', async () => {
+    vi.stubEnv('VITE_RUNNER_ORIGIN', '');
+    vi.stubEnv('DEV', false);
+    const pending = createIframeRunner().run('print("hello")', [''], 2000);
+    await expect(pending).rejects.toThrow('VITE_RUNNER_ORIGIN');
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+});
 
 it('rejects a runner with the same origin as the app', async () => {
   vi.stubEnv('VITE_RUNNER_ORIGIN', window.location.origin);

@@ -194,6 +194,15 @@ describe('ExamsPage create form', () => {
     expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull();
   });
 
+  it('closes the message about the new exam with its x', async () => {
+    fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Ustvari izpit' }));
+    await screen.findByText('Izpit je bil uspešno ustvarjen.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zapri' }));
+    await waitFor(() => expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull());
+  });
+
   it('keeps the dialog open and shows the error when creating fails', async () => {
     apiMock.mockImplementation(async (name: string) => {
       if (name === 'exams.list') return { exams: [] };

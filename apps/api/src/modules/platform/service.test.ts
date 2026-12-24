@@ -225,11 +225,11 @@ describe('runDueJobs', () => {
       if (ctx.attempt === 5) throw new Error('run broke');
       return { kind: 'done' };
     });
-    onFailed.mockRejectedValueOnce(new Error('onFailed broke'));
+    onFailed.mockRejectedValueOnce(new Error('x'.repeat(1200)));
     expect(await runDueJobs(db, env, T, 2, handlers)).toBe(2);
     expect(await row('grade:1')).toMatchObject({
       status: 'failed',
-      lastError: 'onFailed: onFailed broke',
+      lastError: `onFailed: ${'x'.repeat(990)}`, // at most 1000 characters in all
     });
     expect(await row('grade:2')).toMatchObject({ status: 'done' });
     expect(run).toHaveBeenCalledTimes(2);
@@ -288,6 +288,46 @@ describe('runDueJobs', () => {
     expect(onFailed.mock.calls[0]![1].attempt).toBe(LIMITS.jobMaxAttempts);
     expect(run).not.toHaveBeenCalled(); // the failed job used up the limit of 1
     expect(await row('grade:2')).toMatchObject({ status: 'queued' });
+  });
+
+  it('counts the jobs it failed toward the limit, and claims only the rest', async () => {
+    await enqueue(db, job(1, T - 10), T);
+    await lockExpired('grade:1', LIMITS.jobMaxAttempts);
+    await enqueue(db, job(2, T - 5), T);
+    await enqueue(db, job(3, T - 4), T);
+    const { handlers, run } = spyHandlers();
+    expect(await runDueJobs(db, env, T, 2, handlers)).toBe(2);
+    expect(run.mock.calls.map(([payload]) => payload)).toEqual([{ submissionId: sub(2) }]);
+    expect(await row('grade:3')).toMatchObject({ status: 'queued', attempts: 0 });
+  });
+
+  it('fails an expired lock once when two runs find it together', async () => {
+    await enqueue(db, job(1, T - 10), T);
+    await lockExpired('grade:1', LIMITS.jobMaxAttempts);
+    const { handlers, onFailed } = spyHandlers();
+    const counts = await Promise.all([
+      runDueJobs(db, env, T, 1, handlers),
+      runDueJobs(db, env, T, 1, handlers),
+    ]);
+    expect(counts[0] + counts[1]).toBe(1);
+    expect(onFailed).toHaveBeenCalledOnce();
+  });
+
+  it('locks a running job for LIMITS.jobLockMs, so no other run takes it meanwhile', async () => {
+    await enqueue(db, job(1), T);
+    const other = spyHandlers();
+    const { handlers, run } = spyHandlers(async () => {
+      expect(await row('grade:1')).toMatchObject({
+        status: 'running',
+        lockedUntil: T + LIMITS.jobLockMs,
+      });
+      expect(await runDueJobs(db, env, T + LIMITS.jobLockMs, 1, other.handlers)).toBe(0);
+      return { kind: 'done' };
+    });
+    expect(await runDueJobs(db, env, T, 1, handlers)).toBe(1);
+    expect(await row('grade:1')).toMatchObject({ status: 'done', attempts: 1 });
+    expect(run).toHaveBeenCalledOnce();
+    expect(other.run).not.toHaveBeenCalled();
   });
 });
 

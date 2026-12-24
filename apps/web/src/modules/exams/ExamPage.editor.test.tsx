@@ -123,6 +123,7 @@ afterEach(() => {
 
 async function openExam(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  { onTasks = true } = {},
 ) {
   const router = createMemoryRouter(
     createRoutesFromElements(
@@ -142,11 +143,15 @@ async function openExam(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByLabelText(taskTitle);
+  const tasks = await screen.findByRole('tab', { name: 'exams.tasks' });
+  if (onTasks) {
+    fireEvent.mouseDown(tasks);
+    await screen.findByLabelText(taskTitle);
+  }
   return { client, router };
 }
 
-const show = (tab: 'exams.tasks' | 'exams.settings') =>
+const show = (tab: 'exams.overview.tab' | 'exams.tasks' | 'exams.settings') =>
   fireEvent.mouseDown(screen.getByRole('tab', { name: tab }));
 const typeTask = (value: string) => {
   show('exams.tasks');
@@ -207,9 +212,10 @@ describe('a closed exam', () => {
       server = detail({ state: 'closed' });
       throw new ApiClientError('EXAM_CLOSED', 409, 'closed');
     };
-    show('exams.settings');
+    show('exams.overview.tab');
     fireEvent.change(screen.getByLabelText('exams.versionNote'), { target: { value: 'Fix' } });
     press('exams.newVersion');
+    show('exams.tasks'); // the overview has no editor, so no notice about it
     expect(await screen.findByText('exams.closedNotice')).toBeTruthy();
   });
 
@@ -609,7 +615,256 @@ describe('Close now', () => {
   });
 });
 
+describe('a reload of the exam', () => {
+  const closedOnServer = () => {
+    server = detail({ state: 'closed' });
+    throw new ApiClientError('EXAM_CLOSED', 409, 'closed');
+  };
+  it.each<[string, () => void]>([
+    [
+      'after Save settings',
+      () => {
+        typeSetting('title', 'New exam');
+        press('exams.saveSettings');
+      },
+    ],
+    [
+      'after Close now',
+      () => {
+        show('exams.settings');
+        press('exams.closeNow');
+      },
+    ],
+    [
+      'after a settings save that finds it closed',
+      () => {
+        handlers['exams.updateSettings'] = closedOnServer;
+        typeSetting('title', 'New exam');
+        press('exams.saveSettings');
+      },
+    ],
+    [
+      'after a draft save that finds it closed',
+      () => {
+        handlers['exams.saveDraft'] = closedOnServer;
+        typeTask('New title');
+        press('exams.saveDraft');
+      },
+    ],
+    [
+      'after the status poll says it closed',
+      () => {
+        server = detail({ state: 'closed' });
+        statusMock.status = { state: 'closed' };
+        typeTask('New title');
+      },
+    ],
+  ])('%s leaves other exams alone', async (_, act) => {
+    const { client } = await openExam();
+    client.setQueryData(['exam', 'another'], {});
+    act();
+    await waitFor(() => expect(calls('exams.get')).toHaveLength(2));
+    expect(client.getQueryState(['exam', 'another'])?.isInvalidated).toBe(false);
+  });
+
+  it('after a draft save does not start other failed requests again', async () => {
+    const { client } = await openExam();
+    const another = vi.fn().mockRejectedValue(new Error('broken'));
+    await client.prefetchQuery({ queryKey: ['exam', 'another'], queryFn: another });
+    typeTask('New title');
+    press('exams.saveDraft');
+    await screen.findByText('exams.saveSuccess');
+    expect(another).toHaveBeenCalledOnce();
+  });
+
+  it('is not needed when a settings save fails for another reason', async () => {
+    await openExam();
+    handlers['exams.updateSettings'] = fail;
+    typeSetting('title', 'New exam');
+    press('exams.saveSettings');
+    await screen.findByText('errors.INTERNAL');
+    expect(calls('exams.get')).toHaveLength(1);
+  });
+});
+
+describe('the draft', () => {
+  const savedTitles = () =>
+    calls('exams.saveDraft').map(
+      ([, args]) => (args as { body: ExamForProfessor['draft'] }).body.tasks[0]?.title,
+    );
+
+  it('is saved once, 2 seconds after the last of several changes', async () => {
+    await openExam();
+    vi.useFakeTimers();
+    typeTask('First');
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    typeTask('Second');
+    await act(() => vi.advanceTimersByTimeAsync(1999));
+    expect(savedTitles()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(savedTitles()).toEqual(['Second']);
+  });
+
+  it('is never saved into another exam that is still loading', async () => {
+    server = detail({ state: 'closed' }); // a closed exam is left without saving its draft
+    const { router } = await openExam();
+    typeTask('Typed after closing');
+    handlers['exams.get'] = () => new Promise(() => undefined);
+    vi.useFakeTimers();
+    const anotherId = '00000000-0000-4000-8000-000000000999';
+    await act(() => router.navigate(`/exams/${anotherId}`));
+    expect(calls('exams.get').at(-1)![1]).toEqual({ params: { examId: anotherId } });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(savedTitles()).toEqual([]);
+  });
+
+  it('saved after a failed reload is what the next visit shows', async () => {
+    const { client } = await openExam();
+    handlers['exams.get'] = fail;
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await waitFor(() => expect(client.getQueryState(['exam', examId])?.status).toBe('error'));
+    handlers['exams.get'] = () => new Promise(() => undefined); // the new reload never answers
+    typeTask('New title');
+    press('exams.saveDraft');
+    await waitFor(() =>
+      expect(client.getQueryData(['exam', examId])).toHaveProperty(
+        'draft.tasks.0.title',
+        'New title',
+      ),
+    );
+  });
+});
+
+describe('the overview of a published exam', () => {
+  it('is the first thing shown, with the join code and no draft buttons', async () => {
+    await openExam(undefined, { onTasks: false });
+    expect(screen.getByText(server.joinCode)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'exams.saveDraft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'exams.preview' })).toBeNull();
+  });
+
+  it('saves only the closing time, and keeps another unsaved setting unsaved', async () => {
+    handlers['exams.updateSettings'] = () => server.exam;
+    await openExam();
+    typeSetting('title', 'Not saved yet');
+    show('exams.overview.tab');
+    fireEvent.change(screen.getByLabelText('exams.fields.closesAt'), {
+      target: { value: '2027-12-05T10:00' },
+    });
+    press('exams.overview.saveClosing');
+    await waitFor(() => expect(calls('exams.updateSettings')).toHaveLength(1));
+    expect(calls('exams.updateSettings')[0]![1]).toMatchObject({
+      body: { closesAt: '2027-12-05T09:00:00.000Z' },
+    });
+    expect(calls('exams.updateSettings')[0]![1]).not.toHaveProperty('body.title');
+  });
+
+  it('checks the closing time against the stored opening time, not an unsaved one', async () => {
+    server = detail({
+      state: 'scheduled',
+      opensAt: '2027-12-01T09:00:00.000Z',
+      closesAt: '2027-12-02T09:00:00.000Z',
+    });
+    await openExam();
+    typeSetting('opensAt', '2027-12-10T10:00');
+    show('exams.overview.tab');
+    fireEvent.change(screen.getByLabelText('exams.fields.closesAt'), {
+      target: { value: '2027-12-05T10:00' },
+    });
+    expect(screen.getByRole('button', { name: 'exams.overview.saveClosing' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    expect(screen.queryByText('exams.validation.closingAfterOpening')).toBeNull();
+  });
+
+  it.each([
+    ['copies the join code', () => Promise.resolve(), 'exams.overview.copied'],
+    [
+      'says when the code can not be copied',
+      () => Promise.reject(new Error('no')),
+      'exams.overview.copyFailed',
+    ],
+  ])('%s', async (_, writeText, message) => {
+    const write = vi.fn(writeText);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } });
+    await openExam();
+    show('exams.overview.tab');
+    press('exams.overview.copyCode');
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(write).toHaveBeenCalledWith(server.joinCode);
+  });
+});
+
 describe('the settings form', () => {
+  it.each<[string, () => void, object]>([
+    [
+      'opening time',
+      () => typeSetting('opensAt', '2027-12-01T12:00'),
+      { opensAt: '2027-12-01T11:00:00.000Z' },
+    ],
+    [
+      'scale',
+      () => typeSetting('scale', 'points'),
+      { settings: { ...DEFAULT_SETTINGS, scale: 'points' } },
+    ],
+    [
+      'autocomplete',
+      () => {
+        show('exams.settings');
+        fireEvent.click(screen.getByRole('checkbox', { name: 'exams.autocomplete' }));
+      },
+      { settings: { ...DEFAULT_SETTINGS, autocomplete: false } },
+    ],
+    [
+      'threshold',
+      () => {
+        show('exams.settings');
+        fireEvent.change(screen.getAllByRole('spinbutton')[0]!, { target: { value: '55' } });
+      },
+      { settings: { ...DEFAULT_SETTINGS, thresholds: { ...DEFAULT_SETTINGS.thresholds, 6: 55 } } },
+    ],
+  ])('sends a changed %s, and nothing that did not change', async (_, change, body) => {
+    server = detail({ state: 'scheduled', opensAt: '2027-12-01T10:00:00.000Z' });
+    await openExam();
+    change();
+    press('exams.saveSettings');
+    await waitFor(() => expect(calls('exams.updateSettings')).toHaveLength(1));
+    expect(calls('exams.updateSettings')[0]![1]).toEqual({ params: { examId }, body });
+  });
+
+  it.each([
+    ['opensAt', 'draft', '2027-12-01T12:00'],
+    ['opensAt', 'scheduled', '2027-12-01T12:00'],
+    ['scale', 'closed', 'points'],
+  ] as const)('keeps a typed %s when a %s exam changes elsewhere', async (field, state, typed) => {
+    const opensAt = '2027-12-01T10:00:00.000Z';
+    server = detail({ state, opensAt });
+    const { client } = await openExam();
+    typeSetting(field, typed);
+    server = detail({ state, opensAt, title: 'Renamed' });
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await screen.findByRole('heading', { name: 'Renamed' });
+    expect(setting('title')).toBe('Renamed');
+    expect(setting(field)).toBe(typed);
+  });
+
+  it('saves a practice exam a second time when the reload after the first failed', async () => {
+    server = detail({ practice: true, closesAt: null });
+    const { client } = await openExam();
+    handlers['exams.get'] = fail;
+    typeSetting('title', 'First');
+    press('exams.saveSettings');
+    await waitFor(() => expect(client.getQueryState(['exam', examId])?.status).toBe('error'));
+    typeSetting('title', 'Second');
+    press('exams.saveSettings');
+    await waitFor(() => expect(calls('exams.updateSettings')).toHaveLength(2));
+    expect(calls('exams.updateSettings')[1]![1]).toEqual({
+      params: { examId },
+      body: { title: 'Second' },
+    });
+  });
+
   it('takes the closing time another tab set, and the note is cleared after a new version', async () => {
     const { client } = await openExam();
     show('exams.settings');
@@ -623,6 +878,7 @@ describe('the settings form', () => {
       true,
     );
 
+    show('exams.overview.tab');
     fireEvent.change(screen.getByLabelText('exams.versionNote'), { target: { value: 'Fix' } });
     press('exams.newVersion');
     await waitFor(() => expect(calls('exams.newVersion')).toHaveLength(1));
@@ -719,7 +975,7 @@ describe('the settings form', () => {
       await versioning.promise;
       return server.exam;
     };
-    show('exams.settings');
+    show('exams.overview.tab');
     const note = () => screen.getByLabelText<HTMLInputElement>('exams.versionNote');
     fireEvent.change(note(), { target: { value: 'Fix' } });
     press('exams.newVersion');

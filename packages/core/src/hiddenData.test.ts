@@ -76,6 +76,22 @@ describe('expectNoHiddenData', () => {
     expect(() =>
       expectNoHiddenData({ note: 'Task 12, version 10.5, 10,5 points' }, exam),
     ).not.toThrow();
+    // a time without a fraction of a second is a time too
+    expect(() => expectNoHiddenData({ at: '2026-12-01T09:36:09Z' }, exam)).not.toThrow();
+  });
+
+  const HASH = 'a'.repeat(64);
+  const UUID = '99999999-9999-4999-8999-100000000001';
+  it.each([
+    ['before another number', 'It prints 36 5 times'],
+    ['before an ID', `36 ${UUID}`],
+    ['after an ID', `${UUID} 36`],
+    ['before a SHA-256', `36 ${HASH}`],
+    ['after a SHA-256', `${HASH} 36`],
+    ['before a time', '36 2026-12-01T09:00:00Z'],
+    ['after a time', '2026-12-01T09:00:00Z 36'],
+  ])('fails on a hidden output %s', (_name, text) => {
+    expect(() => expectNoHiddenData({ text }, exam)).toThrow('000000000403');
   });
 
   it.each([
@@ -184,6 +200,31 @@ describe('expectNoHiddenData', () => {
   it('allows a hidden value that equals a public one or is empty', () => {
     // "0" is Count vowels' hidden expected output and Sum of digits' public one; "\n" is empty.
     expect(() => expectNoHiddenData({ stdout: '0\n', input: '\n' }, exam)).not.toThrow();
+  });
+
+  describe('an unusual hidden output', () => {
+    const withHidden = (expectedOutput: string): ExamContent => ({
+      schemaVersion: 1,
+      tasks: [task(TASK, [test('402', 'hidden', '', expectedOutput)])],
+    });
+
+    it('is found without its indentation', () => {
+      expect(() => expectNoHiddenData({ text: 'got 42' }, withHidden('  42\n'))).toThrow('SEC-1');
+    });
+
+    it('with several words is found only when its last word is whole', () => {
+      const exam2 = withHidden('x 42\n');
+      expect(() => expectNoHiddenData({ text: 'got x 42' }, exam2)).toThrow('SEC-1');
+      expect(() => expectNoHiddenData({ text: 'got x 421' }, exam2)).not.toThrow();
+    });
+
+    it('null is found in a response that is only null', () => {
+      expect(() => expectNoHiddenData('null', withHidden('null\n'))).toThrow('SEC-1');
+    });
+
+    it('that is a SHA-256 is not looked for in one, as every receipt has its own', () => {
+      expect(() => expectNoHiddenData({ sha256: HASH }, withHidden(HASH))).not.toThrow();
+    });
   });
 
   it('fails on the professor content itself', () => {

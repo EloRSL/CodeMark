@@ -23,7 +23,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 
 ### By 2026-12-20
 
-1. From now to the hand-in: answer every contract change within one working day, before your other tasks, and look once a day for what waits (pull requests without a review, issues that wait for another one), because the backend team builds on it. Check that it does what the scope item says and nothing more, that the docs and `packages/contracts` say the same, and that it keeps the security and capacity rules (`architecture.md` sections 6 and 7). The first ones are the AI drafts (S45), repeated grading (S46) and how the sandbox gets its work (S44).
+1. From now to the hand-in: answer every contract change within one working day, before your other tasks, and look once a day for what waits (pull requests without a review, issues that wait for another one), because the author builds on it meanwhile. Check that it does what the scope item says and nothing more, that the docs and `packages/contracts` say the same, and that it keeps the security and capacity rules (`architecture.md` sections 6 and 7). The first ones are the AI drafts (S45), repeated grading (S46) and how the sandbox gets its work (S44).
 2. Review the six ADRs (ADR-R3) against those contracts.
 3. Look at lukaazman's design on the day it is finished, and say yes or what has to change.
 4. The README (S41) has its setup, demo accounts, walk-through and Part 1 statements. What is left is the database export after every release (`wrangler d1 export codemark-db --remote`), which stays in a private folder that only the Cloudflare administrators can open (D23).
@@ -31,7 +31,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 ### By 2026-12-30
 
 5. By 2026-12-23, set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
-6. In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The same day, send the recording and the live address to the course professor and the assistant, and ask for their remarks by 2027-01-03. Send them the live address before the holidays already, so that they can look whenever they have time. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
+6. After the trial run on 2026-12-28 (issue #137), look for `exceededCpu` in the live site's logs in the Cloudflare dashboard. If Cloudflare stopped a run, decide about the limits again (#173). In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The same day, send the recording and the live address to the course professor and the assistant, and ask for their remarks by 2027-01-03. Send them the live address before the holidays already, so that they can look whenever they have time. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
 
 ### By 2027-01-05
 

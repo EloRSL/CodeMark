@@ -1,12 +1,14 @@
 import { LIMITS, type ExamForProfessor, type Task } from '@codemark/contracts';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { HeaderSlot } from '@/components/ui/app-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { errorKey } from '@/lib/api';
+import { ClassListForm } from '@/modules/accounts/ClassListForm';
 import { ExamHeader } from './ExamHeader';
+import { ExamOverview } from './ExamOverview';
 import { ExamSettingsSection } from './ExamSettingsSection';
 import { ExamVersionsSection } from './ExamVersionsSection';
 import { TaskEditor, type TimeUnit } from './TaskEditor';
@@ -27,6 +29,9 @@ function defaultTask(title: string): Task {
     tests: [],
   };
 }
+
+/** The overview is there from publishing on; a draft has only its tasks and settings. */
+export type ExamTab = 'overview' | 'tasks' | 'settings';
 
 /** Tells what starts below the sticky header how high it is: the task list, and a focused field. */
 function useStickyHeader() {
@@ -49,10 +54,12 @@ function useStickyHeader() {
   return header;
 }
 
-/** The professor's page of one exam: the tasks and the settings (A2-urejanje, A2-nastavitve). */
+/** The professor's page of one exam: the overview, the tasks and the settings (A2). */
 export function ExamEditor({
   examId,
   professor,
+  tab,
+  onTabChange,
   drafting,
   settings,
   closed,
@@ -71,6 +78,8 @@ export function ExamEditor({
 }: {
   examId: string;
   professor: ExamForProfessor;
+  tab: ExamTab;
+  onTabChange: (tab: ExamTab) => void;
   drafting: ReturnType<typeof useDraftSaving>;
   settings: ReturnType<typeof useExamSettings>;
   closed: boolean;
@@ -90,7 +99,6 @@ export function ExamEditor({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('tasks');
   const header = useStickyHeader();
   const { draft, setDraft, save, persistDraft } = drafting;
   const activeIndex = draft ? draft.tasks.findIndex((task) => task.id === activeTaskId) : -1;
@@ -110,6 +118,7 @@ export function ExamEditor({
       <div ref={header} className="sticky top-0 z-20 border-b bg-card">
         <ExamHeader
           professor={professor}
+          overview={tab === 'overview'}
           hasDraft={draft !== null}
           saving={save.isPending}
           saved={save.isSuccess && !drafting.draftChanged}
@@ -128,16 +137,35 @@ export function ExamEditor({
           </div>
         )}
       </div>
-      {closed && (
+      {closed && tab !== 'overview' && (
         <div className="px-4 pt-3 sm:px-6">
           <Alert role="status">{t('exams.closedNotice')}</Alert>
         </div>
       )}
-      <Tabs value={tab} onValueChange={setTab} className="gap-0">
+      <Tabs value={tab} onValueChange={(next) => onTabChange(next as ExamTab)} className="gap-0">
         <TabsList className="bg-card px-4 sm:px-6">
+          {professor.exam.state !== 'draft' && (
+            <TabsTrigger value="overview">{t('exams.overview.tab')}</TabsTrigger>
+          )}
           <TabsTrigger value="tasks">{t('exams.tasks')}</TabsTrigger>
           <TabsTrigger value="settings">{t('exams.settings')}</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview" className="p-4 sm:p-6">
+          <ExamOverview
+            professor={professor}
+            settings={settings}
+            versions={
+              <ExamVersionsSection
+                professor={professor}
+                note={note}
+                onNoteChange={onNoteChange}
+                newVersionDisabled={versioning || save.isPending}
+                onNewVersion={onNewVersion}
+                onAdjustTask={onAdjustTask}
+              />
+            }
+          />
+        </TabsContent>
         <TabsContent value="tasks" className="p-4 sm:p-6">
           {draft && (
             <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -181,17 +209,7 @@ export function ExamEditor({
         </TabsContent>
         <TabsContent value="settings" className="flex flex-col gap-6 p-4 sm:p-6">
           <ExamSettingsSection exam={professor.exam} settings={settings} />
-          {professor.exam.state !== 'draft' && (
-            <ExamVersionsSection
-              examId={examId}
-              professor={professor}
-              note={note}
-              onNoteChange={onNoteChange}
-              newVersionDisabled={versioning || save.isPending}
-              onNewVersion={onNewVersion}
-              onAdjustTask={onAdjustTask}
-            />
-          )}
+          <ClassListForm examId={examId} />
         </TabsContent>
       </Tabs>
     </div>

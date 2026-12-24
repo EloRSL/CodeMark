@@ -68,8 +68,11 @@ describe('api()', () => {
   });
 
   it('throws NetworkError when fetch gets no answer', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(api('me.get', {})).rejects.toBeInstanceOf(NetworkError);
+    const cause = new TypeError('Failed to fetch');
+    fetchMock.mockRejectedValue(cause);
+    const error = await api('me.get', {}).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect(error).toMatchObject({ name: 'NetworkError', cause }); // what the console log shows
   });
 
   it('throws NetworkError when the server gives no answer in LIMITS.requestMs', async () => {

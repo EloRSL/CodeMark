@@ -13,7 +13,8 @@
     "loading": "Loading …",
     "networkError": "The server isn't answering. Check your connection and try again.",
     "notFound": "There's no page at {{path}}.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "close": "Close"
   },
   "accounts": {
     "signIn": {
@@ -55,7 +56,6 @@
     "members": {
       "open": "Students",
       "title": "Students",
-      "backToExam": "Back to the exam",
       "empty": "No student has joined yet.",
       "name": "Name",
       "enrolmentNo": "Enrolment number (8 digits)",
@@ -63,6 +63,23 @@
       "save": "Save",
       "saved": "Saved.",
       "enrolmentTaken": "Another student on this exam already uses this enrolment number."
+    },
+    "classList": {
+      "title": "Class list",
+      "note": "Only enrolment numbers on the list can join. Without a list, anyone can join.",
+      "file": "A .txt file, one enrolment number per line",
+      "upload": "Upload list",
+      "remove": "Remove list",
+      "removeTitle": "Remove the list?",
+      "removeConfirm": "Then anyone with the code can join.",
+      "saved_one": "List saved: {{count}} enrolment number.",
+      "saved_other": "List saved: {{count}} enrolment numbers.",
+      "removed": "The list is removed.",
+      "emptyFile": "The file has no enrolment numbers.",
+      "invalidLine": "Line {{line}} is not an enrolment number (8 digits).",
+      "tooMany": "A list can have at most {{max}} enrolment numbers.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
+      "unreadable": "The file couldn't be read."
     }
   },
   "exams": {
@@ -144,7 +161,7 @@
       "instructions": "Instructions",
       "tips": "Tips",
       "starterCode": "Starter code",
-      "solvingTime": "Solving time",
+      "solvingTime": "Run time limit",
       "timeUnit": "Unit",
       "scale": "Grading scale",
       "criterionName": "Criterion name",
@@ -167,8 +184,8 @@
       "numberGreaterThan": "More than {{minimum}}.",
       "numberMaximum": "At most {{maximum}}.",
       "numberMultipleOf": "Use increments of {{divisor, number}}.",
-      "timeLimitMinimum": "The time limit must be at least {{minimum}} milliseconds.",
-      "timeLimitMaximum": "The time limit must be at most {{maximum}} milliseconds.",
+      "timeLimitMinimum": "The run time limit must be at least {{minimum}} milliseconds.",
+      "timeLimitMaximum": "The run time limit must be at most {{maximum}} milliseconds.",
       "invalidFormat": "The value has an invalid format.",
       "invalidValue": "The value is invalid.",
       "invalidType": "The value has an invalid type.",
@@ -220,7 +237,16 @@
     "pointCount_one": "{{count}} point",
     "pointCount_other": "{{count}} points",
     "testCount_one": "{{count}} test",
-    "testCount_other": "{{count}} tests"
+    "testCount_other": "{{count}} tests",
+    "overview": {
+      "tab": "Progress",
+      "copyCode": "Copy code",
+      "copied": "Code copied.",
+      "copyFailed": "The code couldn't be copied. Type it instead.",
+      "opensAt": "Opening time: {{time}}",
+      "saveClosing": "Save closing time",
+      "tasksInGrade": "Tasks in the grade"
+    }
   },
   "student": {
     "instructions": "Instructions",
@@ -288,7 +314,9 @@
       "notSubmitted": "Not submitted",
       "warning": "Finishing is final: you can't submit anything more. Check the tasks without a submission and those with unsubmitted changes.",
       "back": "Back to the exam",
-      "done": "You finished the exam: {{time}}. You can't submit anything more."
+      "done": "You finished the exam: {{time}}. You can't submit anything more.",
+      "tests": "Tests: {{passed}} of {{total}}",
+      "notTested": "Not checked"
     },
     "lateDecision": {
       "pending": "Waiting for the professor's decision.",
@@ -298,15 +326,19 @@
     },
     "practice": "Practice",
     "savedAt": "Last saved at {{time}}",
-    "saveFailed": "Your code couldn't be saved in the browser. It is still in the editor, but it won't come back after a reload.",
+    "saveFailed": "Your code is not being saved in this browser, because its storage is full or blocked. Submit it before you close the page.",
+    "autosaveOff": "Autosave is not working",
     "upload": {
       "button": "Upload .txt",
-      "replace": "The file will replace the code in the editor. Go on?",
+      "replaceTitle": "Replace the code?",
+      "replace": "The editor already has code. The file {{file}} will replace it.",
+      "replaceConfirm": "Replace code",
       "notText": "Only a .txt file can be uploaded.",
       "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
       "tooBig": "The file is too big to submit.",
       "unreadable": "The file couldn't be read."
-    }
+    },
+    "previousTask": "Previous"
   },
   "grading": {
     "title": "AI grading",
@@ -319,7 +351,6 @@
   "results": {
     "title": "Results",
     "open": "See your results",
-    "backToExam": "Back to the exam",
     "notReleased": "Your results aren't released yet.",
     "label": "Suggested by AI, confirmed by your professor",
     "grade": "Grade: {{grade}}",
@@ -335,7 +366,10 @@
       "comment": "Comment"
     },
     "points": "{{points, number}} of {{max, number}}",
-    "noPoints": "No released points"
+    "noPoints": "No released points",
+    "code": "Code and errors",
+    "submittedCode": "Submitted code",
+    "criteria": "Points by criterion"
   },
   "submissions": {
     "hiddenTestCheck": "Hidden-test check",
@@ -343,7 +377,36 @@
     "checkSandbox": "The server is checking these submissions. Keep this page open: it takes over if the server stops.",
     "checkSlow": "Still checking this submission. Keep this page open.",
     "checkDone": "Hidden-test check complete.",
-    "checkFailed": "Hidden-test check stopped. Reopen this page to continue."
+    "checkFailed": "Hidden-test check stopped. Reopen this page to continue.",
+    "list": {
+      "students": "Students",
+      "student": "Student",
+      "enrolmentNo": "Enrolment number",
+      "submitted": "Submitted tasks",
+      "submittedAndFinished": "Submitted tasks · finished",
+      "of": "{{done}} of {{total}}",
+      "finishedAt": "finished at {{time}}",
+      "joined": "Students joined: {{count}}",
+      "allDone": "Students who submitted every task: {{count}}",
+      "tasksDone": "Submitted tasks: {{done}} of {{total}}"
+    },
+    "late": {
+      "title": "Late submissions",
+      "task": "Task",
+      "taskNumber": "Task {{number}}",
+      "arrived": "Submitted",
+      "afterClosing": "{{time}} · {{minutes}} min",
+      "state": "State",
+      "decision": "Decision",
+      "pending": "Waiting",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "accept": "Accept",
+      "reject": "Reject",
+      "acceptFor": "Accept: {{name}}, task {{number}}, {{time}}",
+      "rejectFor": "Reject: {{name}}, task {{number}}, {{time}}",
+      "alreadyDecided": "This submission has already been decided."
+    }
   },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",
@@ -364,9 +427,7 @@
     "INTERNAL": "Something went wrong. Try again."
   },
   "review": {
-    "title": "Review",
     "open": "Review and grade",
-    "backToExam": "Back to the exam",
     "backToQueue": "Back to the list",
     "notClosed": "The review opens once the exam has closed.",
     "filter": "Show",
@@ -377,13 +438,6 @@
       "all": "All"
     },
     "empty": "No submissions here.",
-    "columns": {
-      "student": "Student",
-      "task": "Task",
-      "check": "Hidden tests",
-      "ai": "AI",
-      "confirmed": "Confirmed"
-    },
     "late": "Late",
     "checked": "Checked",
     "notCheckedYet": "Not checked",
@@ -397,13 +451,12 @@
     "releaseConfirm": "Release the results to every student? This can't be undone.",
     "released": "The results are released.",
     "releasedAt": "The results were released at {{time}}.",
-    "notReady": "Not ready yet. Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
+    "notReady": "Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
     "arrivedAt": "submitted at {{time}}",
-    "acceptAll": "Accept all",
-    "next": "Next submission",
+    "acceptAll": "Accept all and confirm",
     "check": "Hidden tests: {{passed}} of {{total}} passed",
     "checkMissing": "Hidden tests: not checked yet",
-    "maxPoints": "(max {{max, number}})",
+    "maxPoints": "of {{max, number}}",
     "waiting": "Waiting for grading.",
     "suggested": "Suggested points: {{points, number}}",
     "noSuggestion": "No suggestion: grade it yourself.",
@@ -412,6 +465,31 @@
     "newSuggestion": "A new suggestion arrived after you confirmed this score.",
     "points": "Points",
     "comment": "Comment",
-    "confirm": "Confirm"
+    "queue": "Submissions",
+    "notCheckedCount": "Not checked: {{count}}",
+    "gradedCount": "Graded: {{graded}} of {{total}}",
+    "disagrees": "AI gradings disagree",
+    "rounds": "AI gradings: {{rounds}} of {{total}}",
+    "disagreesPoints": "AI gradings disagree: {{points}} points",
+    "notReadyTitle": "Not ready yet",
+    "pick": "Choose a submission from the list.",
+    "code": "Submitted code",
+    "hiddenTest": "Hidden test {{number}}",
+    "sourceNone": "no suggestion",
+    "sourceTests": "from the tests",
+    "sourceAi": "AI suggestion",
+    "autosave": "Changes are saved automatically.",
+    "unsavedConfirm": "The score isn't saved. Leave the page anyway?",
+    "total": "Total: {{total, number}} of {{max, number}}",
+    "confirmAndNext": "Confirm score and continue",
+    "pointsInvalid": "Enter points from 0 to {{max, number}}, in half points.",
+    "history": "Score history",
+    "actorTests": "Tests",
+    "confirmedState": "confirmed",
+    "gradedTotal": "Graded: {{graded}} of {{total}}",
+    "countsFailed": "The graded submissions couldn't be counted.",
+    "confirmNew": "Confirm",
+    "actorAi": "AI",
+    "testCrashed": "The program stopped with an error."
   }
 }

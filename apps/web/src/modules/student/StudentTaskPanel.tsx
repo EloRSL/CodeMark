@@ -1,13 +1,14 @@
 import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
 import { cn } from 'cn';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
+import { Instructions } from '@/modules/exams/Instructions';
 import { pointsOf } from '@/modules/exams/criteria';
 import { MarkdownContent } from '@/modules/exams/MarkdownContent';
-import { PublicTests } from './PublicTests';
+import { PublicTests, type TestRun } from './PublicTests';
 import { SubmitCode } from './SubmissionForm';
 import { CodeFileDrop } from './CodeFileDrop';
 import { receiptTime } from './ReceiptDetails';
@@ -36,11 +37,13 @@ export function StudentTaskPanel({
   lateDecision,
   editedCode,
   onCodeChange,
+  onTested,
   onSubmitted,
   onFailed,
   onSubmittingChange,
   onExamClosed,
   onNext,
+  onSaveFailedChange,
 }: {
   task: StudentTask;
   autocomplete: boolean;
@@ -59,14 +62,22 @@ export function StudentTaskPanel({
   /** What the student typed; undefined before that. The page keeps it for the finish overview. */
   editedCode?: string;
   onCodeChange: (code: string) => void;
+  onTested?: (run: TestRun) => void;
   onSubmitted: (receipt: Receipt) => void;
   onFailed?: () => void;
   onSubmittingChange: (submitting: boolean) => void;
   onExamClosed: () => void;
   onNext?: () => void;
+  /** The page shows one banner while the code of any task can't be saved. */
+  onSaveFailedChange?: (storageKey: string, failed: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const saved = useCodeAutosave(storageKey, editedCode);
+  const saveFailed = saved === 'failed';
+  useEffect(() => {
+    onSaveFailedChange?.(storageKey, saveFailed);
+    return () => onSaveFailedChange?.(storageKey, false);
+  }, [onSaveFailedChange, storageKey, saveFailed]);
   const [results, setResults] = useState<HTMLDivElement | null>(null);
   const code = editedCode ?? task.starterCode;
   const points = pointsOf(task);
@@ -87,7 +98,7 @@ export function StudentTaskPanel({
 
         <section className="text-[15px]">
           <h3 className="sr-only">{t('student.instructions')}</h3>
-          <MarkdownContent source={task.instructions} />
+          <Instructions source={task.instructions} />
         </section>
 
         {task.tips && (
@@ -127,11 +138,10 @@ export function StudentTaskPanel({
           task={task}
           code={code}
           results={results}
+          onTested={onTested}
           saveNote={
             saved === 'failed' ? (
-              <p role="alert" className="font-semibold text-destructive">
-                {t('student.saveFailed')}
-              </p>
+              <p>{t('student.autosaveOff')}</p>
             ) : (
               saved !== null && (
                 <p>{t('student.savedAt', { time: receiptTime(saved, i18n.language) })}</p>

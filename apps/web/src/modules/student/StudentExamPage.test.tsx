@@ -20,8 +20,14 @@ import {
   Routes,
 } from 'react-router';
 import { useCountdown } from './useCountdown';
+import { createFakeRunner } from '@/lib/runner/createFakeRunner';
+import { useRunner } from '@/lib/runner/useRunner';
 import { savedCodeKey } from './useCodeAutosave';
 import { ExamPage } from '@/modules/exams/ExamPage';
+
+vi.mock('@/lib/runner/useRunner', () => ({
+  useRunner: vi.fn(),
+}));
 
 vi.mock('./useCountdown', () => ({
   useCountdown: vi.fn(),
@@ -185,6 +191,7 @@ beforeEach(async () => {
   });
 
   vi.mocked(useCountdown).mockReturnValue(null);
+  vi.mocked(useRunner).mockReturnValue(createFakeRunner());
 
   vi.stubEnv('TZ', 'UTC');
   await i18n.changeLanguage('en');
@@ -1125,7 +1132,7 @@ describe('StudentExamPage', () => {
     fireEvent.click(first!);
 
     expect(within(screen.getByRole('article')).getByText('Task A')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Previous' })).toHaveProperty('disabled', true);
   });
 
   it('goes to the next task from the receipt of a submission', async () => {
@@ -1166,7 +1173,7 @@ describe('StudentExamPage', () => {
     );
     nextTask();
     await act(async () => finish(makeReceipt(taskA.id, '2026-12-08T10:45:00.000Z')));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -1432,6 +1439,52 @@ describe('StudentExamPage, finishing early (S53)', () => {
     expect(finishButton()).toBeNull();
   });
 
+  it('shows the public test result only for the code and task that were run', async () => {
+    open();
+    vi.mocked(api).mockImplementation((() => Promise.resolve({ receipts: [] })) as typeof api);
+    const tested: StudentTask = {
+      ...taskA,
+      publicTests: [{ id: crypto.randomUUID(), input: '1\n', expectedOutput: '42\n' }],
+    };
+    const { rerenderPage } = renderPage({
+      ...detail,
+      view: { schemaVersion: 1, tasks: [tested, taskB] },
+    });
+    await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
+    const rows = async () => {
+      fireEvent.click(finishButton()!);
+      const dialog = within(screen.getByRole('dialog'));
+      const texts = (await dialog.findAllByRole('listitem')).map((row) => row.textContent);
+      fireEvent.click(dialog.getByRole('button', { name: 'Back to the exam' }));
+      return texts;
+    };
+    // runs the tests and waits for the overview to show their result
+    const run = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
+      const verdict = await screen.findByText(/^(Passed|Failed)$/);
+      const passed = verdict.textContent === 'Passed' ? 1 : 0;
+      await vi.waitFor(async () => expect((await rows())[0]).toContain(`Tests: ${passed} of 1`));
+    };
+
+    const [first, second] = await rows();
+    expect(first).toContain('Not checked');
+    // a task without public tests says neither
+    expect(second).not.toMatch(/Not checked|Tests:/);
+    await run();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'print(1)' } });
+    expect((await rows())[0]).toContain('Not checked');
+
+    // the same code, run again, then a new version of the task
+    await run();
+    rerenderPage({
+      ...detail,
+      exam: { ...detail.exam, currentVersion: 4 },
+      view: { schemaVersion: 1, tasks: [{ ...tested }, taskB] },
+    });
+    expect((await rows())[0]).toContain('Not checked');
+  });
+
   it('keeps the overview open and says why finishing failed', async () => {
     open();
     vi.mocked(api).mockImplementation(((key: string) =>
@@ -1695,29 +1748,52 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
     act(() => {
       window.dispatchEvent(new Event('pagehide'));
     });
-    expect(
-      within(screen.getByRole('article')).getByText(/Your code couldn't be saved in the browser/),
-    ).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/not being saved in this browser/);
+    expect(within(screen.getByRole('article')).getByText('Autosave is not working')).toBeTruthy();
+  });
+
+  it("keeps the banner on another task while one task's code isn't saved", () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+      target: { value: 'print(1)' },
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    nextTask();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      expect.stringMatching(/not being saved in this browser/),
+    ]);
+
+    // the first task's next save works
+    setItem.mockRestore();
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('puts an uploaded file into its own task and submits it', async () => {
     submissionsApi.mockResolvedValueOnce({ receipts: [] });
     vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
     submissionsApi.mockResolvedValue({ receipts: [] });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true); // it replaces the starter code
     renderPage();
     const article = screen.getByRole('article');
     const chosen = Object.assign(new File([], 'a.txt'), {
       text: () => Promise.resolve('print(9)'),
     });
     fireEvent.change(article.querySelector('input[type=file]')!, { target: { files: [chosen] } });
-    await vi.waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
-        'value',
-        'print(9)',
-      ),
+    // it replaces the starter code
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace code' }));
+    expect(screen.getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
+      'value',
+      'print(9)',
     );
-    expect(confirm).toHaveBeenCalled();
 
     submitFrom(article);
     await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
