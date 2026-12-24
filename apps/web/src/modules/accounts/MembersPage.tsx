@@ -38,7 +38,7 @@ export function MembersPage() {
       )}
       {members && members.length > 0 && (
         <div className="rounded-xl border bg-card px-5 py-2">
-          <Table>
+          <Table className="[&_td]:border-b-0">
             <thead>
               <tr>
                 <Th>{t('accounts.members.name')}</Th>

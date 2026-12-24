@@ -9,6 +9,7 @@ import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from 'cn';
+import { AiDraft, type RequestDraft } from './AiDraft';
 import { Select } from './formParts';
 import { SectionCard } from './SectionCard';
 
@@ -61,6 +62,77 @@ function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea
 const ROW =
   'sm:grid sm:grid-cols-[94px_minmax(0,43fr)_minmax(0,33fr)_128px] sm:items-start sm:gap-3';
 
+/** One test of a task, or of an AI draft of its tests. */
+function TestRow({
+  test,
+  inputError,
+  outputError,
+  onChange,
+  onRemove,
+}: {
+  test: TestCase;
+  inputError: string | null;
+  outputError: string | null;
+  onChange: (patch: Partial<TestCase>) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className={`${ROW} flex flex-col gap-3`}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-fit sm:mt-1"
+        aria-label={t('exams.removeTest')}
+        onClick={onRemove}
+      >
+        <MinusCircleIcon aria-hidden="true" />
+        {t('exams.remove')}
+      </Button>
+      <Field data-invalid={inputError !== null}>
+        <FieldTitle className="sm:sr-only">{t('exams.fields.testInput')}</FieldTitle>
+        <GrowingTextarea
+          aria-label={t('exams.fields.testInput')}
+          aria-invalid={inputError !== null}
+          aria-describedby={inputError ? `${test.id}-input-error` : undefined}
+          className="font-mono text-[13px]"
+          value={test.input}
+          onChange={(e) => onChange({ input: e.target.value })}
+        />
+        {inputError && <FieldError id={`${test.id}-input-error`}>{inputError}</FieldError>}
+      </Field>
+      <Field data-invalid={outputError !== null}>
+        <FieldTitle className="sm:sr-only">{t('exams.fields.testOutput')}</FieldTitle>
+        <GrowingTextarea
+          aria-label={t('exams.fields.testOutput')}
+          aria-invalid={outputError !== null}
+          aria-describedby={outputError ? `${test.id}-output-error` : undefined}
+          className="font-mono text-[13px]"
+          value={test.expectedOutput}
+          onChange={(e) => onChange({ expectedOutput: e.target.value })}
+        />
+        {outputError && <FieldError id={`${test.id}-output-error`}>{outputError}</FieldError>}
+      </Field>
+      <Field orientation="horizontal" className="sm:pt-2.5">
+        <Checkbox
+          id={`${test.id}-hidden`}
+          checked={test.visibility === 'hidden'}
+          onCheckedChange={(checked) =>
+            onChange({ visibility: checked === true ? 'hidden' : 'public' })
+          }
+        />
+        <FieldLabel
+          htmlFor={`${test.id}-hidden`}
+          className="font-normal max-sm:min-h-11 sm:sr-only"
+        >
+          {t('exams.fields.hiddenTest')}
+        </FieldLabel>
+      </Field>
+    </div>
+  );
+}
+
 /** Section 2 of a task: its tests and the time one run may take (A2-urejanje; R5, R11). */
 export function TaskTestsSection({
   task,
@@ -68,12 +140,15 @@ export function TaskTestsSection({
   errorText,
   timeUnit,
   onTimeUnitChange,
+  requestDraft,
 }: {
   task: Task;
   update: (patch: Partial<Task>) => void;
   errorText: (...path: (string | number)[]) => string | null;
   timeUnit: TimeUnit;
   onTimeUnitChange: (unit: TimeUnit) => void;
+  /** Undefined where no draft can be asked for. */
+  requestDraft?: RequestDraft;
 }) {
   const { t } = useTranslation();
   const updateTest = (index: number, patch: Partial<TestCase>) =>
@@ -94,64 +169,16 @@ export function TaskTestsSection({
           <span>{t('exams.fields.hiddenTest')}</span>
         </div>
       )}
-      {task.tests.map((test, index) => {
-        const inputError = errorText('tests', index, 'input');
-        const outputError = errorText('tests', index, 'expectedOutput');
-        return (
-          <div key={test.id} className={`${ROW} flex flex-col gap-3`}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-fit sm:mt-1"
-              aria-label={t('exams.removeTest')}
-              onClick={() => update({ tests: task.tests.filter((_, j) => j !== index) })}
-            >
-              <MinusCircleIcon aria-hidden="true" />
-              {t('exams.remove')}
-            </Button>
-            <Field data-invalid={inputError !== null}>
-              <FieldTitle className="sm:sr-only">{t('exams.fields.testInput')}</FieldTitle>
-              <GrowingTextarea
-                aria-label={t('exams.fields.testInput')}
-                aria-invalid={inputError !== null}
-                aria-describedby={inputError ? `${test.id}-input-error` : undefined}
-                className="font-mono text-[13px]"
-                value={test.input}
-                onChange={(e) => updateTest(index, { input: e.target.value })}
-              />
-              {inputError && <FieldError id={`${test.id}-input-error`}>{inputError}</FieldError>}
-            </Field>
-            <Field data-invalid={outputError !== null}>
-              <FieldTitle className="sm:sr-only">{t('exams.fields.testOutput')}</FieldTitle>
-              <GrowingTextarea
-                aria-label={t('exams.fields.testOutput')}
-                aria-invalid={outputError !== null}
-                aria-describedby={outputError ? `${test.id}-output-error` : undefined}
-                className="font-mono text-[13px]"
-                value={test.expectedOutput}
-                onChange={(e) => updateTest(index, { expectedOutput: e.target.value })}
-              />
-              {outputError && <FieldError id={`${test.id}-output-error`}>{outputError}</FieldError>}
-            </Field>
-            <Field orientation="horizontal" className="sm:pt-2.5">
-              <Checkbox
-                id={`${test.id}-hidden`}
-                checked={test.visibility === 'hidden'}
-                onCheckedChange={(checked) =>
-                  updateTest(index, { visibility: checked === true ? 'hidden' : 'public' })
-                }
-              />
-              <FieldLabel
-                htmlFor={`${test.id}-hidden`}
-                className="font-normal max-sm:min-h-11 sm:sr-only"
-              >
-                {t('exams.fields.hiddenTest')}
-              </FieldLabel>
-            </Field>
-          </div>
-        );
-      })}
+      {task.tests.map((test, index) => (
+        <TestRow
+          key={test.id}
+          test={test}
+          inputError={errorText('tests', index, 'input')}
+          outputError={errorText('tests', index, 'expectedOutput')}
+          onChange={(patch) => updateTest(index, patch)}
+          onRemove={() => update({ tests: task.tests.filter((_, j) => j !== index) })}
+        />
+      ))}
       {task.tests.length < LIMITS.publicTestsPerTask + LIMITS.hiddenTestsPerTask && (
         <Button
           type="button"
@@ -171,6 +198,34 @@ export function TaskTestsSection({
         </Button>
       )}
       {testsError && <FieldError>{testsError}</FieldError>}
+      {requestDraft && (
+        <AiDraft<TestCase>
+          askLabel={t('aiDraft.tests')}
+          disabled={task.instructions.trim() === ''}
+          load={async () => {
+            const draft = await requestDraft('tests');
+            if (draft.part !== 'tests') throw new Error('The AI drafted the wrong part');
+            return draft.tests;
+          }}
+          note={(number) => t('aiDraft.testsNote', { number })}
+          onAccept={(tests) => update({ tests })}
+        >
+          {(drafted, setDrafted) =>
+            drafted.map((test) => (
+              <TestRow
+                key={test.id}
+                test={test}
+                inputError={null}
+                outputError={null}
+                onChange={(patch) =>
+                  setDrafted(drafted.map((d) => (d.id === test.id ? { ...d, ...patch } : d)))
+                }
+                onRemove={() => setDrafted(drafted.filter((d) => d.id !== test.id))}
+              />
+            ))
+          }
+        </AiDraft>
+      )}
       <Field data-invalid={timeError !== null} className="max-w-sm">
         <FieldLabel htmlFor="task-time-limit">{t('exams.fields.solvingTime')}</FieldLabel>
         <div className="flex gap-2">

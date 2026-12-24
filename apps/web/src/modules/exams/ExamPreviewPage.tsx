@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useOutletContext, useParams } from 'react-router';
 import { api, errorKey } from '@/lib/api';
+import { isClosed } from '@/lib/examState';
+import { TrialGrade } from '@/modules/grading';
 import { TaskTextContent } from './TaskTextContent';
 
 /** The design's columns: a wide input and a narrower output (A2-predogled). */
@@ -13,10 +15,10 @@ export function ExamPreviewPage() {
   const { examId = '' } = useParams();
   const { t } = useTranslation();
   const draft = useOutletContext<ExamContent | null>();
+  // the editor's own read; here also the state, for the trial grading
   const detail = useQuery({
     queryKey: ['exam', examId],
     queryFn: () => api('exams.get', { params: { examId } }),
-    enabled: draft === null,
   });
   const content = draft ?? (detail.data?.role === 'professor' ? detail.data.draft : null);
 
@@ -33,7 +35,7 @@ export function ExamPreviewPage() {
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-5">
       <h1 className="text-[28px] leading-tight font-bold">{t('exams.preview')}</h1>
-      {view.tasks.map((task) => (
+      {view.tasks.map((task, index) => (
         <article
           key={task.id}
           className="flex flex-col gap-3 rounded-xl border bg-card p-6 max-sm:p-4"
@@ -67,6 +69,13 @@ export function ExamPreviewPage() {
               </pre>
             </div>
           ))}
+          {/* The AI grades the saved draft, which a closed exam can't bring up to the screen.
+              The student view has no criterion kinds; a task without an "ai" one can't be tried. */}
+          {detail.data &&
+            !isClosed(detail.data.exam.state) &&
+            content.tasks[index]!.criteria.some((criterion) => criterion.kind === 'ai') && (
+              <TrialGrade examId={examId} task={content.tasks[index]!} />
+            )}
         </article>
       ))}
     </div>

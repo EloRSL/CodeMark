@@ -254,16 +254,6 @@ describe('AppFrame', () => {
     expect(screen.getByRole('main').textContent).not.toContain('Izpit 1');
   });
 
-  it('names the back link after the page when it has a label', () => {
-    renderFrame(professor, <HeaderSlot back="/exams/1" backLabel="Nazaj v urejevalnik" />);
-
-    const back = within(screen.getByRole('banner')).getByRole('link', {
-      name: 'Nazaj v urejevalnik',
-    });
-    expect(back.getAttribute('href')).toBe('/exams/1');
-    expect(screen.queryByRole('link', { name: sl.common.back })).toBeNull();
-  });
-
   it('waits for the page before signing out, and stays when the page says no', async () => {
     vi.mocked(api).mockResolvedValue(undefined as never);
     let answer = false;

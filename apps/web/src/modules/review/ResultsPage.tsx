@@ -110,10 +110,20 @@ function Overview({ results, examId }: { results: MyResults; examId: string }) {
 /** One task: its points, the code that was graded and the criteria. Never a hidden test (SEC-1). */
 function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
   const { t } = useTranslation();
+  const { examId = '' } = useParams();
+  // the results don't name the exam
+  const exam = useQuery({
+    queryKey: ['exam', examId],
+    queryFn: () => api('exams.get', { params: { examId } }),
+  });
   const released = task.criteria.every((criterion) => criterion.points !== null);
   return (
     <>
-      <p className="text-xs text-muted-foreground">{t('student.task', { number })}</p>
+      {exam.isError && <Alert>{t(errorKey(exam.error))}</Alert>}
+      <p className="text-xs text-muted-foreground">
+        {exam.data && `${exam.data.exam.title} · `}
+        {t('student.task', { number })}
+      </p>
       <Card className="gap-0 p-6">
         <p className="text-2xl font-bold">
           {released
@@ -179,10 +189,7 @@ function CriteriaCard({
             </thead>
             <tbody>
               {task.criteria.map((criterion) => (
-                <tr
-                  key={criterion.criterionId}
-                  className="border-b align-top [&>td]:py-3 [&>td]:pr-3"
-                >
+                <tr key={criterion.criterionId} className="align-top [&>td]:py-3 [&>td]:pr-3">
                   <td>{criterion.name}</td>
                   <td className="whitespace-nowrap">
                     {criterion.points === null

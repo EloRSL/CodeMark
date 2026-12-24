@@ -251,8 +251,13 @@ describe('ResultsPage', () => {
     expect(link.getAttribute('href')).toBe(`/exams/${EXAM}/results/${id('a1')}`);
     cleanup();
 
+    apiMock.mockImplementation(async (key: string) =>
+      key === 'exams.get' ? { exam: { title: 'Programming 1' } } : released,
+    );
     renderPage(`/exams/${EXAM}/results/${id('a1')}`);
     expect((await screen.findByTestId('code')).textContent).toBe('print(1)\n');
+    // the exam's title next to the task number (#198)
+    expect(await screen.findByText(/Programming 1 · student\.task/)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sum of digits');
     expect(screen.getByRole('link', { name: 'back' }).getAttribute('href')).toBe(
       `/exams/${EXAM}/results`,

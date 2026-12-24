@@ -42,6 +42,8 @@ export function ExamPage() {
       initialize(professorDetail.draft);
       setActiveTaskId(professorDetail.draft.tasks[0]?.id ?? null);
       settings.initialize(professorDetail);
+      // set once: an exam that isn't open yet starts on its tasks, and stays there when it opens
+      if (professorDetail.exam.state === 'scheduled') setTab('tasks');
     }
   }, [professorDetail, savesRunning, initialized]);
 
@@ -155,7 +157,6 @@ export function ExamPage() {
         )}
         <HeaderSlot
           back={`/exams/${encodeURIComponent(examId)}`}
-          backLabel={t('exams.backToEditor')}
           title={professorDetail.exam.title}
         />
         <Outlet context={draft} />
