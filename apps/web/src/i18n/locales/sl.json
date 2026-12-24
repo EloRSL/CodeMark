@@ -103,6 +103,7 @@
     "task": "Naloga",
     "tasks": "Naloge izpita",
     "defaultTaskTitle": "Naloga {{number}}",
+    "defaultCriterionName": "Pravilnost",
     "tests": "Testi",
     "addCriterion": "Dodaj merilo",
     "removeCriterion": "Odstrani merilo",

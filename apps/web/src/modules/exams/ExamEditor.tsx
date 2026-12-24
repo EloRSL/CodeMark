@@ -17,7 +17,7 @@ import type { useDraftSaving } from './useDraftSaving';
 import type { useExamSettings } from './useExamSettings';
 import { newCriterion } from './criteria';
 
-function defaultTask(title: string): Task {
+function defaultTask(title: string, criterionName: string): Task {
   return {
     id: crypto.randomUUID(),
     title,
@@ -25,7 +25,7 @@ function defaultTask(title: string): Task {
     tips: '',
     starterCode: '',
     timeLimitMs: LIMITS.timeLimitMs.default,
-    criteria: [newCriterion()],
+    criteria: [newCriterion(criterionName)],
     tests: [],
   };
 }
@@ -185,6 +185,7 @@ export function ExamEditor({
                 onAdd={() => {
                   const task = defaultTask(
                     t('exams.defaultTaskTitle', { number: draft.tasks.length + 1 }),
+                    t('exams.defaultCriterionName'),
                   );
                   setDraft({ ...draft, tasks: [...draft.tasks, task] });
                   onActiveTaskChange(task.id);
