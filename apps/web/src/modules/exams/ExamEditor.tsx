@@ -71,6 +71,7 @@ export function ExamEditor({
   onNoteChange,
   publishing,
   versioning,
+  adjusting,
   errors,
   onPublish,
   onNewVersion,
@@ -91,6 +92,8 @@ export function ExamEditor({
   onNoteChange: (note: string) => void;
   publishing: boolean;
   versioning: boolean;
+  /** A task's change runs: one at a time, so leaving waits for it and its error shows. */
+  adjusting: boolean;
   /** Errors of the page's requests, shown in the sticky header: always on the screen, on both tabs. */
   errors: Error[];
   onPublish: () => void;
@@ -160,6 +163,7 @@ export function ExamEditor({
                 note={note}
                 onNoteChange={onNoteChange}
                 newVersionDisabled={versioning || save.isPending}
+                adjustDisabled={adjusting}
                 onNewVersion={onNewVersion}
                 onAdjustTask={onAdjustTask}
               />

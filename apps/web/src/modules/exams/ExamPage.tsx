@@ -72,10 +72,14 @@ export function ExamPage() {
   });
 
   // The last Publish, New version or change of a published task: leaving waits for it.
+  // Counted from the click, not from its request: Publish and New version save the draft first.
   const action = useRef<Promise<unknown>>(Promise.resolve());
+  const [actionsRunning, setActionsRunning] = useState(0);
   const run = (started: Promise<unknown>) => {
     action.current = started;
-    started.catch(() => undefined); // the error shows from its mutation, or from the draft save
+    setActionsRunning((count) => count + 1);
+    // the error shows from its mutation, or from the draft save
+    void started.catch(() => undefined).finally(() => setActionsRunning((count) => count - 1));
   };
 
   const leaveGuard = useLeaveGuard({
@@ -89,7 +93,7 @@ export function ExamPage() {
     settingsSaving: settings.saving,
     waitForSettingsSave: settings.waitForSave,
     saving: save.isPending,
-    actionRunning: publish.isPending || version.isPending || updateTaskAdjustment.isPending,
+    actionRunning: actionsRunning > 0,
     waitForAction: () => action.current,
     closed,
     persistDraft,
@@ -209,6 +213,7 @@ export function ExamPage() {
       onNoteChange={setNote}
       publishing={publish.isPending}
       versioning={version.isPending}
+      adjusting={updateTaskAdjustment.isPending}
       errors={errors}
       onPublish={publishDraft}
       onNewVersion={publishVersion}
