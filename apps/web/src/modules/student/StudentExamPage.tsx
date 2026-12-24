@@ -87,6 +87,8 @@ export function StudentExamPage({
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   // submissions that failed: shown above the task while the student is on another one
   const [failedTaskIds, setFailedTaskIds] = useState<string[]>([]);
+  // submissions being sent again after a lost connection, shown the same way
+  const [retryingTaskIds, setRetryingTaskIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (error) {
@@ -194,6 +196,9 @@ export function StudentExamPage({
   );
   const failedElsewhere = tasks.flatMap((task, i) =>
     failedTaskIds.includes(task.id) && i !== index ? [{ task, number: i + 1 }] : [],
+  );
+  const retryingElsewhere = tasks.flatMap((task, i) =>
+    retryingTaskIds.includes(task.id) && i !== index ? [i + 1] : [],
   );
 
   const lateDecisions = useLateDecisions(
@@ -357,6 +362,11 @@ export function StudentExamPage({
           />
         ) : (
           <>
+            {retryingElsewhere.map((number) => (
+              <Alert key={number} variant="warning" role="status" className="m-4 w-auto">
+                <p>{t('student.retryingElsewhere', { number })}</p>
+              </Alert>
+            ))}
             {failedElsewhere.map(({ task, number }) => (
               <Alert key={task.id} className="m-4 w-auto">
                 <p>{t('student.submitFailedElsewhere', { number })}</p>
@@ -420,6 +430,11 @@ export function StudentExamPage({
                       onTested={(run) => setTestRuns((all) => ({ ...all, [task.id]: run }))}
                       onSubmittingChange={(submitting) =>
                         setSending((count) => count + (submitting ? 1 : -1))
+                      }
+                      onRetryingChange={(retrying) =>
+                        setRetryingTaskIds((ids) =>
+                          retrying ? [...ids, task.id] : ids.filter((id) => id !== task.id),
+                        )
                       }
                       onExamClosed={() =>
                         void queryClient.invalidateQueries({ queryKey: ['exam', exam.id] })

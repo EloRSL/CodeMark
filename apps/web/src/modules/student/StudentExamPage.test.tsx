@@ -1212,6 +1212,29 @@ describe('StudentExamPage', () => {
     expect(screen.queryByText("Task 1 couldn't be submitted.")).toBeNull();
   });
 
+  it('says on the other tasks that a submission is being sent again, until it arrives', async () => {
+    const elsewhere =
+      "Connection lost. Task 1 is being submitted again, so don't close the page yet.";
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>)
+      .mockRejectedValueOnce(new NetworkError('Connection lost'))
+      .mockResolvedValueOnce(receiptA);
+    submissionsApi.mockResolvedValue({ receipts: [] });
+
+    renderPage();
+    submitFrom(screen.getByRole('article'));
+    await screen.findByText('Connection lost. Retrying submission...');
+    expect(screen.queryByText(elsewhere)).toBeNull(); // the panel says it on its own task
+    nextTask();
+    expect(screen.getByText(elsewhere)).toBeTruthy();
+
+    // the second try, after LIMITS.submissionRetryDelaysMs[0]
+    await vi.waitFor(() => expect(screen.queryByText(elsewhere)).toBeNull(), { timeout: 4000 });
+    expect(vi.mocked(api).mock.calls.filter(([key]) => key === 'submissions.create')).toHaveLength(
+      2,
+    );
+  });
+
   it('calls a task submitted on an older version changed in the picker, not submitted', async () => {
     submissionsApi.mockResolvedValue({ receipts: [receiptA, { ...receiptBOld, version: 2 }] });
 
