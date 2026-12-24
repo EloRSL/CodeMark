@@ -12,7 +12,6 @@ function reply(response: RunnerResponse): void {
 }
 
 async function createWorkerSession() {
-  const startedAt = performance.now();
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 
   const channel = new MessageChannel();
@@ -113,12 +112,6 @@ async function createWorkerSession() {
     if (ready?.type !== 'ready') {
       throw new Error(ready?.type === 'error' ? ready.message : 'Worker initialization failed');
     }
-    // Measure interpreter startup time
-    performance.clearMeasures('codemark.runner.startup');
-    performance.measure('codemark.runner.startup', {
-      start: startedAt,
-      end: performance.now(),
-    });
     return {
       close,
 
@@ -168,6 +161,14 @@ async function clearRunnerStorage(): Promise<void> {
     await root.removeEntry(name, { recursive: true });
   }
 }
+
+const timedOut = (timeLimitMs: number): RunResult => ({
+  stdout: '',
+  stderr: '',
+  exitCode: -1,
+  timedOut: true,
+  durationMs: timeLimitMs,
+});
 
 async function runRequest(request: RunnerRequest): Promise<void> {
   const results: RunResult[] = [];
@@ -246,18 +247,17 @@ async function runRequest(request: RunnerRequest): Promise<void> {
         session.close();
         session = undefined;
 
-        results.push({
-          stdout: '',
-          stderr: '',
-          exitCode: -1,
-          timedOut: true,
-          durationMs: request.timeLimitMs,
-        });
+        results.push(timedOut(request.timeLimitMs));
 
         continue;
       }
 
-      results.push(...response.results);
+      // The timer above can fire up to a second late in a hidden tab, so the worker's own time decides.
+      results.push(
+        ...response.results.map((result) =>
+          result.durationMs > request.timeLimitMs ? timedOut(request.timeLimitMs) : result,
+        ),
+      );
     }
 
     reply({
