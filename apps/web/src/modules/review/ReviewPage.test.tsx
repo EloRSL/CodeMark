@@ -743,6 +743,14 @@ describe('SubmissionReviewPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: /^Ana/ }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith('review.unsavedConfirm'));
     expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S1 } });
+
+    // asked again on the next try, and a yes leaves
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: /^Ana/ }));
+    await waitFor(() =>
+      expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S0 } }),
+    );
+    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it('signs out after a score on its way is stored, without asking', async () => {
