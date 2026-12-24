@@ -1,4 +1,5 @@
 ﻿import { LIMITS } from '@codemark/contracts';
+import { PYTHON_BOOTSTRAP } from './bootstrap';
 
 export function containerArgs(name: string, image: string, code = 'pass'): string[] {
   return [
@@ -34,6 +35,7 @@ export function containerArgs(name: string, image: string, code = 'pass'): strin
     '-B',
     '-u',
     '-c',
+    PYTHON_BOOTSTRAP,
     code,
   ];
 }

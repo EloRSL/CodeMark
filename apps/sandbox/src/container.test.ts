@@ -1,6 +1,7 @@
 ﻿import { LIMITS } from '@codemark/contracts';
 import { describe, expect, it } from 'vitest';
 import { containerArgs } from './container';
+import { PYTHON_BOOTSTRAP } from './bootstrap';
 
 describe('Sandbox container configuration', () => {
   const args = containerArgs('codemark-test', 'test-image');
@@ -48,7 +49,7 @@ it('passes Python code as a single argument', () => {
   const code = 'print("Hello")\nprint("World")';
   const args = containerArgs('codemark-test', 'test-image', code);
 
-  expect(args.slice(-2)).toEqual(['-c', code]);
+  expect(args.slice(-3)).toEqual(['-c', PYTHON_BOOTSTRAP, code]);
 });
 
 it('disables IPC and image volumes', () => {

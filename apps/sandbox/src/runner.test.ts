@@ -16,6 +16,7 @@ const success = {
   exitCode: 0,
   signal: null,
   timedOut: false,
+  durationMs: 100,
 };
 
 function queueExecution(stdout: string, exitCode = 0, stderr = '') {
@@ -69,6 +70,7 @@ describe('Podman runner', () => {
       ['start', '--attach', '--interactive', expect.any(String)],
       'Hello\n',
       timeLimitMs,
+      true,
     ]);
   });
 

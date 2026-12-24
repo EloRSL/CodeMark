@@ -1,6 +1,8 @@
 ﻿import { spawn } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { LIMITS } from '@codemark/contracts';
 import { createOutputBuffer } from './output';
+import { createReadyHandshake } from './ready';
 
 interface CommandResult {
   stdout: string;
@@ -8,12 +10,14 @@ interface CommandResult {
   exitCode: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
+  durationMs?: number;
 }
 
 export function podman(
   args: string[],
   input = '',
   timeLimitMs: number = LIMITS.runnerReadyMs,
+  waitForReady = false,
 ): Promise<CommandResult> {
   return new Promise((resolve, reject) => {
     const stdout = createOutputBuffer();
@@ -29,14 +33,48 @@ export function podman(
     });
 
     let timedOut = false;
+    let started: number | undefined;
+    let failure: Error | undefined;
 
-    const timer = setTimeout(() => {
+    function fail(error: Error): void {
+      failure ??= error;
+      child.kill('SIGKILL');
+    }
+
+    function onTimeout(): void {
+      if (waitForReady && started === undefined) {
+        fail(new Error('Sandbox readiness timeout'));
+        return;
+      }
+
       timedOut = true;
       child.kill('SIGKILL');
-    }, timeLimitMs);
+    }
+
+    let timer = setTimeout(onTimeout, waitForReady ? LIMITS.runnerReadyMs : timeLimitMs);
+
+    const handshake = waitForReady
+      ? createReadyHandshake(
+          () => {
+            clearTimeout(timer);
+            started = performance.now();
+            timer = setTimeout(onTimeout, timeLimitMs);
+            child.stdin.end(input, 'utf8');
+          },
+          (bytes) => stdout.write(bytes),
+        )
+      : undefined;
 
     child.stdout.on('data', (bytes: Buffer) => {
-      stdout.write(bytes);
+      try {
+        if (handshake) {
+          handshake.write(bytes);
+        } else {
+          stdout.write(bytes);
+        }
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error(String(error)));
+      }
     });
 
     child.stderr.on('data', (bytes: Buffer) => {
@@ -50,13 +88,22 @@ export function podman(
 
     child.stdin.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code !== 'EPIPE') {
-        child.kill('SIGKILL');
-        reject(error);
+        fail(error);
       }
     });
 
     child.on('close', (exitCode, signal) => {
       clearTimeout(timer);
+
+      if (failure) {
+        reject(failure);
+        return;
+      }
+
+      if (handshake && !handshake.isReady()) {
+        reject(new Error('Sandbox exited before readiness'));
+        return;
+      }
 
       resolve({
         stdout: stdout.text(),
@@ -64,9 +111,12 @@ export function podman(
         exitCode,
         signal,
         timedOut,
+        durationMs: started === undefined ? undefined : performance.now() - started,
       });
     });
 
-    child.stdin.end(input, 'utf8');
+    if (!waitForReady) {
+      child.stdin.end(input, 'utf8');
+    }
   });
 }

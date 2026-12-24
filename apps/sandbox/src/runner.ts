@@ -1,5 +1,4 @@
 ﻿import type { Runner, RunResult } from '@codemark/contracts';
-import { performance } from 'node:perf_hooks';
 import { withContainer } from './lifecycle';
 import { podman } from './podman';
 
@@ -12,15 +11,12 @@ export function createRunner(image: string): Runner {
         const result = await withContainer(
           image,
           async (name): Promise<RunResult> => {
-            const started = performance.now();
-
             const execution = await podman(
               ['start', '--attach', '--interactive', name],
               input,
               timeLimitMs,
+              true,
             );
-
-            const durationMs = performance.now() - started;
 
             if (execution.timedOut) {
               return {
@@ -55,12 +51,16 @@ export function createRunner(image: string): Runner {
               throw new Error('Container execution status mismatch');
             }
 
+            if (execution.durationMs === undefined) {
+              throw new Error('Missing sandbox execution duration');
+            }
+
             return {
               stdout: execution.stdout,
               stderr: execution.stderr,
               exitCode,
               timedOut: false,
-              durationMs,
+              durationMs: execution.durationMs,
             };
           },
           code,

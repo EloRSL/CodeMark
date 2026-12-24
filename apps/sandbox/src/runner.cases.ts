@@ -109,6 +109,50 @@ export function runnerCases(runner: Runner): void {
       ]);
     });
 
+    it('allows a program to use almost its entire time limit', async () => {
+      const timeLimitMs = LIMITS.timeLimitMs.min;
+
+      const results = await runner.run(
+        ['import time', `time.sleep(${(timeLimitMs - 100) / 1000})`, 'print("finished")'].join(
+          '\n',
+        ),
+        [''],
+        timeLimitMs,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'finished\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('does not let student output reset the time limit', async () => {
+      const results = await runner.run(
+        [
+          'import time',
+          'while True:',
+          '    print("CODEMARK_READY", flush=True)',
+          '    time.sleep(0.01)',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.min,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '',
+          stderr: '',
+          exitCode: -1,
+          timedOut: true,
+          durationMs: LIMITS.timeLimitMs.min,
+        },
+      ]);
+    });
+
     it('stops an infinite loop and runs the remaining input', async () => {
       const results = await runner.run(
         [
