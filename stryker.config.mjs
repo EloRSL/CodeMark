@@ -9,6 +9,15 @@ import process from 'node:process';
 // stops each mutant at the first test that catches it, and needs 80% of them caught.
 export const changedLines = process.argv.some((a) => /^(?:-m|--mutate)(?:=|$)/.test(a));
 
+// The nightly workflow runs the files in parts, each with the full run's settings. MUTATE_PART holds
+// a part's globs or, each with a !, the globs of all the other parts.
+const part = process.env.MUTATE_PART?.split(',') ?? [];
+export const inPart = (globs) =>
+  part.some((g) => !g.startsWith('!'))
+    ? [...part, ...globs.filter((g) => g.startsWith('!'))]
+    : [...globs, ...part];
+export const partBreak = (fullRun) => Number(process.env.MUTATE_BREAK || fullRun);
+
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: 'vitest',
@@ -23,12 +32,12 @@ export default {
   checkers: ['typescript'],
   tsconfigFile: 'tsconfig.stryker.json',
   // The web app's screens are Playwright's job, as for coverage: only its .ts files and lib/.
-  mutate: [
+  mutate: inPart([
     'packages/*/src/**/*.ts',
     'apps/web/src/**/*.ts',
     'apps/web/src/lib/**/*.tsx',
     '!**/*.test.{ts,tsx}',
-  ],
+  ]),
   // Every mutator, code that runs on import included (such a mutant reruns every test). The full
   // run runs every test against every mutant, so the report shows which tests catch it.
   mutator: { excludedMutations: [] },
@@ -42,7 +51,8 @@ export default {
   // node_modules links, which lead to the real files, and never see those packages' mutants.
   inPlace: true,
   // The full run's break sits just under the score on 2026-12-03 (65.67%): raise it, never lower it.
-  thresholds: { high: 95, low: 85, break: changedLines ? 80 : 65 },
+  // Each nightly part is held on its own to this one, or to its higher one in mutation.yml.
+  thresholds: { high: 95, low: 85, break: changedLines ? 80 : partBreak(65) },
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: 'coverage/mutation/packages.html' },
   jsonReporter: { fileName: 'coverage/mutation/packages.json' },

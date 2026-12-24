@@ -2,7 +2,7 @@
 
 **Goal:** one clear, consistent design on every screen, with every feature of the server reachable from it.
 
-Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen and opens its pull request. butarca takes the pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
+Since 2026-12-16 you do the frontend. While no screen waits for a review, butarca also takes single tasks from the backend team. lukaazman finishes the design, then writes the code of each screen, with what it needs from the server, and opens its pull request. butarca takes the whole pull request over: runs the reviews, fixes what they find, tries the screen, decides when it is ready and merges it. Every new screen and every new frontend feature goes this way; the steps are in `docs/review.md` section 5.
 
 **Read before your first task, and later only what a task needs:** `apps/web/src/DESIGN.md` (how every screen looks, with the link to the design in Figma), `conventions.md`, `glossary.md`, `review.md` (sections 4 to 6), `flows.md`, `gate1.md`, `architecture.md` (SEC-1, SEC-6, SEC-7 and SEC-9), `internal-interfaces.md` section 5, the `api.md` rows and `types.md` shapes your screen uses, and the role log of every module your screen shows.
 
@@ -20,9 +20,9 @@ Since 2026-12-16 you do the frontend. While no screen waits for a review, butarc
 The screens and the server always disagree somewhere. When they do:
 
 - **The server does something other than `api.md` says:** open an issue that says which endpoint, what you sent and what came back, and assign it to the module's owner (`conventions.md` section 6).
-- **A small server change is all your screen needs** (a missing sort, a wrong error code): make it in the same pull request. timursic2 or bjaksic84 then approves the server files (`review.md` section 6).
+- **A screen or a new frontend feature of the design needs something from the server** (a missing sort, a wrong error code, a field, an endpoint): lukaazman builds it in the same pull request, with the tests `backend.md` asks for and nothing its "MUST NOT" forbids. A contract change comes first: write it, ask Rok, and build on it meanwhile (`conventions.md` section 2). butarca reviews the server part with the rest, and timursic2 or bjaksic84 approves its files, checking only that nothing of theirs breaks (`review.md` section 6).
+- **timursic2 or bjaksic84 already has it as a task** (`backend.md`, or an issue): it stays theirs, like everything on the server that no screen needs. Its contract is enough to start the screen.
 - **A backend pull request changes a file in `apps/web/`** (a translation, for example): butarca approves it, as `review.md` section 6 says.
-- **A response doesn't have what the screen needs:** that is a contract change. Open an issue for the module's owner that says what the screen needs and why, and build the rest of the screen meanwhile.
 
 ## Tasks of lukaazman, in order
 
@@ -40,7 +40,7 @@ The screens and the server always disagree somewhere. When they do:
 ### By 2026-12-26
 
 2. The shared parts first, by 2026-12-20: colours, type, spacing and the `src/components/ui/` components, then the app's frame (header, navigation, language switch, Demo banner, error and loading states). Later screens only use them, so butarca reviews these before anything else. Don't wait for the merge: start the next screen from this branch.
-3. The screens of the Core items, one pull request each, in the order an exam goes, up to the exam editor by 2026-12-23: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 is the checklist for the list and the editor; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page (its checklist is in issue #133), the review screen with one submission's page, and the results page. The members page comes last. Steps 3, 4 and 10 of the Gate 1 script still call the API instead of a screen (`// stand-in` in `e2e/gate1.spec.ts`). The editor can already do step 3, and the exam page already shows the join code of step 4; the exam's state and a status poll are still missing on it. The pull requests of these two screens replace the three stand-ins.
+3. The screens of the Core items, one pull request each, in the order an exam goes, up to the exam editor by 2026-12-23: sign-in and the two home pages, the exam list with the create form, the exam editor with its settings (issue #127 is the checklist for the list and the editor; give the saving and each section of the page a file of its own, because most pull requests that waited for each other changed `ExamPage.tsx`), the student exam page (its checklist is in issue #133), the review screen with one submission's page, and the results page. The members page comes last.
 
 ### By 2026-12-30
 
@@ -70,7 +70,7 @@ A waiting screen always comes before tasks 5 and 6. If the screens leave you no 
 
 ## Where tzuntar helps
 
-tzuntar has no tasks of their own with a date. They help where it is needed:
+tzuntar has no tasks of their own with a date, except making the AI's answers valid more often (issue #91). They help where it is needed:
 
 - **Design.** Until 2026-12-19, the screens lukaazman hands over, in the same style: best the missing ones (task 4) and those of Part 2 (task 5), so lukaazman can finish the existing ones. After that, questions about the design that come up while the screens are built. lukaazman decides how it looks.
 - **Reviews.** When nobody on a `.github/CODEOWNERS` line can review within a working day, or when butarca has more than two screens waiting. Rok, or the one who can't keep up, asks tzuntar. The review follows the same section of `review.md` as the person they step in for. GitHub doesn't count this approval on files with another name on their line, so Rok merges those (`conventions.md` section 12, step 5).
@@ -99,7 +99,7 @@ tzuntar has no tasks of their own with a date. They help where it is needed:
 - Decide in the browser whether a submission is late. The server decides; the page only warns.
 - Run student code anywhere but through `useRunner` (G13), or show it other than as text in CodeMirror (SEC-9).
 - Use `dangerouslySetInnerHTML`, or load a font, a script or a picture from another site.
-- Add a dependency without Rok's approval (G16). shadcn/ui components are fine.
+- Merge a new dependency without Rok's approval (G16). You don't have to ask first: add it and its line in the stack table in your pull request, and he approves both there. shadcn/ui components are fine.
 
 ## Done when
 
