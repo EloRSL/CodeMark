@@ -7,7 +7,7 @@ Rules:
 - **T-1.** Field names, types, enums and nullability MUST match this file exactly. `?` means the field may be absent; `| null` means it is always present and may be null.
 - **T-2.** `Uuid` is `z.uuid()`. `IsoDateTime` is `z.iso.datetime()` (UTC, ending in `Z`). `EnrolmentNo` is a string of exactly 8 digits (`/^\d{8}$/`).
 - **T-3.** "bytes" limits count UTF-8 bytes (`boundedText(max)` in `common.ts`), not characters.
-- **T-4.** A change here comes first, then the code. The backend team writes it and Rok approves it (`conventions.md` section 2).
+- **T-4.** A change here comes first, then the code. The backend team writes it, or the author of the screen that needs it, and Rok approves it (`conventions.md` section 2).
 
 Files: `common.ts`, `limits.ts`, `errors.ts`, `exam.ts`, `examContent.ts`, `jobs.ts`, `notices.ts`, `runner.ts`, `ai.ts`, `api/accounts.ts`, `api/platform.ts`, `api/exams.ts`, `api/submissions.ts`, `api/grading.ts`, `api/review.ts`, `endpoints.ts`.
 
@@ -116,7 +116,7 @@ type TestCase = {
 type Task = {
   id: Uuid;
   title: string;             // 1 to 200 characters
-  instructions: string;      // Markdown, at most 10000 characters
+  instructions: string;      // Markdown, at most 10000 characters; a line "Primer: ..." or "Example: ..." outside a code block is shown as an example box (#194)
   tips: string;              // Markdown, at most 10000 characters
   starterCode: string;       // at most LIMITS.codeBytes
   timeLimitMs: number;       // integer, LIMITS.timeLimitMs.min to .max

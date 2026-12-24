@@ -1,24 +1,13 @@
-import {
-  ExamSettings,
-  LIMITS,
-  UpdateSettingsBody,
-  type ExamForProfessor,
-} from '@codemark/contracts';
-import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
+import { ExamSettings, UpdateSettingsBody, type ExamForProfessor } from '@codemark/contracts';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  existsInLjubljana,
-  formatLjubljanaDateTime,
-  LAST_TIME,
-  parseLjubljanaDateTime,
-} from './dateTime';
+import { CloseNowButton, closingTimeIssue, ClosingTimeField, SettingsMessages } from './closing';
+import { existsInLjubljana, LAST_TIME } from './dateTime';
 import { Select } from './formParts';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 import type { SettingsForm } from './settingsForm';
@@ -34,34 +23,12 @@ export function ExamSettingsSection({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { form, changed, serverNow, saving, update, close } = settings;
+  const { form, changed, serverNow, saving } = settings;
   if (!form) return null;
   const set = (patch: Partial<SettingsForm>) => settings.setForm({ ...form, ...patch });
   const opensAtSkipped = form.opensAt !== '' && !existsInLjubljana(form.opensAt);
-  const closesAtSkipped =
-    !exam.practice && form.closesAt !== '' && !existsInLjubljana(form.closesAt);
-  // As the server decides (api.md #15 rules 4 and 5): a past closing time it is sent (only a changed
-  // one) is stored as now. Not from exam.state, which stays as the page loaded it after the opening.
-  // Until the first exams.status answer the browser's clock stands in for the server's: the server
-  // decides anyway, this only says it sooner.
-  const closesBeforeOpening =
-    !exam.practice &&
-    form.opensAt !== '' &&
-    form.closesAt !== '' &&
-    !opensAtSkipped &&
-    !closesAtSkipped &&
-    (exam.closesAt && form.closesAt === formatLjubljanaDateTime(exam.closesAt)
-      ? Date.parse(exam.closesAt)
-      : Math.max(Date.parse(parseLjubljanaDateTime(form.closesAt)), serverNow ?? Date.now())) <=
-      Date.parse(parseLjubljanaDateTime(form.opensAt));
-  const closesAtInvalid =
-    (!exam.practice && !form.closesAt) || closesAtSkipped || closesBeforeOpening;
+  const closesAtInvalid = closingTimeIssue(exam, form, serverNow) !== null;
   const released = exam.state === 'released'; // the server refuses new settings (api.md #15 rule 2)
-  // Close now is for an exam that is open; a draft that opens later can't be closed (api.md #15 rule 5).
-  const canCloseNow =
-    !exam.practice &&
-    (exam.state === 'open' ||
-      (exam.state === 'draft' && serverNow !== null && Date.parse(exam.opensAt) <= serverNow));
   const settingsResult = ExamSettings.safeParse({
     scale: form.scale,
     thresholds: form.thresholds,
@@ -142,35 +109,13 @@ export function ExamSettingsSection({
           </Field>
         )}
         {showClosesAt && (
-          <Field data-invalid={closesAtInvalid}>
-            <FieldLabel htmlFor={`${id}-closes-at`}>{t('exams.fields.closesAt')}</FieldLabel>
-            <Input
-              id={`${id}-closes-at`}
-              type="datetime-local"
-              max={LAST_TIME}
-              required={!exam.practice}
-              disabled={exam.practice}
-              aria-invalid={closesAtInvalid}
-              aria-describedby={closesAtInvalid ? `${id}-closes-at-error` : undefined}
-              value={form.closesAt}
-              onChange={(e) => set({ closesAt: e.target.value })}
-            />
-            {!exam.practice && !form.closesAt && (
-              <FieldError id={`${id}-closes-at-error`}>
-                {t('exams.validation.closingRequired')}
-              </FieldError>
-            )}
-            {closesAtSkipped && (
-              <FieldError id={`${id}-closes-at-error`}>
-                {t('exams.validation.timeSkipped')}
-              </FieldError>
-            )}
-            {closesBeforeOpening && (
-              <FieldError id={`${id}-closes-at-error`}>
-                {t('exams.validation.closingAfterOpening')}
-              </FieldError>
-            )}
-          </Field>
+          <ClosingTimeField
+            id={`${id}-closes-at`}
+            exam={exam}
+            form={form}
+            serverNow={serverNow}
+            onChange={(closesAt) => set({ closesAt })}
+          />
         )}
       </div>
       <Field orientation="horizontal">
@@ -207,6 +152,7 @@ export function ExamSettingsSection({
                   id={`${id}-threshold-${grade}`}
                   type="number"
                   step="0.5"
+                  className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                   disabled={released}
                   aria-invalid={issues.length > 0}
                   aria-describedby={
@@ -249,24 +195,9 @@ export function ExamSettingsSection({
           <FloppyDiskIcon aria-hidden="true" />
           {t('exams.saveSettings')}
         </Button>
-        {canCloseNow && (
-          <Button
-            variant="secondary"
-            disabled={serverNow === null || saving}
-            onClick={settings.closeNow}
-          >
-            <DoorOpenIcon aria-hidden="true" />
-            {t('exams.closeNow')}
-          </Button>
-        )}
+        <CloseNowButton exam={exam} settings={settings} />
       </div>
-      {/* a draft has no students to hand in, so closing it is only a saved setting */}
-      {(update.isSuccess || (close.isSuccess && exam.state === 'draft')) && !changed && (
-        <Alert variant="success">{t('exams.settingsSaveSuccess')}</Alert>
-      )}
-      {close.isSuccess && exam.state === 'open' && (
-        <Alert variant="success">{t('exams.closingNow', { count: LIMITS.graceMs / 60_000 })}</Alert>
-      )}
+      <SettingsMessages exam={exam} settings={settings} saved={!changed} />
     </section>
   );
 }

@@ -47,7 +47,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Browser tests | `@playwright/test` | Chromium |
 | Web unit tests | `@testing-library/react`, `jsdom` | dev only; for hooks and components in `apps/web` under Vitest. Screens and flows stay in Playwright |
 | Test coverage | `@vitest/coverage-istanbul` | dev only; istanbul because the Workers pool doesn't support v8 coverage. The thresholds are in `vitest.config.ts` |
-| Mutation testing | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, `@stryker-mutator/typescript-checker` | dev only; `pnpm mutate` and the Mutation workflow. The configs and their thresholds are `stryker.config.mjs` (the packages and the web app) and `stryker.api.config.mjs` (the API, whose tests it runs in the Workers runtime) |
+| Mutation testing | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, `@stryker-mutator/typescript-checker` | dev only; `pnpm mutate` and the Mutation workflow. The configs and their thresholds are `stryker.config.mjs` (the packages and the web app) and `stryker.api.config.mjs` (the API, whose tests it runs in the Workers runtime); a nightly part can have a higher one in the workflow |
 | Lint and format | `eslint`, `prettier` | |
 
 ## 3. Decisions

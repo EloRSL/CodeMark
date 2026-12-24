@@ -57,7 +57,7 @@ The full design is in [`docs/architecture.md`](docs/architecture.md) and the six
 
 ## Roadmap
 
-Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. Only 31 December and 1 January are off.
+Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design and builds what it still needs from the server, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. Only 31 December and 1 January are off.
 
 ```mermaid
 %%{init: {"gantt": {"useWidth": 800}}}%%
@@ -194,7 +194,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 
 | GitHub                                     | Team       | Area                                                                                        | Role file                                   |
 | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen                                                     | [`frontend.md`](docs/roles/frontend.md)     |
+| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen, with what it needs from the server                 | [`frontend.md`](docs/roles/frontend.md)     |
 | [butarca](https://github.com/butarca)      | Frontend   | Reviewing, fixing and merging the screens; their bugs                                       | [`frontend.md`](docs/roles/frontend.md)     |
 | [timursic2](https://github.com/timursic2)  | Backend    | Submissions, jobs, the code runner, the server sandbox, the deployment, the AI quality test | [`backend.md`](docs/roles/backend.md)       |
 | [bjaksic84](https://github.com/bjaksic84)  | Backend    | Accounts, exams, AI grading and drafts, review and results                                  | [`backend.md`](docs/roles/backend.md)       |

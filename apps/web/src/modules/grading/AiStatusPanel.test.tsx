@@ -53,7 +53,7 @@ describe('AiStatusPanel', () => {
     expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
     expect(screen.getByText('grading.failed {"jobs":1}')).toBeTruthy();
     expect(screen.getByText('grading.neurons {"used":1234,"budget":9000}')).toBeTruthy();
-    expect(screen.getByText('grading.finish {"time":"02/12/2026, 16:03:00"}')).toBeTruthy();
+    expect(screen.getByText('grading.finish {"time":"2 December 2026 16:03"}')).toBeTruthy();
     expect(apiMock).toHaveBeenCalledWith('grading.aiStatus', { params: { examId } });
   });
 

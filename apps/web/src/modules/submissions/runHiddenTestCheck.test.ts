@@ -263,6 +263,23 @@ it('stops when aborted while fetching a batch', async () => {
   expect(onProgress).not.toHaveBeenCalled();
   expect(api).toHaveBeenCalledTimes(1);
 });
+it('reports no progress when aborted while submitting a batch', async () => {
+  const controller = new AbortController();
+  const onProgress = vi.fn();
+  mockApi
+    .mockResolvedValueOnce({ items: [item], remaining: 1, sandbox: false })
+    .mockImplementationOnce(async () => {
+      controller.abort();
+      return { stored: 1, gradingJobsQueued: 1 };
+    });
+
+  await expect(
+    runHiddenTestCheck(examId, createFakeRunner(), controller.signal, onProgress),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+
+  expect(onProgress.mock.calls).toEqual([[0, 2, false]]);
+});
+
 it('submits each submission with its own results', async () => {
   const items = ['a', 'b', 'c'].map((code, i): RecheckItem => ({
     submissionId: crypto.randomUUID(),

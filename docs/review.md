@@ -4,7 +4,7 @@ How a pull request is reviewed before it reaches `main`. Whoever runs the review
 
 | Pull request | Follow |
 | --- | --- |
-| A screen or another frontend feature by lukaazman | section 5: lukaazman opens it, butarca reviews it, fixes it and merges it |
+| A screen or another frontend feature by lukaazman, with what it needs from the server | section 5: lukaazman opens it, butarca reviews it, fixes it and merges it |
 | A fix by butarca | butarca: sections 1 and 3. lukaazman: only steps 1, 4 and 5 of section 2, because lukaazman's time goes into the screens |
 | A server task by butarca (`grading.trial`) | butarca: sections 1 and 3. timursic2 or bjaksic84: section 2 |
 | Anything by timursic2 or bjaksic84 | the author: sections 1 and 3. The other one: section 2 |
@@ -21,7 +21,7 @@ One exception: a draft that holds only a contract change (`conventions.md` secti
 - each "done when" step works in order with the AI fake, every save and error in it included;
 - each limit fits what the other side can return or wait for (an AI's `max_tokens`, a time limit).
 
-Its `Reviews:` line says `contract only, the rest before it is ready`. Do this section before you mark it ready, and then correct the line.
+Its `Reviews:` line says `contract only, the rest before it is ready`. Do this section before you mark it ready, and then correct the line; lukaazman goes on with section 5 instead.
 
 1. Start a new session for the review, not the one that wrote the code. A session that wrote the code believes in its own choices.
 2. Run the reviews the changed files call for. A pull request with only `docs/`, `README.md` or `AGENTS.md` changes gets no agents: search the whole repository for every name, number and path it renames or moves. One with only `package.json` files and `pnpm-lock.yaml` gets no agents either: read the changelog between the two versions, check that each package is the real one, that the lockfile changes only those packages and adds no install script, and that a new package is named in the docs. A small fix gets only `/code-review high`. It is small when it repairs something that already exists, in one screen or module, with at most about 30 changed lines outside the tests. It is never small when it touches a contract, a migration, what a student receives (SEC-1), code that runs student programs, or anything the `/differential-review` line below names, or when the command in the `/security-review` line prints a file name. Every other pull request:
@@ -122,24 +122,24 @@ The mistakes our reviews kept finding. Check every item that applies to the diff
 
 ### lukaazman opens it
 
-1. Build one screen or one feature on its own branch, with its tests, and see it work once in the app in both languages. Your agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`. You don't run the reviews of section 1.
-2. Open the pull request. The `Reviews:` line says `butarca, after opening`. Below the description, in a comment, say which screen of the design it builds and anything you left out on purpose.
+1. Build one screen or one feature on its own branch, with what it needs from the server and the tests of both, and see it work once in the app in both languages. If it needs a new or changed contract, start with that, as a draft (`conventions.md` section 2, and the contract check in section 1). Your agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`. You don't run the reviews of section 1.
+2. Open the pull request, or mark the draft ready. The `Reviews:` line says `butarca, after opening`. Below the description, in a comment, say which screen of the design it builds and anything you left out on purpose.
 3. From then on the branch is butarca's: don't push to it. Start the next screen at once, on a new branch from `main`, or from this one if it needs its code (`conventions.md` section 12, "Nobody waits"), and answer butarca's questions about the design the same day.
 
 ### butarca takes it over, within one working day
 
 1. Check the branch out in a separate worktree (`gh pr checkout <N>` there), in a new session.
-2. Run the reviews of section 1, step 2, and go through the checklist (section 4).
+2. Run the reviews of section 1, step 2, and go through the checklist (section 4), on the whole pull request, the server code included.
 3. Compare the screen with its task in `roles/frontend.md`, every point of its open issues, its item in `scope.md`, the `api.md` rows it calls, and the design, as `apps/web/src/DESIGN.md` section 10 says: every state the design shows, and everything `roles/frontend.md` says a redesign must keep.
 4. Try it, as in section 2, step 4.
-5. Fix everything you found, on the same branch. A finding counts only with a concrete case. If the fix is a decision about the design, ask lukaazman on the pull request instead of deciding it. If the server is wrong, see "Working with the backend team" in `roles/frontend.md`.
+5. Fix everything you found, on the same branch. A finding counts only with a concrete case. If the fix is a decision about the design, ask lukaazman on the pull request instead of deciding it. A mistake in the pull request's own server code is yours to fix too; for server code that is already on `main`, see "Working with the backend team" in `roles/frontend.md`.
 6. Nobody else checks your fixes, so a new session does: it runs `/code-review high` on only the commits after lukaazman's last one. Then try again what the fixes changed.
-7. You decide when it's ready. Write the result in the `Reviews:` line (the reviews you ran, and any finding you didn't fix, with why), and approve with the report as the review's text: each finding, where it was and what you did about it.
-8. If it changes the server code of more than one module, ask Rok for a review too, as in section 1, step 6. Once every approval GitHub asks for is there, do section 3 and merge.
+7. You decide when it's ready, with CI green on the newest commit. Write the result in the `Reviews:` line (the reviews you ran, and any finding you didn't fix, with why), and approve with the report as the review's text: each finding, where it was and what you did about it.
+8. If it changes the server code of more than one module, ask Rok for a review too, as in section 1, step 6. Once every approval GitHub asks for is there (for server files, timursic2's or bjaksic84's, as section 6 says), do section 3 and merge.
 
 ## 6. Someone outside your team changed your files
 
-GitHub asks for your review because a pull request of the other team or of Rok changes files `.github/CODEOWNERS` gives your team. It is already reviewed on their side, so you answer only one question: does this break something on your side? Do it within one working day; it should take minutes.
+GitHub asks for your review because a pull request of the other team or of Rok changes files `.github/CODEOWNERS` gives your team. Their side reviews all of it, so you answer only one question: does this break something on your side? Do it within one working day; it should take minutes.
 
 1. Read only the changes in your team's files, and look for what uses them: callers, tests, other screens or endpoints, and what the role logs and the docs promise about them.
 2. Don't run the reviews of section 1 or the checklist, and don't try the app, unless that is the only way to tell whether something of yours breaks.

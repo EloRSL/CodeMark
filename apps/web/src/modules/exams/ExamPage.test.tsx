@@ -153,6 +153,7 @@ describe('a saved draft', () => {
         />
       </QueryClientProvider>,
     );
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'exams.tasks' }));
     await screen.findByLabelText(taskTitle);
     return client;
   }
@@ -447,6 +448,7 @@ describe('ExamPage', () => {
   it('saves a changed draft once on pagehide and keeps beforeunload for the prompt', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
+    const log = vi.spyOn(console, 'error');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
@@ -479,8 +481,15 @@ describe('ExamPage', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/exams/00000000-0000-4000-8000-000000000057/draft',
-      expect.objectContaining({ method: 'PUT', keepalive: true }),
+      expect.objectContaining({
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+      }),
     );
+    await act(() => Promise.resolve());
+    expect(log).not.toHaveBeenCalled(); // it is logged only when it fails
+    log.mockRestore();
 
     client.clear();
   });

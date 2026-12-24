@@ -1,4 +1,5 @@
 import { LIMITS, type Runner } from '@codemark/contracts';
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../lib/api';
@@ -93,11 +94,21 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
     };
   }, [examId, runner]);
 
-  return (
-    <section className="space-y-2 rounded-lg border p-4">
-      <h2 className="font-semibold">{t('submissions.hiddenTestCheck')}</h2>
+  // done and nothing to report: one line instead of a card
+  const quiet = finished && !error;
 
-      <div role="status">
+  return (
+    <section
+      className={
+        quiet
+          ? 'flex items-center gap-1.5 text-[13px] text-muted-foreground'
+          : 'grow basis-80 space-y-1 rounded-xl border bg-card p-4 text-sm'
+      }
+    >
+      <h2 className={quiet ? 'sr-only' : 'font-semibold'}>{t('submissions.hiddenTestCheck')}</h2>
+      {quiet && <CheckIcon aria-hidden="true" />}
+
+      <div role="status" className={quiet ? 'flex flex-wrap gap-x-2' : undefined}>
         {progress.total > 0 && !sandbox && <p>{t('submissions.checkProgress', progress)}</p>}
         {sandbox && <p>{t('submissions.checkSandbox')}</p>}
         {slow && <p>{t('submissions.checkSlow')}</p>}

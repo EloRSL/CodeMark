@@ -58,7 +58,7 @@ const routes = createRoutesFromElements(
     <Route element={<SignedInLayout />}>
       <Route index element={<HomePage />} />
       <Route path="exams/:examId" element={<ExamLayout />}>
-        <Route path="results" element={<ResultsPage />} />
+        <Route path="results/:taskId?" element={<ResultsPage />} />
         <Route element={<ExamPage />}>
           <Route index element={<></>} />
           <Route path="preview" element={<ExamPreviewPage />} />

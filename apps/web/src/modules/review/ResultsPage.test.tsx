@@ -18,6 +18,12 @@ vi.mock('react-i18next', () => ({
     t: (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key),
   }),
 }));
+vi.mock('@/components/ui/app-header', () => ({
+  HeaderSlot: ({ back }: { back?: string }) => <a href={back}>back</a>,
+}));
+vi.mock('@/lib/editor', () => ({
+  CodeEditor: ({ value }: { value: string }) => <pre data-testid="code">{value}</pre>,
+}));
 vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
   api: apiMock,
@@ -106,13 +112,13 @@ const released: MyResults = {
   grade: 5,
 };
 
-function renderPage() {
+function renderPage(path = `/exams/${EXAM}/results`) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/exams/${EXAM}/results`]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/exams/:examId/results" element={<ResultsPage />} />
+          <Route path="/exams/:examId/results/:taskId?" element={<ResultsPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -168,7 +174,7 @@ describe('ResultsPage', () => {
           'The loop is right.',
           'Negative numbers are scored separately.',
         ],
-        ['Runs', 'results.noPoints', '', ''], // no released points: not confirmed, or never coming
+        ['Runs', 'results.noPoints', '—', '—'], // no released points: not confirmed, or never coming
       ],
     });
     expect(task('Bonus task')).toEqual({
@@ -236,5 +242,36 @@ describe('ResultsPage', () => {
     expect(await screen.findByText('results.label')).toBeTruthy();
     expect(screen.getByText('errors.INTERNAL')).toBeTruthy();
     expect(screen.getByText('student.statusOutdated')).toBeTruthy();
+  });
+
+  it('opens one task with its code, points and criteria, from the card that has code', async () => {
+    apiMock.mockResolvedValue(released);
+    renderPage(`/exams/${EXAM}/results`);
+    const link = await screen.findByRole('link', { name: /results\.code.*Sum of digits/ });
+    expect(link.getAttribute('href')).toBe(`/exams/${EXAM}/results/${id('a1')}`);
+    cleanup();
+
+    renderPage(`/exams/${EXAM}/results/${id('a1')}`);
+    expect((await screen.findByTestId('code')).textContent).toBe('print(1)\n');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sum of digits');
+    expect(screen.getByRole('link', { name: 'back' }).getAttribute('href')).toBe(
+      `/exams/${EXAM}/results`,
+    );
+    // one criterion has no points yet, so the task has none either: the task and that criterion
+    expect(screen.getAllByText('results.noPoints')).toHaveLength(2);
+    cleanup();
+
+    renderPage(`/exams/${EXAM}/results/${id('a2')}`);
+    // the task's total and its one criterion
+    expect(await screen.findAllByText('results.points {"points":0.5,"max":1}')).toHaveLength(2);
+  });
+
+  it('says a task in the address is unknown, and its links still open the right task', async () => {
+    apiMock.mockResolvedValue(released);
+    renderPage(`/exams/${EXAM}/results/${id('a9')}`);
+    expect(await screen.findByText('errors.NOT_FOUND')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /results\.code.*Sum of digits/ }).getAttribute('href'),
+    ).toBe(`/exams/${EXAM}/results/${id('a1')}`);
   });
 });

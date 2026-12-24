@@ -134,6 +134,26 @@ describe('useCodeAutosave', () => {
     expect(loadSavedCode(other)).toBe('print(2)');
   });
 
+  it('logs a blocked storage it cannot forget the code in', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const denied = new DOMException('denied', 'SecurityError');
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw denied;
+    });
+    forgetSavedCode([key]);
+    expect(logged).toHaveBeenCalledWith(denied);
+  });
+
+  it.each([
+    ['forgets the code of another task', savedCodeKey('exam', 'other', 'ana'), null],
+    ['saves other code for this task', key, 'print(0)'],
+  ])('goes on saving when another tab %s', (_, changedKey, newValue) => {
+    renderHook(() => useCodeAutosave(key, 'print(1)'));
+    window.dispatchEvent(new StorageEvent('storage', { key: changedKey, newValue }));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(loadSavedCode(key)).toBe('print(1)');
+  });
+
   it('does not write back code that another tab forgot, as after finishing there', () => {
     const { unmount } = renderHook(() => useCodeAutosave(key, 'print(1)'));
     act(() => vi.advanceTimersByTime(5000));

@@ -1,9 +1,12 @@
 import type { ExamForProfessor } from '@codemark/contracts';
 import { isClosed } from '@/lib/examState';
 import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
@@ -22,6 +25,7 @@ import { formatExamDateTime } from './dateTime';
 /** The band under the app's header: the exam's title and state, and what the professor can do (A2). */
 export function ExamHeader({
   professor,
+  overview,
   hasDraft,
   saving,
   saved,
@@ -33,6 +37,8 @@ export function ExamHeader({
   onPublish,
 }: {
   professor: ExamForProfessor;
+  /** The overview tab shows: it has the join code, and nothing of the draft. */
+  overview: boolean;
   hasDraft: boolean;
   saving: boolean;
   /** The draft was saved and hasn't changed since. */
@@ -57,7 +63,7 @@ export function ExamHeader({
       <Badge size="lg" variant={EXAM_STATE_BADGE[exam.state]}>
         {t(`exams.states.${exam.state}`)}
       </Badge>
-      {!isDraft && (
+      {!isDraft && !overview && (
         <p className="flex items-baseline gap-2 text-[13px] text-muted-foreground">
           {t('exams.joinCode')}:{' '}
           <code className="font-mono text-lg font-bold tracking-wider text-primary">
@@ -73,21 +79,34 @@ export function ExamHeader({
         {saved && t('exams.saveSuccess')}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" disabled={!hasDraft} onClick={onPreview}>
-          <EyeIcon aria-hidden="true" />
-          {t('exams.preview')}
-        </Button>
+        {!overview && (
+          <Button variant="secondary" disabled={!hasDraft} onClick={onPreview}>
+            <EyeIcon aria-hidden="true" />
+            {t('exams.preview')}
+          </Button>
+        )}
+        {/* alone on the overview of a running exam: green, like Save draft */}
         {!isDraft && (
-          <Button variant="secondary" onClick={onStudents}>
+          <Button variant={overview && !closed ? 'outline' : 'secondary'} onClick={onStudents}>
+            <UserCircleIcon aria-hidden="true" />
             {t('accounts.members.open')}
           </Button>
         )}
+        {closed && overview && (
+          <Button variant="secondary" asChild>
+            <a href={`/api/exams/${exam.id}/grades.csv`}>
+              <DownloadSimpleIcon aria-hidden="true" />
+              {t('exams.downloadCsv')}
+            </a>
+          </Button>
+        )}
         {closed && (
-          <Button variant="secondary" onClick={onReview}>
+          <Button onClick={onReview}>
+            <PencilSimpleIcon aria-hidden="true" />
             {t('review.open')}
           </Button>
         )}
-        {!closed && (
+        {!closed && !overview && (
           <Button variant="outline" disabled={saving || !hasDraft} onClick={onSaveDraft}>
             <FloppyDiskIcon aria-hidden="true" />
             {t('exams.saveDraft')}

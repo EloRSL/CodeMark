@@ -37,21 +37,23 @@ function setup(code: string) {
 
 describe('CodeFileDrop (S13)', () => {
   it('puts a file into an empty editor without asking', async () => {
-    const confirm = vi.spyOn(window, 'confirm');
     const { onCode, choose } = setup('');
     choose(file('solution.txt', 'print(1)'));
     await waitFor(() => expect(onCode).toHaveBeenCalledWith('print(1)'));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it.each([
-    [true, 1],
-    [false, 0],
+    ['Replace code', 1],
+    ['Cancel', 0],
   ])('asks before replacing code; answer %s', async (answer, calls) => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(answer);
     const { onCode, drop } = setup('print(0)');
     drop(file('solution.TXT', 'print(1)'));
-    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    const dialog = await screen.findByRole('dialog', { name: 'Replace the code?' });
+    expect(dialog.textContent).toContain('solution.TXT');
+    expect(onCode).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: answer }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(onCode).toHaveBeenCalledTimes(calls);
   });
 
