@@ -353,16 +353,16 @@ describe('ReviewPage', () => {
     expect(bor.textContent).not.toContain('review.disagrees');
   });
 
-  it('groups a student across the page, which comes by task, and steps through it as shown', async () => {
+  it("shows each student's tasks together, as the queue comes, and steps through them", async () => {
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) => {
-      // the server's order (api.md #28, rule 4): task, then enrolment number
+      // the server's order (api.md #28, rule 4): enrolment number, then task
       if (key === 'review.queue')
         return Promise.resolve({
           items: [
             item(S0, 'Ana'),
-            item(S1, 'Bor', { enrolmentNo: '63240002' }),
             item(S2, 'Ana', { taskId: TASK2 }),
+            item(S1, 'Bor', { enrolmentNo: '63240002' }),
           ],
           nextCursor: null,
           notChecked: 0,
