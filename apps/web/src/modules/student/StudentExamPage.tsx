@@ -305,7 +305,8 @@ export function StudentExamPage({
             {t('student.saveFailed')}
           </p>
         )}
-        {taskChangedNotice && (
+        {/* after finishing, nothing can be submitted, so the change is nothing to act on */}
+        {taskChangedNotice && finishedAt === null && (
           <div role="status" className="bg-warning-bg px-4 py-2.5 text-center text-sm text-warning">
             {/* one line as in Figma A3; the note is the professor's own text, in their language */}
             <p className="font-semibold whitespace-pre-wrap">

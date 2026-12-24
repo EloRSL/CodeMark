@@ -1511,6 +1511,23 @@ describe('StudentExamPage, finishing early (S53)', () => {
     expect(screen.queryByText('This task changed. You can submit again.')).toBeNull();
   });
 
+  it('shows no task-change banner after finishing', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage({ ...detail, finishedAt });
+    await screen.findByText(/You finished the exam/);
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+    act(() =>
+      onNotice!({
+        id: 1,
+        kind: 'task_changed',
+        payload: { version: 4, note: 'Updated instructions.' },
+        createdAt: openStatus.serverTime,
+      }),
+    );
+    expect(screen.queryByText('The exam tasks have changed.')).toBeNull();
+    expect(screen.queryByText('Updated instructions.')).toBeNull();
+  });
+
   it('has no button in a practice exam', () => {
     open();
     submissionsApi.mockResolvedValue({ receipts: [] });
