@@ -32,6 +32,52 @@ export function runnerCases(runner: Runner): void {
       ]);
     });
 
+    it('preserves all standard input bytes after the start signal', async () => {
+      const results = await runner.run(
+        'import sys\nprint(sys.stdin.buffer.read().hex())',
+        ['', '\x01abc\n', 'abc\n'],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+        {
+          stdout: '016162630a\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+        {
+          stdout: '6162630a\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('preserves readiness markers printed by student code', async () => {
+      const results = await runner.run(
+        'print("CODEMARK_READY")\nprint("finished")',
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'CODEMARK_READY\nfinished\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
     it('uses fresh globals for each input', async () => {
       const results = await runner.run(
         ['counter = globals().get("counter", 0) + 1', 'print(counter)'].join('\n'),
