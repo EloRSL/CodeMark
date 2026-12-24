@@ -66,7 +66,7 @@ Rok made these decisions. Build on them. MUST NOT work around any of them.
 | D8 | The runner: an iframe from the runner site, Pyodide at one pinned version in a Web Worker, a new Web Worker with a fresh interpreter for every runner request, each test stopped at its time limit, and a CSP that allows connections only to the runner site. |
 | D9 | i18next with `sl.json` and `en.json`. The API returns error codes and the app translates them. CI fails on a missing key. Exam content stays in the professor's language. |
 | D10 | Workers AI through the `AI` binding. The quality test picks the model (ADR-006). The prompt asks for JSON; JSON mode is used only on models that support it. |
-| D11 | The browser polls the status endpoint every 60 seconds and pauses in hidden tabs. |
+| D11 | The browser polls the status endpoint every 60 seconds, sooner after a failed poll (`pollRetryMs`), and pauses in hidden tabs. |
 | D12 | Grace period: 60 seconds after the closing time, the same for every exam. It is a rule for what counts as on time, not a state. |
 | D13 | Times are stored as UTC milliseconds, sent as ISO 8601 UTC strings, shown in Europe/Ljubljana time. |
 | D14 | IDs are UUIDs from `crypto.randomUUID()`. |
@@ -105,6 +105,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser before sending |
 | `graceMs` | 60000 | D12 |
 | `pollIntervalMs` | 60000 | D11 |
+| `pollRetryMs` | 10000 | how soon the browser asks for the status again after a failed poll, because Submit waits for a good one; not after a denial |
 | `requestMs` | 20000 | how long `api()` waits for an answer; then it throws a `NetworkError` |
 | `noticesPerPoll` | 50 | notices in one status response; the rest come with the next polls |
 | `recheckBatchSize` | 10 | submissions per hidden-test check batch |
@@ -130,7 +131,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `examsClosedPerCronRun` | 10 | exams one cron run closes; the rest close in the next runs |
 | `jobsPerTestRun` | 100 | jobs one `test.runJobs` call runs at most |
 | `jobLockMs` | 600000 | a running job's lock |
-| `sessionMs` | 1209600000 | 14 days |
+| `sessionMs` | 1166400000 | 13.5 days: a session that began at one exam ends at night, not during an exam at the same hour two weeks later |
 | `classListMax` | 2000 | enrolment numbers in one class list |
 | `reviewPageSize` | 50 | review queue items per page |
 
@@ -222,7 +223,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | SEC-2 | Expected outputs never go to the runner (no field for them in `RunnerRequest`) and never to the AI (no field in `GradingRequest`). |
 | SEC-3 | Every route's access and scope come from the endpoint registry and are checked by one helper, `checkAccess` in `accounts`, before the handler runs (G8). |
 | SEC-4 | Every request with method POST, PUT, PATCH or DELETE MUST carry an `Origin` header equal to `APP_ORIGIN`, or it gets `403 FORBIDDEN_ORIGIN`. The server sandbox's `sandbox.submit` is the exception: no browser sends it, and `SANDBOX_SECRET` proves who sends it (SEC-14). |
-| SEC-5 | Session cookie: `__Host-session`, HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 14 days. Value: 32 random bytes, base64url. The database stores only its SHA-256 (hex). Logout deletes the row. The OAuth cookie is `__Host-oauth` with the same flags and Max-Age 600. |
+| SEC-5 | Session cookie: `__Host-session`, HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 13.5 days (`LIMITS.sessionMs`). Value: 32 random bytes, base64url. The database stores only its SHA-256 (hex). Logout deletes the row. The OAuth cookie is `__Host-oauth` with the same flags and Max-Age 600. |
 | SEC-6 | The runner iframe: `<iframe src="{VITE_RUNNER_ORIGIN}/" sandbox="allow-scripts allow-same-origin">`, hidden. Both sides check `event.origin` on every message and pass an explicit `targetOrigin` to `postMessage`, never `"*"`. |
 | SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. If Pyodide needs `'unsafe-eval'`, it MAY be added to `script-src`; `connect-src` MUST stay `'self'`. |
 | SEC-8 | Each runner request runs in a new Web Worker. After a timeout or a crash, that Web Worker is terminated and a new one starts for the remaining inputs. No state survives from one request to the next: before each request, the runner page clears the runner site's stored data with `Clear-Site-Data: "storage"`. The one exception is the browser's HTTP cache, which keeps Pyodide's files so they aren't downloaded again on every Run. |
@@ -259,4 +260,4 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | The AI's answer fails the checks twice | "grade manually" | score records for the "ai" criteria get no suggestion |
 | A D1 or request daily limit is reached | API errors until 00:00 UTC | prevented by CAP-1 to CAP-6 and CAP-8 |
 | Data loss | missing records | D1 Time Travel (7 days) and an export after every release |
-| Google or GitHub is down | no new sign-ins | sessions last 14 days |
+| Google or GitHub is down | no new sign-ins | sessions last 13.5 days |

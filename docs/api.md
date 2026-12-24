@@ -181,9 +181,12 @@ Index:
 
 ### 14. `exams.saveDraft`: PUT `/api/exams/{examId}/draft`
 
-- **Body:** `ExamContent`. **Response:** `SaveDraftResponse`.
-- **Errors:** `409 EXAM_CLOSED` in state `closed` or `released`.
-- **Rules:** replaces `exams.draft`. It never changes a version; publishing or a new version does.
+- **Query:** `SaveDraftQuery`. **Body:** `ExamContent`. **Response:** `SaveDraftResponse`.
+- **Errors:** `409 EXAM_CLOSED` in state `closed` or `released`; `409 CONFLICT` when `rev` isn't the stored `draft_rev`.
+- **Rules:**
+  1. Replaces `exams.draft` and adds 1 to `draft_rev`. It never changes a version; publishing or a new version does.
+  2. `rev` is the `draftRev` the caller's draft started from. The update itself requires it, so of two tabs that start from the same draft, the second to save gets `CONFLICT` instead of overwriting the first. Without `rev`, the draft replaces whatever is stored: the editor leaves it out only when the page closes while another save of its own still runs.
+  3. The editor also saves before it publishes or makes a new version, even with nothing changed, so it never publishes a draft that the page doesn't show.
 
 ### 15. `exams.updateSettings`: PATCH `/api/exams/{examId}/settings`
 
@@ -196,11 +199,12 @@ Index:
   4. `closesAt` (D26): allowed only in `draft`, `scheduled` and `open`, otherwise `EXAM_CLOSED`. A practice exam gets `BAD_REQUEST`. A time earlier than `now` is stored as `now`, so "close now" works even when the professor's clock is slightly behind.
   5. After the change, `closesAt` MUST be later than `opensAt`, otherwise `BAD_REQUEST`.
   6. Students see a new closing time at their next poll. No notice is sent.
+  7. The update of `closesAt` also requires `closed_at IS NULL`: when the cron closes the exam between the read and the update, the answer is `EXAM_CLOSED`.
 
 ### 16. `exams.publish`: POST `/api/exams/{examId}/publish`
 
 - **Response:** `VersionResponse` (`{ "version": 1 }`).
-- **Errors:** `409 CONFLICT` when the state isn't `draft`; `400 BAD_REQUEST` when the draft has no task.
+- **Errors:** `409 CONFLICT` when the state isn't `draft`; `400 BAD_REQUEST` when the draft has no task, or `closes_at` isn't later than `now`: the exam would be closed at once, and a closed exam never reopens.
 - **Rules:** in one batch: insert `exam_versions` version 1 (`snapshot` = draft, `student_view` = `buildStudentView(draft)`, `note` = ""), set `phase` `published` and `current_version` 1.
 
 ### 17. `exams.newVersion`: POST `/api/exams/{examId}/versions`
@@ -317,7 +321,7 @@ Index:
 
 - **Response:** `AiStatus`.
 - **Rules:**
-  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
+  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). A job that used up its attempts and is queued only to try its `onFailed` again counts as failed. `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
@@ -348,7 +352,7 @@ Index:
   2. `checked`: a `hidden_results` row exists. `ai`: `waiting` when the submission has no score records; `manual` when a record of an "ai" criterion has no suggestion; `done` otherwise.
   3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything.
   4. Order: enrolment number, then task position in the final version, then `submissionId` (Figma A4, #200). `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
-  5. `notChecked` counts the whole exam, whatever the filter.
+  5. `notChecked`, `graded` and `total` count the whole exam, whatever the filter: the counted submissions without a check result, those with every criterion confirmed, and all of them. `studentGraded` and `studentTotal` count the same for all of the item's student's work. Each read reads the whole exam, so the screen puts a saved score into the pages it has instead of reading them again (CAP-8).
   6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds an "ai" criterion of the final version in the item's `grading_rounds`, and `rounds` counts them (S46). It reads only the rounds of the page's items. The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning, so a warning still to come doesn't look like rounds that agree.
 
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`

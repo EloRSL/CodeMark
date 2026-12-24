@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### The editor indents as the code does, and a tab saves only its own code
+- Where: `apps/web/src/lib/editor/CodeEditor.tsx`, `useCodeAutosave.ts`.
+- What: `indentUnit` is the indentation of the code's first block, else four spaces; CodeMirror's fixed two broke pasted and uploaded Python. `useCodeAutosave` takes only the code typed in this tab, and saves each change once, so an idle tab doesn't put older code back.
+- Added: 2026-12-24.
+
 ### Test results in the finish overview
 - Where: `apps/web/src/modules/student/FinishExam.tsx`, `StudentExamPage.tsx`, `PublicTests.tsx` (`onTested`, `TestRun`).
 - What: a task with public tests shows the result of its last run, or that it wasn't checked: no run, a change of code or task since, or a reload. Nothing stores the result (#194).
@@ -42,7 +47,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ### `@types/node` in `e2e`
 - Where: `e2e/package.json` (dev dependency, G16), with `"types": ["node"]` in `e2e/tsconfig.json`.
-- What: Node's types for the e2e tests. `runner.spec.ts` reads `RUN_RUNNER_BENCHMARK` from `process.env` to switch on the startup benchmark.
+- What: Node's types for the e2e tests.
 - Added: 2026-11-28, pull request #20.
 
 ## Changed

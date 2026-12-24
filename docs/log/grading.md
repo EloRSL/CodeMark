@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### `AiStatusPanel`'s `onProgress`
+- Where: `apps/web/src/modules/grading/AiStatusPanel.tsx`; the review screen uses it.
+- What: called when the number of queued or failed gradings changed since the last answer, so the page can show the new suggestions; with `true` when no grading is left.
+- Added: 2026-12-24.
+
 ### AI grading quality evaluation
 - Where: `docs/ai-quality.md`, ADR-006 and `apps/api/src/modules/grading/quality/`.
 - What: eight models evaluated, with an improved grading prompt, repeated runs of the two finalists and cost measurements on a longer submission. The quality runner evaluates all six bars, includes `AI_OTHER_NEURONS` in the shared daily budget check and records estimated timeout Neurons in `lost`. The `--long` mode measures cost without evaluating the quality bars. Neither finalist passes all six bars; the architect selected Gemma 4 26B on 2026-12-19 (#147).
@@ -36,7 +41,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ### A Workers AI call is stopped after 150 s
 - Where: `apps/api/src/modules/grading/workersAi.ts`, `LIMITS.jobLockMs / 4`.
-- What: the call is recorded as `error` and the job retries. Its usage is unknown, so it counts an upper estimate (`stoppedCallNeurons`): the UTF-8 bytes of the messages sent, the system message included, as input tokens, and `max_tokens` (2,000) as output tokens, at the model's price in `MODEL_PRICES`; its tokens stay 0. The trial's 15 s limit counts the same (#158). A call that failed for another reason counts 0. Parallel calls can still go over the daily limits, as each reads the total before the others are recorded.
+- What: the call is recorded as `error` and the job retries. Its usage is unknown, so it counts an upper estimate (`stoppedCallNeurons`): the UTF-8 bytes of the messages sent, the system message included, as input tokens, and the call's `max_tokens` (2,000, or more for a grading with many criteria: `gradingTokens`) as output tokens, at the model's price in `MODEL_PRICES`; its tokens stay 0. The trial's 15 s limit counts the same (#158). A call that failed for another reason counts 0. Parallel calls can still go over the daily limits, as each reads the total before the others are recorded.
 - Added: 2026-12-09, pull request #84.
 
 ### `AiStatusPanel({ examId: string })`
@@ -47,7 +52,7 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 ## Changed
 
 ### `internal-interfaces.md` section 3, the Workers AI call
-- Docs: `{ messages, max_tokens: 2000 }`, plus `response_format` for JSON-mode models.
+- Docs: `{ messages, max_tokens }`, plus `response_format` for JSON-mode models.
 - Code: the gpt-oss models also get `reasoning_effort: 'low'`, and Gemma 4 gets `chat_template_kwargs: { enable_thinking: false }`.
 - Why: ADR-006 asks for reasoning as low as each model allows, and ADRs come first (`conventions.md` section 3).
 - Added: 2026-12-08, pull request #84.
