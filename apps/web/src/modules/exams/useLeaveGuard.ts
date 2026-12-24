@@ -23,7 +23,7 @@ export function useLeaveGuard({
   waitForSettingsSave,
   saving,
   actionRunning,
-  waitForAction,
+  waitForActions,
   closed,
   persistDraft,
 }: {
@@ -43,8 +43,8 @@ export function useLeaveGuard({
   saving: boolean;
   /** Publish, New version or a change of a published task is running. */
   actionRunning: boolean;
-  /** Ends when that one does, and fails when it fails. */
-  waitForAction: () => Promise<unknown>;
+  /** Ends when every running one does, and fails when one fails. */
+  waitForActions: () => Promise<unknown>;
   closed: boolean;
   persistDraft: (content: ExamContent) => Promise<void>;
 }) {
@@ -72,7 +72,7 @@ export function useLeaveGuard({
    */
   const savesBeforeLeaving = async () => {
     const editsAsked = settingsEdits.current;
-    if (actionRunning) await waitForAction();
+    await waitForActions();
     // when it fails, the tasks are saved first
     const settingsSave = settingsSaving ? waitForSettingsSave() : null;
     await settingsSave?.catch(() => undefined);

@@ -486,6 +486,31 @@ describe('Publish, New version and a change of a published task', () => {
     expect(await screen.findByText('Open the exam')).toBeTruthy();
   });
 
+  it('are all waited for, when the exam closes while New version runs', async () => {
+    const versioned = hold('exams.newVersion', () => ({}));
+    const { client } = await openExam();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'exams.overview.tab' }));
+    fireEvent.change(screen.getByLabelText('exams.versionNote'), { target: { value: 'Typo' } });
+    click('exams.newVersion');
+    await waitFor(() => expect(sent('exams.newVersion')).toBe(true));
+    // closed by the clock meanwhile: the grade buttons show, and a change ends first
+    const taskId = server.draft.tasks[0]!.id;
+    server = {
+      ...server,
+      exam: { ...server.exam, state: 'closed' },
+      finalVersionTasks: [{ id: taskId, title: 'Sum' }],
+    };
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    const adjusted = hold('exams.adjustTask', () => ({}));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sum: exams.removeForGrade' }));
+    await adjusted();
+
+    click('exams.back');
+    await staysHere(); // New version still runs
+    await versioned();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+  });
+
   it('make closing the tab ask', async () => {
     const taskId = server.draft.tasks[0]!.id;
     server = {

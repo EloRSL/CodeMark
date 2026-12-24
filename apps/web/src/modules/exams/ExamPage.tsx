@@ -72,14 +72,19 @@ export function ExamPage() {
   });
 
   // The last Publish, New version or change of a published task: leaving waits for it.
-  // Counted from the click, not from its request: Publish and New version save the draft first.
-  const action = useRef<Promise<unknown>>(Promise.resolve());
+  // Running from the click, not from its request: Publish and New version save the draft first.
+  const actions = useRef(new Set<Promise<unknown>>());
   const [actionsRunning, setActionsRunning] = useState(0);
   const run = (started: Promise<unknown>) => {
-    action.current = started;
-    setActionsRunning((count) => count + 1);
+    actions.current.add(started);
+    setActionsRunning(actions.current.size);
     // the error shows from its mutation, or from the draft save
-    void started.catch(() => undefined).finally(() => setActionsRunning((count) => count - 1));
+    void started
+      .catch(() => undefined)
+      .finally(() => {
+        actions.current.delete(started);
+        setActionsRunning(actions.current.size);
+      });
   };
 
   const leaveGuard = useLeaveGuard({
@@ -94,7 +99,7 @@ export function ExamPage() {
     waitForSettingsSave: settings.waitForSave,
     saving: save.isPending,
     actionRunning: actionsRunning > 0,
-    waitForAction: () => action.current,
+    waitForActions: () => Promise.all(actions.current),
     closed,
     persistDraft,
   });
