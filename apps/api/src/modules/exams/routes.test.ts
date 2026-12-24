@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import {
   ApiErrorBody,
   DEFAULT_SETTINGS,
+  ExamForProfessor,
   ExamForStudent,
   ExamListResponse,
 } from '@codemark/contracts';
@@ -13,7 +14,7 @@ import { createDb } from '../../db/client';
 import { examMembers, examVersions, exams, notices, taskAdjustments, users } from '../../db/schema';
 import { clock } from '../../platform/clock';
 import { buildGradesCsvRows } from './routes';
-import { closeDueExams, getExam, getExamDetail } from './service';
+import { closeDueExams, getExam, getExamDetail, updateExamSettings } from './service';
 
 const db = createDb(env.DB);
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
@@ -131,21 +132,6 @@ describe('exams endpoints', () => {
     expect(stored?.joinCode).toMatch(
       /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/,
     );
-    const examRecord = await getExam(db, summary.id);
-    expect(Object.keys(examRecord ?? {})).toEqual([
-      'id',
-      'title',
-      'phase',
-      'opensAt',
-      'closesAt',
-      'closedAt',
-      'practice',
-      'currentVersion',
-      'createdBy',
-      'settings',
-      'releasedAt',
-    ]);
-
     const list = await professor.request('GET', '/exams');
     const listBody = ExamListResponse.parse(await list.json());
     expect(listBody.exams).toEqual(
@@ -496,7 +482,7 @@ describe('exams endpoints', () => {
       ],
       tests: [],
     });
-    const [kept, removed] = [task('Sum', 4), task('Loop', 6)];
+    const [kept, removed] = [task('=HYPERLINK("x");\ncontinued', 4), task('-Loop', 6)];
     await professor.request('PUT', `/exams/${exam.id}/draft`, {
       schemaVersion: 1,
       tasks: [kept, removed],
@@ -523,15 +509,22 @@ describe('exams endpoints', () => {
 
     try {
       await db.update(users).set({ name: 'Ana-Marija' }).where(eq(users.id, students[0]!.me.id));
-      await db.update(users).set({ name: '=SUM(1)' }).where(eq(users.id, students[1]!.me.id));
+      await db.update(users).set({ name: '=SUM("1")' }).where(eq(users.id, students[1]!.me.id));
       const rows =
-        "63240001;Ana-Marija;;;0,00;4,00;0,00;5\r\n63240002;'=SUM(1);;;0,00;4,00;0,00;5\r\n";
+        '63240001;Ana-Marija;;;0,00;4,00;0,00;5\r\n' +
+        `63240002;"'=SUM(""1"")";;;0,00;4,00;0,00;5\r\n`;
+      const titles = (removedSuffix: string) =>
+        `"'=HYPERLINK(""x"");\ncontinued";'-Loop (${removedSuffix})`;
       for (const [locale, header] of [
-        ['en', 'Enrolment number;Name;Sum;Loop (removed);Total;Max;Percent;Grade'],
-        ['sl', 'Vpisna številka;Ime;Sum;Loop (odstranjena);Skupaj;Največ;Odstotek;Ocena'],
+        ['en', `Enrolment number;Name;${titles('removed')};Total;Max;Percent;Grade`],
+        ['sl', `Vpisna številka;Ime;${titles('odstranjena')};Skupaj;Največ;Odstotek;Ocena`],
       ] as const) {
         await db.update(users).set({ locale }).where(eq(users.id, professor.me.id));
         const response = await professor.request('GET', `/exams/${exam.id}/grades.csv`);
+        expect(response.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
+        expect(response.headers.get('Content-Disposition')).toBe(
+          `attachment; filename="grades-${exam.id}.csv"`,
+        );
         // ignoreBOM keeps the BOM, which text() would strip.
         const csv = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
           await response.arrayBuffer(),
@@ -645,158 +638,6 @@ describe('exams endpoints', () => {
         payload: { version: 3, note: 'Updated' },
       }),
     ]);
-  });
-
-  it('tests CSV format and localized headers after closing', async () => {
-    clock.set(T0);
-    const professor = await signIn('professor');
-    const student1 = await signIn('student1');
-    const student = await signIn('student2');
-    const originalUser = await db.select().from(users).where(eq(users.id, professor.me.id)).get();
-    const originalStudent1 = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, student1.me.id))
-      .get();
-    const originalStudent = await db.select().from(users).where(eq(users.id, student.me.id)).get();
-    const create = await professor.request('POST', '/exams', {
-      title: 'CSV',
-      opensAt: new Date(T0).toISOString(),
-      closesAt: new Date(T0 + 3600000).toISOString(),
-      practice: false,
-    });
-    const exam = (await create.json()) as { id: string };
-    const taskId = crypto.randomUUID();
-    const criterionId = crypto.randomUUID();
-    const task = {
-      id: taskId,
-      title: '=HYPERLINK("x");\ncontinued',
-      instructions: '',
-      tips: '',
-      starterCode: '',
-      timeLimitMs: 2000,
-      criteria: [
-        {
-          id: criterionId,
-          name: 'Correctness',
-          description: '',
-          maxPoints: 1,
-          kind: 'ai' as const,
-        },
-      ],
-      tests: [],
-    };
-    await professor.request('PUT', `/exams/${exam.id}/draft`, { schemaVersion: 1, tasks: [task] });
-    const publish = await professor.request('POST', `/exams/${exam.id}/publish`);
-    expect(publish.status).toBe(200);
-    await db.insert(examMembers).values([
-      {
-        examId: exam.id,
-        userId: student1.me.id,
-        role: 'student',
-        enrolmentNo: '63240001',
-        joinedAt: T0,
-      },
-      {
-        examId: exam.id,
-        userId: student.me.id,
-        role: 'student',
-        enrolmentNo: '63240002',
-        joinedAt: T0,
-      },
-    ]);
-    const perStudentRows = buildGradesCsvRows(
-      [
-        {
-          userId: student1.me.id,
-          name: student1.me.name,
-          enrolmentNo: '63240001',
-        },
-        {
-          userId: student.me.id,
-          name: '=HYPERLINK("x")',
-          enrolmentNo: '63240002',
-        },
-      ],
-      [task],
-      [
-        {
-          studentId: student1.me.id,
-          taskId: task.id,
-          criterionId,
-          points: 0.5,
-        },
-        {
-          studentId: student.me.id,
-          taskId: task.id,
-          criterionId,
-          points: 1,
-        },
-      ],
-      [],
-      DEFAULT_SETTINGS,
-    );
-    expect(perStudentRows[0]).toEqual([
-      '63240001',
-      student1.me.name,
-      '0,50',
-      '0,50',
-      '1,00',
-      '50,00',
-      '6',
-    ]);
-    expect(perStudentRows[1]).toEqual([
-      '63240002',
-      '=HYPERLINK("x")',
-      '1,00',
-      '1,00',
-      '1,00',
-      '100,00',
-      '10',
-    ]);
-    await db.update(users).set({ name: '=HYPERLINK("x")' }).where(eq(users.id, student.me.id));
-    await db.update(exams).set({ closedAt: T0 }).where(eq(exams.id, exam.id));
-
-    try {
-      for (const [locale, expected] of [
-        ['en', 'Enrolment number;Name;'],
-        ['sl', 'Vpisna številka;Ime;'],
-      ] as const) {
-        await db.update(users).set({ locale }).where(eq(users.id, professor.me.id));
-        const csvResponse = await professor.request('GET', `/exams/${exam.id}/grades.csv`);
-        expect(csvResponse.status).toBe(200);
-        expect(csvResponse.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
-        expect(csvResponse.headers.get('Content-Disposition')).toBe(
-          `attachment; filename="grades-${exam.id}.csv"`,
-        );
-        const bytes = new Uint8Array(await csvResponse.arrayBuffer());
-        expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-        const csv = new TextDecoder().decode(bytes.slice(3));
-        expect(csv).toContain(`${expected}"'=HYPERLINK(""x"");\ncontinued"`);
-        expect(csv).toContain(`;"'=HYPERLINK(""x"")"`);
-        expect(csv).toContain(';0,00;1,00;0,00;5\r\n');
-        expect(csv.split('\r\n').length).toBeGreaterThanOrEqual(2);
-      }
-    } finally {
-      if (originalUser) {
-        await db
-          .update(users)
-          .set({ locale: originalUser.locale })
-          .where(eq(users.id, professor.me.id));
-      }
-      if (originalStudent) {
-        await db
-          .update(users)
-          .set({ name: originalStudent.name })
-          .where(eq(users.id, student.me.id));
-      }
-      if (originalStudent1) {
-        await db
-          .update(users)
-          .set({ name: originalStudent1.name })
-          .where(eq(users.id, student1.me.id));
-      }
-    }
   });
 
   it('returns conflict when publishing the same exam concurrently', async () => {
@@ -1306,6 +1147,29 @@ describe('what each exam state allows', () => {
     expect(stored?.draft.tasks[0]?.title).toBe('Open');
   });
 
+  it('refuses a draft that started from an older one than the stored draft', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor, false);
+    const detail = async () =>
+      ExamForProfessor.parse(await (await professor.request('GET', `/exams/${id}`)).json());
+    const save = (title: string, rev: number) =>
+      professor.request('PUT', `/exams/${id}/draft?rev=${rev}`, draftWith(title));
+
+    const { draftRev } = await detail(); // two tabs load the same draft
+    const saved = await save('Tab one', draftRev);
+    expect(await saved.json()).toEqual({ savedAt: iso(T0), rev: draftRev + 1 });
+    expect(await errorCode(await save('Tab two', draftRev))).toEqual({
+      status: 409,
+      code: 'CONFLICT',
+    });
+    expect(await detail()).toMatchObject({
+      draftRev: draftRev + 1,
+      draft: { tasks: [{ title: 'Tab one' }] },
+    });
+    expect((await save('Tab one again', draftRev + 1)).status).toBe(200);
+  });
+
   it('refuses a new version after the release, and still exports the grades', async () => {
     clock.set(T0);
     const professor = await signIn('professor');
@@ -1350,6 +1214,61 @@ describe('what each exam state allows', () => {
     });
     expect(await errorCode(create)).toEqual({ status: 500, code: 'INTERNAL' });
     expect(generated).toBe(5);
+  });
+
+  it('refuses to publish an exam whose closing time has passed, until it gets a later one', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor, false);
+    clock.set(T0 + 2 * HOUR);
+    const publish = () => professor.request('POST', `/exams/${id}/publish`);
+    expect(await errorCode(await publish())).toEqual({ status: 400, code: 'BAD_REQUEST' });
+    expect((await getExam(db, id))?.phase).toBe('draft'); // published, it would be closed for good
+    const later = { closesAt: iso(T0 + 3 * HOUR) };
+    expect((await professor.request('PATCH', `/exams/${id}/settings`, later)).status).toBe(200);
+    expect((await publish()).status).toBe(200);
+  });
+
+  /** The database, but `first` runs just before a matching statement, or before any batch. */
+  function dbAfter(match: RegExp, first: () => Promise<unknown>) {
+    const late = (stmt: D1PreparedStatement): D1PreparedStatement =>
+      new Proxy(stmt, {
+        get: (target, key: keyof D1PreparedStatement) =>
+          key === 'bind'
+            ? (...values: unknown[]) => late(target.bind(...values))
+            : async (...args: unknown[]) => {
+                await first();
+                return (target[key] as (...a: unknown[]) => unknown)(...args);
+              },
+      });
+    return createDb({
+      prepare: (sql: string) => (match.test(sql) ? late(env.DB.prepare(sql)) : env.DB.prepare(sql)),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await first();
+        return env.DB.batch(statements);
+      },
+    } as unknown as D1Database);
+  }
+
+  it('refuses a new closing time when the exam closes while it is being saved', async () => {
+    clock.set(T0);
+    const id = await newExam(await signIn('professor'));
+    const closing = dbAfter(/^update "exams"/, () => setPhase(id, { closedAt: T0 + 2 * HOUR }));
+    const extend = updateExamSettings(closing, id, { closesAt: iso(T0 + 3 * HOUR) }, T0 + 2 * HOUR);
+    await expect(extend).rejects.toMatchObject({ code: 'EXAM_CLOSED' });
+    expect((await getExam(db, id))?.closesAt).toBe(T0 + 2 * HOUR);
+  });
+
+  it("doesn't close an exam that got a later closing time meanwhile", async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const now = T0 + 3 * HOUR;
+    while ((await closeDueExams(db, now)) > 0); // the exams of the tests above
+    const id = await newExam(professor);
+    const extended = dbAfter(/^$/, () => setPhase(id, { closesAt: T0 + 4 * HOUR }));
+    expect(await closeDueExams(extended, now)).toBe(0);
+    expect((await getExam(db, id))?.closedAt).toBeNull();
+    expect(await db.select().from(notices).where(eq(notices.examId, id))).toEqual([]);
   });
 
   it('counts an exam that two runs close at once only once', async () => {

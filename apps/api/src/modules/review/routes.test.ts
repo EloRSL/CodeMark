@@ -348,6 +348,8 @@ describe('review.queue', () => {
         criteria: 3,
         disagrees: false,
         rounds: 0,
+        studentGraded: 0,
+        studentTotal: 2,
       },
       expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({
@@ -358,9 +360,15 @@ describe('review.queue', () => {
         ai: 'waiting',
         confirmed: 0,
       }),
-      expect.objectContaining({ submissionId: borSecond, ai: 'done', confirmed: 3 }),
+      expect.objectContaining({
+        submissionId: borSecond,
+        ai: 'done',
+        confirmed: 3,
+        studentGraded: 1,
+        studentTotal: 2,
+      }),
     ]);
-    expect(all).toMatchObject({ nextCursor: null, notChecked: 1 });
+    expect(all).toMatchObject({ nextCursor: null, notChecked: 1, graded: 1, total: 4 });
     // After Ana's last task comes Bor's first, though its task position is lower.
     const afterAna = btoa(JSON.stringify({ t: 1, e: '63240001', s: anaSecond }));
     expect((await queue(examId, `?filter=all&cursor=${afterAna}`)).items).toEqual([
@@ -373,7 +381,13 @@ describe('review.queue', () => {
     expect(await ids('')).toEqual([anaFirst, anaSecond]); // needs-review is the default
     expect(await ids('?filter=not-checked')).toEqual([borFirst]);
     expect(await ids('?filter=confirmed')).toEqual([borSecond]);
-    expect((await queue(examId, '?filter=confirmed')).notChecked).toBe(1);
+    // the counts are of the whole exam, and of all the student's work, whatever the filter
+    expect(await queue(examId, '?filter=not-checked')).toMatchObject({
+      notChecked: 1,
+      graded: 1,
+      total: 4,
+      items: [{ submissionId: borFirst, studentGraded: 1, studentTotal: 2 }],
+    });
 
     // A new suggestion on a confirmed record puts the submission back into needs-review.
     await grade(borSecond, second, [1, 0, 3], NOW);

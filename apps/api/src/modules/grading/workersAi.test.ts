@@ -177,6 +177,14 @@ describe('Workers AI provider', () => {
     expect(provider.name).toBe('workers-ai');
   });
 
+  it('leaves room for an answer about every criterion', async () => {
+    // about 100 to 190 tokens each (docs/ai-quality.md): 20 would be cut off at 2000
+    const criteria = Array.from({ length: LIMITS.criteriaPerTask }, () => request.criteria[0]!);
+    const { run, provider } = provide(GEMMA, { response: '{}', usage });
+    await provider.suggestScores({ ...request, criteria });
+    expect(run.mock.calls[0]![1]).toMatchObject({ max_tokens: 5500 });
+  });
+
   it.each(['rubric', 'tests'] as const)(
     'drafts %s with its own prompt, the same options and the usage (S45)',
     async (part) => {
@@ -272,7 +280,11 @@ describe('Workers AI provider', () => {
     const { run, provider } = provide(GEMMA, undefined);
     run.mockReturnValue(new Promise(() => {}));
     // "š" is two UTF-8 bytes, so a count of characters would be too low
-    const slovene = { ...request, task: { ...request.task, instructions: 'Izpiši vsoto števk.' } };
+    const slovene = {
+      ...request,
+      task: { ...request.task, instructions: 'Izpiši vsoto števk.' },
+      criteria: Array.from({ length: LIMITS.criteriaPerTask }, () => request.criteria[0]!),
+    };
     const failed = provider
       .suggestScores(slovene, 'The answer is not valid JSON.')
       .catch((error: unknown) => error);
@@ -281,12 +293,12 @@ describe('Workers AI provider', () => {
     expect(error).toBeInstanceOf(AiTimeLimitError);
     expect((error as Error).message).toBe(`Workers AI: ${GEMMA} didn't answer within 150 s`);
     // an upper estimate: every UTF-8 byte sent (the system message and the error included) as an
-    // input token, and max_tokens as output tokens
+    // input token, and this grading's max_tokens as output tokens
     const sent = buildMessages(slovene, 'The answer is not valid JSON.');
     const bytes = new TextEncoder().encode(sent.map((m) => m.content).join('')).length;
     const { input, output } = MODEL_PRICES[GEMMA]!;
     expect((error as AiTimeLimitError).neurons).toBeCloseTo(
-      (bytes * input + 2000 * output) / 1_000_000,
+      (bytes * input + 5500 * output) / 1_000_000,
       9,
     );
     expect(vi.getTimerCount()).toBe(0);

@@ -546,7 +546,12 @@ describe("grading.trial's time limit", () => {
   });
 
   it('counts an upper estimate for a Workers AI call it stopped', async () => {
-    const examId = await addExam();
+    const task = draft.tasks.find((t) => t.id === TASK)!;
+    const many = Array.from({ length: LIMITS.criteriaPerTask }, (_, n) => ({
+      ...task.criteria.find((c) => c.kind === 'ai')!,
+      id: id(900 + n),
+    }));
+    const examId = await addExam({ draft: { ...draft, tasks: [{ ...task, criteria: many }] } });
     const provider = createAiProvider(env) as { name: string };
     provider.name = 'workers-ai'; // the fake's calls cost nothing, so only Workers AI's count
     onTestFinished(() => void (provider.name = 'fake'));
@@ -557,7 +562,7 @@ describe("grading.trial's time limit", () => {
 
     expect(await errorOf(await res)).toEqual([503, 'AI_UNAVAILABLE']);
     const [request] = vi.mocked(createAiProvider(env).suggestScores).mock.calls[0]!;
-    const neurons = stoppedCallNeurons(env.AI_MODEL, buildMessages(request));
+    const neurons = stoppedCallNeurons(env.AI_MODEL, buildMessages(request), 5500);
     expect(neurons).toBeGreaterThan(0);
     expect((await aiRows()).map((r) => [r.status, r.inputTokens, r.neurons])).toEqual([
       ['error', 0, neurons],

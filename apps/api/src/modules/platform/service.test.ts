@@ -195,7 +195,7 @@ describe('runDueJobs', () => {
     log.mockRestore();
   });
 
-  it('logs an onFailed that throws, keeps the job failed and goes on', async () => {
+  it('logs an onFailed that throws, tries only that again later and goes on', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await enqueue(db, job(1, T - 1), T);
     await enqueue(db, job(2), T);
@@ -206,14 +206,23 @@ describe('runDueJobs', () => {
     });
     onFailed.mockRejectedValueOnce(new Error('x'.repeat(1200)));
     expect(await runDueJobs(db, env, T, 2, handlers)).toBe(2);
+    // failed for good, its submission would have no score records and block the release
+    const later = T + LIMITS.jobRetryDelaysMs.at(-1)!;
     expect(await row('grade:1')).toMatchObject({
-      status: 'failed',
+      status: 'queued',
+      runAfter: later,
       lastError: `onFailed: ${'x'.repeat(990)}`, // at most 1000 characters in all
     });
     expect(await row('grade:2')).toMatchObject({ status: 'done' });
     expect(run).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledTimes(2); // the failed run, then onFailed
     expect(error).toHaveBeenLastCalledWith(expect.stringContaining('onFailed'), expect.any(Error));
+
+    // a sixth run would ask the AI again, every hour while onFailed throws (ADR5-3: five attempts)
+    expect(await runDueJobs(db, env, later, 2, handlers)).toBe(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(onFailed).toHaveBeenCalledTimes(2);
+    expect(await row('grade:1')).toMatchObject({ status: 'failed' });
     error.mockRestore();
   });
 

@@ -43,7 +43,8 @@ export function safeReturnTo(value: string | undefined): string {
   } catch {
     return '/'; // e.g. "//[" has an invalid host
   }
-  if (url.origin !== RETURN_TO_BASE) return '/';
+  // "/.//evil.com" resolves to our own "//evil.com", which a browser then takes for another site
+  if (url.origin !== RETURN_TO_BASE || url.pathname.startsWith('//')) return '/';
   return url.pathname + url.search + url.hash;
 }
 

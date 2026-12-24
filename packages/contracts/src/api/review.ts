@@ -56,13 +56,19 @@ export const ReviewQueueItem = z.object({
   criteria: z.number(), // criteria of the task in the final version
   disagrees: z.boolean(), // the AI's grading rounds disagree on an "ai" criterion (S46)
   rounds: z.int().min(0).max(LIMITS.gradingRounds), // grading rounds stored so far (S46)
+  // of all the student's counted submissions, whatever the filter; graded: every criterion confirmed
+  studentGraded: z.number(),
+  studentTotal: z.number(),
 });
 export type ReviewQueueItem = z.infer<typeof ReviewQueueItem>;
 
 export const ReviewQueue = z.object({
   items: z.array(ReviewQueueItem).max(LIMITS.reviewPageSize),
   nextCursor: Cursor.nullable(),
-  notChecked: z.number(), // counted submissions without a check result, whole exam
+  // counted submissions of the whole exam, whatever the filter
+  notChecked: z.number(), // without a check result
+  graded: z.number(), // with every criterion confirmed
+  total: z.number(),
 });
 export type ReviewQueue = z.infer<typeof ReviewQueue>;
 

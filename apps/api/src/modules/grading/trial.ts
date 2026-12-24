@@ -8,6 +8,7 @@ import { buildSuggestions } from './job';
 import { buildMessages } from './prompt';
 import { createAiProvider } from './provider';
 import { recordAiCall } from './record';
+import { gradingTokens } from './workersAi';
 
 /** grading.trial (api.md #26): grades sample code for a task of the draft; stores no scores. */
 export async function trialGrade(
@@ -32,6 +33,7 @@ export async function trialGrade(
           provider,
           () => buildMessages(request, previousError),
           () => provider.suggestScores(request, previousError),
+          gradingTokens(request.criteria.length),
         );
       } catch (error) {
         aiError = error;

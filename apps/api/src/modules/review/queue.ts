@@ -24,7 +24,8 @@ import { scoreHistory, scoreRecords } from './schema';
 type QueueKey = { t: number; e: string | null; s: string };
 
 type Entry = {
-  item: Omit<ReviewQueueItem, 'disagrees' | 'rounds'>;
+  item: Omit<ReviewQueueItem, 'disagrees' | 'rounds' | 'studentGraded' | 'studentTotal'>;
+  studentId: string;
   key: QueueKey;
   needsReview: boolean;
   confirmed: boolean;
@@ -121,6 +122,7 @@ async function loadQueue(db: Db, examId: string) {
         confirmed: confirmedIds.size,
         criteria: task.criteria.length,
       },
+      studentId,
       key: { t: position, e: member.enrolmentNo, s: submissionId },
       needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
@@ -130,6 +132,9 @@ async function loadQueue(db: Db, examId: string) {
   entries.sort((a, b) => compareKeys(a.key, b.key));
   return entries;
 }
+
+const gradedIn = (entries: Entry[]) =>
+  entries.filter(({ item }) => item.confirmed >= item.criteria).length;
 
 export async function reviewQueue(
   db: Db,
@@ -148,19 +153,26 @@ export async function reviewQueue(
     db,
     page.map((entry) => entry.item.submissionId),
   );
+  const byStudent = Map.groupBy(entries, (entry) => entry.studentId);
   const pointsOf = (submissionId: string) =>
     rounds.filter((r) => r.submissionId === submissionId).map((r) => r.points);
   return {
     items: page.map((entry) => {
       const points = pointsOf(entry.item.submissionId);
+      const work = byStudent.get(entry.studentId)!;
       return {
         ...entry.item,
         disagrees: disagreeing(points, entry.aiCriteria).length > 0,
         rounds: points.length,
+        studentGraded: gradedIn(work),
+        studentTotal: work.length,
       };
     }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
-    notChecked: entries.filter((entry) => !entry.item.checked).length, // rule 5: the whole exam
+    // rule 5: the whole exam
+    notChecked: entries.filter((entry) => !entry.item.checked).length,
+    graded: gradedIn(entries),
+    total: entries.length,
   };
 }
 

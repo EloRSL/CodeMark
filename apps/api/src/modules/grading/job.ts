@@ -6,7 +6,7 @@ import { scoreRecords, submissions } from '../../db/schema';
 import { getFinalVersion } from '../exams';
 import { enqueueQuery, type JobContext, type JobHandlerDef } from '../platform';
 import { suggest, type SuggestInput } from '../review';
-import { getCheckResult, getSubmission, isCounted } from '../submissions';
+import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { AiUnavailableError, askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
 import { budgetResumesAt, neuronSum, startOfDay } from './budget';
 import { createAiProvider } from './provider';
@@ -29,13 +29,15 @@ const hasOpenRecords = (submissionId: string) =>
 
 /** A counted submission with its final-version task and check result; null to skip. */
 async function loadCounted(db: Db, submissionId: string) {
-  // isCounted is false for a practice exam: it has no final version
   const submission = await getSubmission(db, submissionId);
-  if (!submission || !(await isCounted(db, submissionId))) return null;
+  if (!submission) return null;
+  // none in a practice exam: it has no final version
+  const counted = await getCountedSubmissions(db, submission.examId, submission.studentId);
+  if (!counted.some((one) => one.submissionId === submissionId)) return null;
 
   const { snapshot } = await getFinalVersion(db, submission.examId);
   const task = snapshot.tasks.find((t) => t.id === submission.taskId);
-  // isCounted read the task from student_view, so a miss here is broken data (G21)
+  // the counted ones have their task in student_view, so a miss here is broken data (G21)
   if (!task) {
     throw new Error(
       `Exam ${submission.examId}: counted task ${submission.taskId} isn't in the final snapshot`,

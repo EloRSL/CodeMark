@@ -80,6 +80,8 @@ describe('contracts', () => {
     ['/\n/evil.com', '/'],
     ['https://evil.com', '/'],
     ['//[', '/'],
+    ['/.//evil.com', '/'], // the dots go away, and what is left names another site
+    ['/exams/..//evil.com', '/'],
     [undefined, '/'],
   ])('safeReturnTo(%j) is %j', (value, expected) => {
     expect(safeReturnTo(value)).toBe(expected);
@@ -274,7 +276,7 @@ describe('contracts', () => {
   it.each<[string, z.ZodType, object]>([
     ['JoinExamResponse', JoinExamResponse, { examId: id(1) }],
     ['ClassListResponse', ClassListResponse, { count: 3 }],
-    ['SaveDraftResponse', SaveDraftResponse, { savedAt: '2026-12-01T09:00:00Z' }],
+    ['SaveDraftResponse', SaveDraftResponse, { savedAt: '2026-12-01T09:00:00Z', rev: 1 }],
     ['VersionResponse', VersionResponse, { version: 2 }],
     [
       'ExamVersionInfo',

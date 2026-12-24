@@ -26,15 +26,22 @@ const CALL_LIMIT_MS = LIMITS.jobLockMs / 4;
 
 const MAX_TOKENS = 2000;
 
+/** max_tokens for a grading: a criterion takes 100 to 190 tokens (docs/ai-quality.md). */
+export const gradingTokens = (criteria: number) => Math.max(MAX_TOKENS, 500 + 250 * criteria);
+
 /**
  * The Neurons a call stopped by its time limit counts (data-model.md): an upper estimate, as no
- * token is shorter than a UTF-8 byte and the answer has at most MAX_TOKENS.
+ * token is shorter than a UTF-8 byte and the answer has at most `maxTokens`.
  */
-export function stoppedCallNeurons(model: string, messages: { content: string }[]): number {
+export function stoppedCallNeurons(
+  model: string,
+  messages: { content: string }[],
+  maxTokens = MAX_TOKENS,
+): number {
   const price = MODEL_PRICES[model];
   if (!price) throw new Error(`AI_MODEL '${model}' has no price in MODEL_PRICES`);
   const inputTokens = new TextEncoder().encode(messages.map((m) => m.content).join('')).length;
-  return (inputTokens * price.input + MAX_TOKENS * price.output) / 1_000_000;
+  return (inputTokens * price.input + maxTokens * price.output) / 1_000_000;
 }
 
 type Reply = {
@@ -52,11 +59,11 @@ export function workersAiProvider(env: Env): AiProvider {
   if (!price) throw new Error(`AI_MODEL '${model}' has no price in MODEL_PRICES`);
 
   // one call for grading and for drafts: the same model, limits and usage
-  const ask = async (messages: { role: string; content: string }[]) => {
+  const ask = async (messages: { role: string; content: string }[], maxTokens = MAX_TOKENS) => {
     const call = (async () =>
       AI.run(model, {
         messages,
-        max_tokens: MAX_TOKENS,
+        max_tokens: maxTokens,
         ...(JSON_MODE_MODELS.includes(model) && { response_format: { type: 'json_object' } }),
         ...(LOW_EFFORT_MODELS.includes(model) && { reasoning_effort: 'low' }),
         ...(THINKING_OFF_MODELS.includes(model) && {
@@ -73,7 +80,7 @@ export function workersAiProvider(env: Env): AiProvider {
     const limit = new Promise<never>((_, reject) => {
       const message = `Workers AI: ${model} didn't answer within ${CALL_LIMIT_MS / 1000} s`;
       timer = setTimeout(
-        () => reject(new AiTimeLimitError(message, stoppedCallNeurons(model, messages))),
+        () => reject(new AiTimeLimitError(message, stoppedCallNeurons(model, messages, maxTokens))),
         CALL_LIMIT_MS,
       );
     });
@@ -100,7 +107,8 @@ export function workersAiProvider(env: Env): AiProvider {
 
   return {
     name: 'workers-ai',
-    suggestScores: (request, previousError) => ask(buildMessages(request, previousError)),
+    suggestScores: (request, previousError) =>
+      ask(buildMessages(request, previousError), gradingTokens(request.criteria.length)),
     draftRubric: (request, previousError) =>
       ask(buildDraftMessages('rubric', request, previousError)),
     draftTests: (request, previousError) =>
