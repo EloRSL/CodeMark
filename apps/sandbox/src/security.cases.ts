@@ -206,6 +206,94 @@ export function securityCases(runner: Runner): void {
       ]);
     });
 
+    it('rejects allocations exceeding the memory limit', async () => {
+      const results = await runner.run(
+        [
+          'try:',
+          `    data = bytearray(${LIMITS.sandboxMemoryBytes * 2})`,
+          'except MemoryError:',
+          '    print("blocked")',
+          'else:',
+          '    print("allocated")',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toHaveLength(1);
+
+      const result = results[0];
+      if (!result) {
+        throw new Error('Missing sandbox result');
+      }
+
+      expect(result.timedOut).toBe(false);
+      expect(
+        (result.exitCode === 0 && result.stdout === 'blocked\n') || result.exitCode === 137,
+      ).toBe(true);
+    });
+
+    it('blocks writes when temporary storage is exhausted', async () => {
+      const results = await runner.run(
+        [
+          'import errno',
+          'try:',
+          '    with open("/tmp/full.bin", "wb") as f:',
+          `        for _ in range(${Math.ceil(LIMITS.sandboxTmpBytes / 1048576) + 1}):`,
+          '            f.write(b"x" * 1048576)',
+          'except OSError as error:',
+          '    print(error.errno == errno.ENOSPC)',
+          'else:',
+          '    print(False)',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'True\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('blocks creation of processes beyond the configured limit', async () => {
+      const results = await runner.run(
+        [
+          'import errno',
+          'import subprocess',
+          'import sys',
+          'children = []',
+          'blocked = False',
+          'try:',
+          `    for _ in range(${LIMITS.sandboxPids + 1}):`,
+          '        children.append(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"]))',
+          'except OSError as error:',
+          '    blocked = error.errno == errno.EAGAIN',
+          'finally:',
+          '    for child in children:',
+          '        child.terminate()',
+          '    for child in children:',
+          '        child.wait()',
+          'print(blocked)',
+        ].join('\n'),
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'True\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
     it('limits both standard output and standard error', async () => {
       const results = await runner.run(
         [
