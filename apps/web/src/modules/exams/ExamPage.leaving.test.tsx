@@ -421,6 +421,70 @@ describe('Close now', () => {
   });
 });
 
+describe('Publish, New version and a change of a published task', () => {
+  /** Holds every call of this endpoint until the returned function is called, then answers it. */
+  function hold(key: string, answer: () => unknown) {
+    const held = Promise.withResolvers<void>();
+    const other = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] !== key) return other(...args);
+      await held.promise;
+      return answer();
+    });
+    return () => act(async () => held.resolve());
+  }
+  const sent = (key: string) => apiMock.mock.calls.some(([called]) => called === key);
+
+  it('are waited for when leaving', async () => {
+    const finish = hold('exams.newVersion', () => ({}));
+    await openExam();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'exams.overview.tab' }));
+    fireEvent.change(screen.getByLabelText('exams.versionNote'), { target: { value: 'Typo' } });
+    click('exams.newVersion');
+    await waitFor(() => expect(sent('exams.newVersion')).toBe(true));
+
+    click('exams.back');
+    await staysHere(); // waits for the new version
+    await finish();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('keep the professor here, with the error, when one fails', async () => {
+    server = { ...server, exam: { ...server.exam, state: 'draft' } };
+    const finish = hold('exams.publish', () => {
+      throw new ApiClientError('INTERNAL', 500, 'broken');
+    });
+    await openExam();
+    click('exams.publish');
+    fireEvent.click(screen.getAllByRole('button', { name: 'exams.publish' }).at(-1)!); // the dialog's
+    await waitFor(() => expect(sent('exams.publish')).toBe(true));
+
+    click('exams.back');
+    await finish();
+    expect(await screen.findByText('errors.INTERNAL')).toBeTruthy();
+    await staysHere();
+  });
+
+  it('make closing the tab ask', async () => {
+    const taskId = server.draft.tasks[0]!.id;
+    server = {
+      ...server,
+      exam: { ...server.exam, state: 'closed' },
+      finalVersionTasks: [{ id: taskId, title: 'Sum' }],
+    };
+    const finish = hold('exams.adjustTask', () => ({}));
+    renderExam();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sum: exams.removeForGrade' }));
+    await waitFor(() => expect(sent('exams.adjustTask')).toBe(true));
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+    await finish();
+  });
+});
+
 describe('a change undone while it is saved', () => {
   it('is saved by the 2-second save', async () => {
     await openExam();
