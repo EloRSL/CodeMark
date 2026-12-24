@@ -1,6 +1,7 @@
 ﻿import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { LIMITS } from '@codemark/contracts';
+import { START_SIGNAL } from './bootstrap';
 import { createOutputBuffer } from './output';
 import { createReadyHandshake } from './ready';
 
@@ -56,10 +57,14 @@ export function podman(
     const handshake = waitForReady
       ? createReadyHandshake(
           () => {
+            if (failure) {
+              return;
+            }
+
             clearTimeout(timer);
             started = performance.now();
             timer = setTimeout(onTimeout, timeLimitMs);
-            child.stdin.end(input, 'utf8');
+            child.stdin.end(START_SIGNAL + input, 'utf8');
           },
           (bytes) => stdout.write(bytes),
         )
