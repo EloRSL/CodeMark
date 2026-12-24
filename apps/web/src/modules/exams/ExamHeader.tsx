@@ -9,6 +9,7 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +31,7 @@ export function ExamHeader({
   saving,
   saved,
   publishing,
+  serverNow,
   onPreview,
   onStudents,
   onReview,
@@ -44,6 +46,8 @@ export function ExamHeader({
   /** The draft was saved and hasn't changed since. */
   saved: boolean;
   publishing: boolean;
+  /** Null until the first exams.status answer: then only the server checks the closing time. */
+  serverNow: number | null;
   onPreview: () => void;
   onStudents: () => void;
   onReview: () => void;
@@ -56,6 +60,9 @@ export function ExamHeader({
   const isDraft = exam.state === 'draft';
   const closed = isClosed(exam.state);
   const when = (value: string) => formatExamDateTime(value, i18n.language);
+  // published now, the exam would be closed at once, and a closed exam never reopens
+  const tooLate =
+    exam.closesAt !== null && serverNow !== null && Date.parse(exam.closesAt) <= serverNow;
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
@@ -132,6 +139,7 @@ export function ExamHeader({
                   })}
             </DialogDescription>
           </DialogHeader>
+          {tooLate && <Alert>{t('exams.publishTooLate')}</Alert>}
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="secondary">
@@ -141,7 +149,7 @@ export function ExamHeader({
             </DialogClose>
             <Button
               type="button"
-              disabled={publishing || saving}
+              disabled={publishing || saving || tooLate}
               onClick={() => {
                 setPublishOpen(false);
                 onPublish();

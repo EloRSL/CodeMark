@@ -1,5 +1,5 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import {
@@ -11,6 +11,7 @@ import {
   Route,
   RouterProvider,
   useLocation,
+  useRouteError,
 } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { AppFrame } from '@/components/ui/app-header';
@@ -25,7 +26,6 @@ import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
 import { ResultsPage } from '@/modules/review/ResultsPage';
 import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
-import { ExamLayout } from '@/modules/exams/ExamLayout';
 import { ExamPreviewPage } from '@/modules/exams/ExamPreviewPage';
 import { ReviewLayout, ReviewPage } from '@/modules/review/ReviewPage';
 import { SubmissionReviewPage } from '@/modules/review/SubmissionReviewPage';
@@ -54,23 +54,26 @@ export const queryClient = new QueryClient({
 // A data router, so a page can stop the browser's Back while it saves (useBlocker in ExamPage).
 const routes = createRoutesFromElements(
   <Route element={<Frame />}>
-    <Route path="/sign-in" element={<SignInPage />} />
-    <Route element={<SignedInLayout />}>
-      <Route index element={<HomePage />} />
-      <Route path="exams/:examId" element={<ExamLayout />}>
-        <Route path="results/:taskId?" element={<ResultsPage />} />
-        <Route element={<ExamPage />}>
-          <Route index element={<></>} />
-          <Route path="preview" element={<ExamPreviewPage />} />
+    {/* inside the frame; going to another page clears the error */}
+    <Route errorElement={<PageError />}>
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route element={<SignedInLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="exams/:examId">
+          <Route path="results/:taskId?" element={<ResultsPage />} />
+          <Route element={<ExamPage />}>
+            <Route index element={<></>} />
+            <Route path="preview" element={<ExamPreviewPage />} />
+          </Route>
+          <Route path="review" element={<ReviewLayout />}>
+            <Route index element={<ReviewPage />} />
+            <Route path=":submissionId" element={<SubmissionReviewPage />} />
+          </Route>
+          <Route path="students" element={<MembersPage />} />
         </Route>
-        <Route path="review" element={<ReviewLayout />}>
-          <Route index element={<ReviewPage />} />
-          <Route path=":submissionId" element={<SubmissionReviewPage />} />
-        </Route>
-        <Route path="students" element={<MembersPage />} />
       </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Route>
-    <Route path="*" element={<NotFoundPage />} />
   </Route>,
 );
 
@@ -91,9 +94,7 @@ function Frame() {
     <div className="flex min-h-svh flex-col">
       <DemoBanner />
       <UserLocale />
-      <PageErrorBoundary>
-        <Outlet />
-      </PageErrorBoundary>
+      <Outlet />
     </div>
   );
 }
@@ -115,42 +116,16 @@ function NotFoundPage() {
   );
 }
 
-/** Going to another page clears the error, so the back button works after a crash. */
-function PageErrorBoundary({ children }: { children: ReactNode }) {
-  return <ErrorBoundary resetKey={useLocation().pathname}>{children}</ErrorBoundary>;
-}
-
-/**
- * A page that throws while rendering shows the error instead of a blank app. React already logs
- * the caught error (createRoot's default onCaughtError).
- */
-class ErrorBoundary extends Component<
-  { resetKey: string; children: ReactNode },
-  { error: Error | null }
-> {
-  state: { error: Error | null } = { error: null };
-
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-
-  componentDidUpdate(previous: { resetKey: string }) {
-    if (this.state.error && previous.resetKey !== this.props.resetKey)
-      this.setState({ error: null });
-  }
-
-  render() {
-    if (this.state.error) return <PageError error={this.state.error} />;
-    return this.props.children;
-  }
-}
-
-function PageError({ error }: { error: Error }) {
+/** A page that throws shows its error instead of a blank app. The router logs it too. */
+function PageError() {
   const { t } = useTranslation();
+  const error = useRouteError();
   return (
     <div className="space-y-2 p-6">
       <Alert>{t('errors.INTERNAL')}</Alert>
-      <p className="text-[13px] text-muted-foreground">{error.message}</p>
+      <p className="text-[13px] text-muted-foreground">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
     </div>
   );
 }

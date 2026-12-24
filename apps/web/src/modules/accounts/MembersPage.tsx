@@ -1,4 +1,4 @@
-import type { SubmissionListMember } from '@codemark/contracts';
+import { EnrolmentNo, type SubmissionListMember } from '@codemark/contracts';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -107,7 +107,9 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
             type="submit"
             variant="outline"
             disabled={
-              update.isPending || enrolmentNo === member.enrolmentNo || !/^\d{8}$/.test(enrolmentNo)
+              update.isPending ||
+              enrolmentNo === member.enrolmentNo ||
+              !EnrolmentNo.safeParse(enrolmentNo).success
             }
           >
             <FloppyDiskIcon aria-hidden="true" />

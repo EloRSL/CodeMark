@@ -36,6 +36,7 @@ export function StudentTaskPanel({
   previousReceipt,
   lateDecision,
   editedCode,
+  typedCode,
   onCodeChange,
   onTested,
   onSubmitted,
@@ -61,6 +62,8 @@ export function StudentTaskPanel({
   lateDecision?: LateDecision;
   /** What the student typed; undefined before that. The page keeps it for the finish overview. */
   editedCode?: string;
+  /** What was typed in this tab, which is what it saves; undefined for code it only loaded. */
+  typedCode?: string;
   onCodeChange: (code: string) => void;
   onTested?: (run: TestRun) => void;
   onSubmitted: (receipt: Receipt) => void;
@@ -72,7 +75,7 @@ export function StudentTaskPanel({
   onSaveFailedChange?: (storageKey: string, failed: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const saved = useCodeAutosave(storageKey, editedCode);
+  const saved = useCodeAutosave(storageKey, typedCode);
   const saveFailed = saved === 'failed';
   useEffect(() => {
     onSaveFailedChange?.(storageKey, saveFailed);

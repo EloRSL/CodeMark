@@ -11,7 +11,7 @@ import {
   Route,
   RouterProvider,
 } from 'react-router';
-import { ApiClientError } from '@/lib/api';
+import { ApiClientError, NetworkError } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { ExamPage } from './ExamPage';
 
@@ -80,6 +80,7 @@ const detail = (exam: Partial<ExamForProfessor['exam']> = {}): ExamForProfessor 
       },
     ],
   },
+  draftRev: 0,
   finalVersionTasks: [],
   versions: [],
   adjustments: [],
@@ -731,6 +732,168 @@ describe('the draft', () => {
         'draft.tasks.0.title',
         'New title',
       ),
+    );
+  });
+});
+
+describe('a draft that is also open somewhere else', () => {
+  const conflict = () => {
+    throw new ApiClientError('CONFLICT', 409, 'older draft');
+  };
+  const sentRevs = () =>
+    calls('exams.saveDraft').map(([, args]) => (args as { query: { rev: number } }).query.rev);
+  const stored = (title: string, draftRev: number): ExamForProfessor => ({
+    ...server,
+    draftRev,
+    draft: { ...server.draft, tasks: [{ ...server.draft.tasks[0]!, title }] },
+  });
+  const taskField = () => screen.getByLabelText<HTMLInputElement>('exams.fields.taskTitle');
+
+  it('sends the revision it started from, then the one of its last save', async () => {
+    server = { ...detail(), draftRev: 4 };
+    handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 5 });
+    await openExam();
+    typeTask('First');
+    press('exams.saveDraft');
+    await screen.findByText('exams.saveSuccess');
+    typeTask('Second');
+    press('exams.saveDraft');
+    await waitFor(() => expect(sentRevs()).toEqual([4, 5]));
+  });
+
+  it('says so and keeps what was typed when someone else saved a newer one', async () => {
+    await openExam();
+    server = stored('Their title', 1);
+    handlers['exams.saveDraft'] = conflict;
+    typeTask('My title');
+    press('exams.saveDraft');
+    await waitFor(() =>
+      expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftConflict']),
+    );
+    expect(taskField().value).toBe('My title');
+  });
+
+  it('takes over a newer draft while nothing was changed here', async () => {
+    const { client } = await openExam();
+    server = stored('Their title', 1);
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await waitFor(() => expect(taskField().value).toBe('Their title'));
+  });
+
+  it('is not published when the page shows an older one: it shows the newer one and says so', async () => {
+    const publish = async () => {
+      press('exams.publish');
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'exams.publish' }),
+      );
+    };
+    server = detail({ state: 'draft' });
+    await openExam();
+    server = stored('Their title', 1);
+    handlers['exams.saveDraft'] = () =>
+      sentRevs().at(-1) === 1 ? { savedAt: '', rev: 2 } : conflict();
+    await publish();
+    await waitFor(() =>
+      expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftTakenOver']),
+    );
+    expect(taskField().value).toBe('Their title');
+    expect(calls('exams.publish')).toHaveLength(0);
+
+    await publish();
+    await waitFor(() => expect(calls('exams.publish')).toHaveLength(1));
+    expect(sentRevs()).toEqual([0, 1]);
+    expect(pageAlerts()).toEqual([]);
+  });
+
+  it('is not saved by itself after a conflict, until the page has the newer one', async () => {
+    const { client } = await openExam();
+    server = stored('Their title', 1);
+    handlers['exams.saveDraft'] = conflict;
+    typeTask('My title');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    vi.useFakeTimers();
+    typeTask('My second title');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(sentRevs()).toEqual([0]);
+
+    typeTask('Old title'); // as it was when the page opened, so there is nothing left to lose
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(taskField().value).toBe('Their title');
+    handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 2 });
+    typeTask('My title on top');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(sentRevs()).toEqual([0, 1]);
+    expect(pageAlerts()).toEqual([]);
+  });
+
+  it.each([
+    ['the next one', 0],
+    ['another one that never arrived', 1],
+  ])(
+    'goes on with %s after a save that arrived although its answer was lost',
+    async (_, offline) => {
+      await openExam();
+      handlers['exams.saveDraft'] = ({ body }) => {
+        server = { ...server, draftRev: 1, draft: body as ExamForProfessor['draft'] };
+        throw new NetworkError('lost');
+      };
+      typeTask('First');
+      press('exams.saveDraft');
+      await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+      if (offline) {
+        handlers['exams.saveDraft'] = () => {
+          throw new NetworkError('offline');
+        };
+        typeTask('Never arrives');
+        press('exams.saveDraft');
+        await waitFor(() => expect(sentRevs()).toHaveLength(2));
+        await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+      }
+      handlers['exams.saveDraft'] = () =>
+        sentRevs().at(-1) === 1 ? { savedAt: '', rev: 2 } : conflict();
+      typeTask('Second');
+      press('exams.saveDraft');
+      await waitFor(() => expect(sentRevs()).toEqual([0, ...(offline ? [0] : []), 0, 1]));
+      await waitFor(() => expect(pageAlerts()).toEqual([]));
+    },
+  );
+
+  it('keeps a change that was undone after a save whose answer was lost', async () => {
+    const { client } = await openExam();
+    handlers['exams.saveDraft'] = ({ body }) => {
+      server = { ...server, draftRev: 1, draft: body as ExamForProfessor['draft'] };
+      throw new NetworkError('lost');
+    };
+    typeTask('Sent, then undone');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    typeTask('Old title');
+    handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 2 });
+    vi.useFakeTimers();
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await act(() => vi.advanceTimersByTimeAsync(1)); // the page takes the answer over
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(taskField().value).toBe('Old title');
+    expect(sentRevs()).toEqual([0, 1]);
+    expect(calls('exams.saveDraft').at(-1)![1]).toHaveProperty('body.tasks.0.title', 'Old title');
+  });
+
+  it('says only that the page is behind when a second newer one follows the first', async () => {
+    server = detail({ state: 'draft' });
+    await openExam();
+    server = stored('Their title', 1);
+    handlers['exams.saveDraft'] = conflict;
+    press('exams.publish');
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'exams.publish' }),
+    );
+    await screen.findByText('exams.draftTakenOver');
+    typeTask('My title');
+    press('exams.saveDraft');
+    await waitFor(() =>
+      expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftConflict']),
     );
   });
 });

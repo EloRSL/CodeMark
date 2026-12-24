@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
@@ -130,6 +131,18 @@ describe('ExamSettingsSection fields', () => {
       const field = screen.getByLabelText(i18n.t(`exams.fields.${key}`));
       expect(field.getAttribute('max')).toBe('9999-12-31T23:59');
     }
+  });
+
+  it('keeps "52." while a threshold is half typed, or "52.5" would be saved as 5', () => {
+    function Page() {
+      const [current, setCurrent] = useState(form);
+      return <ExamSettingsSection exam={exam} settings={settingsOf(current, false, setCurrent)} />;
+    }
+    render(<Page />);
+    const grade6 = screen.getAllByRole<HTMLInputElement>('spinbutton')[0]!;
+    fireEvent.change(grade6, { target: { value: '52' } });
+    fireEvent.change(grade6, { target: { value: '' } }); // what the browser reports for "52."
+    expect(grade6.value).toBe('');
   });
 
   it('changes only the grade that was edited', () => {

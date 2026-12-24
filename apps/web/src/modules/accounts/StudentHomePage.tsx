@@ -1,4 +1,4 @@
-import type { Me } from '@codemark/contracts';
+import { EnrolmentNo, JoinExamBody, type Me } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
@@ -15,11 +15,11 @@ import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 
-/** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 const refusesNumber = (error: unknown) =>
   error instanceof ApiClientError &&
   (error.code === 'ENROLMENT_NOT_LISTED' || error.code === 'ENROLMENT_TAKEN');
 
+/** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 export function StudentHomePage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -71,8 +71,8 @@ export function StudentHomePage({ me }: { me: Me }) {
                 autoComplete="off"
                 // JoinExamBody's limits; the browser names the problem next to the field.
                 required
-                minLength={4}
-                maxLength={32}
+                minLength={JoinExamBody.shape.joinCode.minLength!}
+                maxLength={JoinExamBody.shape.joinCode.maxLength!}
                 value={joinCode}
                 onChange={(event) => setJoinCode(event.target.value)}
               />
@@ -92,7 +92,9 @@ export function StudentHomePage({ me }: { me: Me }) {
             )}
             <Button
               type="submit"
-              disabled={join.isPending || (askNumber && !/^\d{8}$/.test(enrolmentNo))}
+              disabled={
+                join.isPending || (askNumber && !EnrolmentNo.safeParse(enrolmentNo).success)
+              }
             >
               <PlusIcon aria-hidden="true" />
               {t('accounts.home.join')}

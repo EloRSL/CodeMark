@@ -1,34 +1,15 @@
 import { buildStudentView } from '@codemark/core';
 import type { ExamContent } from '@codemark/contracts';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useOutletContext, useParams } from 'react-router';
-import { api, errorKey } from '@/lib/api';
+import { useOutletContext } from 'react-router';
 import { TaskTextContent } from './TaskTextContent';
 
 /** The design's columns: a wide input and a narrower output (A2-predogled). */
 const TEST_ROW = 'grid gap-3 sm:grid-cols-[minmax(0,560px)_minmax(0,300px)]';
 
 export function ExamPreviewPage() {
-  const { examId = '' } = useParams();
   const { t } = useTranslation();
-  const draft = useOutletContext<ExamContent | null>();
-  const detail = useQuery({
-    queryKey: ['exam', examId],
-    queryFn: () => api('exams.get', { params: { examId } }),
-    enabled: draft === null,
-  });
-  const content = draft ?? (detail.data?.role === 'professor' ? detail.data.draft : null);
-
-  if (draft === null && detail.isLoading) return <p>{t('common.loading')}</p>;
-  if (draft === null && detail.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(detail.error))}
-      </p>
-    );
-  if (!content) return null;
-
+  const content = useOutletContext<ExamContent>();
   const view = buildStudentView(content);
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-5">

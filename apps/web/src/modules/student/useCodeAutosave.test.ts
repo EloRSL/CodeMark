@@ -68,6 +68,19 @@ describe('useCodeAutosave', () => {
     expect(result.current).toBe(first);
   });
 
+  it("leaves another tab's newer code alone until something is typed here", () => {
+    const { rerender } = renderHook(({ code }) => useCodeAutosave(key, code), {
+      initialProps: { code: 'older' },
+    });
+    act(() => vi.advanceTimersByTime(5000));
+    localStorage.setItem(key, 'newer, from another tab');
+    act(() => vi.advanceTimersByTime(5000));
+    expect(loadSavedCode(key)).toBe('newer, from another tab');
+    rerender({ code: 'typed here again' });
+    act(() => vi.advanceTimersByTime(5000));
+    expect(loadSavedCode(key)).toBe('typed here again');
+  });
+
   it('saves when the page goes away, and stops once the task is gone', () => {
     const { rerender, unmount } = renderHook(({ code }) => useCodeAutosave(key, code), {
       initialProps: { code: 'print(5)' },

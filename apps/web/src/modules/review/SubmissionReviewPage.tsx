@@ -20,7 +20,7 @@ import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { ScoreHistory } from './ScoreHistory';
-import type { QueueState } from './ReviewQueueList';
+import { storeInQueue, type QueueState } from './ReviewQueueList';
 
 /** One submission on the review screen (S33, S34): its code, check result and scores. */
 export function SubmissionReviewPage() {
@@ -43,18 +43,25 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
     queryKey: reviewKey,
     queryFn: () => api('review.submission', { params: { submissionId } }),
   });
-  // A confirm changes this submission's records and the queue's counts. False when they couldn't
-  // be read again: the query then shows its error.
-  const refresh = () => {
-    // the graded counts reload on their own: a save doesn't wait for every page of the exam
-    void client.invalidateQueries({ queryKey: ['review.all', examId] });
-    return Promise.all([
-      client.invalidateQueries({ queryKey: reviewKey }, { throwOnError: true }),
-      client.invalidateQueries({ queryKey: ['review.queue', examId] }, { throwOnError: true }),
-    ]).then(
-      () => true,
-      () => false,
-    );
+  // A confirm changes this submission's records and the queue's counts. False when the records
+  // couldn't be read again: the query then shows its error.
+  const refresh = async () => {
+    const before = client.getQueryData<Review>(reviewKey);
+    // the save that just ended is the only one running: they share a scope
+    const running = { mutationKey: ['review.save', submissionId], status: 'pending' as const };
+    const sentAt = client
+      .getMutationCache()
+      .find({ ...running, predicate: ({ state }) => !state.isPaused })?.state.submittedAt;
+    try {
+      // 'all': also when the professor has gone on to the next submission
+      const refetch = { queryKey: reviewKey, refetchType: 'all' as const };
+      await client.invalidateQueries(refetch, { throwOnError: true });
+    } catch {
+      return false;
+    }
+    const after = client.getQueryData<Review>(reviewKey);
+    if (before && after) storeInQueue(client, examId, before, after, sentAt);
+    return true;
   };
 
   // The criteria with points or a comment that aren't stored yet, and what each row shows now.

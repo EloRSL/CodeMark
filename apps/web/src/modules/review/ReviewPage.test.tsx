@@ -6,12 +6,13 @@ import {
   type SubmissionReview,
 } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router';
-import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, NetworkError } from '@/lib/api';
+import type { ComponentProps, ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { ApiClientError } from '@/lib/api';
 import type { CodeEditorProps } from '@/lib/editor';
+import type { AiStatusPanel } from '@/modules/grading';
 import { ReviewLayout, ReviewPage } from './ReviewPage';
 import { SubmissionReviewPage } from './SubmissionReviewPage';
 
@@ -57,7 +58,13 @@ vi.mock('@/modules/submissions/HiddenTestCheck', async () => {
   };
 });
 vi.mock('@/modules/grading', () => ({
-  AiStatusPanel: ({ examId }: { examId: string }) => <p>AI status of {examId}</p>,
+  AiStatusPanel: ({ examId, onProgress }: ComponentProps<typeof AiStatusPanel>) => (
+    <>
+      <p>AI status of {examId}</p>
+      <button onClick={() => onProgress?.(false)}>more suggestions of {examId}</button>
+      <button onClick={() => onProgress?.(true)}>last suggestions of {examId}</button>
+    </>
+  ),
 }));
 vi.mock('@/lib/editor', () => ({
   CodeEditor: ({ value, highlightLines }: CodeEditorProps) => (
@@ -91,6 +98,7 @@ function exam(state: ExamForProfessor['exam']['state']): ExamForProfessor {
     joinCode: 'JOIN',
     settings: DEFAULT_SETTINGS,
     draft: { schemaVersion: 1, tasks: [] },
+    draftRev: 0,
     finalVersionTasks: [
       { id: TASK, title: 'Digits' },
       { id: TASK2, title: 'Sums' },
@@ -116,6 +124,8 @@ const item = (
   criteria: 3,
   disagrees: false,
   rounds: 0,
+  studentGraded: 0,
+  studentTotal: 1,
   ...fields,
 });
 // The two rows differ in every field, so a value shown in the wrong row fails a test.
@@ -134,7 +144,17 @@ const firstPage: ReviewQueue = {
   ],
   nextCursor: 'page-2',
   notChecked: 1,
+  graded: 0,
+  total: 3,
 };
+const queueOf = (items: ReviewQueue['items'], fields: Partial<ReviewQueue> = {}): ReviewQueue => ({
+  items,
+  nextCursor: null,
+  notChecked: 0,
+  graded: 0,
+  total: items.length,
+  ...fields,
+});
 
 const review: SubmissionReview = {
   submission: {
@@ -241,7 +261,7 @@ describe('ReviewPage', () => {
       if (key === 'review.queue')
         return Promise.resolve(
           args.query?.cursor
-            ? { items: [item(S2, 'Cvetka')], nextCursor: null, notChecked: 1 }
+            ? queueOf([item(S2, 'Cvetka')], { notChecked: 1, total: 3 })
             : firstPage,
         );
       throw new Error(`unexpected ${key}`);
@@ -279,57 +299,67 @@ describe('ReviewPage', () => {
     });
   });
 
-  it('counts the graded submissions of every page in the header', async () => {
-    apiMock.mockImplementation((key: string, args: { query?: { cursor?: string } }) =>
+  it('shows the graded counts the server sends, and reads the queue only once for them', async () => {
+    const items = [item(S0, 'Ana', { studentGraded: 1, studentTotal: 2 })];
+    apiMock.mockImplementation((key: string) =>
       Promise.resolve(
         key === 'exams.get'
           ? exam('closed')
-          : args.query?.cursor
-            ? {
-                items: [item(S2, 'Cvetka', { confirmed: 3, criteria: 3 })],
-                nextCursor: null,
-                notChecked: 0,
-              }
-            : firstPage,
+          : queueOf(items, { nextCursor: 'page-2', graded: 40, total: 153 }),
       ),
     );
     renderAt(`/exams/${EXAM}/review`);
-    expect(await screen.findByText('review.gradedTotal {"graded":1,"total":3}')).toBeTruthy();
+    expect(await screen.findByText('review.gradedTotal {"graded":40,"total":153}')).toBeTruthy();
+    expect(screen.getByText('review.gradedCount {"graded":1,"total":2}')).toBeTruthy();
+    // each page of the queue reads the whole exam (CAP-8)
+    expect(callsOf('review.queue')).toHaveLength(1);
   });
 
-  it('says the graded counts failed when a page of all the work fails, and keeps the queue', async () => {
-    const base = apiMock.getMockImplementation()!;
-    apiMock.mockImplementation((key: string, args: { query?: { cursor?: string } }) =>
-      key === 'review.queue' && args.query?.cursor
-        ? Promise.reject(new NetworkError())
-        : base(key, args),
+  it.each([
+    ['of 300 submissions each time', 300, [2, 3, 4, 5]],
+    ['of 301 every five minutes, and after the last one', 301, [1, 2, 2, 3]],
+  ])('for new AI suggestions, reads the queue %s', async (_, total, reads) => {
+    apiMock.mockImplementation((key: string) =>
+      Promise.resolve(key === 'exams.get' ? exam('closed') : queueOf([], { total })),
     );
-    renderAt(`/exams/${EXAM}/review`);
-    const alert = await screen.findByText('review.countsFailed');
-    expect(alert.parentElement?.textContent).toBe('review.countsFailedcommon.networkError');
-    expect(screen.getByRole('link', { name: /^Ana/ })).toBeTruthy();
-    expect(screen.queryByText(/review\.gradedTotal/)).toBeNull();
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(1_000_000);
+      renderAt(`/exams/${EXAM}/review`);
+      await screen.findByText(/review\.gradedTotal/);
+      const suggestions = async (minute: number, which: 'more' | 'last') => {
+        clock.mockReturnValue(1_000_000 + minute * 60_000);
+        fireEvent.click(screen.getByText(`${which} suggestions of ${EXAM}`));
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+        return callsOf('review.queue').length;
+      };
+      expect([
+        await suggestions(4, 'more'),
+        await suggestions(5, 'more'),
+        await suggestions(6, 'more'),
+        await suggestions(7, 'last'),
+      ]).toEqual(reads);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
-  it('counts what a student has graded from all their work, not the filtered page', async () => {
-    apiMock.mockImplementation((key: string, args: { query?: { filter: string } }) =>
-      Promise.resolve(
-        key === 'exams.get'
-          ? exam('closed')
-          : {
-              items: [
-                item(S0, 'Ana'),
-                ...(args.query?.filter === 'all'
-                  ? [item(S2, 'Ana', { taskId: TASK2, confirmed: 3 })]
-                  : []),
-              ],
-              nextCursor: null,
-              notChecked: 0,
-            },
-      ),
-    );
+  it("says so when the header's counts can't be read, also with another list open", async () => {
+    let fails = false;
+    apiMock.mockImplementation((key: string, args: { query?: { filter?: string } }) => {
+      if (key === 'exams.get') return Promise.resolve(exam('closed'));
+      if (fails && args.query?.filter === 'needs-review')
+        return Promise.reject(new ApiClientError('INTERNAL', 500, 'broken'));
+      return Promise.resolve(queueOf([item(S0, 'Ana')]));
+    });
     renderAt(`/exams/${EXAM}/review`);
-    expect(await screen.findByText('review.gradedCount {"graded":1,"total":2}')).toBeTruthy();
+    await screen.findByText(/review\.gradedTotal/);
+    fireEvent.click(screen.getByRole('tab', { name: 'review.filters.all' }));
+    fails = true;
+    fireEvent.click(screen.getByText(`more suggestions of ${EXAM}`));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'review.countsFailederrors.INTERNAL',
+    );
   });
 
   it('warns about gradings that disagree and counts the ones that are in', async () => {
@@ -337,11 +367,7 @@ describe('ReviewPage', () => {
       Promise.resolve(
         key === 'exams.get'
           ? exam('closed')
-          : {
-              items: [item(S0, 'Ana', { rounds: 2, disagrees: true }), item(S1, 'Bor')],
-              nextCursor: null,
-              notChecked: 0,
-            },
+          : queueOf([item(S0, 'Ana', { rounds: 2, disagrees: true }), item(S1, 'Bor')]),
       ),
     );
     renderAt(`/exams/${EXAM}/review`);
@@ -358,15 +384,13 @@ describe('ReviewPage', () => {
     apiMock.mockImplementation((key: string, args: unknown) => {
       // the server's order (api.md #28, rule 4): enrolment number, then task
       if (key === 'review.queue')
-        return Promise.resolve({
-          items: [
-            item(S0, 'Ana'),
-            item(S2, 'Ana', { taskId: TASK2 }),
+        return Promise.resolve(
+          queueOf([
+            item(S0, 'Ana', { studentTotal: 2 }),
+            item(S2, 'Ana', { taskId: TASK2, studentTotal: 2 }),
             item(S1, 'Bor', { enrolmentNo: '63240002' }),
-          ],
-          nextCursor: null,
-          notChecked: 0,
-        });
+          ]),
+        );
       // nothing left to accept, so the green button only steps on
       if (key === 'review.submission')
         return Promise.resolve({ ...review, scoreRecords: [review.scoreRecords[1]] });
@@ -407,6 +431,9 @@ describe('ReviewPage', () => {
     // It also queues grading jobs, so the AI status reloads.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['grading.aiStatus', EXAM] });
     invalidate.mockRestore();
+    // New AI suggestions may be for the open submission.
+    fireEvent.click(screen.getByText(`more suggestions of ${EXAM}`));
+    await waitFor(() => expect(callsOf('review.submission')).toHaveLength(3));
   });
 
   it('shows a student no queue and runs no check', async () => {
@@ -578,8 +605,7 @@ describe('SubmissionReviewPage', () => {
         });
       }
       // the queue and the header's graded count
-      if (key === 'review.queue')
-        return Promise.resolve({ items: [], nextCursor: null, notChecked: 0 });
+      if (key === 'review.queue') return Promise.resolve(queueOf([]));
       if (key === 'review.confirm') return Promise.resolve(review.scoreRecords[0]);
       if (key === 'review.confirmAll') return Promise.resolve({ confirmed: 1 });
       throw new Error(`unexpected ${key}`);
@@ -719,9 +745,7 @@ describe('SubmissionReviewPage', () => {
     vi.stubGlobal('confirm', confirm);
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) =>
-      key === 'review.queue'
-        ? Promise.resolve({ items: [item(S0, 'Ana')], nextCursor: null, notChecked: 0 })
-        : base(key, args),
+      key === 'review.queue' ? Promise.resolve(queueOf([item(S0, 'Ana')])) : base(key, args),
     );
     renderAt(fromQueue(S1));
     leave((await screen.findAllByLabelText('review.points'))[0]!, '9');
@@ -768,6 +792,147 @@ describe('SubmissionReviewPage', () => {
     expect(confirm).toHaveBeenCalledWith('review.unsavedConfirm');
   });
 
+  describe('a saved score', () => {
+    // two records, both confirmed after the save, so the submission is graded
+    const [first, second] = review.scoreRecords;
+    const criteria = review.task.criteria.slice(0, 2);
+    const stored = { ...first!, state: 'confirmed' as const, points: 2 };
+    const bor = { studentTotal: 2, enrolmentNo: '63240002' };
+    const pages = (items: ReviewQueue['items'], total = 9) => {
+      const base = apiMock.getMockImplementation()!;
+      apiMock.mockImplementation((key: string, args: unknown) => {
+        if (key === 'review.queue') return Promise.resolve(queueOf(items, { graded: 4, total }));
+        if (key === 'review.submission')
+          return Promise.resolve({
+            ...review,
+            task: { ...review.task, criteria },
+            scoreRecords: [
+              callsOf('review.confirm').length > 0 ? stored : first!,
+              { ...second!, newSuggestion: false },
+            ],
+          });
+        return base(key, args);
+      });
+    };
+    const saveFirst = async () => {
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
+      leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+      await screen.findByText('review.gradedTotal {"graded":5,"total":9}');
+    };
+
+    it('changes the counts and the list without reading the queue again', async () => {
+      pages([
+        item(S1, 'Bor', { ...bor, criteria: 2, confirmed: 1 }),
+        item(S2, 'Bor', { ...bor, taskId: TASK2 }),
+      ]);
+      await saveFirst();
+      expect(screen.getByText('review.gradedCount {"graded":1,"total":2}')).toBeTruthy();
+      // graded, so it no longer needs a review; the student's other task still does
+      const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+      expect(links).not.toContain(`/exams/${EXAM}/review/${S1}`);
+      expect(links).toContain(`/exams/${EXAM}/review/${S2}`);
+      expect(callsOf('review.queue')).toHaveLength(1); // each read reads the whole exam (CAP-8)
+    });
+
+    it('counts when the professor has left the submission meanwhile', async () => {
+      pages([item(S1, 'Bor', { ...bor, criteria: 2, confirmed: 1 }), item(S2, 'Cvetka')]);
+      const base = apiMock.getMockImplementation()!;
+      const saved = Promise.withResolvers<{ confirmed: number }>();
+      apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) => {
+        if (key === 'review.confirmAll') return saved.promise;
+        if (key === 'review.submission' && args.params.submissionId === S1)
+          return Promise.resolve({
+            ...review,
+            task: { ...review.task, criteria },
+            scoreRecords: [
+              callsOf('review.confirmAll').length > 0 ? stored : first!,
+              { ...second!, newSuggestion: false },
+            ],
+          });
+        return base(key, args);
+      });
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
+      fireEvent.click(await screen.findByRole('button', { name: 'review.confirmAndNext' }));
+      await waitFor(() => expect(callsOf('review.confirmAll')).toHaveLength(1));
+      fireEvent.click(screen.getByRole('link', { name: /^Cvetka/ }));
+      await waitFor(() => expect(callsOf('review.submission')).toHaveLength(2));
+      saved.resolve({ confirmed: 1 });
+      expect(await screen.findByText('review.gradedTotal {"graded":5,"total":9}')).toBeTruthy();
+      expect(callsOf('review.queue')).toHaveLength(1);
+    });
+
+    it('survives an older answer of the queue that is still on its way', async () => {
+      const items = [item(S1, 'Bor', bor), item(S2, 'Bor', bor)];
+      pages(items);
+      const base = apiMock.getMockImplementation()!;
+      const older = Promise.withResolvers<ReviewQueue>();
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
+      const [points] = await screen.findAllByLabelText('review.points');
+      apiMock.mockImplementation((key: string, args: unknown) => {
+        if (key !== 'review.queue') return base(key, args);
+        const after = callsOf('review.confirm').length > 0;
+        return after ? Promise.resolve(queueOf(items, { graded: 5, total: 9 })) : older.promise;
+      });
+      fireEvent.click(screen.getByText(`more suggestions of ${EXAM}`));
+      await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
+      leave(points!, '2');
+      await screen.findByText('review.gradedTotal {"graded":5,"total":9}');
+      older.resolve(queueOf(items, { graded: 4, total: 9 }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.getByText('review.gradedTotal {"graded":5,"total":9}')).toBeTruthy();
+    });
+
+    it('counts once on a page that was read while it was being saved', async () => {
+      const items = (graded: number) => [
+        item(S1, 'Bor', { ...bor, studentGraded: graded }),
+        item(S2, 'Cvetka'), // an empty page would be read again anyway
+      ];
+      pages(items(0));
+      const base = apiMock.getMockImplementation()!;
+      const saved = Promise.withResolvers<unknown>();
+      apiMock.mockImplementation((key: string, args: { query?: { filter?: string } }) => {
+        if (key === 'review.confirm') return saved.promise;
+        if (key === 'review.queue' && args.query?.filter === 'all')
+          return Promise.resolve(queueOf(items(1), { graded: 5, total: 9 })); // has the score
+        return base(key, args);
+      });
+      renderAt(fromQueue(S1));
+      leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+      await waitFor(() => expect(callsOf('review.confirm')).toHaveLength(1));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5))); // a later millisecond
+      fireEvent.click(screen.getByRole('tab', { name: 'review.filters.all' }));
+      await screen.findByText('review.gradedCount {"graded":1,"total":2}');
+      saved.resolve(stored);
+      await screen.findByText('review.gradedTotal {"graded":5,"total":9}');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.getByText('review.gradedCount {"graded":1,"total":2}')).toBeTruthy();
+    });
+
+    it("doesn't put off the next suggestions of a big exam", async () => {
+      pages([item(S1, 'Bor', bor), item(S2, 'Bor', bor)], 301);
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      onTestFinished(() => clock.mockRestore());
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":301}');
+      clock.mockReturnValue(1_000_000 + 4 * 60_000);
+      leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+      await screen.findByText('review.gradedTotal {"graded":5,"total":301}');
+      clock.mockReturnValue(1_000_000 + 5 * 60_000);
+      fireEvent.click(screen.getByText(`more suggestions of ${EXAM}`));
+      await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
+    });
+
+    it('loads the next submissions once none is left in the list', async () => {
+      pages([item(S1, 'Bor', { ...bor, criteria: 2, confirmed: 1 })]);
+      renderAt(fromQueue(S1));
+      leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+      await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
+    });
+  });
+
   it('leaves after a score on its way is stored, without asking', async () => {
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
@@ -775,8 +940,7 @@ describe('SubmissionReviewPage', () => {
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) => {
       const stored = { ...review.scoreRecords[0]!, state: 'confirmed' as const, points: 2 };
-      if (key === 'review.queue')
-        return Promise.resolve({ items: [item(S0, 'Ana')], nextCursor: null, notChecked: 0 });
+      if (key === 'review.queue') return Promise.resolve(queueOf([item(S0, 'Ana')]));
       if (key === 'review.confirm')
         return new Promise((resolve) => {
           store = () => resolve(stored);

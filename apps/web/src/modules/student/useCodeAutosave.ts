@@ -32,8 +32,9 @@ export function forgetSavedCode(keys: readonly string[]) {
 }
 
 /**
- * Saves the typed code in the browser every 5 seconds, and when the page or the task goes away
- * (S14). Returns when it last saved, 'failed', or null before the first save.
+ * Saves the code typed in this tab in the browser every 5 seconds, and when the page or the task
+ * goes away (S14). Each change once: another tab's newer code stays. Returns when it last saved,
+ * 'failed', or null before the first save.
  */
 export function useCodeAutosave(key: string, code: string | undefined) {
   const [saved, setSaved] = useState<number | 'failed' | null>(null);
@@ -47,6 +48,7 @@ export function useCodeAutosave(key: string, code: string | undefined) {
     // shortcut: a save between the removal and its event, or a key this tab never wrote, still writes
     // it back; a 'finished' marker in storage would close that if the keys must go (#191 question)
     let forgotten = false;
+    let written: string | undefined; // what this tab saved last
     const onStorage = (event: StorageEvent) => {
       if (event.key === key && event.newValue === null) forgotten = true;
     };
@@ -56,9 +58,12 @@ export function useCodeAutosave(key: string, code: string | undefined) {
       try {
         if (localStorage.getItem(key) === value) {
           setSaved((last) => (last === 'failed' ? Date.now() : last)); // e.g. undone back to it
+          written = value;
           return;
         }
+        if (value === written) return; // saved already, so another tab changed it since
         localStorage.setItem(key, value);
+        written = value;
         setSaved(Date.now());
       } catch (error: unknown) {
         console.error(error);

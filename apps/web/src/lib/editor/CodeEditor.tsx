@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { basicSetup } from 'codemirror';
 import { python } from '@codemirror/lang-python';
 import { autocompletion } from '@codemirror/autocomplete';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
@@ -20,6 +20,15 @@ export interface CodeEditorProps {
   /** As high as its lines, without the 200 px minimum. */
   fitContent?: boolean;
 }
+
+/**
+ * One step of indentation: the one the code's first block has, else four spaces, as most Python.
+ * CodeMirror needs the right one: with another, Enter leaves the block or breaks its indentation.
+ */
+const blockIndent = (code: string) => BLOCK.exec(code)?.[2] ?? '    ';
+// a header such as "def f(n):", then, after empty lines and comments, how much further in it goes on
+const BLOCK =
+  /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?\n(?:[ \t]*(?:#.*)?\n)*\1( +|\t+)\S/m;
 
 const readOnlyConfig = new Compartment();
 const autocompleteConfig = new Compartment();
@@ -124,6 +133,7 @@ export function CodeEditor({
         extensions: [
           basicSetup,
           python(),
+          indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString())),
           editorTheme,
           pythonColours,
           readOnlyConfig.of(readOnlyExtension(false)),

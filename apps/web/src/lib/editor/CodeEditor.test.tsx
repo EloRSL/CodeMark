@@ -2,7 +2,7 @@
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CodeEditor } from './CodeEditor';
 
@@ -98,6 +98,30 @@ describe('CodeEditor', () => {
 
     expect(view.state.facet(EditorState.readOnly)).toBe(false);
     expect(view.state.facet(EditorView.editable)).toBe(true);
+  });
+
+  it.each([
+    ['four spaces, as Python code usually is', 'def f(n):\n    total = 0', '    '],
+    ['four spaces in a new block', 'x = 1\ndef f(n):', '    '],
+    ['two spaces in code that has two', 'def f(n):\n  total = 0', '  '],
+    ['two spaces after a comment and an empty line', 'if a:  # why\n\n  b()', '  '],
+    ['a tab in code that has tabs', 'def f(n):\n\ttotal = 0', '\t'],
+    [
+      'four below a docstring with an example',
+      '"""Example:\n  f(2)\n"""\ndef f(n):\n    x = 1',
+      '    ',
+    ],
+    ['four below a dictionary', 'd = {"a":\n  1}\ndef f(n):\n    x = 1', '    '],
+    ['four below a comment further in', 'def f(n):\n        # why\n    x = 1', '    '],
+    ['two inside a method of a class', 'class A:\n  def f(self):\n    x = 1', '    '],
+  ])('indents by %s', (_, code, indent) => {
+    const { container } = render(<CodeEditor value={code} autocomplete={false} />);
+    const view = getEditor(container);
+    const enter = () =>
+      runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'Enter' }), 'editor');
+    act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+    act(() => void enter());
+    expect(view.state.doc.toString()).toBe(`${code}\n${indent}`);
   });
 
   it('highlights selected lines', () => {

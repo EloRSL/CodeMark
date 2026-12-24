@@ -38,12 +38,18 @@ export function ExamPage() {
   const { draft, initialize, initialized, persistDraft, draftChanged, save, saveError } = drafting;
 
   useEffect(() => {
-    if (professorDetail && savesRunning === 0 && !initialized) {
-      initialize(professorDetail.draft);
-      setActiveTaskId(professorDetail.draft.tasks[0]?.id ?? null);
+    if (!professorDetail || savesRunning > 0) return;
+    const { tasks } = professorDetail.draft;
+    if (!initialized) {
+      initialize(professorDetail);
+      setActiveTaskId(tasks[0]?.id ?? null);
       settings.initialize(professorDetail);
+    } else if (professorDetail.draftRev > (drafting.rev.current ?? 0) && !draftChanged) {
+      // saved in another tab or by someone else, and nothing was changed here
+      initialize(professorDetail);
+      setActiveTaskId((id) => (tasks.some((task) => task.id === id) ? id : (tasks[0]?.id ?? null)));
     }
-  }, [professorDetail, savesRunning, initialized]);
+  }, [professorDetail, savesRunning, initialized, draftChanged]);
 
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),
@@ -83,7 +89,9 @@ export function ExamPage() {
     waitForSettingsSave: settings.waitForSave,
     saving: save.isPending,
     closed,
+    conflict: drafting.conflict,
     persistDraft,
+    draftRev: drafting.rev,
   });
   // Signing out reloads the page, so the router never sees it: the same question and saves come first.
   useSignOutGuard(async () => {
@@ -158,13 +166,14 @@ export function ExamPage() {
           backLabel={t('exams.backToEditor')}
           title={professorDetail.exam.title}
         />
-        <Outlet context={draft} />
+        {/* the draft is null only until the effect above has filled it in */}
+        <Outlet context={draft ?? professorDetail.draft} />
       </>
     );
 
   const publishDraft = () => {
     if (!draft) return;
-    void persistDraft(draft).then(
+    void persistDraft(draft, true).then(
       () => publish.mutate(),
       () => undefined,
     );
@@ -172,7 +181,7 @@ export function ExamPage() {
 
   const publishVersion = () => {
     if (!draft) return;
-    void persistDraft(draft).then(
+    void persistDraft(draft, true).then(
       () => version.mutate(note),
       () => undefined,
     );

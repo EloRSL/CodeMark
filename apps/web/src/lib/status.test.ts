@@ -57,6 +57,7 @@ let served: Notice[];
 let latencyMs: number;
 let skewMs: number;
 let down: boolean; // fetch gets no answer while true
+let denied: boolean; // the server answers 401 while true
 // Fake timers give a 0 ms timer made during a tick 1 ms of delay, so a tick(0) would never
 // run react-query's setTimeout(0) batches or a 0 ms sleep. Microtasks run inside every tick.
 notifyManager.setScheduler(queueMicrotask);
@@ -64,6 +65,10 @@ const sleep = (ms: number) => (ms ? new Promise((resolve) => setTimeout(resolve,
 const fetchMock = vi.fn<typeof fetch>(async (input) => {
   const since = new URL(String(input), 'http://localhost').searchParams.get('since');
   if (down) throw new TypeError('Failed to fetch');
+  if (denied) {
+    const error = { code: 'UNAUTHENTICATED', message: 'signed out' };
+    return { ok: false, status: 401, json: async () => ({ error }) } as Response;
+  }
   await sleep(latencyMs / 2);
   const serverTime = new Date(Date.now() + skewMs).toISOString();
   await sleep(latencyMs / 2);
@@ -108,6 +113,7 @@ beforeEach(() => {
   latencyMs = 0;
   skewMs = 0;
   down = false;
+  denied = false;
   visibility = 'visible';
   client = new QueryClient();
   fetchMock.mockClear();
@@ -150,6 +156,53 @@ describe('useExamStatus', () => {
     expect(urls()).toHaveLength(1);
     await setVisibility('visible');
     expect(urls()).toHaveLength(2);
+  });
+
+  it('asks again soon after a failed poll, because Submit waits for a good one', async () => {
+    const { result } = await mountStatus();
+    down = true;
+    await tick(POLL + 7000); // the poll, and react-query's three retries after 1, 2 and 4 s
+    expect(result.current.error).toBeInstanceOf(NetworkError);
+    down = false;
+    await tick(LIMITS.pollRetryMs);
+    expect(result.current.error).toBeNull();
+    const polls = urls().length;
+    await tick(POLL - 1); // and then as rarely as before
+    expect(urls()).toHaveLength(polls);
+  });
+
+  it('sends one request per poll while the server is down, not each with its retries', async () => {
+    await mountStatus();
+    down = true;
+    await tick(POLL + 7000);
+    const before = urls().length;
+    await tick(6 * LIMITS.pollRetryMs);
+    expect(urls()).toHaveLength(before + 6);
+  });
+
+  it('asks no sooner after a denial, which no retry changes', async () => {
+    const { result } = await mountStatus();
+    denied = true;
+    await tick(POLL + 7000);
+    expect(result.current.error).toMatchObject({ status: 401 });
+    const before = urls().length;
+    await tick(POLL - 1);
+    expect(urls()).toHaveLength(before);
+  });
+
+  it('keeps the error of a first poll while the next one runs, so the page stays', async () => {
+    down = true;
+    const { result } = await mountStatus();
+    await tick(7000);
+    expect(result.current.error).toBeInstanceOf(NetworkError);
+    latencyMs = 4000;
+    down = false;
+    await tick(LIMITS.pollRetryMs + 1000); // the next poll is on its way
+    expect(result.current.status).toBeNull();
+    expect(result.current.error).toBeInstanceOf(NetworkError);
+    await tick(3000);
+    expect(result.current.status).not.toBeNull();
+    expect(result.current.error).toBeNull();
   });
 
   it('refresh() polls now and reuses a poll that is already running', async () => {

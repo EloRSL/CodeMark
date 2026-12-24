@@ -123,16 +123,24 @@ export function ExamEditor({
           saving={save.isPending}
           saved={save.isSuccess && !drafting.draftChanged}
           publishing={publishing}
+          serverNow={settings.serverNow}
           onPreview={() => leaveFor('preview')}
           onStudents={() => void navigate('students')}
           onReview={() => void navigate('review')}
           onSaveDraft={() => draft && void persistDraft(draft).catch(() => undefined)}
           onPublish={onPublish}
         />
-        {errors.length > 0 && (
+        {(errors.length > 0 || drafting.takenOver) && (
           <div className="flex flex-col gap-2 px-4 pb-3 sm:px-6">
+            {drafting.takenOver && <Alert variant="warning">{t('exams.draftTakenOver')}</Alert>}
             {errors.map((error, index) => (
-              <Alert key={index}>{t(errorKey(error))}</Alert>
+              <Alert key={index}>
+                {t(
+                  drafting.conflict && error === drafting.saveError
+                    ? 'exams.draftConflict'
+                    : errorKey(error),
+                )}
+              </Alert>
             ))}
           </div>
         )}

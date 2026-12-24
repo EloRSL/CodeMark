@@ -2,10 +2,12 @@ import {
   type ExamForProfessor,
   LIMITS,
   ReviewFilter,
+  type ReviewQueue,
   type ReviewQueueItem,
+  type SubmissionReview as Review,
 } from '@codemark/contracts';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +19,8 @@ import { api, errorKey } from '@/lib/api';
 /** The location state a queue link passes on, so "Next" steps through the page it came from. */
 export type QueueState = { queue: string[] };
 
-const sameStudent = (a: ReviewQueueItem, b: ReviewQueueItem) =>
+type Student = Pick<ReviewQueueItem, 'studentName' | 'enrolmentNo'>;
+const sameStudent = (a: Student, b: Student) =>
   a.studentName === b.studentName && a.enrolmentNo === b.enrolmentNo;
 
 /** A page's submissions by student: the queue comes by student, then task (api.md #28, rule 4). */
@@ -31,33 +34,64 @@ function byStudent(items: ReviewQueueItem[]) {
   return groups;
 }
 
-export const isGraded = (item: ReviewQueueItem) => item.confirmed >= item.criteria;
+/** A page of the queue, with the graded counts of the whole exam. */
+export function useReviewQueue(
+  examId: string,
+  filter: ReviewFilter = 'needs-review',
+  cursor?: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['review.queue', examId, filter, cursor],
+    enabled,
+    queryFn: () => api('review.queue', { params: { examId }, query: { filter, cursor } }),
+  });
+}
 
 /**
- * Every counted submission of the exam, for the graded counts: a filtered page can't say how much
- * of the work is done.
- * shortcut: api.md #28 has no totals, so every page of "all" is read; ask for counts in the
- * contract once exams reach many pages.
+ * Puts a submission's scores, sent at `sentAt`, into the loaded pages of the queue. Reading them
+ * again after every save would read the whole exam each time, and D1's day has 5 million rows (CAP-8).
  */
-export function useAllSubmissions(examId: string, enabled = true) {
-  return useQuery({
-    // its own key: a save reloads it without waiting for every page
-    queryKey: ['review.all', examId],
-    enabled,
-    queryFn: async () => {
-      const items: ReviewQueueItem[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await api('review.queue', {
-          params: { examId },
-          query: { filter: 'all', cursor },
-        });
-        items.push(...page.items);
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor);
-      return items;
-    },
-  });
+export function storeInQueue(
+  client: QueryClient,
+  examId: string,
+  before: Review,
+  after: Review,
+  sentAt = Infinity,
+) {
+  const { submissionId, studentName, enrolmentNo } = after.submission;
+  const confirmed = (review: Review) =>
+    review.scoreRecords.filter((record) => record.state === 'confirmed').length;
+  const graded = (review: Review) => confirmed(review) >= review.task.criteria.length;
+  const change = Number(graded(after)) - Number(graded(before));
+  const done = graded(after) && !after.scoreRecords.some((record) => record.newSuggestion);
+  const pages = client.getQueriesData<ReviewQueue>({ queryKey: ['review.queue', examId] });
+  for (const [queryKey, page] of pages) {
+    const { dataUpdatedAt: updatedAt, fetchStatus } = client.getQueryState(queryKey)!;
+    if (fetchStatus === 'fetching' || updatedAt > sentAt) {
+      // read while the score was on its way: with it or without it, only the server knows
+      void client.invalidateQueries({ queryKey, exact: true });
+      continue;
+    }
+    if (!page) continue;
+    const items = page.items
+      .filter(
+        (item) => item.submissionId !== submissionId || !done || queryKey[2] !== 'needs-review',
+      )
+      .map((item) => ({
+        ...item,
+        ...(item.submissionId === submissionId && { confirmed: confirmed(after) }),
+        ...(sameStudent(item, { studentName, enrolmentNo }) && {
+          studentGraded: item.studentGraded + change,
+        }),
+      }));
+    const next = { ...page, items, graded: page.graded + change };
+    // updatedAt stays when the server was read, so new AI suggestions load it in time (ReviewPage)
+    client.setQueryData<ReviewQueue>(queryKey, next, { updatedAt });
+    // nothing left on the page: the next submissions take its place
+    if (items.length === 0 && page.items.length > 0)
+      void client.invalidateQueries({ queryKey, exact: true });
+  }
 }
 
 /**
@@ -72,13 +106,7 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
 
-  const queue = useQuery({
-    queryKey: ['review.queue', examId, filter, cursor],
-    queryFn: () => api('review.queue', { params: { examId }, query: { filter, cursor } }),
-  });
-
-  // its error shows with the header's count (ReviewPage)
-  const all = useAllSubmissions(examId);
+  const queue = useReviewQueue(examId, filter, cursor);
 
   const items = queue.data?.items ?? [];
   const groups = byStudent(items);
@@ -127,8 +155,8 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
           const current = group.some((item) => item.submissionId === submissionId);
           const open = current || !openInPage;
           // of all their work, not only what this filter and page show
-          const work = all.data?.filter((item) => sameStudent(item, first));
-          const done = !!work && work.every(isGraded);
+          const { studentGraded: graded, studentTotal: total } = first;
+          const done = graded >= total;
           return (
             <li key={first.submissionId} className="space-y-0.5">
               <Link
@@ -154,11 +182,7 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
                   {done && <CheckIcon aria-hidden="true" />}
-                  {work &&
-                    t('review.gradedCount', {
-                      graded: work.filter(isGraded).length,
-                      total: work.length,
-                    })}
+                  {t('review.gradedCount', { graded, total })}
                 </span>
               </Link>
 

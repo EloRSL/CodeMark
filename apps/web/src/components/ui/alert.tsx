@@ -43,32 +43,6 @@ function Alert({
   );
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="alert-title"
-      className={cn(
-        'font-semibold group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="alert-description"
-      className={cn(
-        'text-sm font-normal text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_p:not(:last-child)]:mb-4',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 /** How long a "saved" message stays before it closes itself (#196). */
 const SAVED_MS = 5000;
 
@@ -98,4 +72,4 @@ function SavedAlert({ children, onClose }: { children: React.ReactNode; onClose:
   );
 }
 
-export { Alert, AlertTitle, AlertDescription, SavedAlert };
+export { Alert, SavedAlert };
