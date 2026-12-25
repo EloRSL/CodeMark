@@ -11,7 +11,7 @@ export const jobHandlers: JobHandlers = {
   'grade.repeat': gradeRepeatJob,
 };
 
-/** The cron, every minute (internal-interfaces.md section 4). */
+/** The cron, LIMITS.cronRunsPerMinute runs every minute (internal-interfaces.md section 4). */
 export async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
   const db = createDb(env.DB);
   const now = clock.now();
