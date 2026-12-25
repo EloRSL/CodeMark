@@ -8,7 +8,7 @@ import {
   type NoticeKind,
   type UserRole,
 } from '@codemark/contracts';
-import { and, asc, eq, gt, gte, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { jobs, notices } from './schema';
 
@@ -170,34 +170,37 @@ export async function runDueJobs(
   }
   if (claimed >= limit) return claimed;
 
-  // 2. By type in JobType's order, so a grade.repeat waits for every due grade.submission (S46).
-  const due: { id: string }[] = [];
-  for (const type of JobType.options) {
-    if (claimed + due.length >= limit) break;
-    const ofType = await db
-      .select({ id: jobs.id })
-      .from(jobs)
-      .where(and(eq(jobs.status, 'queued'), eq(jobs.type, type), lte(jobs.runAfter, now)))
-      .orderBy(asc(jobs.runAfter))
-      .limit(limit - claimed - due.length);
-    due.push(...ofType);
-  }
+  // 2. Find and claim in one statement, so runs that start together never take the same job
+  // (issue #185). By type in JobType's order, so a grade.repeat waits for every due
+  // grade.submission (S46), then the oldest first.
+  const claimNext = async () => {
+    for (const type of JobType.options) {
+      const next = db
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(and(eq(jobs.status, 'queued'), eq(jobs.type, type), lte(jobs.runAfter, now)))
+        .orderBy(asc(jobs.runAfter))
+        .limit(1);
+      const job = await db
+        .update(jobs)
+        .set({
+          status: 'running',
+          lockedUntil: now + LIMITS.jobLockMs,
+          attempts: sql`${jobs.attempts} + 1`,
+          updatedAt: now,
+        })
+        .where(inArray(jobs.id, next))
+        .returning()
+        .get();
+      if (job) return job;
+    }
+    return undefined;
+  };
 
   // 3. One at a time, so a stopped run leaves at most one job locked.
-
-  for (const { id } of due) {
-    const job = await db
-      .update(jobs)
-      .set({
-        status: 'running',
-        lockedUntil: now + LIMITS.jobLockMs,
-        attempts: sql`${jobs.attempts} + 1`,
-        updatedAt: now,
-      })
-      .where(and(eq(jobs.id, id), eq(jobs.status, 'queued')))
-      .returning()
-      .get();
-    if (!job) continue; // another run claimed it
+  while (claimed < limit) {
+    const job = await claimNext();
+    if (!job) break; // nothing is due
     claimed++;
 
     // 4. A payload that fails its schema can't run, and onFailed can't take it either.

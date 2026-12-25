@@ -114,16 +114,37 @@ describe('runDueJobs', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it('lets four runs that start together take four different jobs (issue #185)', async () => {
+    for (const n of [1, 2, 3, 4, 5]) await enqueue(db, job(n, T - n), T);
+    const locks = new Set<number | null>();
+    const { handlers, run } = spyHandlers(async () => {
+      const rows = await db.select().from(jobs).where(eq(jobs.status, 'running'));
+      for (const r of rows) locks.add(r.lockedUntil);
+      return { kind: 'done' };
+    });
+    const counts = await Promise.all([1, 2, 3, 4].map(() => runDueJobs(db, env, T, 1, handlers)));
+    expect(counts).toEqual([1, 1, 1, 1]);
+    // the four oldest, each once; the newest waits for the next run
+    const ran = run.mock.calls.map(
+      ([payload]) => (payload as { submissionId: string }).submissionId,
+    );
+    expect(ran.sort()).toEqual([2, 3, 4, 5].map(sub));
+    expect((await row('grade:1')).status).toBe('queued');
+    expect([...locks]).toEqual([T + LIMITS.jobLockMs]); // each running job, while it runs
+  });
+
   it('claims one job at a time, so only the running one is locked', async () => {
     await enqueue(db, job(1), T);
     await enqueue(db, job(2), T);
-    const running: number[] = [];
+    const running: (number | null)[][] = [];
     const { handlers } = spyHandlers(async () => {
-      running.push((await db.select().from(jobs).where(eq(jobs.status, 'running'))).length);
+      const rows = await db.select().from(jobs).where(eq(jobs.status, 'running'));
+      running.push(rows.map((r) => r.lockedUntil));
       return { kind: 'done' };
     });
     expect(await runDueJobs(db, env, T, 2, handlers)).toBe(2);
-    expect(running).toEqual([1, 1]);
+    // the running job is locked until now + jobLockMs (ADR5-3), so a stopped run frees it later
+    expect(running).toEqual([[T + LIMITS.jobLockMs], [T + LIMITS.jobLockMs]]);
   });
 
   it('retries after 1, 5, 15 and 60 minutes, then fails and calls onFailed', async () => {
