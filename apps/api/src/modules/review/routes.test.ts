@@ -1543,6 +1543,28 @@ describe('review.statistics', () => {
     });
   });
 
+  it('counts no suggestion that arrived after the confirm', async () => {
+    const task = makeTask('First');
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anas = await submit(examId, task, ana.me.id);
+    await grade(anas, task, [1, 2, 3]);
+    await professor.request('POST', `/submissions/${anas}/confirm-all`);
+    // the first of the two AI records
+    await db
+      .update(scoreRecords)
+      .set({ suggestedPoints: 0, newSuggestion: true })
+      .where(
+        and(
+          eq(scoreRecords.submissionId, anas),
+          eq(scoreRecords.criterionId, task.criteria[0]!.id),
+        ),
+      );
+
+    expect(await (await statisticsOf(examId)).json()).toMatchObject({
+      ai: { count: 1, total: 1, higher: 0, lower: 0 },
+    });
+  });
+
   it('leaves out a task removed without bonus, and keeps a bonus task', async () => {
     const [kept, dropped] = [makeTask('Bonus'), makeTask('Removed')];
     const { examId } = await makeExam({ versions: [[kept, dropped]] });

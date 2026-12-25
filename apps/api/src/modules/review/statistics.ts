@@ -41,6 +41,7 @@ export async function examStatistics(
         points: scoreRecords.points,
         suggestedPoints: scoreRecords.suggestedPoints,
         source: scoreRecords.source,
+        newSuggestion: scoreRecords.newSuggestion,
       })
       .from(scoreRecords)
       .innerJoin(submissions, eq(submissions.id, scoreRecords.submissionId))
@@ -91,7 +92,8 @@ export async function examStatistics(
   const aiOf = (ids: string[]) => {
     const suggested = ids
       .flatMap((id) => recordsOf.get(id) ?? [])
-      .filter((r) => r.source === 'ai' && r.suggestedPoints !== null);
+      // a newer suggestion replaced the one the professor decided on, so it says nothing
+      .filter((r) => r.source === 'ai' && r.suggestedPoints !== null && !r.newSuggestion);
     return {
       count: suggested.filter((r) => r.points === r.suggestedPoints).length,
       total: suggested.length,
