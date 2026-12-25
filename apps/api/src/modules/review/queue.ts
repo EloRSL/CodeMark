@@ -20,7 +20,7 @@ import { scoreHistory, scoreRecords } from './schema';
 
 // review.queue (api.md #28) and review.submission (#29).
 
-/** The queue order: task position in the final version, then enrolment number, then ID (rule 4). */
+/** The queue order: enrolment number, then task position in the final version, then ID (rule 4). */
 type QueueKey = { t: number; e: string | null; s: string };
 
 type Entry = {
@@ -32,13 +32,13 @@ type Entry = {
 };
 
 function compareKeys(a: QueueKey, b: QueueKey): number {
-  if (a.t !== b.t) return a.t - b.t;
   if (a.e !== b.e) {
     if (a.e === null) return -1; // no enrolment number first, as SQLite sorts null
     if (b.e === null) return 1;
     // Stryker disable next-line EqualityOperator: a.e and b.e differ here
     return a.e < b.e ? -1 : 1;
   }
+  if (a.t !== b.t) return a.t - b.t;
   // Stryker disable next-line EqualityOperator: equal IDs mean the same key, where -1 and 0 both mean "not after"
   return a.s < b.s ? -1 : a.s > b.s ? 1 : 0;
 }

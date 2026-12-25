@@ -40,6 +40,7 @@ function renderVersions(note: string, newVersionDisabled = false) {
       note={note}
       onNoteChange={nothing}
       newVersionDisabled={newVersionDisabled}
+      adjustDisabled={false}
       onNewVersion={nothing}
       onAdjustTask={nothing}
     />,
@@ -90,6 +91,7 @@ describe('ExamVersionsSection tasks in the grade', () => {
         note=""
         onNoteChange={nothing}
         newVersionDisabled={false}
+        adjustDisabled={false}
         onNewVersion={nothing}
         onAdjustTask={onAdjustTask}
       />,

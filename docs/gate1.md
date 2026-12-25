@@ -21,6 +21,7 @@ Rules:
 | 5 | Students join | Ana, Bor, Cvetka sign in and join (`exams.join`) with 63240001, 63240002, 63240003 | each gets the `examId`; the page shows the title and the opening time |
 | 6 | The exam opens | `test.clock` T0 + 11 min, then each page's next poll | state `open`; tasks and editor shown |
 | 7 | Run public tests | each student pastes their code (`demo-data.md`) and clicks **Run public tests** | Ana 2 of 2, Bor 2 of 2, Cvetka 0 of 2 with `SyntaxError` in the output |
+| 7a | Signing out stops a submission that waits to be sent again | a new browser with its clock fixed at T0 + 16 min: Ana signs in, writes `print(42)` and submits while every submission request fails; she signs out and Bor signs in in the same browser | after one request "Connection lost. Retrying submission..." shows; sign-out opens the sign-in page and Bor lands on his home page (#157); after the first retry delay (`LIMITS.submissionRetryDelaysMs[0]`) no second request was sent |
 | 8 | Submit | **Submit for grading**, confirm (`submissions.create`) | a receipt each: `late: false`, `version: 1`, `sha256` equals `sha256Hex(code)`; "Submitted at 10:11" (Ljubljana time) |
 | 9 | Close now | settings, "Close now" (`exams.updateSettings`, `closesAt` = now) at T0 + 12 min | `closesAt` T0 + 12 min; state still `open` (grace) |
 | 10 | The exam closes | `test.clock` T0 + 13 min + 1 s; `test.runJobs` | `examsClosed: 1`; state `closed`; the professor's status has an `exam_closed` notice |
@@ -61,6 +62,7 @@ butarca writes the deployed mode and tries it once. EloRSL then does the Gate 1 
 - Before the hand-in, on 2027-01-03, a Cloudflare administrator makes a backup and removes every "Gate exam" and the other test exams with everything that belongs to them, so that the demo shows only the exams of the demo seed.
 - In step 2, the exam opens 2 minutes from now. Step 6 waits for the opening. Step 10 waits for the cron: up to 3 minutes after "Close now" (the 60-second grace period, up to one minute until the next cron run, and a minute more for a late trigger). Step 12 waits until `grading.aiStatus` shows `jobsQueued: 0` (up to 15 minutes).
 - Step 6 doesn't set the students' browser clocks 5 minutes ahead; the browser keeps the computer's clock, and the countdown is checked against the server's clock.
+- Step 7a is skipped. It fixes the browser's clock and makes the submission requests fail, which only a local run can do.
 - Step 12 checks shapes, not numbers: every "ai" record has a suggestion with points in range and a reason, or is left for manual grading because the AI's answer for that submission failed; "runs" points are Ana 3, Bor 2, and Cvetka 1 or 0. It fails when the AI suggested no "ai" criterion at all: that run had no AI.
 - Step 13 gives 0 points, with a comment, to each criterion left for manual grading, then **Accept all** as in the table.
 - Step 15 checks that each grade equals `grade()` of the confirmed points.
