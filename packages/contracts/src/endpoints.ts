@@ -42,6 +42,7 @@ import {
 import {
   ConfirmAllResponse,
   ConfirmBody,
+  ExamStatistics,
   MyResults,
   ReleaseResponse,
   ReviewQuery,
@@ -422,6 +423,15 @@ export const endpoints = {
     scope: 'exam',
     summary: "The caller's released results",
     response: MyResults,
+  },
+  'review.statistics': {
+    method: 'GET',
+    path: '/exams/:examId/statistics',
+    module: 'review',
+    access: 'professor',
+    scope: 'exam',
+    summary: 'The class statistics of a closed exam',
+    response: ExamStatistics,
   },
   'exams.finish': {
     method: 'POST',

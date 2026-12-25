@@ -60,6 +60,7 @@ Index:
 | 35 | `exams.finish` | POST `/api/exams/{examId}/finish` | student, exam | accounts | butarca |
 | 36 | `sandbox.next` | GET `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
 | 37 | `sandbox.submit` | POST `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
+| 38 | `review.statistics` | GET `/api/exams/{examId}/statistics` | professor, exam | review | bjaksic84 |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
@@ -251,7 +252,7 @@ Index:
 ### 22. `submissions.list`: GET `/api/exams/{examId}/submissions`
 
 - **Response:** `SubmissionListResponse`: every student member, sorted by enrolment number, with one entry per task of the current version.
-- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#35), so the live list shows who has finished (S31).
+- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#35), so the live list shows who has finished (S31). `checkedBy` names who stored the `hidden_results` rows of the counted submissions: `sandbox` for a row without `checked_by`, `browser` for one with it (S44).
 
 ### 23. `submissions.lateDecision`: POST `/api/submissions/{submissionId}/late-decision`
 
@@ -390,6 +391,16 @@ Index:
   2. Otherwise one entry per task of the final version, using the caller's counted submission. `code` is that submission's code, the caller's own, and null with `check` when the caller didn't submit the task. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null.
   3. `total`, `max`, `percent`, `grade` come from `grade()` with released confirmed points only.
   4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1). The caller's own `code` is not a quote.
+
+### 38. `review.statistics`: GET `/api/exams/{examId}/statistics`
+
+- **Response:** `ExamStatistics`.
+- **Errors:** `409 CONFLICT` when the state isn't `closed` or `released`.
+- **Rules:**
+  1. A student counts as submitted with at least one counted submission, and as graded when each of them has a confirmed record for every criterion of its task (tasks removed without bonus need none). The averages, the median, `passed` and `grades` are those of the graded students, from `grade()`.
+  2. `ai` counts the confirmed records with `source` `ai` and a suggestion: kept (`count`), raised and lowered.
+  3. `tasks` lists the final version's tasks that aren't removed without bonus, and `ai` leaves the same ones out. `averagePercent` is over the graded students, with 0 for one who didn't submit the task; `tests` counts the hidden tests of the counted submissions.
+  4. No student's name, number, code or score on its own.
 
 ---
 
