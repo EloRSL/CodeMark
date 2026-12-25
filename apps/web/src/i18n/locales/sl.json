@@ -305,6 +305,7 @@
     "taskNotSubmitted": "Še ni oddana",
     "taskChangedSubmitAgain": "Spremenjena, oddajte jo znova",
     "submitFailedElsewhere": "Naloge {{number}} ni bilo mogoče oddati.",
+    "retryingElsewhere": "Povezava je prekinjena. Oddaja naloge {{number}} se pošilja ponovno, zato strani še ne zaprite.",
     "openTask": "Odpri nalogo {{number}}",
     "testCrashed": "Program se je končal z napako. Podrobnosti so v zavihku »Izhod programa«.",
     "taskPoints_one": "{{count}} točka",
