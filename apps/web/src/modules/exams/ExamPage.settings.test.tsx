@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router';
+import { NetworkError } from '@/lib/api';
 import { ExamPage } from './ExamPage';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
@@ -91,7 +92,7 @@ afterEach(() => {
 });
 
 function renderPage() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <RouterProvider
@@ -172,6 +173,45 @@ describe('ExamPage settings', () => {
     expect(await screen.findByText('exams.settingsSaveSuccess')).toBeTruthy();
     expect(sent).toEqual([{ title: 'Practice' }]);
     expect(saveButton()).toHaveProperty('disabled', true);
+  });
+
+  it('compares with the saved values when the reload after a save fails', async () => {
+    const client = renderPage();
+    const title = await settingsField('exams.fields.title');
+    const [grade6] = screen.getAllByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(title, { target: { value: 'New title' } });
+    fireEvent.change(grade6!, { target: { value: '55' } });
+    const answer = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: { body: UpdateSettingsBody }) =>
+      key === 'exams.get' ? Promise.reject(new NetworkError()) : answer(key, args),
+    );
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(apiMock.mock.calls.filter(([key]) => key === 'exams.get')).toHaveLength(2);
+    expect(saveButton()).toHaveProperty('disabled', true);
+
+    // The server has the new values: typing back the old ones is a change to save.
+    fireEvent.change(title, { target: { value: 'Test exam' } });
+    expect(saveButton()).toHaveProperty('disabled', false);
+    fireEvent.change(title, { target: { value: 'New title' } });
+    expect(saveButton()).toHaveProperty('disabled', true);
+    fireEvent.change(grade6!, { target: { value: '50' } });
+    expect(saveButton()).toHaveProperty('disabled', false);
+  });
+
+  it('keeps the closing time of Close now as saved when the reload after it fails', async () => {
+    const client = renderPage();
+    const closesAt = await settingsField('exams.fields.closesAt');
+    const answer = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: { body: UpdateSettingsBody }) =>
+      key === 'exams.get' ? Promise.reject(new NetworkError()) : answer(key, args),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'exams.closeNow' }));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(closesAt.value).toBe('2026-12-01T11:30');
+    expect(saveButton()).toHaveProperty('disabled', true);
+    fireEvent.change(closesAt, { target: { value: '2026-12-01T13:00' } });
+    expect(saveButton()).toHaveProperty('disabled', false);
   });
 
   it('drops unsaved settings when the exam is released in another tab', async () => {

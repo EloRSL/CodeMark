@@ -101,6 +101,7 @@
     "task": "Task",
     "tasks": "Exam tasks",
     "defaultTaskTitle": "Task {{number}}",
+    "defaultCriterionName": "Correctness",
     "tests": "Tests",
     "addCriterion": "Add criterion",
     "removeCriterion": "Remove criterion",

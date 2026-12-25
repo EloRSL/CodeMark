@@ -11,11 +11,11 @@ describe('pointsOf', () => {
 
 describe('newCriterion', () => {
   it('gives every new criterion its own id and one point', () => {
-    const [first, second] = [newCriterion(), newCriterion()];
+    const [first, second] = [newCriterion('Pravilnost'), newCriterion('Pravilnost')];
     expect(first.id).not.toBe(second.id);
     expect(first).toEqual({
       id: first.id,
-      name: 'Correctness',
+      name: 'Pravilnost',
       description: '',
       maxPoints: 1,
       kind: 'ai',
