@@ -319,8 +319,8 @@ Index:
 - **Rules:**
   1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
-     - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
-     - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
+     - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
+     - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
      - A known limit: the estimate counts only our own Neurons. While the jobs wait an hour because of error 3036 or 4006, it is too early.
 
 ### 34. `grading.draft`: POST `/api/exams/{examId}/tasks/{taskId}/ai-draft`

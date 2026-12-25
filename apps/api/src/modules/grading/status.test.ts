@@ -27,17 +27,18 @@ describe('estimatedFinish', () => {
   it.each([
     ['nothing is queued', 0, 0, 100, null],
     ['no grading has succeeded yet', 5, 0, null, null],
-    ['the queue fits today', 5, 0, 100, NOW + 5 * MINUTE],
-    ['the queue just fits today', 10, budget - 1000, 100, NOW + 10 * MINUTE],
+    // four jobs a minute (LIMITS.cronRunsPerMinute): ceil(jobs / 4) minutes
+    ['the queue fits today', 5, 0, 100, NOW + 2 * MINUTE],
+    ['the queue just fits today', 10, budget - 1000, 100, NOW + 3 * MINUTE],
     // today holds 1 more; the 10 others fit tomorrow
-    ['the queue passes today', 11, budget - 100, 100, TOMORROW + 10 * MINUTE],
-    ['the budget is already overspent', 3, budget + 500, 100, TOMORROW + 3 * MINUTE],
+    ['the queue passes today', 11, budget - 100, 100, TOMORROW + 3 * MINUTE],
+    ['the budget is already overspent', 3, budget + 500, 100, TOMORROW + 1 * MINUTE],
     // 90 a day: 200 jobs are 90 + 90 + 20
-    ['the queue needs three days', 200, budget, 100, TOMORROW + 2 * DAY + 20 * MINUTE],
-    ['a day is exactly full', 180, budget, 100, TOMORROW + DAY + 90 * MINUTE],
+    ['the queue needs three days', 200, budget, 100, TOMORROW + 2 * DAY + 5 * MINUTE],
+    ['a day is exactly full', 180, budget, 100, TOMORROW + DAY + 23 * MINUTE],
     ['one grading costs more than the budget', 2, 0, budget * 2, TOMORROW + DAY + MINUTE],
     // the AI fake records 0 Neurons: the average counts as at least 1
-    ['gradings cost nothing', 5, 0, 0, NOW + 5 * MINUTE],
+    ['gradings cost nothing', 5, 0, 0, NOW + 2 * MINUTE],
   ])('when %s', (_, jobsQueued, neuronsUsedToday, average, expected) => {
     expect(estimatedFinish({ now: NOW, jobsQueued, neuronsUsedToday, average })).toBe(expected);
   });

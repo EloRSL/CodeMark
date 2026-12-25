@@ -8,7 +8,7 @@ There are three deployed parts and three outside services.
 
 | Component | What it is | Serves | Talks to |
 | --- | --- | --- | --- |
-| App Worker | One Cloudflare Worker on the free plan (`apps/api`, with `apps/web` built into its static assets) | The React app as static assets, the JSON API under `/api/*`, and the cron handler every minute | D1, Workers AI, Google, GitHub |
+| App Worker | One Cloudflare Worker on the free plan (`apps/api`, with `apps/web` built into its static assets) | The React app as static assets, the JSON API under `/api/*`, and the cron handler, `LIMITS.cronRunsPerMinute` runs every minute | D1, Workers AI, Google, GitHub |
 | Runner site | A static site on Cloudflare Pages (`apps/runner`) | The runner page, its Web Worker script and the pinned Pyodide files | Nothing. Its CSP blocks every connection except to itself. |
 | Browser app | The React app running in a browser | Students and professors | Only `/api/*` on its own origin, and the runner iframe through `postMessage` |
 | D1 | Cloudflare D1 (SQLite), created in Western Europe | All data | |
@@ -127,6 +127,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `jobMaxAttempts` | 5 | |
 | `jobRetryDelaysMs` | `[60000, 300000, 900000, 3600000]` | wait after attempts 1, 2, 3 and 4 |
 | `jobsPerCronRun` | 1 | |
+| `cronRunsPerMinute` | 4 | cron runs that start each minute: four triggers in `apps/api/wrangler.toml` that each mean every minute (issue #185) |
 | `examsClosedPerCronRun` | 10 | exams one cron run closes; the rest close in the next runs |
 | `jobsPerTestRun` | 100 | jobs one `test.runJobs` call runs at most |
 | `jobLockMs` | 600000 | a running job's lock |
@@ -134,7 +135,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `classListMax` | 2000 | enrolment numbers in one class list |
 | `reviewPageSize` | 50 | review queue items per page |
 
-The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
+The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, and `cronRunsPerMinute` starts four runs a minute (issue #185). On 2026-12-22 four triggers started exactly four runs a minute with no job due: 4 to 13 ms of CPU, and Cloudflare stopped none. Runs with real grading jobs are still to be measured (#185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
 
 ## 5. Environments and configuration
 
@@ -179,7 +180,7 @@ Deployment names: Worker `codemark`, Pages project `codemark-runner`, D1 databas
 | App and API | `https://codemark.elorsl.workers.dev`, the Worker `codemark` on the account's `elorsl.workers.dev` subdomain |
 | Runner site | `https://codemark-runner.pages.dev`, the production branch (`main`) of the Pages project `codemark-runner`. Each deploy also gets its own address, `https://<hash>.codemark-runner.pages.dev`; the app never uses those. |
 | Database | D1 `codemark-db` in Western Europe (`WEUR`); its ID is in `apps/api/wrangler.toml` |
-| Cron | the Cron Trigger `* * * * *` from `apps/api/wrangler.toml` |
+| Cron | the four Cron Triggers from `apps/api/wrangler.toml`, which each mean every minute (`LIMITS.cronRunsPerMinute`) |
 | Deploy | `.github/workflows/deploy.yml`, on every push to `main` (`conventions.md` section 12) |
 
 The deploy workflow runs these steps. When one fails, the ones after it don't run.
@@ -237,7 +238,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 
 | ID | Rule |
 | --- | --- |
-| CAP-1 | A cron run claims at most `LIMITS.jobsPerCronRun` (1) job. The reason: a run has 10 ms of CPU time and 50 D1 queries, and one grading job already took 24 ms of CPU time in the limits test (section 4). |
+| CAP-1 | A cron run claims at most `LIMITS.jobsPerCronRun` (1) job, and `LIMITS.cronRunsPerMinute` (4) runs start each minute. The reason: a run has 10 ms of CPU time and 50 D1 queries, and one grading job already took 24 ms of CPU time in the limits test (section 4). Runs that start together each claim a different job in one statement (`runDueJobs`). |
 | CAP-2 | A grading job uses at most 10 D1 queries. |
 | CAP-3 | Bulk writes go in one `db.batch()` or one `INSERT ... SELECT`, which D1 counts as one query. |
 | CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with the indexes on `notices(exam_id, id)` and `notices(exam_id, user_id, id)`. Nothing else. |

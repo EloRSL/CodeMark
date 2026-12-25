@@ -18,7 +18,8 @@ export function estimatedFinish(input: {
   if (jobsQueued === 0 || input.average === null) return null;
   const average = Math.max(1, input.average);
   const budget = LIMITS.aiDailyGradingBudget;
-  const cronMs = (count: number) => Math.ceil(count / LIMITS.jobsPerCronRun) * MINUTE_MS;
+  const perMinute = LIMITS.jobsPerCronRun * LIMITS.cronRunsPerMinute;
+  const cronMs = (count: number) => Math.ceil(count / perMinute) * MINUTE_MS;
 
   const today = Math.floor(Math.max(0, budget - neuronsUsedToday) / average);
   if (jobsQueued <= today) return now + cronMs(jobsQueued);
