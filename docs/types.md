@@ -632,8 +632,8 @@ type MyResults = {
 
 type ExamStatistics = {
   students: number;             // joined the exam
-  submitted: number;            // students with a counted submission
-  graded: number;               // of those, the ones whose submissions are all confirmed
+  submitted: number;            // students with a counted submission of a task not removed without bonus
+  graded: number;               // of those, the ones whose submissions of such tasks are all confirmed
   max: number;
   averageGrade: number | null;  // null when graded is 0, as the three below
   medianGrade: number | null;

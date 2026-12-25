@@ -28,7 +28,7 @@ export async function examStatistics(
 ): Promise<ExamStatistics> {
   const { examId, now } = input;
   const { exam } = await closedExam(db, examId, now);
-  const [{ snapshot }, adjustments, members, counted, records, checks] = await Promise.all([
+  const [{ snapshot }, adjustments, members, allCounted, records, checks] = await Promise.all([
     getFinalVersion(db, examId),
     getTaskAdjustments(db, examId),
     listStudentMembers(db, examId),
@@ -69,11 +69,12 @@ export async function examStatistics(
   const resultOf = (confirmed: { taskId: string; criterionId: string; points: number }[]) =>
     grade({ tasks: gradeTasks, confirmed, adjustments, settings: exam.settings });
 
-  // graded as release counts it
+  // graded as release counts it; a task removed without bonus is as if nobody submitted it
   const skipped = skippedTasks(adjustments);
+  const counted = allCounted.filter((s) => !skipped.has(s.taskId));
   const criteriaOf = new Map(snapshot.tasks.map((t) => [t.id, t.criteria.map((c) => c.id)]));
   const isReady = (submissionId: string, taskId: string) =>
-    skipped.has(taskId) || isConfirmed(recordsOf.get(submissionId), criteriaOf.get(taskId)!);
+    isConfirmed(recordsOf.get(submissionId), criteriaOf.get(taskId)!);
 
   const byStudent = Map.groupBy(counted, (submission) => submission.studentId);
   const graded = [...byStudent.values()]
@@ -114,7 +115,7 @@ export async function examStatistics(
     averagePercent: mean(graded.map((g) => g.percent)),
     passed: graded.length - grades[0]!,
     grades,
-    ai: aiOf(counted.filter((s) => !skipped.has(s.taskId)).map((s) => s.submissionId)),
+    ai: aiOf(counted.map((s) => s.submissionId)),
     // a task kept as a bonus still adds points, so it stays
     tasks: snapshot.tasks
       .filter((task) => !skipped.has(task.id))

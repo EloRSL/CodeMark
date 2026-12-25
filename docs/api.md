@@ -1,6 +1,6 @@
 # API
 
-All 37 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 38 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -397,7 +397,7 @@ Index:
 - **Response:** `ExamStatistics`.
 - **Errors:** `409 CONFLICT` when the state isn't `closed` or `released`.
 - **Rules:**
-  1. A student counts as submitted with at least one counted submission, and as graded when each of them has a confirmed record for every criterion of its task (tasks removed without bonus need none). The averages, the median, `passed` and `grades` are those of the graded students, from `grade()`.
+  1. Submissions of tasks removed without bonus don't count. A student counts as submitted with at least one counted submission, and as graded when each of them has a confirmed record for every criterion of its task. The averages, the median, `passed` and `grades` are those of the graded students, from `grade()`.
   2. `ai` counts the confirmed records with `source` `ai` and a suggestion: kept (`count`), raised and lowered. A record with `newSuggestion` doesn't count: its suggestion is no longer the one the professor decided on.
   3. `tasks` lists the final version's tasks that aren't removed without bonus, and `ai` leaves the same ones out. `averagePercent` is over the graded students, with 0 for one who didn't submit the task; `tests` counts the hidden tests of the counted submissions.
   4. No student's name, number, code or score on its own.
@@ -406,7 +406,7 @@ Index:
 
 ## Test-only endpoints (timursic2)
 
-The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 37 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
+The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 38 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
 
 ### T1. `test.clock`: POST `/api/test/clock`
 

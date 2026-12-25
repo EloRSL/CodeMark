@@ -128,8 +128,8 @@ const Share = z.object({ count: z.int().min(0), total: z.int().min(0) });
 /** The class statistics of a closed exam. Only confirmed points count. */
 export const ExamStatistics = z.object({
   students: z.int().min(0), // joined the exam
-  submitted: z.int().min(0), // students with a counted submission
-  graded: z.int().min(0), // of those, the ones whose submissions are all confirmed
+  submitted: z.int().min(0), // students with a counted submission of a task not removed without bonus
+  graded: z.int().min(0), // of those, the ones whose submissions of such tasks are all confirmed
   max: z.number().min(0),
   averageGrade: z.number().nullable(), // null when graded is 0, as the three below
   medianGrade: z.number().nullable(),

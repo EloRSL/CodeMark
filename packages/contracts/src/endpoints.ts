@@ -96,7 +96,7 @@ export type EndpointDef = {
   response: ResponseKind;
 };
 
-/** The 37 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
+/** The 38 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
 export const endpoints = {
   'auth.start': {
     method: 'GET',

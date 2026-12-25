@@ -1585,6 +1585,30 @@ describe('review.statistics', () => {
     expect(body.ai.total).toBe(body.tasks[0]!.ai.total);
   });
 
+  it('counts no student who submitted only a task removed without bonus', async () => {
+    const [kept, dropped] = [makeTask('Kept'), makeTask('Removed')];
+    const { examId } = await makeExam({ versions: [[kept, dropped]] });
+    const anas = await submit(examId, kept, ana.me.id);
+    await grade(anas, kept, [1, 2, 3]);
+    await professor.request('POST', `/submissions/${anas}/confirm-all`);
+    await submit(examId, dropped, bor.me.id);
+    await db.insert(taskAdjustments).values({
+      examId,
+      taskId: dropped.id,
+      removed: true,
+      keepAsBonus: false,
+      decidedBy: professor.me.id,
+      decidedAt: NOW,
+    });
+
+    expect(await (await statisticsOf(examId)).json()).toMatchObject({
+      submitted: 1,
+      graded: 1,
+      averageGrade: 10,
+      tasks: [{ title: 'Kept', averagePercent: 100 }],
+    });
+  });
+
   it('counts a raised AI suggestion, and has no averages without a graded student', async () => {
     const task = makeTask();
     const { examId } = await makeExam({ versions: [[task]] });
