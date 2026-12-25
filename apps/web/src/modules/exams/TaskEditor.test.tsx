@@ -154,6 +154,18 @@ describe('TaskEditor edits', () => {
     });
   });
 
+  it("names a new criterion in the professor's language", async () => {
+    const onChange = vi.fn();
+    renderTask({ criteria }, 'milliseconds', onChange);
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj merilo' }));
+    expect(onChange.mock.lastCall?.[0].criteria.at(-1)).toMatchObject({ name: 'Pravilnost' });
+    cleanup();
+    await i18n.changeLanguage('en');
+    renderTask({ criteria }, 'milliseconds', onChange);
+    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    expect(onChange.mock.lastCall?.[0].criteria.at(-1)).toMatchObject({ name: 'Correctness' });
+  });
+
   it('removes only the test or the criterion that was chosen', () => {
     const onChange = vi.fn();
     renderTask({ criteria, tests }, 'milliseconds', onChange);

@@ -91,7 +91,9 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
     if (blocker.state !== 'blocked' || saving > 0) return;
     if (unsaved.current.size === 0 || askLeave()) blocker.proceed();
     else blocker.reset();
-  });
+    // Only when these change: the router shows "proceeding" in a transition, so a render before it
+    // still says "blocked", and a second proceed() makes the router throw (#208).
+  }, [blocker.state, saving]);
   // Signing out reloads the page, so the router never sees it: it waits for those saves too (each
   // ends within LIMITS.requestMs).
   const savesDone = () =>

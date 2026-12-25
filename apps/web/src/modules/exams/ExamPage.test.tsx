@@ -476,6 +476,9 @@ describe('ExamPage', () => {
     show('exams.tasks');
     fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
     await screen.findByLabelText('exams.fields.taskTitle');
+    expect(screen.getByLabelText<HTMLInputElement>('exams.fields.criterionName').value).toBe(
+      'exams.defaultCriterionName',
+    );
 
     const beforeUnload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(beforeUnload);

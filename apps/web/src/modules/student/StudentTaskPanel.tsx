@@ -42,6 +42,7 @@ export function StudentTaskPanel({
   onSubmitted,
   onFailed,
   onSubmittingChange,
+  onRetryingChange,
   onExamClosed,
   onNext,
   onSaveFailedChange,
@@ -69,6 +70,7 @@ export function StudentTaskPanel({
   onSubmitted: (receipt: Receipt) => void;
   onFailed?: () => void;
   onSubmittingChange: (submitting: boolean) => void;
+  onRetryingChange?: (retrying: boolean) => void;
   onExamClosed: () => void;
   onNext?: () => void;
   /** The page shows one banner while the code of any task can't be saved. */
@@ -173,6 +175,7 @@ export function StudentTaskPanel({
           onSubmitted={onSubmitted}
           onFailed={onFailed}
           onSubmittingChange={onSubmittingChange}
+          onRetryingChange={onRetryingChange}
           onExamClosed={onExamClosed}
           onNext={onNext}
         />

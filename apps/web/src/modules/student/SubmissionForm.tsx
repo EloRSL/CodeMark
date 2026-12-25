@@ -34,6 +34,7 @@ export function SubmitCode({
   onSubmitted,
   onFailed,
   onSubmittingChange,
+  onRetryingChange,
   onExamClosed,
   onNext,
 }: {
@@ -53,6 +54,8 @@ export function SubmitCode({
   /** The page says so while the student is on another task, where this panel's error is hidden. */
   onFailed?: () => void;
   onSubmittingChange?: (submitting: boolean) => void;
+  /** The page says so while the student is on another task, where this panel's note is hidden. */
+  onRetryingChange?: (retrying: boolean) => void;
   /** The server says the exam is closed for this student, maybe finished in another tab (S53). */
   onExamClosed?: () => void;
   onNext?: () => void;
@@ -121,6 +124,7 @@ export function SubmitCode({
     try {
       const result = await submitCode(examId, taskId, version, code, () => {
         setRetrying(true);
+        onRetryingChange?.(true);
       });
       onSubmitted(result);
       setJustSubmitted(result);
@@ -131,6 +135,7 @@ export function SubmitCode({
       if (error instanceof ApiClientError && error.code === 'EXAM_CLOSED') onExamClosed?.();
     } finally {
       onSubmittingChange?.(false);
+      onRetryingChange?.(false);
       setSubmitting(false);
       setRetrying(false);
     }
