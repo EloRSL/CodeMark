@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isClosed } from '@/lib/examState';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useParams } from 'react-router';
 import { HeaderSlot, useSignOutGuard } from '@/components/ui/app-header';
@@ -71,6 +71,22 @@ export function ExamPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
 
+  // The last Publish, New version or change of a published task: leaving waits for it.
+  // Running from the click, not from its request: Publish and New version save the draft first.
+  const actions = useRef(new Set<Promise<unknown>>());
+  const [actionsRunning, setActionsRunning] = useState(0);
+  const run = (started: Promise<unknown>) => {
+    actions.current.add(started);
+    setActionsRunning(actions.current.size);
+    // the error shows from its mutation, or from the draft save
+    void started
+      .catch(() => undefined)
+      .finally(() => {
+        actions.current.delete(started);
+        setActionsRunning(actions.current.size);
+      });
+  };
+
   const leaveGuard = useLeaveGuard({
     examId,
     draft,
@@ -82,6 +98,8 @@ export function ExamPage() {
     settingsSaving: settings.saving,
     waitForSettingsSave: settings.waitForSave,
     saving: save.isPending,
+    actionRunning: actionsRunning > 0,
+    waitForActions: () => Promise.all(actions.current),
     closed,
     persistDraft,
   });
@@ -164,18 +182,12 @@ export function ExamPage() {
 
   const publishDraft = () => {
     if (!draft) return;
-    void persistDraft(draft).then(
-      () => publish.mutate(),
-      () => undefined,
-    );
+    run(persistDraft(draft).then(() => publish.mutateAsync()));
   };
 
   const publishVersion = () => {
     if (!draft) return;
-    void persistDraft(draft).then(
-      () => version.mutate(note),
-      () => undefined,
-    );
+    run(persistDraft(draft).then(() => version.mutateAsync(note)));
   };
 
   const errors = [
@@ -206,10 +218,11 @@ export function ExamPage() {
       onNoteChange={setNote}
       publishing={publish.isPending}
       versioning={version.isPending}
+      adjusting={updateTaskAdjustment.isPending}
       errors={errors}
       onPublish={publishDraft}
       onNewVersion={publishVersion}
-      onAdjustTask={(values) => updateTaskAdjustment.mutate(values)}
+      onAdjustTask={(values) => run(updateTaskAdjustment.mutateAsync(values))}
     />
   );
 }

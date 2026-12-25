@@ -17,7 +17,7 @@ import type { useDraftSaving } from './useDraftSaving';
 import type { useExamSettings } from './useExamSettings';
 import { newCriterion } from './criteria';
 
-function defaultTask(title: string): Task {
+function defaultTask(title: string, criterionName: string): Task {
   return {
     id: crypto.randomUUID(),
     title,
@@ -25,7 +25,7 @@ function defaultTask(title: string): Task {
     tips: '',
     starterCode: '',
     timeLimitMs: LIMITS.timeLimitMs.default,
-    criteria: [newCriterion()],
+    criteria: [newCriterion(criterionName)],
     tests: [],
   };
 }
@@ -71,6 +71,7 @@ export function ExamEditor({
   onNoteChange,
   publishing,
   versioning,
+  adjusting,
   errors,
   onPublish,
   onNewVersion,
@@ -91,6 +92,8 @@ export function ExamEditor({
   onNoteChange: (note: string) => void;
   publishing: boolean;
   versioning: boolean;
+  /** A task's change runs: one at a time, so leaving waits for it and its error shows. */
+  adjusting: boolean;
   /** Errors of the page's requests, shown in the sticky header: always on the screen, on both tabs. */
   errors: Error[];
   onPublish: () => void;
@@ -160,6 +163,7 @@ export function ExamEditor({
                 note={note}
                 onNoteChange={onNoteChange}
                 newVersionDisabled={versioning || save.isPending}
+                adjustDisabled={adjusting}
                 onNewVersion={onNewVersion}
                 onAdjustTask={onAdjustTask}
               />
@@ -185,6 +189,7 @@ export function ExamEditor({
                 onAdd={() => {
                   const task = defaultTask(
                     t('exams.defaultTaskTitle', { number: draft.tasks.length + 1 }),
+                    t('exams.defaultCriterionName'),
                   );
                   setDraft({ ...draft, tasks: [...draft.tasks, task] });
                   onActiveTaskChange(task.id);

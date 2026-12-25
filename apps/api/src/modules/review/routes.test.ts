@@ -304,7 +304,7 @@ describe('review.queue', () => {
     return ReviewQueue.parse(await res.json());
   };
 
-  it('lists counted submissions in task, enrolment order, with each filter', async () => {
+  it('lists counted submissions by student, then task, with each filter', async () => {
     const [first, second] = [makeTask('First'), makeTask('Second')];
     const { examId } = await makeExam({ versions: [[first, second]] });
     await submit(examId, first, ana.me.id, { arrivedAt: T0 + 1000 }); // not counted
@@ -349,6 +349,7 @@ describe('review.queue', () => {
         disagrees: false,
         rounds: 0,
       },
+      expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({
         submissionId: borFirst,
         studentName: 'Bor Kranjc',
@@ -357,10 +358,15 @@ describe('review.queue', () => {
         ai: 'waiting',
         confirmed: 0,
       }),
-      expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({ submissionId: borSecond, ai: 'done', confirmed: 3 }),
     ]);
     expect(all).toMatchObject({ nextCursor: null, notChecked: 1 });
+    // After Ana's last task comes Bor's first, though its task position is lower.
+    const afterAna = btoa(JSON.stringify({ t: 1, e: '63240001', s: anaSecond }));
+    expect((await queue(examId, `?filter=all&cursor=${afterAna}`)).items).toEqual([
+      expect.objectContaining({ submissionId: borFirst }),
+      expect.objectContaining({ submissionId: borSecond }),
+    ]);
 
     const ids = async (query: string) =>
       (await queue(examId, query)).items.map((i) => i.submissionId);
@@ -375,10 +381,11 @@ describe('review.queue', () => {
     expect(await ids('?filter=confirmed')).toEqual([]);
   });
 
-  it('pages through the queue with the cursor', async () => {
-    const task = makeTask();
-    const { examId } = await makeExam({ versions: [[task]] });
-    const count = LIMITS.reviewPageSize + 5;
+  it("pages through the queue with the cursor, also between a student's two tasks", async () => {
+    const [task, secondTask] = [makeTask('First'), makeTask('Second')];
+    const { examId } = await makeExam({ versions: [[task, secondTask]] });
+    // The first student has one submission and the others two, so page 1 ends on a first task.
+    const count = Math.floor(LIMITS.reviewPageSize / 2) + 1;
     const students = Array.from({ length: count }, (_, i) => ({
       id: crypto.randomUUID(),
       enrolmentNo: String(70000000 + i),
@@ -398,7 +405,10 @@ describe('review.queue', () => {
     ]);
     await db.batch([rows[0]!, ...rows.slice(1)]);
     const ids: string[] = [];
-    for (const student of students) ids.push(await submit(examId, task, student.id));
+    for (const [i, student] of students.entries()) {
+      ids.push(await submit(examId, task, student.id));
+      if (i > 0) ids.push(await submit(examId, secondTask, student.id));
+    }
 
     const first = await queue(examId, '?filter=all');
     expect(first.items.map((i) => i.submissionId)).toEqual(ids.slice(0, LIMITS.reviewPageSize));
@@ -406,7 +416,7 @@ describe('review.queue', () => {
     const second = await queue(examId, `?filter=all&cursor=${first.nextCursor}`);
     expect(second.items.map((i) => i.submissionId)).toEqual(ids.slice(LIMITS.reviewPageSize));
     expect(second.nextCursor).toBeNull();
-    expect(second.notChecked).toBe(count);
+    expect(second.notChecked).toBe(ids.length);
 
     for (const cursor of ['%%%', btoa('{"t":"0","e":null,"s":"x"}'), btoa('null')]) {
       const res = await professor.request('GET', `/exams/${examId}/review?cursor=${cursor}`);

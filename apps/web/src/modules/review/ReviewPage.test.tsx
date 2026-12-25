@@ -15,13 +15,23 @@ import type { CodeEditorProps } from '@/lib/editor';
 import { ReviewLayout, ReviewPage } from './ReviewPage';
 import { SubmissionReviewPage } from './SubmissionReviewPage';
 
-const { apiMock, checkMounts, signOut } = vi.hoisted(() => ({
+const { apiMock, checkMounts, signOut, fakeBlocker } = vi.hoisted(() => ({
   apiMock: vi.fn(),
+  // a blocker that stays "blocked", for the test of what a render while leaving does
+  fakeBlocker: { current: null as null | Record<string, unknown> },
   checkMounts: { count: 0 },
   // the page's guard, which the header's sign-out runs
   signOut: { guard: null as null | (() => Promise<boolean>) },
 }));
 
+vi.mock('react-router', async (original) => {
+  const actual = await original<typeof import('react-router')>();
+  return {
+    ...actual,
+    useBlocker: (...args: Parameters<typeof actual.useBlocker>) =>
+      fakeBlocker.current ?? actual.useBlocker(...args),
+  };
+});
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key),
@@ -228,6 +238,7 @@ const callsOf = (key: string) =>
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  fakeBlocker.current = null;
 });
 beforeEach(() => {
   apiMock.mockReset();
@@ -353,16 +364,16 @@ describe('ReviewPage', () => {
     expect(bor.textContent).not.toContain('review.disagrees');
   });
 
-  it('groups a student across the page, which comes by task, and steps through it as shown', async () => {
+  it("shows each student's tasks together, as the queue comes, and steps through them", async () => {
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) => {
-      // the server's order (api.md #28, rule 4): task, then enrolment number
+      // the server's order (api.md #28, rule 4): enrolment number, then task
       if (key === 'review.queue')
         return Promise.resolve({
           items: [
             item(S0, 'Ana'),
-            item(S1, 'Bor', { enrolmentNo: '63240002' }),
             item(S2, 'Ana', { taskId: TASK2 }),
+            item(S1, 'Bor', { enrolmentNo: '63240002' }),
           ],
           nextCursor: null,
           notChecked: 0,
@@ -732,6 +743,14 @@ describe('SubmissionReviewPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: /^Ana/ }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith('review.unsavedConfirm'));
     expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S1 } });
+
+    // asked again on the next try, and a yes leaves
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: /^Ana/ }));
+    await waitFor(() =>
+      expect(callsOf('review.submission').at(-1)).toEqual({ params: { submissionId: S0 } }),
+    );
+    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it('signs out after a score on its way is stored, without asking', async () => {
@@ -796,6 +815,18 @@ describe('SubmissionReviewPage', () => {
     );
     expect(callsOf('review.confirm')).toHaveLength(1);
     expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('leaves only once, however often the page renders while the router still says blocked', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const proceed = vi.fn();
+    fakeBlocker.current = { state: 'blocked', proceed, reset: vi.fn(), location: undefined };
+    renderAt(fromQueue(S1));
+    const [points] = await screen.findAllByLabelText('review.points');
+    await waitFor(() => expect(proceed).toHaveBeenCalledTimes(1));
+    fireEvent.change(points!, { target: { value: '1' } }); // renders the page again
+    fireEvent.change(points!, { target: { value: '2' } });
+    expect(proceed).toHaveBeenCalledTimes(1);
   });
 
   it('warns before the tab closes on points that cannot be stored', async () => {
