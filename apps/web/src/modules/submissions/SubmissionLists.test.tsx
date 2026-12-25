@@ -8,7 +8,7 @@ import i18n from 'i18next';
 import sl from '@/i18n/locales/sl.json';
 import { api, ApiClientError } from '@/lib/api';
 import { ExamOverview } from '@/modules/exams/ExamOverview';
-import { SubmissionCounts, SubmissionLists } from './SubmissionLists';
+import { HiddenTestsCard, SubmissionCounts, SubmissionLists } from './SubmissionLists';
 
 vi.mock('@/lib/api', { spy: true });
 
@@ -210,5 +210,43 @@ describe('SubmissionLists', () => {
     fireEvent.click(await screen.findByRole('button', { name: rejectName }));
     expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
     expect(screen.getByRole('button', { name: rejectName })).toBeTruthy();
+  });
+});
+
+describe('HiddenTestsCard', () => {
+  const counted = (checked: boolean) => ({
+    ...task(1),
+    countedSubmissionId: crypto.randomUUID(),
+    checked,
+  });
+  const show = (checkedBy: string[], tasks: SubmissionListMember['tasks']) => {
+    vi.mocked(api).mockResolvedValue({ members: [{ ...ana, tasks }], checkedBy } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HiddenTestsCard examId={examId} />
+      </QueryClientProvider>,
+    );
+  };
+
+  it.each([
+    [['sandbox'], [counted(true)], 'Preveril: strežniški peskovnik', false],
+    [['browser'], [counted(true)], 'Preveril: vaš brskalnik', false],
+    [
+      ['sandbox', 'browser'],
+      [counted(true), counted(false)],
+      'Preverila: strežniški peskovnik in vaš brskalnik',
+      true,
+    ],
+    [[], [counted(false)], sl.submissions.hiddenTests.none, false],
+  ])('says who checked (%j)', async (checkedBy, tasks, text, waiting) => {
+    show(checkedBy, tasks);
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText(sl.submissions.hiddenTests.waiting) !== null).toBe(waiting);
+  });
+
+  it('shows nothing while there is nothing to check', async () => {
+    show([], [task(0)]);
+    await waitFor(() => expect(api).toHaveBeenCalled());
+    expect(screen.queryByRole('heading')).toBeNull();
   });
 });

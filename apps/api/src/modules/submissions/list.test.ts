@@ -229,6 +229,31 @@ describe('submissions.list', () => {
     ]);
   });
 
+  it('says who checked the counted submissions, not the ones that no longer count', async () => {
+    const [a, b] = ['01', '02'].map((n) => `00000000-0000-4000-8000-0000000000${n}`) as [
+      string,
+      string,
+    ];
+    const examId = await makeExam([[a, b]]);
+    const checkedBy = async () => {
+      const res = await request('GET', `/exams/${examId}/submissions`);
+      return SubmissionListResponse.parse(await res.json()).checkedBy;
+    };
+    const old = await submit(examId, a, ana.id, T0 + MIN);
+    const newer = await submit(examId, a, ana.id, T0 + 2 * MIN);
+    await check(old);
+    expect(await checkedBy()).toEqual([]);
+    await check(newer);
+    expect(await checkedBy()).toEqual(['browser']);
+    const other = await submit(examId, b, ana.id, T0 + 3 * MIN);
+    await check(other);
+    await db
+      .update(hiddenResults)
+      .set({ checkedBy: null })
+      .where(eq(hiddenResults.submissionId, other));
+    expect(await checkedBy()).toEqual(['sandbox', 'browser']);
+  });
+
   it('lists late work waiting for a decision oldest first', async () => {
     const a = crypto.randomUUID();
     const examId = await makeExam([[a]]);

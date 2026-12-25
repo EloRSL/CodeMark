@@ -61,6 +61,7 @@ const API_MD_ACCESS: Record<EndpointKey, string> = {
   'review.confirmAll': 'professor, submission',
   'review.release': 'professor, exam',
   'review.myResults': 'student, exam',
+  'review.statistics': 'professor, exam',
   'exams.finish': 'student, exam',
   'sandbox.next': 'sandbox',
   'sandbox.submit': 'sandbox',

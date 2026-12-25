@@ -55,6 +55,27 @@ export function SubmissionCounts({ examId }: { examId: string }) {
   );
 }
 
+/** Who ran the hidden tests of a closed exam (S44); nothing while there is nothing to check. */
+export function HiddenTestsCard({ examId }: { examId: string }) {
+  const { t } = useTranslation();
+  const data = useSubmissionList(examId).data;
+  const counted = data?.members
+    .flatMap((member) => member.tasks)
+    .filter((task) => task.countedSubmissionId !== null);
+  if (!data || !counted?.length) return null;
+  const [first, second] = data.checkedBy;
+  return (
+    <section className={cn(CARD, 'space-y-1 text-sm')}>
+      <h2 className="text-lg font-bold">{t('submissions.hiddenTests.title')}</h2>
+      <p>{t(`submissions.hiddenTests.${second ? 'both' : (first ?? 'none')}`)}</p>
+      {first && counted.some((task) => !task.checked) && (
+        <p>{t('submissions.hiddenTests.waiting')}</p>
+      )}
+      <p className="text-muted-foreground">{t('submissions.hiddenTests.fallback')}</p>
+    </section>
+  );
+}
+
 /**
  * The live list of an exam (S31): who submitted what and who finished, and the late submissions
  * to accept or reject.
