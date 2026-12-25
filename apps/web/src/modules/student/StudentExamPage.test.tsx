@@ -1212,6 +1212,39 @@ describe('StudentExamPage', () => {
     expect(screen.queryByText("Task 1 couldn't be submitted.")).toBeNull();
   });
 
+  it('says on the other tasks that a submission is being sent again, until it arrives', async () => {
+    const elsewhere =
+      "Connection lost. Task 1 is being submitted again, so don't close the page yet.";
+    submissionsApi.mockResolvedValueOnce({ receipts: [] });
+    vi.mocked(api<'submissions.create'>)
+      .mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'))
+      .mockRejectedValueOnce(new NetworkError('Connection lost'))
+      .mockResolvedValueOnce(receiptA);
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    renderPage();
+    submitFrom(screen.getByRole('article')); // fails, so the other tasks would say so
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Submit for grading' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    submitFrom(screen.getByRole('article'));
+    await screen.findByText('Connection lost. Retrying submission...');
+    expect(screen.queryByText(elsewhere)).toBeNull(); // the panel says it on its own task
+    nextTask();
+    expect(screen.getByText(elsewhere)).toBeTruthy();
+    expect(screen.queryByText("Task 1 couldn't be submitted.")).toBeNull();
+
+    // the second try, after LIMITS.submissionRetryDelaysMs[0]
+    await vi.waitFor(() => expect(screen.queryByText(elsewhere)).toBeNull(), { timeout: 4000 });
+    expect(vi.mocked(api).mock.calls.filter(([key]) => key === 'submissions.create')).toHaveLength(
+      3,
+    );
+  }, 10_000); // the real 2-second wait before the second try
+
   it('calls a task submitted on an older version changed in the picker, not submitted', async () => {
     submissionsApi.mockResolvedValue({ receipts: [receiptA, { ...receiptBOld, version: 2 }] });
 
@@ -1509,6 +1542,23 @@ describe('StudentExamPage, finishing early (S53)', () => {
     await screen.findByText(receiptA.submissionId);
     expect(screen.getByText(/You finished the exam/)).toBeTruthy();
     expect(screen.queryByText('This task changed. You can submit again.')).toBeNull();
+  });
+
+  it('shows no task-change banner after finishing', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    renderPage({ ...detail, finishedAt });
+    await screen.findByText(/You finished the exam/);
+    const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
+    act(() =>
+      onNotice!({
+        id: 1,
+        kind: 'task_changed',
+        payload: { version: 4, note: 'Updated instructions.' },
+        createdAt: openStatus.serverTime,
+      }),
+    );
+    expect(screen.queryByText('The exam tasks have changed.')).toBeNull();
+    expect(screen.queryByText('Updated instructions.')).toBeNull();
   });
 
   it('has no button in a practice exam', () => {

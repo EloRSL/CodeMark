@@ -8,7 +8,8 @@ import { ME_QUERY_KEY } from '@/lib/me';
 /**
  * Every way of leaving the editor (its Back, Students and Review, the browser's Back, closing the
  * tab) asks about unsaved changes and saves the draft first; the preview is part of the page. While
- * a save runs, leaving also waits and saves again, for a change undone while that save ran.
+ * a save runs, leaving also waits and saves again, for a change undone while that save ran. It waits
+ * for a running Publish, New version or change of a published task too.
  */
 export function useLeaveGuard({
   examId,
@@ -21,6 +22,8 @@ export function useLeaveGuard({
   settingsSaving,
   waitForSettingsSave,
   saving,
+  actionRunning,
+  waitForActions,
   closed,
   persistDraft,
 }: {
@@ -38,6 +41,10 @@ export function useLeaveGuard({
   /** Ends when the running settings save does, and fails when it fails. */
   waitForSettingsSave: () => Promise<unknown>;
   saving: boolean;
+  /** Publish, New version or a change of a published task is running. */
+  actionRunning: boolean;
+  /** Ends when every running one does, and fails when one fails. */
+  waitForActions: () => Promise<unknown>;
   closed: boolean;
   persistDraft: (content: ExamContent) => Promise<void>;
 }) {
@@ -48,7 +55,7 @@ export function useLeaveGuard({
   latestDraft.current = draft;
   const blocker = useBlocker(
     ({ nextLocation }) =>
-      (draftChanged || settingsChanged || saving || settingsSaving) &&
+      (draftChanged || settingsChanged || saving || settingsSaving || actionRunning) &&
       !['/exams/:examId', '/exams/:examId/preview'].some(
         (path) => matchPath(path, nextLocation.pathname)?.params.examId === examId,
       ),
@@ -65,6 +72,7 @@ export function useLeaveGuard({
    */
   const savesBeforeLeaving = async () => {
     const editsAsked = settingsEdits.current;
+    await waitForActions();
     // when it fails, the tasks are saved first
     const settingsSave = settingsSaving ? waitForSettingsSave() : null;
     await settingsSave?.catch(() => undefined);
@@ -119,7 +127,7 @@ export function useLeaveGuard({
     };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (client.getQueryData(ME_QUERY_KEY) === null) return; // signed out: the page has asked already
-      if (draftChanged || settingsChanged || saving || settingsSaving) {
+      if (draftChanged || settingsChanged || saving || settingsSaving || actionRunning) {
         event.preventDefault();
         event.returnValue = '';
       }
@@ -140,6 +148,7 @@ export function useLeaveGuard({
     settingsChanged,
     saving,
     settingsSaving,
+    actionRunning,
     closed,
     persistDraft,
   ]);

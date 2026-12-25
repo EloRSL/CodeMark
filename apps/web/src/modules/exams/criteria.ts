@@ -5,10 +5,11 @@ export function pointsOf({ criteria }: { criteria: readonly Pick<Criterion, 'max
   return criteria.reduce((sum, criterion) => sum + (criterion.maxPoints || 0), 0);
 }
 
-export function newCriterion(): Criterion {
+/** `name` is `exams.defaultCriterionName` in the professor's language. */
+export function newCriterion(name: string): Criterion {
   return {
     id: crypto.randomUUID(),
-    name: 'Correctness',
+    name,
     description: '',
     maxPoints: 1,
     kind: 'ai',

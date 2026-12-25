@@ -1,4 +1,9 @@
-import type { ExamForProfessor, UpdateSettingsBody } from '@codemark/contracts';
+import type {
+  ExamDetail,
+  ExamForProfessor,
+  ExamSummary,
+  UpdateSettingsBody,
+} from '@codemark/contracts';
 import { isClosed } from '@/lib/examState';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -90,6 +95,14 @@ export function useExamSettings({
       void client.invalidateQueries({ queryKey: ['exam', examId] });
   };
 
+  // What the server stored, before the reload: if the reload fails, the form still compares with it.
+  const store = (exam: ExamSummary, settings?: ExamForProfessor['settings']) =>
+    client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
+      cached?.role === 'professor'
+        ? { ...cached, exam, settings: settings ?? cached.settings }
+        : cached,
+    );
+
   const update = useMutation({
     mutationKey: ['exam', examId], // pending until the reload in onSuccess is done
     mutationFn: (values: SettingsForm) => {
@@ -121,6 +134,8 @@ export function useExamSettings({
       lastServerForm.current = { ...sent, closesAt };
       if (latestForm.current?.closesAt === sent.closesAt)
         putForm({ ...latestForm.current, closesAt });
+      const { scale, thresholds, autocomplete } = sent;
+      store(summary, { scale, thresholds, autocomplete });
       // 'all': the reload also runs when the professor has already left for a page without the exam.
       return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
@@ -136,6 +151,7 @@ export function useExamSettings({
       if (lastServerForm.current) lastServerForm.current = { ...lastServerForm.current, closesAt };
       // Only now, not at the click: after a failed Close now the next save would close the exam.
       if (latestForm.current?.closesAt === sent.shown) putForm({ ...latestForm.current, closesAt });
+      store(summary);
       return client.invalidateQueries({ queryKey: ['exam', examId], refetchType: 'all' });
     },
     onError: reloadWhenClosed,
