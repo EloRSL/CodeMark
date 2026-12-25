@@ -113,6 +113,7 @@ describe('CodeEditor', () => {
     ],
     ['four below a dictionary', 'd = {"a":\n  1}\ndef f(n):\n    x = 1', '    '],
     ['four below a comment further in', 'def f(n):\n        # why\n    x = 1', '    '],
+    ['two in a block that has only a comment yet', 'def f(n):\n  # your code', '  '],
     ['two inside a method of a class', 'class A:\n  def f(self):\n    x = 1', '    '],
   ])('indents by %s', (_, code, indent) => {
     const { container } = render(<CodeEditor value={code} autocomplete={false} />);
@@ -122,6 +123,18 @@ describe('CodeEditor', () => {
     act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
     act(() => void enter());
     expect(view.state.doc.toString()).toBe(`${code}\n${indent}`);
+  });
+
+  it.each([
+    ['many empty lines', `"""\nif 0${':#'.repeat(25_600)}\n${'\n'.repeat(51_000)}"""\n`],
+    // line breaks for a regular expression, but not for Python
+    ['U+2028', `if 0${':#'.repeat(51_000)}\u2028`],
+    ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
+  ])('opens code made to slow it down at once: %s', (_, code) => {
+    // a student could send this: the professor's review screen stood still for 9 seconds
+    const start = performance.now();
+    render(<CodeEditor value={code} autocomplete={false} readOnly />);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('highlights selected lines', () => {

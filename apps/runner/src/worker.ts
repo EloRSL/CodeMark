@@ -1,6 +1,8 @@
 import { LIMITS, RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
 import type { PyodideInterface } from 'pyodide';
 
+// kept from before the student's program runs: it can replace performance.now
+const now = performance.now.bind(performance);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
@@ -98,7 +100,7 @@ function runInput(pyodide: PyodideInterface, code: string, input: string): RunRe
   pyodide.setStderr({ write: stderr.write });
 
   const globals = pyodide.toPy({ source: code });
-  const startedAt = performance.now();
+  const startedAt = now();
 
   try {
     const result: unknown = pyodide.runPython(pythonWrapper, { globals });
@@ -110,7 +112,7 @@ function runInput(pyodide: PyodideInterface, code: string, input: string): RunRe
       stderr: stderr.text(),
       exitCode: Number.isFinite(exitCode) ? exitCode : 1,
       timedOut: false,
-      durationMs: performance.now() - startedAt,
+      durationMs: now() - startedAt,
     };
   } finally {
     globals.destroy();

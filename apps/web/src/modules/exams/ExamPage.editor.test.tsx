@@ -780,6 +780,19 @@ describe('a draft that is also open somewhere else', () => {
     await waitFor(() => expect(taskField().value).toBe('Their title'));
   });
 
+  it('keeps the open task when it takes a newer draft over', async () => {
+    const [first] = server.draft.tasks;
+    const second = { ...first!, id: crypto.randomUUID(), title: 'Second task' };
+    server = { ...server, draft: { ...server.draft, tasks: [first!, second] } };
+    const { client } = await openExam();
+    fireEvent.click(screen.getByRole('button', { name: /^exams\.task 2/ }));
+    expect(taskField().value).toBe('Second task');
+    const theirs = { ...second, title: 'Their second task' };
+    server = { ...server, draftRev: 1, draft: { ...server.draft, tasks: [first!, theirs] } };
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await waitFor(() => expect(taskField().value).toBe('Their second task'));
+  });
+
   it('is not published when the page shows an older one: it shows the newer one and says so', async () => {
     const publish = async () => {
       press('exams.publish');
@@ -859,6 +872,26 @@ describe('a draft that is also open somewhere else', () => {
       await waitFor(() => expect(pageAlerts()).toEqual([]));
     },
   );
+
+  it("doesn't replace someone else's draft after a save that never arrived", async () => {
+    await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new NetworkError('offline');
+    };
+    typeTask('Never arrives');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    server = stored('Their title', 1);
+    handlers['exams.saveDraft'] = () =>
+      sentRevs().at(-1) === 1 ? { savedAt: '', rev: 2 } : conflict();
+    typeTask('My title');
+    press('exams.saveDraft');
+    await waitFor(() =>
+      expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftConflict']),
+    );
+    expect(sentRevs()).toEqual([0, 0]);
+    expect(taskField().value).toBe('My title');
+  });
 
   it('keeps a change that was undone after a save whose answer was lost', async () => {
     const { client } = await openExam();

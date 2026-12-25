@@ -25,10 +25,26 @@ export interface CodeEditorProps {
  * One step of indentation: the one the code's first block has, else four spaces, as most Python.
  * CodeMirror needs the right one: with another, Enter leaves the block or breaks its indentation.
  */
-const blockIndent = (code: string) => BLOCK.exec(code)?.[2] ?? '    ';
-// a header such as "def f(n):", then, after empty lines and comments, how much further in it goes on
-const BLOCK =
-  /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?\n(?:[ \t]*(?:#.*)?\n)*\1( +|\t+)\S/m;
+function blockIndent(code: string): string {
+  let header: string | undefined; // how far in the last line is, when it starts a block
+  let comment: string | undefined; // the step of a comment, for a block without code yet
+  // line by line: one expression over the whole code took seconds for code made to slow it down
+  for (const line of code.split('\n')) {
+    if (!line.trim()) continue;
+    const inBlock = header !== undefined && line.startsWith(header);
+    const step = inBlock ? /^( +|\t+)\S/.exec(line.slice(header!.length))?.[1] : undefined;
+    if (/^[ \t]*#/.test(line)) {
+      comment ??= step;
+      continue;
+    }
+    if (step) return step;
+    header = BLOCK_HEADER.exec(line)?.[1];
+  }
+  return comment ?? '    ';
+}
+// s: without it, U+2028 in a comment stops each `.*` and makes this take seconds again
+const BLOCK_HEADER =
+  /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?$/s;
 
 const readOnlyConfig = new Compartment();
 const autocompleteConfig = new Compartment();

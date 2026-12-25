@@ -201,6 +201,20 @@ test('times out a program over its limit when the page timer is late', async ({ 
       { stdout: 'done\n', exitCode: 0, timedOut: false },
     ],
   });
+
+  // the program can stop the clock of its own worker, but not the one that times it
+  const stopsTheClock = [
+    'import js',
+    'now = js.performance.now()',
+    'js.performance.now = lambda: now',
+    'start = js.Date.now()',
+    'while js.Date.now() - start < 1400: pass',
+    'print("done")',
+  ].join('\n');
+  expect(await run(page, stopsTheClock, [''], 1000)).toMatchObject({
+    type: 'result',
+    results: [{ stdout: '', exitCode: -1, timedOut: true, durationMs: 1000 }],
+  });
 });
 
 test('isolates globals, builtins and files between requests', async ({ page }) => {
@@ -485,7 +499,7 @@ test('recovers when the worker reports RUNNER_CRASHED', async ({ page }) => {
 test('gives the crash result when the program breaks the reply', async ({ page }) => {
   const response = await run(
     page,
-    'import js\nif input() == "break":\n    js.performance.now = js.Math.sign\nprint("ok")',
+    'import js\nif input() == "break":\n    js.String.prototype.slice = js.Math.sign\nprint("ok")',
     ['break\n', 'next\n'],
   );
 

@@ -67,9 +67,10 @@ export function storeInQueue(
   const done = graded(after) && !after.scoreRecords.some((record) => record.newSuggestion);
   const pages = client.getQueriesData<ReviewQueue>({ queryKey: ['review.queue', examId] });
   for (const [queryKey, page] of pages) {
-    const { dataUpdatedAt: updatedAt, fetchStatus } = client.getQueryState(queryKey)!;
-    if (fetchStatus === 'fetching' || updatedAt > sentAt) {
-      // read while the score was on its way: with it or without it, only the server knows
+    const { dataUpdatedAt: updatedAt, fetchStatus, status } = client.getQueryState(queryKey)!;
+    if (fetchStatus === 'fetching' || updatedAt > sentAt || status === 'error') {
+      // read while the score was on its way: with it or without it, only the server knows; or the
+      // last read failed, and writing into the old page would hide that
       void client.invalidateQueries({ queryKey, exact: true });
       continue;
     }

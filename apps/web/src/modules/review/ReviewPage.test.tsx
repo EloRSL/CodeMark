@@ -798,7 +798,7 @@ describe('SubmissionReviewPage', () => {
     const criteria = review.task.criteria.slice(0, 2);
     const stored = { ...first!, state: 'confirmed' as const, points: 2 };
     const bor = { studentTotal: 2, enrolmentNo: '63240002' };
-    const pages = (items: ReviewQueue['items'], total = 9) => {
+    const pages = (items: ReviewQueue['items'], total = 9, newSuggestion = false) => {
       const base = apiMock.getMockImplementation()!;
       apiMock.mockImplementation((key: string, args: unknown) => {
         if (key === 'review.queue') return Promise.resolve(queueOf(items, { graded: 4, total }));
@@ -808,12 +808,13 @@ describe('SubmissionReviewPage', () => {
             task: { ...review.task, criteria },
             scoreRecords: [
               callsOf('review.confirm').length > 0 ? stored : first!,
-              { ...second!, newSuggestion: false },
+              { ...second!, newSuggestion },
             ],
           });
         return base(key, args);
       });
     };
+    const openLink = () => document.querySelector(`a[aria-current="page"][href$="/review/${S1}"]`);
     const saveFirst = async () => {
       renderAt(fromQueue(S1));
       await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
@@ -833,6 +834,76 @@ describe('SubmissionReviewPage', () => {
       expect(links).not.toContain(`/exams/${EXAM}/review/${S1}`);
       expect(links).toContain(`/exams/${EXAM}/review/${S2}`);
       expect(callsOf('review.queue')).toHaveLength(1); // each read reads the whole exam (CAP-8)
+    });
+
+    it('keeps a graded submission on "needs review" while it has a new suggestion', async () => {
+      pages([item(S1, 'Bor', bor), item(S2, 'Cvetka')], 9, true);
+      await saveFirst();
+      expect(openLink()).not.toBeNull();
+    });
+
+    it('keeps a graded submission on the other lists', async () => {
+      pages([item(S1, 'Bor', bor), item(S2, 'Cvetka')]);
+      renderAt(fromQueue(S1));
+      fireEvent.click(await screen.findByRole('tab', { name: 'review.filters.all' }));
+      await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
+      const [points] = await screen.findAllByLabelText('review.points');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5))); // a later millisecond
+      leave(points!, '2');
+      await screen.findByText('review.gradedTotal {"graded":5,"total":9}');
+      expect(openLink()).not.toBeNull();
+      expect(callsOf('review.queue')).toHaveLength(2);
+    });
+
+    it('reads a list again that failed to load, instead of hiding its error', async () => {
+      const items = [item(S1, 'Bor', bor), item(S2, 'Cvetka')];
+      pages(items);
+      const base = apiMock.getMockImplementation()!;
+      let fails = true;
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
+      const [points] = await screen.findAllByLabelText('review.points');
+      apiMock.mockImplementation((key: string, args: unknown) => {
+        if (key !== 'review.queue') return base(key, args);
+        return fails
+          ? Promise.reject(new ApiClientError('INTERNAL', 500, 'broken'))
+          : Promise.resolve(queueOf([...items, item(S0, 'Ana')], { graded: 5, total: 9 }));
+      });
+      fireEvent.click(screen.getByText(`more suggestions of ${EXAM}`));
+      await waitFor(() => expect(screen.getAllByText(/errors\.INTERNAL/)).toHaveLength(2));
+      fails = false;
+      leave(points!, '2');
+      expect(await screen.findByRole('link', { name: /^Ana/ })).toBeTruthy(); // new meanwhile
+      expect(screen.queryByText(/errors\.INTERNAL/)).toBeNull();
+    });
+
+    it('reads the list again when the saved submission itself fails to load', async () => {
+      const items = [item(S1, 'Bor', bor), item(S2, 'Cvetka')];
+      pages(items);
+      const base = apiMock.getMockImplementation()!;
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
+      const [points] = await screen.findAllByLabelText('review.points');
+      let fails = true;
+      apiMock.mockImplementation((key: string, args: unknown) => {
+        if (callsOf('review.confirm').length === 0 || key === 'review.confirm')
+          return base(key, args);
+        if (key === 'review.queue') return Promise.resolve(queueOf(items, { graded: 5, total: 9 }));
+        return fails
+          ? Promise.reject(new ApiClientError('INTERNAL', 500, 'broken'))
+          : base(key, args);
+      });
+      leave(points!, '2');
+      expect(await screen.findByText('review.gradedTotal {"graded":5,"total":9}')).toBeTruthy();
+
+      // the next save, once all works again, doesn't count the submission a second time
+      fails = false;
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5))); // a later millisecond
+      const reads = callsOf('review.submission').length;
+      leave(points!, '1.5');
+      await waitFor(() => expect(callsOf('review.submission').length).toBeGreaterThan(reads));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.getByText('review.gradedTotal {"graded":5,"total":9}')).toBeTruthy();
     });
 
     it('counts when the professor has left the submission meanwhile', async () => {

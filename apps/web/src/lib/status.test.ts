@@ -57,7 +57,7 @@ let served: Notice[];
 let latencyMs: number;
 let skewMs: number;
 let down: boolean; // fetch gets no answer while true
-let denied: boolean; // the server answers 401 while true
+let refusal: { status: number; code: string } | null; // what the server answers instead, if any
 // Fake timers give a 0 ms timer made during a tick 1 ms of delay, so a tick(0) would never
 // run react-query's setTimeout(0) batches or a 0 ms sleep. Microtasks run inside every tick.
 notifyManager.setScheduler(queueMicrotask);
@@ -65,9 +65,9 @@ const sleep = (ms: number) => (ms ? new Promise((resolve) => setTimeout(resolve,
 const fetchMock = vi.fn<typeof fetch>(async (input) => {
   const since = new URL(String(input), 'http://localhost').searchParams.get('since');
   if (down) throw new TypeError('Failed to fetch');
-  if (denied) {
-    const error = { code: 'UNAUTHENTICATED', message: 'signed out' };
-    return { ok: false, status: 401, json: async () => ({ error }) } as Response;
+  if (refusal) {
+    const error = { code: refusal.code, message: '' };
+    return { ok: false, status: refusal.status, json: async () => ({ error }) } as Response;
   }
   await sleep(latencyMs / 2);
   const serverTime = new Date(Date.now() + skewMs).toISOString();
@@ -113,7 +113,7 @@ beforeEach(() => {
   latencyMs = 0;
   skewMs = 0;
   down = false;
-  denied = false;
+  refusal = null;
   visibility = 'visible';
   client = new QueryClient();
   fetchMock.mockClear();
@@ -182,12 +182,22 @@ describe('useExamStatus', () => {
 
   it('asks no sooner after a denial, which no retry changes', async () => {
     const { result } = await mountStatus();
-    denied = true;
+    refusal = { status: 401, code: 'UNAUTHENTICATED' };
     await tick(POLL + 7000);
     expect(result.current.error).toMatchObject({ status: 401 });
     const before = urls().length;
     await tick(POLL - 1);
     expect(urls()).toHaveLength(before);
+  });
+
+  it('asks again soon after an error of the server', async () => {
+    const { result } = await mountStatus();
+    refusal = { status: 500, code: 'INTERNAL' };
+    await tick(POLL + 7000);
+    expect(result.current.error).toMatchObject({ status: 500 });
+    refusal = null;
+    await tick(LIMITS.pollRetryMs);
+    expect(result.current.error).toBeNull();
   });
 
   it('keeps the error of a first poll while the next one runs, so the page stays', async () => {

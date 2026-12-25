@@ -1,6 +1,5 @@
 import { AiStatus, ApiErrorBody, LIMITS, type JobStatus } from '@codemark/contracts';
 import { env } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { app } from '../../app';
 import { signIn } from '../../../test/client';
@@ -130,9 +129,9 @@ describe('grading.aiStatus', () => {
 
   it('counts a job as failed while only its onFailed is tried again', async () => {
     const exam = await setup();
-    await addJobs(db, exam, ['queued', 'queued']);
-    const [stuck] = await db.select({ id: jobs.id }).from(jobs).limit(1);
-    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts }).where(eq(jobs.id, stuck!.id));
+    await addJobs(db, exam, ['queued', 'running', 'done']);
+    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts });
+    // the running one is on its fifth attempt, which can still succeed
     expect(await (await status(professor, exam.examId)).json()).toMatchObject({
       jobsQueued: 1,
       jobsFailed: 1,

@@ -47,6 +47,8 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
   // couldn't be read again: the query then shows its error.
   const refresh = async () => {
     const before = client.getQueryData<Review>(reviewKey);
+    // `before` is from before an earlier save too, whose scores the queue may have by now
+    const missedOne = client.getQueryState(reviewKey)?.status === 'error';
     // the save that just ended is the only one running: they share a scope
     const running = { mutationKey: ['review.save', submissionId], status: 'pending' as const };
     const sentAt = client
@@ -57,10 +59,13 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
       const refetch = { queryKey: reviewKey, refetchType: 'all' as const };
       await client.invalidateQueries(refetch, { throwOnError: true });
     } catch {
+      // the queue can't learn the scores from here, but they may be stored
+      void client.invalidateQueries({ queryKey: ['review.queue', examId] });
       return false;
     }
     const after = client.getQueryData<Review>(reviewKey);
-    if (before && after) storeInQueue(client, examId, before, after, sentAt);
+    if (missedOne) void client.invalidateQueries({ queryKey: ['review.queue', examId] });
+    else if (before && after) storeInQueue(client, examId, before, after, sentAt);
     return true;
   };
 

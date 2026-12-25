@@ -6,7 +6,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### `useReviewQueue` and `storeInQueue` (`ReviewQueueList.tsx`)
 - Where: `apps/web/src/modules/review/ReviewQueueList.tsx`; the header, the list and an open submission use them.
-- What: one page of `review.queue` with the exam's graded counts. After a save, `storeInQueue` puts the new score into the loaded pages, because each read of the queue reads the whole exam (3,229 rows with 50 students and 3 tasks); only a page that was being read while the score was sent is read again. The queue is read again when the last item of a page is done, and while the AI grades: after each grading that ended since the last minute, or in an exam with more than 300 submissions every five minutes and after the last one (`showSuggestions` in `ReviewPage.tsx`).
+- What: one page of `review.queue` with the exam's graded counts. After a save, `storeInQueue` puts the new score into the loaded pages, because each read of the queue reads the whole exam (3,229 rows with 50 students and 3 tasks); only a page that was being read while the score was sent, or whose last read failed, is read again, and all of them after the saved submission itself couldn't be read again. The queue is read again when the last item of a page is done, and while the AI grades: after each grading that ended since the last minute, or in an exam with more than 300 submissions every five minutes and after the last one (`showSuggestions` in `ReviewPage.tsx`).
 - Added: 2026-12-24.
 
 ### `ClassListForm({ examId })` (S3)
