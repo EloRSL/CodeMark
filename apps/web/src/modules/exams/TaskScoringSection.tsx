@@ -152,7 +152,7 @@ export function TaskScoringSection({
           className="w-fit"
           onClick={() =>
             update({
-              criteria: [...task.criteria, newCriterion()],
+              criteria: [...task.criteria, newCriterion(t('exams.defaultCriterionName'))],
             })
           }
         >

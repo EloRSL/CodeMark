@@ -87,6 +87,8 @@ export function StudentExamPage({
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   // submissions that failed: shown above the task while the student is on another one
   const [failedTaskIds, setFailedTaskIds] = useState<string[]>([]);
+  // submissions being sent again after a lost connection, shown the same way
+  const [retryingTaskIds, setRetryingTaskIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (error) {
@@ -194,6 +196,9 @@ export function StudentExamPage({
   );
   const failedElsewhere = tasks.flatMap((task, i) =>
     failedTaskIds.includes(task.id) && i !== index ? [{ task, number: i + 1 }] : [],
+  );
+  const retryingElsewhere = tasks.flatMap((task, i) =>
+    retryingTaskIds.includes(task.id) && i !== index ? [i + 1] : [],
   );
 
   const lateDecisions = useLateDecisions(
@@ -313,7 +318,8 @@ export function StudentExamPage({
             {t('student.saveFailed')}
           </p>
         )}
-        {taskChangedNotice && (
+        {/* after finishing, nothing can be submitted, so the change is nothing to act on */}
+        {taskChangedNotice && finishedAt === null && (
           <div role="status" className="bg-warning-bg px-4 py-2.5 text-center text-sm text-warning">
             {/* one line as in Figma A3; the note is the professor's own text, in their language */}
             <p className="font-semibold whitespace-pre-wrap">
@@ -364,6 +370,11 @@ export function StudentExamPage({
           />
         ) : (
           <>
+            {retryingElsewhere.map((number) => (
+              <Alert key={number} variant="warning" role="status" className="m-4 w-auto">
+                <p>{t('student.retryingElsewhere', { number })}</p>
+              </Alert>
+            ))}
             {failedElsewhere.map(({ task, number }) => (
               <Alert key={task.id} className="m-4 w-auto">
                 <p>{t('student.submitFailedElsewhere', { number })}</p>
@@ -428,6 +439,13 @@ export function StudentExamPage({
                       onSubmittingChange={(submitting) =>
                         setSending((count) => count + (submitting ? 1 : -1))
                       }
+                      onRetryingChange={(retrying) => {
+                        setRetryingTaskIds((ids) =>
+                          retrying ? [...ids, task.id] : ids.filter((id) => id !== task.id),
+                        );
+                        // an earlier failure of this task is over: this submission is on its way
+                        if (retrying) setFailedTaskIds((ids) => ids.filter((id) => id !== task.id));
+                      }}
                       onExamClosed={() =>
                         void queryClient.invalidateQueries({ queryKey: ['exam', exam.id] })
                       }

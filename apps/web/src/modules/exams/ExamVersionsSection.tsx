@@ -22,6 +22,7 @@ export function ExamVersionsSection({
   note,
   onNoteChange,
   newVersionDisabled,
+  adjustDisabled,
   onNewVersion,
   onAdjustTask,
 }: {
@@ -29,6 +30,7 @@ export function ExamVersionsSection({
   note: string;
   onNoteChange: (note: string) => void;
   newVersionDisabled: boolean;
+  adjustDisabled: boolean;
   onNewVersion: () => void;
   onAdjustTask: (values: { taskId: string; removed: boolean; keepAsBonus: boolean }) => void;
 }) {
@@ -98,6 +100,7 @@ export function ExamVersionsSection({
                     variant="secondary"
                     size="sm"
                     aria-label={`${task.title}: ${t(`exams.${label}`)}`}
+                    disabled={adjustDisabled}
                     onClick={() => onAdjustTask({ taskId: task.id, removed, keepAsBonus })}
                   >
                     <Icon aria-hidden="true" />
