@@ -522,8 +522,7 @@
     "tasks": "Tasks",
     "tasksNote": "From hardest to easiest by average points.",
     "task": "Task",
-    "testsPassed": "Hidden tests passed",
-    "hardest": "Hardest"
+    "testsPassed": "Hidden tests passed"
   },
   "trial": {
     "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",

@@ -150,38 +150,24 @@ function Statistics({ data }: { data: ExamStatistics }) {
             </tr>
           </thead>
           <tbody>
-            {tasks.map((task, index) => {
-              // only when it is below the next one: a tie has no hardest task
-              const next = tasks[1];
-              const hardest =
-                index === 0 &&
-                next !== undefined &&
-                (task.averagePercent ?? 0) < (next.averagePercent ?? 0);
-              return (
-                <tr key={task.taskId}>
-                  <Td className="font-semibold">
-                    <span className="mr-2">{task.title}</span>
-                    {hardest && <Badge variant="late">{t('statistics.hardest')}</Badge>}
-                  </Td>
-                  <Td>
-                    <span className="flex items-center gap-2">
-                      <span aria-hidden="true" className="h-2 w-30 rounded-full bg-muted">
-                        <span
-                          className={cn(
-                            'block h-full rounded-full',
-                            hardest ? 'bg-warning' : 'bg-primary',
-                          )}
-                          style={{ width: `${task.averagePercent ?? 0}%` }}
-                        />
-                      </span>
-                      <span className="font-bold">{percent(task.averagePercent)}</span>
+            {tasks.map((task) => (
+              <tr key={task.taskId}>
+                <Td className="font-semibold">{task.title}</Td>
+                <Td>
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className="h-2 w-30 rounded-full bg-muted">
+                      <span
+                        className="block h-full rounded-full bg-primary"
+                        style={{ width: `${task.averagePercent ?? 0}%` }}
+                      />
                     </span>
-                  </Td>
-                  <Td>{share(task.tests)}</Td>
-                  <Td>{share(task.ai)}</Td>
-                </tr>
-              );
-            })}
+                    <span className="font-bold">{percent(task.averagePercent)}</span>
+                  </span>
+                </Td>
+                <Td>{share(task.tests)}</Td>
+                <Td>{share(task.ai)}</Td>
+              </tr>
+            ))}
           </tbody>
         </Table>
       </section>

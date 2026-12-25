@@ -532,8 +532,7 @@
     "tasks": "Naloge",
     "tasksNote": "Od najtežje do najlažje po povprečju točk.",
     "task": "Naloga",
-    "testsPassed": "Skriti testi uspešni",
-    "hardest": "Najtežja"
+    "testsPassed": "Skriti testi uspešni"
   },
   "trial": {
     "hint": "Preizkus ocenjevanja: vzorec študentove kode, ki ga umetna inteligenca oceni po lestvici zgoraj. Ocena se ne shrani.",

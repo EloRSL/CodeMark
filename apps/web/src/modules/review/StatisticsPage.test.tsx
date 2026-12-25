@@ -65,27 +65,20 @@ function renderPage(answer: () => Promise<unknown>) {
 }
 
 describe('StatisticsPage', () => {
-  it('lists the tasks from the hardest, which has the label', async () => {
+  it('lists the tasks from the hardest', async () => {
     renderPage(() => Promise.resolve(statistics));
     const rows = within(await screen.findByRole('table')).getAllByRole('row');
     expect(rows.map((row) => row.querySelector('td')?.textContent)).toEqual([
       undefined,
-      'Hardstatistics.hardest',
+      'Hard',
       'Easy',
     ]);
     expect(rows[1]!.textContent).toMatch(/25\s%/); // Slovene spaces the sign
   });
 
-  it('warns about ungraded students, and names no hardest task on a tie', async () => {
-    renderPage(() =>
-      Promise.resolve({
-        ...statistics,
-        graded: 1,
-        tasks: statistics.tasks.map((task) => ({ ...task, averagePercent: 50 })),
-      }),
-    );
+  it('warns about ungraded students', async () => {
+    renderPage(() => Promise.resolve({ ...statistics, graded: 1 }));
     expect((await screen.findByRole('alert')).textContent).toContain('statistics.notGraded');
-    expect(screen.queryByText('statistics.hardest')).toBeNull();
   });
 
   it('shows the error of a refused request', async () => {
