@@ -33,7 +33,7 @@ import {
   users,
 } from '../../db/schema';
 import { clock } from '../../platform/clock';
-import { getFinalVersion } from '../exams';
+import { adjustCriterion, adjustTask, getFinalVersion } from '../exams';
 import { getCountedSubmissions } from '../submissions';
 import { confirmAll as confirmAllScores, confirmScore } from './confirm';
 import { getConfirmedScores, scoreRecordExamId, suggest } from './index';
@@ -1255,15 +1255,22 @@ describe('review.release and review.myResults', () => {
         await professor.request('POST', `/score-records/${record.id}/confirm`, {});
       }
     }
-    const adjust = async (task: Task, criterionId: string, keepAsBonus: boolean) => {
+    const adjust = async (
+      task: Task,
+      criterionId: string,
+      keepAsBonus: boolean,
+      removed = true,
+    ) => {
       const path = `/exams/${examId}/tasks/${task.id}/criteria/${criterionId}/adjustment`;
-      const res = await professor.request('PUT', path, { removed: true, keepAsBonus });
+      const res = await professor.request('PUT', path, { removed, keepAsBonus });
       expect(res.status).toBe(200);
     };
     const notReady = { details: { notChecked: 0, notConfirmed: 1 } };
     await adjust(second, reads!.id, false); // the same criterion ID in the other task
     expect(await errorOf(await release(examId))).toMatchObject(notReady);
     await adjust(first, reads!.id, true);
+    expect(await errorOf(await release(examId))).toMatchObject(notReady);
+    await adjust(first, reads!.id, false, false); // counted again
     expect(await errorOf(await release(examId))).toMatchObject(notReady);
     await adjust(first, reads!.id, false);
     await adjust(first, loop!.id, true);
@@ -1286,6 +1293,29 @@ describe('review.release and review.myResults', () => {
     ]);
     // First: 3 of 3 and 2 as a bonus. Second: 5 of 5, without the point for Reads.
     expect(results).toMatchObject({ total: 10, max: 8, percent: 125, grade: 10 });
+  });
+
+  it('tells the students when the release lands between the read and the write of a removal (S50)', async () => {
+    const task = makeTask();
+    const removal = { removed: true, keepAsBonus: false };
+    for (const adjust of [
+      (examId: string) =>
+        adjustTask(releasingFirst(examId), examId, task.id, removal, NOW, professor.me.id),
+      (examId: string) =>
+        adjustCriterion(
+          releasingFirst(examId),
+          examId,
+          { taskId: task.id, criterionId: task.criteria[0]!.id },
+          removal,
+          NOW,
+          professor.me.id,
+        ),
+    ]) {
+      const { examId } = await makeExam({ versions: [[task]] });
+      await adjust(examId);
+      const sent = await db.select().from(notices).where(eq(notices.examId, examId));
+      expect(sent.map((notice) => notice.kind)).toEqual(['results_released', 'grade_changed']);
+    }
   });
 
   it('treats a task whose criteria are all removed without bonus as a removed task (S50)', async () => {
@@ -1773,7 +1803,7 @@ describe('review.statistics', () => {
     const task = makeTask('First');
     const { examId } = await makeExam({ versions: [[task]] });
     const anas = await submit(examId, task, ana.me.id);
-    await grade(anas, task, [1, 1, 0]);
+    await grade(anas, task, [1, 1, 3]);
     const [reads, loop, runs] = task.criteria;
     const setAside = (criterionId: string, keepAsBonus: boolean) =>
       db.insert(criterionAdjustments).values({
@@ -1795,6 +1825,11 @@ describe('review.statistics', () => {
     const before = await read();
     expect(before).toMatchObject({ graded: 1, max: 3, averagePoints: 2, ai: { total: 2 } });
     expect(before.tasks[0]!.averagePercent).toBeCloseTo(200 / 3);
+
+    // Its points count nowhere once confirmed either.
+    const removed = await recordOf(anas, runs!.id);
+    await professor.request('POST', `/score-records/${removed.id}/confirm`, {});
+    expect(await read()).toEqual(before);
 
     await setAside(loop!.id, true);
     // The grade is 2 of 1; the task's average is still of all the points that count.

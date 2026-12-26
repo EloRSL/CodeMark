@@ -11,7 +11,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { app } from '../../app';
 import { createDb } from '../../db/client';
-import { examMembers, examVersions, exams, notices, taskAdjustments, users } from '../../db/schema';
+import {
+  criterionAdjustments,
+  examMembers,
+  examVersions,
+  exams,
+  notices,
+  taskAdjustments,
+  users,
+} from '../../db/schema';
 import { clock } from '../../platform/clock';
 import { buildGradesCsvRows } from './routes';
 import { closeDueExams, getExam, getExamDetail, updateExamSettings } from './service';
@@ -1032,6 +1040,23 @@ describe('exams endpoints', () => {
       },
       { id: second!.id, title: 'Second', criteria: [{ id: shared, name: 'Shared', maxPoints: 2 }] },
     ]);
+    expect(
+      await db
+        .select({ by: criterionAdjustments.decidedBy })
+        .from(criterionAdjustments)
+        .where(eq(criterionAdjustments.examId, exam.id)),
+    ).toEqual([{ by: professor.me.id }]);
+    // The CSV leaves the criterion out too: 4 of the 6 points are left.
+    const student = await signIn('student1');
+    await db.insert(examMembers).values({
+      examId: exam.id,
+      userId: student.me.id,
+      role: 'student',
+      enrolmentNo: '63240001',
+      joinedAt: T0,
+    });
+    const csv = await (await professor.request('GET', `/exams/${exam.id}/grades.csv`)).text();
+    expect(csv.split('\r\n')[1]).toMatch(/;0,00;4,00;0,00;5$/);
     const sent = () => db.select().from(notices).where(eq(notices.examId, exam.id));
     expect(await sent()).toEqual([]); // no grade to change before the release
 

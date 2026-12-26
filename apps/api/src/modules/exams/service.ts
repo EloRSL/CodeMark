@@ -567,11 +567,17 @@ async function adjustableTask(db: Db, examId: string, taskId: string, now: numbe
   const { snapshot } = await getFinalVersion(db, examId);
   const task = snapshot.tasks.find((t) => t.id === taskId);
   if (!task) throw new ApiError('NOT_FOUND', 'No such task in the final version');
-  return { task, released: state === 'released' };
+  return task;
 }
 
+/** The statement itself checks for the release, which may come after the adjustment's reads. */
 const gradeChangedQuery = (db: Db, examId: string, taskId: string, now: number) =>
-  notifyQuery(db, { examId, userId: null, kind: 'grade_changed', payload: { taskId } }, now);
+  notifyIfQuery(
+    db,
+    { examId, userId: null, kind: 'grade_changed', payload: { taskId } },
+    now,
+    sql`EXISTS (SELECT 1 FROM exams WHERE id = ${examId} AND phase = 'released')`,
+  );
 
 export async function adjustTask(
   db: Db,
@@ -581,7 +587,7 @@ export async function adjustTask(
   now: number,
   callerId: string,
 ): Promise<TaskAdjustment> {
-  const { released } = await adjustableTask(db, examId, taskId, now);
+  await adjustableTask(db, examId, taskId, now);
   const decision = { removed, keepAsBonus, decidedBy: callerId, decidedAt: now };
   const row = { examId, taskId, ...decision };
   await db.batch([
@@ -592,7 +598,7 @@ export async function adjustTask(
         target: [taskAdjustments.examId, taskAdjustments.taskId],
         set: decision,
       }),
-    ...(released ? [gradeChangedQuery(db, examId, taskId, now)] : []),
+    gradeChangedQuery(db, examId, taskId, now),
   ]);
   return toAdjustment(row);
 }
@@ -605,7 +611,7 @@ export async function adjustCriterion(
   now: number,
   callerId: string,
 ): Promise<CriterionAdjustment> {
-  const { task, released } = await adjustableTask(db, examId, taskId, now);
+  const task = await adjustableTask(db, examId, taskId, now);
   if (!task.criteria.some((criterion) => criterion.id === criterionId)) {
     throw new ApiError('NOT_FOUND', 'No such criterion in the task');
   }
@@ -623,7 +629,7 @@ export async function adjustCriterion(
         ],
         set: decision,
       }),
-    ...(released ? [gradeChangedQuery(db, examId, taskId, now)] : []),
+    gradeChangedQuery(db, examId, taskId, now),
   ]);
   return toCriterionAdjustment(row);
 }

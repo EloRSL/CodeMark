@@ -1,4 +1,5 @@
 export {
+  adjustCriterion,
   adjustTask,
   closeDueExams,
   getDraft,

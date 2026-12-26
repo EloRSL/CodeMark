@@ -23,7 +23,7 @@ What each state allows:
 | Draft | can't join; the exam isn't visible | edit the draft and settings, publish, trial grading, AI drafts |
 | Scheduled | join; see the title and the opening time | edit the draft and settings, make a new version (no notice), change opening and closing times |
 | Open | write, run public tests, submit (on time until `closes_at + 60 s`) | new version (with `task_changed` notice), change the closing time, watch submissions |
-| Closed | submit (stored as late), see receipts | hidden-test check, late decisions, review and confirm, task adjustments, settings except times, CSV, release |
+| Closed | submit (stored as late), see receipts | hidden-test check, late decisions, review and confirm, task and criterion adjustments, settings except times, CSV, release |
 | Released | see results | everything Closed allows except release and settings; changes to released scores notify the student |
 
 ## 2. Professor creates and publishes an exam

@@ -228,7 +228,7 @@ Index:
 
 - **Body:** `TaskAdjustmentBody`. **Response:** `CriterionAdjustment`.
 - **Errors:** `409 CONFLICT` unless the state is `closed` or `released`; `404 NOT_FOUND` when `taskId` isn't in the final version, or `criterionId` isn't a criterion of that task there.
-- **Rules (S50):** as #18, for one criterion: upsert the `criterion_adjustments` row. `removed: false` means the criterion counts normally. In state `released`, add a `grade_changed` notice `{ taskId }` for all students in the same batch. The task's own adjustment stays as it is, and a criterion counts only when both let it: points of a criterion removed without bonus don't count in a task kept as a bonus, and the other way round.
+- **Rules (S50):** as #18, for one criterion: upsert the `criterion_adjustments` row. `removed: false` means the criterion counts normally. In state `released`, add a `grade_changed` notice `{ taskId }` for all students in the same batch. The task's own adjustment stays as it is, and a criterion counts only when both let it: points of a criterion removed without bonus don't count in a task kept as a bonus, and the other way round. A criterion or task counted again after the release adds its maximum at once, also where its score was never confirmed, which lowers those grades until it is; so confirm those scores first.
 
 ### 19. `exams.gradesCsv`: GET `/api/exams/{examId}/grades.csv`
 
@@ -236,7 +236,7 @@ Index:
 - **Errors:** `409 CONFLICT` unless the state is `closed` or `released`.
 - **Rules (D18):**
   1. The file starts with the UTF-8 byte order mark. Separator `;`, line ending `\r\n`, decimal comma (`3,5`), no thousands separator. A value containing `;`, `"` or a line break is quoted with `"` and inner quotes doubled. A name or task title starting with `=`, `+`, `-`, `@`, a tab or a carriage return first gets a `'` in front, so a spreadsheet shows it as text instead of running it as a formula.
-  2. Header, in the caller's locale. `sl`: `Vpisna številka;Ime;<task titles>;Skupaj;Največ;Odstotek;Ocena`. `en`: `Enrolment number;Name;<task titles>;Total;Max;Percent;Grade`. Task titles are in final-version order; a removed task's title ends with ` (removed)` in `en` or ` (odstranjena)` in `sl`.
+  2. Header, in the caller's locale. `sl`: `Vpisna številka;Ime;<task titles>;Skupaj;Največ;Odstotek;Ocena`. `en`: `Enrolment number;Name;<task titles>;Total;Max;Percent;Grade`. Task titles are in final-version order; a removed task's title ends with ` (removed)` in `en` or ` (odstranjena)` in `sl` (only for `exams.adjustTask`, not when its criteria are removed one by one).
   3. One row per student member, sorted by enrolment number. Each task column holds the sum of the confirmed points of the student's counted submission for that task, without the criteria removed without bonus (empty when no confirmed points are left). Total, max, percent (2 decimals) and grade come from `grade()` with confirmed points only.
   4. The route handler reads confirmed scores through `review.getConfirmedScores` (route handlers may call any module, A-4).
 
