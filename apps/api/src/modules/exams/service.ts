@@ -103,21 +103,6 @@ export async function getVersion(
   return row ?? null;
 }
 
-export async function getFinalVersion(
-  db: Db,
-  examId: string,
-): Promise<{ version: number; snapshot: ExamContent }> {
-  const exam = await db
-    .select({ currentVersion: exams.currentVersion })
-    .from(exams)
-    .where(eq(exams.id, examId))
-    .get();
-  if (!exam) throw new ApiError('NOT_FOUND', 'No such exam');
-  const version = await getVersion(db, examId, exam.currentVersion);
-  if (!version) throw new ApiError('NOT_FOUND', 'The exam has no final version');
-  return { version: exam.currentVersion, snapshot: version.snapshot };
-}
-
 /** Each task's starter code in every version, because a student may have started from an older one. */
 export function getStarterCodes(
   db: Db,
@@ -131,6 +116,21 @@ export function getStarterCodes(
     .from(examVersions)
     .innerJoin(sql`json_each(${examVersions.studentView}, '$.tasks') AS task`, sql`true`)
     .where(eq(examVersions.examId, examId));
+}
+
+export async function getFinalVersion(
+  db: Db,
+  examId: string,
+): Promise<{ version: number; snapshot: ExamContent }> {
+  const exam = await db
+    .select({ currentVersion: exams.currentVersion })
+    .from(exams)
+    .where(eq(exams.id, examId))
+    .get();
+  if (!exam) throw new ApiError('NOT_FOUND', 'No such exam');
+  const version = await getVersion(db, examId, exam.currentVersion);
+  if (!version) throw new ApiError('NOT_FOUND', 'The exam has no final version');
+  return { version: exam.currentVersion, snapshot: version.snapshot };
 }
 
 const toAdjustment = (row: typeof taskAdjustments.$inferSelect): TaskAdjustment => ({

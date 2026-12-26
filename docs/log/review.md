@@ -6,7 +6,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### `identical` and `identicalTo` in `review.queue` (S49)
 - Where: `reviewQueue` in `apps/api/src/modules/review/queue.ts`; `getCountedSubmissions` returns `sha256` for it.
-- What: how many other students' counted submissions of the same task have the same code, and the first `LIMITS.identicalShown` of them. It compares the stored hashes, so a changed space or name hides a copy. Empty code and unchanged starter code, of any version (`getStarterCodes` in `exams`), aren't flagged.
+- What: how many other students' counted submissions of the same task have the same code, and the first `LIMITS.identicalShown` of them. It compares the stored hashes, so a changed space or name hides a copy. Empty code, and unchanged starter code from any version of the exam (`getStarterCodes` in `exams`), aren't flagged.
 - Why: only the queue has them, because it reads the whole exam anyway; `review.submission` must not (CAP-8).
 - Added: 2026-12-26.
 
