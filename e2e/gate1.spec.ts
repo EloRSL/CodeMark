@@ -802,7 +802,7 @@ test.describe.serial('Gate 1', () => {
 
   test('12. AI grading', async () => {
     if (deployed) {
-      // The cron grades one submission a minute (LIMITS.jobsPerCronRun); gate1.md allows 15 minutes.
+      // The cron grades four submissions a minute (LIMITS.cronRunsPerMinute); gate1.md allows 15 minutes.
       test.setTimeout(17 * MIN);
       // The whole status, so a failure shows why (failed jobs, the daily budget).
       await expect
