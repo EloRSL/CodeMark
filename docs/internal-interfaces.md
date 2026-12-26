@@ -261,7 +261,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
 
 ```ts
-type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean };
+type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean; sha256: string };
 type SubmissionRecord = {
   id: string; examId: string; taskId: string; studentId: string; version: number; code: string;
   sha256: string; arrivedAt: number; late: boolean; lateDecision: LateDecision | null;

@@ -59,6 +59,11 @@ export const ReviewQueueItem = z.object({
   // of all the student's counted submissions, whatever the filter; graded: every criterion confirmed
   studentGraded: z.number(),
   studentTotal: z.number(),
+  // other students' counted submissions of the same task with the same code: how many, and the first (S49)
+  identical: z.int().min(0),
+  identicalTo: z
+    .array(z.object({ submissionId: Uuid, studentName: z.string() }))
+    .max(LIMITS.identicalShown),
 });
 export type ReviewQueueItem = z.infer<typeof ReviewQueueItem>;
 

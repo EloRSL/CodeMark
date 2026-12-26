@@ -559,6 +559,8 @@ type ReviewQueueItem = {
   rounds: number;                 // grading rounds stored so far, 0 to LIMITS.gradingRounds (S46)
   studentGraded: number;          // of all the student's counted submissions, those with every criterion confirmed
   studentTotal: number;           // all the student's counted submissions, whatever the filter
+  identical: number;              // other students' counted submissions of the same task with the same code (S49)
+  identicalTo: { submissionId: Uuid; studentName: string }[];   // the first of them in queue order, at most LIMITS.identicalShown
 };
 type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
