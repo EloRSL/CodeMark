@@ -402,9 +402,10 @@ type ExamForProfessor = {
   settings: ExamSettings;
   draft: ExamContent;
   draftRev: number;               // one more with every saved draft; exams.saveDraft takes it back
-  finalVersionTasks: { id: Uuid; title: string }[]; // the current version's tasks for adjustments (the final version once closed); [] before publishing
+  finalVersionTasks: { id: Uuid; title: string; criteria: { id: Uuid; name: string; maxPoints: number }[] }[]; // the current version's tasks for adjustments (the final version once closed); [] before publishing
   versions: ExamVersionInfo[];    // oldest first
   adjustments: TaskAdjustment[];
+  criterionAdjustments: CriterionAdjustment[];
 };
 
 type ExamForStudent = {
@@ -432,6 +433,7 @@ type VersionResponse = { version: number };
 
 type TaskAdjustmentBody = { removed: boolean; keepAsBonus: boolean };
 type TaskAdjustment = { taskId: Uuid; removed: boolean; keepAsBonus: boolean; decidedAt: IsoDateTime };
+type CriterionAdjustment = TaskAdjustment & { criterionId: Uuid };   // one criterion of the task (S50)
 ```
 
 ## api/submissions.ts
@@ -629,6 +631,8 @@ type MyResults = {
       name: string;
       kind: CriterionKind;
       maxPoints: number;
+      removed: boolean;           // this criterion alone; the task has its own (S50)
+      keepAsBonus: boolean;
       points: number | null;      // released confirmed points; null if not released yet
       reason: string | null;
       comment: string | null;

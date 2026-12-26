@@ -22,6 +22,7 @@ import {
   SaveDraftResponse,
   type StoredTestResult,
   Task,
+  CriterionAdjustment,
   TaskAdjustment,
   UpdateMeBody,
   UpdateSettingsBody,
@@ -288,6 +289,17 @@ describe('contracts', () => {
       'TaskAdjustment',
       TaskAdjustment,
       { taskId: id(1), removed: true, keepAsBonus: false, decidedAt: '2026-12-01T09:00:00Z' },
+    ],
+    [
+      'CriterionAdjustment',
+      CriterionAdjustment,
+      {
+        taskId: id(1),
+        criterionId: id(2),
+        removed: true,
+        keepAsBonus: false,
+        decidedAt: '2026-12-01T09:00:00Z',
+      },
     ],
     ['AiUsage', AiUsage, { model: 'm', inputTokens: 1, outputTokens: 2, neurons: 0.5 }],
   ])('%s needs every one of its fields', (_name, schema, value) => {
