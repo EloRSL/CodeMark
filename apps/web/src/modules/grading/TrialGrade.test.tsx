@@ -80,6 +80,14 @@ describe('TrialGrade', () => {
     expect(screen.queryByText(/Imena so jasna/)).toBeNull();
   });
 
+  it('asks for a reload when the saved rubric has an "ai" criterion fewer than the shown one', async () => {
+    vi.mocked(api).mockResolvedValue({ suggestions: [] } as never);
+    renderTrial();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'print(1)' } });
+    fireEvent.click(run());
+    expect((await screen.findByRole('alert')).textContent).toContain('Osvežite stran');
+  });
+
   it('keeps the code unchanged while the AI grades it', async () => {
     vi.mocked(api).mockReturnValue(new Promise(() => undefined) as never);
     renderTrial();
