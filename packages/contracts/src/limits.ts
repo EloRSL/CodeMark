@@ -17,6 +17,9 @@ export const LIMITS = {
   requestMs: 20000,
   noticesPerPoll: 50,
   recheckBatchSize: 10,
+  sandboxPollMs: 30000,
+  sandboxSeenMs: 120000,
+  sandboxTries: 2,
   runnerInputsPerRequest: 20,
   sandboxMemoryBytes: 134217728,
   sandboxCpus: 1,
@@ -37,6 +40,7 @@ export const LIMITS = {
   jobMaxAttempts: 5,
   jobRetryDelaysMs: [60000, 300000, 900000, 3600000],
   jobsPerCronRun: 1,
+  cronRunsPerMinute: 4, // the cron triggers in wrangler.toml (issue #185)
   examsClosedPerCronRun: 10,
   jobsPerTestRun: 100,
   jobLockMs: 600000,

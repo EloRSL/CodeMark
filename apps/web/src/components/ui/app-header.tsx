@@ -3,7 +3,15 @@ import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -18,7 +26,26 @@ import { LanguageSwitch } from '@/modules/accounts/LanguageSwitch';
 const HeaderSlotsContext = createContext<{
   title: HTMLElement | null;
   actions: HTMLElement | null;
+  end: HTMLElement | null;
 } | null>(null);
+
+/** A page with unsaved work puts its question here: sign-out waits for it and stops when it answers false. */
+const SignOutGuardContext = createContext<RefObject<(() => Promise<boolean>) | null> | null>(null);
+
+/**
+ * Asks before the user signs out: `guard` returns true to go on (the page has asked and saved what
+ * it needed), false to stay. Sign-out reloads the page, so the router's blocker never sees it.
+ */
+export function useSignOutGuard(guard: () => Promise<boolean>) {
+  const slot = useContext(SignOutGuardContext);
+  if (!slot) throw new Error('useSignOutGuard needs an AppFrame above it'); // G21
+  useEffect(() => {
+    slot.current = guard;
+    return () => {
+      slot.current = null;
+    };
+  });
+}
 
 /** The CodeMark mark (`.claude/figma-plugin/logo/codemark-znak.svg`), in `currentColor` so the green is the `primary` token. Links to the home page, or to `to`. */
 export function Logo({ to = '/' }: { to?: string }) {
@@ -83,6 +110,11 @@ export function AppFrame({
   const client = useQueryClient();
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  const signOutGuard = useRef<(() => Promise<boolean>) | null>(null);
+  // true while a page's guard asks and saves: a second click would ask and save again
+  const [asking, setAsking] = useState(false);
+  const [guardError, setGuardError] = useState<unknown>(null);
   const forgetUser = async () => {
     // a `me` request still running would bring the user back once it answers
     await client.cancelQueries({ queryKey: ME_QUERY_KEY, exact: true });
@@ -107,32 +139,52 @@ export function AppFrame({
   });
 
   return (
-    <HeaderSlotsContext.Provider value={{ title, actions }}>
-      <header className="flex items-center gap-3 border-b bg-card px-4 py-2 max-sm:flex-wrap max-sm:gap-2 sm:min-h-15 sm:gap-4 sm:px-6 sm:py-0">
-        <Logo />
-        <div
-          ref={setTitle}
-          className="flex min-w-0 flex-1 items-center gap-3 empty:hidden max-sm:order-last max-sm:basis-full"
-        />
-        <div ref={setActions} className="flex items-center gap-3 empty:hidden" />
-        <div className="ml-auto" />
-        <UserLabel me={me} />
-        <LanguageSwitch />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="leading-4"
-          disabled={signOut.isPending}
-          onClick={() => signOut.mutate()}
-        >
-          <SignOutIcon aria-hidden="true" />
-          <span className="max-sm:sr-only">{t('common.signOut')}</span>
-        </Button>
-      </header>
-      {signOut.isError && (
-        <Alert className="mx-4 mt-3 w-auto sm:mx-6">{t(errorKey(signOut.error))}</Alert>
-      )}
-      <main className="p-4 sm:p-6">{children}</main>
+    <HeaderSlotsContext.Provider value={{ title, actions, end }}>
+      <SignOutGuardContext.Provider value={signOutGuard}>
+        {/* Under lg the back link and title get their own row: beside the buttons they shrank to
+            nothing and lay under the user's name. */}
+        <header className="flex items-center gap-3 border-b bg-card px-4 py-2 max-lg:flex-wrap max-sm:gap-2 sm:min-h-15 sm:gap-4 sm:px-6 lg:py-0">
+          <Logo />
+          <div
+            ref={setTitle}
+            className="flex min-w-0 flex-1 items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full"
+          />
+          <div ref={setActions} className="flex items-center gap-3 empty:hidden" />
+          {/* one box: it wraps as a whole and stays on the right, next to sign-out */}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-4">
+            <UserLabel me={me} />
+            <LanguageSwitch />
+            <div ref={setEnd} className="flex items-center gap-3 empty:hidden" />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="leading-4"
+              disabled={signOut.isPending || asking}
+              onClick={async () => {
+                setGuardError(null);
+                setAsking(true);
+                try {
+                  if (signOutGuard.current && !(await signOutGuard.current())) return;
+                  signOut.mutate();
+                } catch (error) {
+                  setGuardError(error); // G21: a guard that throws is shown, not swallowed
+                } finally {
+                  setAsking(false);
+                }
+              }}
+            >
+              <SignOutIcon aria-hidden="true" />
+              <span className="max-sm:sr-only">{t('common.signOut')}</span>
+            </Button>
+          </div>
+        </header>
+        {(signOut.isError || guardError !== null) && (
+          <Alert className="mx-4 mt-3 w-auto sm:mx-6">
+            {t(errorKey(signOut.error ?? guardError))}
+          </Alert>
+        )}
+        <main className="p-4 sm:p-6">{children}</main>
+      </SignOutGuardContext.Provider>
     </HeaderSlotsContext.Provider>
   );
 }
@@ -142,10 +194,13 @@ export function HeaderSlot({
   back,
   title,
   actions,
+  endActions,
 }: {
   back?: string;
   title?: ReactNode;
   actions?: ReactNode;
+  /** Buttons on the right, next to sign-out. */
+  endActions?: ReactNode;
 }) {
   const { t } = useTranslation();
   const slots = useContext(HeaderSlotsContext);
@@ -169,6 +224,7 @@ export function HeaderSlot({
           slots.title,
         )}
       {actions && slots.actions && createPortal(actions, slots.actions)}
+      {endActions && slots.end && createPortal(endActions, slots.end)}
     </>
   );
 }

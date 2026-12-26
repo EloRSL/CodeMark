@@ -4,6 +4,21 @@ What the submissions code adds to the docs, and where it differs from them. Read
 
 ## Added
 
+### `SubmissionLists` and `SubmissionCounts` (S31)
+- Where: `apps/web/src/modules/submissions/SubmissionLists.tsx`.
+- What: the live list from `submissions.list`, polled every `LIMITS.pollIntervalMs`, with who finished and the late submissions to accept or reject through `submissions.lateDecision`.
+- Added: 2026-12-23.
+
+### `queueClosedExam(db, now)` (bjaksic84)
+- Where: `apps/api/src/modules/submissions/sandbox.ts`, exported from the module's `index.ts`; `scheduled.ts` and `test.runJobs` pass it to `exams.closeDueExams`.
+- What: the `also` of `internal-interfaces.md` section 4: for each exam the run closes, `sandboxQueueQuery` with the condition `closed_at = now`, so only the run that closed it queues it for the server sandbox (S44).
+- Added: 2026-12-20, pull request #170.
+
+### `runHiddenTestCheck`'s `sandbox` (bjaksic84)
+- Where: `apps/web/src/modules/submissions/runHiddenTestCheck.ts`; `HiddenTestCheck` shows it as one line of text.
+- What: `onProgress(done, total, sandbox)` gets `recheck.next`'s `sandbox`. While it is true, the check runs nothing and asks again after `LIMITS.pollIntervalMs` (`api.md` #24 rule 5), so the S44 screen can show which runner checks.
+- Added: 2026-12-21, pull request #170.
+
 ### `HiddenTestCheck` (timursic2)
 
 - Where: `apps/web/src/modules/submissions/HiddenTestCheck.tsx`.
@@ -21,6 +36,12 @@ What the submissions code adds to the docs, and where it differs from them. Read
 - Added: 2026-12-02, pull request #48.
 
 ## Changed
+
+### Decided late submissions don't stay on the professor's list
+- Docs: the design (A2, S31) lists accepted and rejected late submissions with who decided.
+- Code: the list shows the waiting ones, and a decision made on the page stays there until the tab or the page is left; no name of who decided.
+- Why: `submissions.list` returns only the waiting late submissions (`api.md` #22).
+- Added: 2026-12-23.
 
 ### `roles/submissions.md`, `expectNoHiddenData` (tzuntar)
 - Docs: fails when a hidden test's input or expected output appears anywhere in the JSON.

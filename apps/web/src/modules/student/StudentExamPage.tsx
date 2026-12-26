@@ -1,22 +1,39 @@
-import type { ExamForStudent, MySubmissionsResponse, Notice } from '@codemark/contracts';
+import type {
+  ExamDetail,
+  ExamForStudent,
+  MySubmissionsResponse,
+  Notice,
+} from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { useExamStatus } from '@/lib/status';
 import { StudentTaskPanel } from './StudentTaskPanel';
+import { TaskNav } from './TaskNav';
 import { useCountdown } from './useCountdown';
+import { FinishedExam, FinishExam } from './FinishExam';
+import type { TestRun } from './PublicTests';
+import { useLateDecisions } from './useLateDecisions';
+import { forgetSavedCode, loadSavedCode, savedCodeKey } from './useCodeAutosave';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
 import { Link } from 'react-router';
+import { cn } from 'cn';
+import { Alert } from '@/components/ui/alert';
+import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
 
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.ceil(remainingMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
+  // 47:12 as in Figma A3; the hours show only when there are some
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+  return (hours > 0 ? [hours, minutes, seconds] : [minutes, seconds])
+    .map((value) => String(value).padStart(2, '0'))
+    .join(':');
 }
 
 export function StudentExamPage({
@@ -47,9 +64,31 @@ export function StudentExamPage({
       if (notice.kind === 'task_changed') {
         setTaskChange({ examId: exam.id, notice });
       }
+      if (notice.kind === 'late_decision') {
+        void queryClient.invalidateQueries({ queryKey: ['late-decisions', exam.id] });
+      }
     },
   });
+  // by user, exam and task, so nobody sees another's code
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  // the last public test run of each task, only for the finish overview: nothing stores it
+  const [testRuns, setTestRuns] = useState<Record<string, TestRun>>({});
+  const [sending, setSending] = useState(0);
+  // by storage key: a task whose code the browser couldn't save, shown once above every task (S14)
+  const [saveFailed, setSaveFailed] = useState<Record<string, boolean>>({});
+  const onSaveFailedChange = useCallback(
+    (key: string, failed: boolean) =>
+      setSaveFailed((all) => (Boolean(all[key]) === failed ? all : { ...all, [key]: failed })),
+    [],
+  );
+  const [finished, setFinished] = useState<{ key: string; at: string } | null>(null);
   const statusFailed = useRef(false);
+  const picker = useRef<HTMLButtonElement>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  // submissions that failed: shown above the task while the student is on another one
+  const [failedTaskIds, setFailedTaskIds] = useState<string[]>([]);
+  // submissions being sent again after a lost connection, shown the same way
+  const [retryingTaskIds, setRetryingTaskIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (error) {
@@ -129,117 +168,325 @@ export function StudentExamPage({
     enabled: Boolean(me) && !recoveryError && identityCheck === 'idle',
   });
 
+  const hidden =
+    accessDenied ||
+    identityCheck === 'blocked' ||
+    identityCheck === 'pending' ||
+    (identityCheck === 'offline' && !recoveryError) ||
+    !me;
+  const tasks = view?.tasks ?? [];
+  // by id, so a reordered version keeps the student on their task; set from the first load on,
+  // also for a student who never used the navigation
+  const first = tasks[0];
+  if (first && !tasks.some((task) => task.id === selectedTaskId)) setSelectedTaskId(first.id);
+  const index = Math.max(
+    0,
+    tasks.findIndex((task) => task.id === selectedTaskId),
+  );
+  const receiptOf = (taskId: string) =>
+    submissions.data?.receipts.find((receipt) => receipt.taskId === taskId);
+  // the newest receipt of each task; one of an older version may be submitted again (S24)
+  const submittedIds = submissions.isSuccess
+    ? new Set(tasks.filter((task) => receiptOf(task.id)).map((task) => task.id))
+    : undefined;
+  const changedIds = new Set(
+    tasks
+      .filter((task) => (receiptOf(task.id)?.version ?? exam.currentVersion) < exam.currentVersion)
+      .map((task) => task.id),
+  );
+  const failedElsewhere = tasks.flatMap((task, i) =>
+    failedTaskIds.includes(task.id) && i !== index ? [{ task, number: i + 1 }] : [],
+  );
+  const retryingElsewhere = tasks.flatMap((task, i) =>
+    retryingTaskIds.includes(task.id) && i !== index ? [i + 1] : [],
+  );
+
+  const lateDecisions = useLateDecisions(
+    exam.id,
+    me?.id,
+    Boolean(submissions.data?.receipts.some((receipt) => receipt.late)) &&
+      !recoveryError &&
+      identityCheck === 'idle',
+  );
+  const userKey = `${me?.id}:${exam.id}`;
+  const storageKeyOf = (taskId: string) => savedCodeKey(exam.id, taskId, me?.id ?? '');
+  // typed now, or saved in this browser before a reload
+  const codeOf = (taskId: string) =>
+    codes[`${userKey}:${taskId}`] ?? loadSavedCode(storageKeyOf(taskId));
+  const finishedAt = detail.finishedAt ?? (finished?.key === userKey ? finished.at : null);
+  // after the panels' last save, which runs when they go away with the finished page
+  const keysToForget =
+    finishedAt !== null && me ? tasks.map((task) => storageKeyOf(task.id)).join('\n') : '';
+  useEffect(() => {
+    if (keysToForget) forgetSavedCode(keysToForget.split('\n'));
+  }, [keysToForget]);
+  const state = status?.state ?? exam.state;
+  const canFinish = state === 'open' && !exam.practice && finishedAt === null && view !== null;
+
+  function showFinished(at: string) {
+    setFinished({ key: userKey, at });
+    queryClient.setQueryData<ExamDetail>(['exam', exam.id], (previous) =>
+      previous?.role === 'student' ? { ...previous, finishedAt: at } : previous,
+    );
+  }
+
+  const timeLeft = remainingMs !== null && (
+    <div
+      className={cn('ml-auto text-right', remainingMs ? 'text-primary-hover' : 'text-destructive')}
+    >
+      <p className="flex flex-wrap items-center justify-end gap-x-1.5">
+        <span className="text-sm">{t('student.timeLeft')}</span>
+        <span className="text-2xl font-bold tabular-nums">{formatCountdown(remainingMs)}</span>
+      </p>
+      {remainingMs === 0 && <p className="text-sm">{t('student.timeIsUp')}</p>}
+    </div>
+  );
+
   return (
-    <>
+    <div
+      className={cn(
+        '-m-4 sm:-m-6',
+        // the finished page is grey with white cards, as the other pages
+        finishedAt !== null && view !== null
+          ? 'min-h-[calc(100dvh-4rem)] bg-background'
+          : 'bg-card',
+      )}
+    >
       {accessDenied && showStatusError && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(error))}
-        </p>
+        <Alert className="m-4 w-auto">{t(errorKey(error))}</Alert>
       )}
       {identityError && !accessDenied && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(identityError))}
-        </p>
+        <Alert className="m-4 w-auto">{t(errorKey(identityError))}</Alert>
       )}
 
-      {identityCheck === 'pending' && <p>{t('common.loading')}</p>}
+      {identityCheck === 'pending' && (
+        <p className="p-4 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+      )}
 
-      <div
-        hidden={
-          accessDenied ||
-          identityCheck === 'blocked' ||
-          identityCheck === 'pending' ||
-          (identityCheck === 'offline' && !recoveryError) ||
-          !me
-        }
-        className="mx-auto max-w-7xl space-y-6"
-      >
-        {' '}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">{exam.title}</h1>
-          {status?.state === 'released' && (
-            <Button asChild>
-              <Link to="results">{t('results.open')}</Link>
-            </Button>
-          )}
-
-          {remainingMs !== null && (
-            <div className="rounded-lg border px-4 py-2">
-              <p className="text-sm text-muted-foreground">{t('student.timeLeft')}</p>
-
-              <p className="font-mono text-2xl font-semibold tabular-nums">
-                {formatCountdown(remainingMs)}
-              </p>
-
-              {remainingMs === 0 && (
-                <p className="text-sm text-destructive">{t('student.timeIsUp')}</p>
-              )}
-            </div>
-          )}
-        </header>
-        {taskChangedNotice && (
-          <div role="status" className="space-y-2 rounded-lg border p-4">
-            <p className="font-semibold">{t('student.taskChanged')}</p>
-
-            <p className="whitespace-pre-wrap">{taskChangedNotice.payload.note}</p>
+      <div hidden={hidden}>
+        {/* not while hidden: the header is outside this div */}
+        {!hidden && (
+          <HeaderSlot
+            back="/"
+            title={exam.title}
+            endActions={
+              // both belong beside sign-out, and a released exam can't be finished
+              status?.state === 'released' ? (
+                <Button asChild size="sm">
+                  <Link to="results">{t('results.open')}</Link>
+                </Button>
+              ) : (
+                canFinish && (
+                  <FinishExam
+                    examId={exam.id}
+                    tasks={tasks.map((task) => {
+                      const code = codeOf(task.id) ?? task.starterCode;
+                      const run = testRuns[task.id];
+                      return {
+                        id: task.id,
+                        title: task.title,
+                        code,
+                        receipt: receiptOf(task.id),
+                        // null: the run is of other code or of an older task, or there was none
+                        tests:
+                          task.publicTests.length === 0
+                            ? undefined
+                            : run?.task === task && run.code === code
+                              ? run
+                              : null,
+                      };
+                    })}
+                    // a submission on its way must arrive first, and the overview needs receipts
+                    disabled={
+                      sending > 0 ||
+                      !submissions.isSuccess ||
+                      Boolean(recoveryError) ||
+                      identityCheck !== 'idle'
+                    }
+                    onFinished={showFinished}
+                  />
+                )
+              )
+            }
+          />
+        )}
+        {Object.values(saveFailed).some(Boolean) && (
+          <p
+            role="alert"
+            className="bg-warning-bg px-4 py-2.5 text-center text-sm font-semibold text-warning"
+          >
+            {t('student.saveFailed')}
+          </p>
+        )}
+        {/* after finishing, nothing can be submitted, so the change is nothing to act on */}
+        {taskChangedNotice && finishedAt === null && (
+          <div role="status" className="bg-warning-bg px-4 py-2.5 text-center text-sm text-warning">
+            {/* one line as in Figma A3; the note is the professor's own text, in their language */}
+            <p className="font-semibold whitespace-pre-wrap">
+              <span>{t('student.taskChanged')}</span> <span>{taskChangedNotice.payload.note}</span>
+            </p>
           </div>
         )}
         {error && showStatusError && (
-          <div role="alert" className="text-destructive">
+          <Alert className="m-4 w-auto">
             <p>{t(errorKey(error))}</p>
             <p>{t('student.statusOutdated')}</p>
-          </div>
+          </Alert>
         )}
-        {!status && !error && <p>{t('common.loading')}</p>}
+        {!status && !error && (
+          <p className="px-4 py-2 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+        )}
         {submissions.isError && !recoveryError && identityCheck === 'idle' && (
-          <div role="alert" className="text-destructive">
+          <Alert className="m-4 w-auto">
             <p>{t(errorKey(submissions.error))}</p>
             <p>{t('student.submissionsUnavailable')}</p>
-          </div>
+          </Alert>
+        )}
+        {lateDecisions.isError && (
+          <Alert className="m-4 w-auto">
+            <p>{t(errorKey(lateDecisions.error))}</p>
+            <p>{t('student.lateDecision.unavailable')}</p>
+          </Alert>
         )}
         {view === null ? (
-          <p>
+          <p className="px-4 py-8 text-center">
             {t('student.opensAt', {
-              time: new Date(status?.opensAt ?? exam.opensAt).toLocaleString(i18n.language, {
-                timeZone: 'Europe/Ljubljana',
-              }),
+              time: formatExamDateTime(status?.opensAt ?? exam.opensAt, i18n.language),
             })}
           </p>
+        ) : finishedAt !== null ? (
+          <FinishedExam
+            finishedAt={finishedAt}
+            tasks={
+              submissions.isSuccess
+                ? tasks.map((task) => ({
+                    id: task.id,
+                    title: task.title,
+                    receipt: receiptOf(task.id),
+                  }))
+                : undefined
+            }
+            lateDecisions={lateDecisions.data}
+          />
         ) : (
-          view.tasks.map((task) => (
-            <StudentTaskPanel
-              key={`${me?.id}:${exam.id}:${task.id}`}
-              task={task}
-              autocomplete={autocomplete}
-              examId={exam.id}
-              version={exam.currentVersion}
-              taskChangedVersion={taskChangedNotice?.payload.version}
-              timeIsUp={remainingMs === 0}
-              submissionDisabled={Boolean(recoveryError) || identityCheck !== 'idle' || !me}
-              previousReceipt={submissions.data?.receipts.find(
-                (receipt) => receipt.taskId === task.id,
-              )}
-              onSubmitted={(receipt) => {
-                queryClient.setQueryData<MySubmissionsResponse>(
-                  ['my-submissions', exam.id, me?.id],
-                  (previous) => ({
-                    receipts: [
-                      receipt,
-                      ...(previous?.receipts.filter(
-                        (item) => item.submissionId !== receipt.submissionId,
-                      ) ?? []),
-                    ],
-                  }),
-                );
+          <>
+            {retryingElsewhere.map((number) => (
+              <Alert key={number} variant="warning" role="status" className="m-4 w-auto">
+                <p>{t('student.retryingElsewhere', { number })}</p>
+              </Alert>
+            ))}
+            {failedElsewhere.map(({ task, number }) => (
+              <Alert key={task.id} className="m-4 w-auto">
+                <p>{t('student.submitFailedElsewhere', { number })}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2 w-fit"
+                  onClick={() => {
+                    setSelectedTaskId(task.id);
+                    // the alert and this button go away with the switch
+                    setTimeout(() => picker.current?.focus());
+                  }}
+                >
+                  {t('student.openTask', { number })}
+                </Button>
+              </Alert>
+            ))}
+            <div className="relative">
+              {/* one navigation for every panel, so a switch keeps the keyboard focus on it */}
+              <div className="lg:absolute lg:top-0 lg:left-0 lg:w-[540px] lg:border-r">
+                <TaskNav
+                  tasks={tasks}
+                  index={index}
+                  submittedIds={submittedIds}
+                  changedIds={changedIds}
+                  onSelect={setSelectedTaskId}
+                  pickerRef={picker}
+                />
+              </div>
+              {/* every panel stays mounted, so a switch keeps the code and a running submission */}
+              {tasks.map((task, i) => {
+                const next = tasks[i + 1];
+                const codeKey = `${userKey}:${task.id}`;
+                const receipt = receiptOf(task.id);
+                return (
+                  <div key={codeKey} hidden={i !== index}>
+                    <StudentTaskPanel
+                      task={task}
+                      autocomplete={autocomplete}
+                      examId={exam.id}
+                      version={exam.currentVersion}
+                      closesAt={status?.closesAt ?? exam.closesAt}
+                      timeIsUp={remainingMs === 0}
+                      timeLeft={i === index && timeLeft}
+                      submissionDisabled={
+                        Boolean(recoveryError) || identityCheck !== 'idle' || !me || i !== index
+                      }
+                      offScreen={hidden || i !== index}
+                      previousReceipt={receipt}
+                      lateDecision={
+                        receipt &&
+                        lateDecisions.data &&
+                        (lateDecisions.data[receipt.submissionId] ?? 'pending')
+                      }
+                      editedCode={codeOf(task.id)}
+                      storageKey={storageKeyOf(task.id)}
+                      practice={exam.practice}
+                      onSaveFailedChange={onSaveFailedChange}
+                      onCodeChange={(code) => setCodes((all) => ({ ...all, [codeKey]: code }))}
+                      onTested={(run) => setTestRuns((all) => ({ ...all, [task.id]: run }))}
+                      onSubmittingChange={(submitting) =>
+                        setSending((count) => count + (submitting ? 1 : -1))
+                      }
+                      onRetryingChange={(retrying) => {
+                        setRetryingTaskIds((ids) =>
+                          retrying ? [...ids, task.id] : ids.filter((id) => id !== task.id),
+                        );
+                        // an earlier failure of this task is over: this submission is on its way
+                        if (retrying) setFailedTaskIds((ids) => ids.filter((id) => id !== task.id));
+                      }}
+                      onExamClosed={() =>
+                        void queryClient.invalidateQueries({ queryKey: ['exam', exam.id] })
+                      }
+                      onNext={
+                        next &&
+                        (() => {
+                          setSelectedTaskId(next.id);
+                          // once the receipt dialog, which holds the focus, is gone
+                          setTimeout(() => picker.current?.focus());
+                        })
+                      }
+                      onFailed={() =>
+                        setFailedTaskIds((ids) => (ids.includes(task.id) ? ids : [...ids, task.id]))
+                      }
+                      onSubmitted={(receipt) => {
+                        setFailedTaskIds((ids) => ids.filter((id) => id !== task.id));
+                        queryClient.setQueryData<MySubmissionsResponse>(
+                          ['my-submissions', exam.id, me?.id],
+                          (previous) => ({
+                            receipts: [
+                              receipt,
+                              ...(previous?.receipts.filter(
+                                (item) => item.submissionId !== receipt.submissionId,
+                              ) ?? []),
+                            ],
+                          }),
+                        );
 
-                void queryClient.invalidateQueries({
-                  queryKey: ['my-submissions', exam.id, me?.id],
-                });
-              }}
-            />
-          ))
+                        void queryClient.invalidateQueries({
+                          queryKey: ['my-submissions', exam.id, me?.id],
+                        });
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
+        {view === null && timeLeft}
       </div>
-    </>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,21 @@ function getEditor(container: HTMLElement): EditorView {
 }
 
 describe('CodeEditor', () => {
+  it('names the editor for a screen reader, and renames it when the label changes', () => {
+    const { container, rerender } = render(
+      <CodeEditor value="x = 1" autocomplete={false} label="Začetna koda" />,
+    );
+    const content = () => container.querySelector('.cm-content')!;
+    expect(content().getAttribute('aria-label')).toBe('Začetna koda');
+    rerender(<CodeEditor value="x = 1" autocomplete={false} label="Starter code" />);
+    expect(content().getAttribute('aria-label')).toBe('Starter code');
+  });
+
+  it('drops the minimum height with fitContent, for a short read-only code', () => {
+    const { container } = render(<CodeEditor value="x = 1" autocomplete={false} fitContent />);
+    expect(container.firstElementChild!.className).toContain('min-h-0!');
+  });
+
   it('displays Python code and line numbers', () => {
     const { container } = render(
       <CodeEditor value={'print("Hello")\nprint("World")'} autocomplete={true} />,
@@ -99,6 +114,37 @@ describe('CodeEditor', () => {
 
     expect(highlighted).toHaveLength(1);
     expect(highlighted[0]?.textContent).toBe('x = 2');
+  });
+
+  it('highlights the first and the last line in any order, and follows a new list', () => {
+    const editor = (lines: number[]) => (
+      <CodeEditor value={'x = 1\nx = 2\nprint(x)'} autocomplete={false} highlightLines={lines} />
+    );
+    const { container, rerender } = render(editor([3, 1]));
+    const highlighted = () =>
+      [...container.querySelectorAll('.cm-highlighted-code-line')].map((line) => line.textContent);
+    expect(highlighted()).toEqual(['x = 1', 'print(x)']);
+    rerender(editor([2]));
+    expect(highlighted()).toEqual(['x = 2']);
+  });
+
+  it('undoes what was typed, but never brings back the code of another task', () => {
+    const { container, rerender } = render(<CodeEditor value="first task" autocomplete={false} />);
+    rerender(<CodeEditor value="second task" autocomplete={false} />);
+    const view = getEditor(container);
+    act(() => view.dispatch({ changes: { from: 0, insert: '# ' } }));
+    const undo = () => fireEvent.keyDown(view.contentDOM, { key: 'z', ctrlKey: true });
+    undo();
+    expect(view.state.doc.toString()).toBe('second task');
+    undo();
+    expect(view.state.doc.toString()).toBe('second task');
+  });
+
+  it('is destroyed with its component, listeners included', () => {
+    const { container, unmount } = render(<CodeEditor value="x = 1" autocomplete={false} />);
+    const destroy = vi.spyOn(getEditor(container), 'destroy');
+    unmount();
+    expect(destroy).toHaveBeenCalledOnce();
   });
 });
 

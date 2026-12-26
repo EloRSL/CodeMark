@@ -2,7 +2,7 @@ import type { Me } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -13,19 +13,38 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
 
 /** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
+const refusesNumber = (error: unknown) =>
+  error instanceof ApiClientError &&
+  (error.code === 'ENROLMENT_NOT_LISTED' || error.code === 'ENROLMENT_TAKEN');
+
 export function StudentHomePage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState('');
   const [enrolmentNo, setEnrolmentNo] = useState('');
+  // set once the server refuses the account's number, so the student can correct it (#133)
+  const [correcting, setCorrecting] = useState(false);
+  const askNumber = me.enrolmentNo === null || correcting;
+  const numberField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (correcting) numberField.current?.focus();
+  }, [correcting]);
+  const number = askNumber ? enrolmentNo : me.enrolmentNo;
   const list = useQuery({ queryKey: ['exams'], queryFn: () => api('exams.list', {}) });
   const join = useMutation({
-    // The form asks for the number only while the account has none (flows.md section 3, step 1).
-    mutationFn: () =>
-      api('exams.join', { body: { joinCode, enrolmentNo: me.enrolmentNo ?? enrolmentNo } }),
+    // The form asks for the number while the account has none (flows.md section 3, step 1), and
+    // again when the server refuses it.
+    mutationFn: () => api('exams.join', { body: { joinCode, enrolmentNo: number ?? '' } }),
+    onError: (error) => {
+      if (!askNumber && refusesNumber(error)) {
+        setEnrolmentNo(me.enrolmentNo ?? '');
+        setCorrecting(true);
+      }
+    },
     onSuccess: ({ examId }) => {
       void client.invalidateQueries({ queryKey: ['exams'] });
       void client.invalidateQueries({ queryKey: ME_QUERY_KEY }); // the join may have set the number
@@ -58,10 +77,11 @@ export function StudentHomePage({ me }: { me: Me }) {
                 onChange={(event) => setJoinCode(event.target.value)}
               />
             </Field>
-            {me.enrolmentNo === null && (
+            {askNumber && (
               <Field className="sm:w-[280px]">
                 <FieldLabel htmlFor="enrolment-no">{t('accounts.home.enrolmentNo')}</FieldLabel>
                 <Input
+                  ref={numberField}
                   id="enrolment-no"
                   inputMode="numeric"
                   maxLength={8}
@@ -72,7 +92,7 @@ export function StudentHomePage({ me }: { me: Me }) {
             )}
             <Button
               type="submit"
-              disabled={join.isPending || (me.enrolmentNo === null && !/^\d{8}$/.test(enrolmentNo))}
+              disabled={join.isPending || (askNumber && !/^\d{8}$/.test(enrolmentNo))}
             >
               <PlusIcon aria-hidden="true" />
               {t('accounts.home.join')}
@@ -84,6 +104,7 @@ export function StudentHomePage({ me }: { me: Me }) {
               {join.error instanceof ApiClientError && join.error.code === 'NOT_FOUND'
                 ? t('accounts.home.codeNotFound')
                 : t(errorKey(join.error))}
+              {refusesNumber(join.error) && <p>{t('accounts.home.checkNumber')}</p>}
             </Alert>
           )}
         </form>
@@ -109,9 +130,7 @@ export function StudentHomePage({ me }: { me: Me }) {
                 {exam.title}
               </span>
               <span className="text-[13px] leading-[1.2] text-muted-foreground">
-                {new Date(exam.opensAt).toLocaleString(i18n.language, {
-                  timeZone: 'Europe/Ljubljana',
-                })}
+                {formatExamDateTime(exam.opensAt, i18n.language)}
               </span>
             </span>
             <Badge variant={EXAM_STATE_BADGE[exam.state]}>{t(`exams.states.${exam.state}`)}</Badge>

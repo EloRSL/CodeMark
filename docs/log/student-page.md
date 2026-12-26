@@ -5,10 +5,30 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### `demoResetSql(r)` and `seed/generate-reset.ts` (bjaksic84)
+- Where: `apps/api/seed/demoReset.ts`, with `DEMO_EXAM_CLOSES_AT`; `generate-reset.ts` writes `seed/demo-reset.sql` (git-ignored).
+- What: the demo reset of `demo-data.md` (issue #183): a guard that stops the reset while a job of a demo submission runs, 14 `DELETE` statements for the exams of the demo professor, then `demoSeedSql(r)`, then the Demo exam's closing time. It replaces "a one-time initialization" in the entry of pull request #98. A new table with an `exam_id`, `submission_id` or `score_record_id` column fails `test/demoReset.test.ts` until it is in the list; one that finds its exam another way (as `jobs` does through its payload) needs its own line there and a row in that test's `used`.
+- Added: 2026-12-22, pull request #190.
+
+### Test results in the finish overview
+- Where: `apps/web/src/modules/student/FinishExam.tsx`, `StudentExamPage.tsx`, `PublicTests.tsx` (`onTested`, `TestRun`).
+- What: a task with public tests shows the result of its last run, or that it wasn't checked: no run, a change of code or task since, or a reload. Nothing stores the result (#194).
+- Added: 2026-12-22.
+
+### Finishing early, late decisions and `.txt` upload
+- Where: `FinishExam.tsx`, `ReceiptDetails.tsx`, `useLateDecisions.ts` and `CodeFileDrop.tsx` in `apps/web/src/modules/student/`.
+- What: The finish overview and the finished page (S53); the receipt, also with a late decision, which is read from the student's notices with `since=0` (S31); upload or drop of a `.txt` file (S13).
+- Added: 2026-12-22.
+
 ### `PYTHON_COLOURS`
 - Where: `apps/web/src/lib/editor/pythonColours.ts`.
 - What: the editor's syntax colours (`DESIGN.md` section 2), for code shown outside `CodeEditor`, such as the sign-in demo.
 - Added: 2026-12-20, pull request #172.
+
+### The example box of the instructions
+- Where: `apps/web/src/modules/exams/Instructions.tsx`, used by the student page and the preview.
+- What: a line of a task's instructions that starts with "Primer:" or "Example:" is shown as the grey box of A3, the rest of the line in the code font and not as Markdown; the backticks of inline code are dropped. A line inside a code block stays in it (#194).
+- Added: 2026-12-23.
 
 ### Full demo seed
 - Where: `packages/core/src/demo/`, exported through `@codemark/core/demo`, and `apps/api/seed/sql.ts`.

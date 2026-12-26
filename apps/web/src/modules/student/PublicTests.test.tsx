@@ -44,6 +44,26 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe('PublicTests', () => {
+  it('shows text as a quoted string and numbers bare, in the editor colours', () => {
+    const values = { ...task.publicTests[0]!, input: 'Ana, na!\n', expectedOutput: 'True\n' };
+    const empty = { ...task.publicTests[1]!, input: '1 2\n', expectedOutput: '' };
+    render(<PublicTests task={{ ...task, publicTests: [values, empty] }} code="" />);
+
+    // rgb of PYTHON_COLOURS.string and .number
+    expect(screen.getByText('"Ana, na!"').style.color).toBe('rgb(23, 102, 63)');
+    expect(screen.getByText('True').style.color).toBe('rgb(138, 75, 0)');
+    expect(screen.getByText('1 2').style.color).toBe('rgb(138, 75, 0)');
+    expect(screen.getByText('""')).toBeTruthy();
+  });
+
+  it('escapes a text that has both quote marks', () => {
+    const values = { ...task.publicTests[0]!, input: `say "it's"`, expectedOutput: 'a "b"' };
+    render(<PublicTests task={{ ...task, publicTests: [values] }} code="" />);
+
+    expect(screen.getByText(`"say \\"it's\\""`)).toBeTruthy();
+    expect(screen.getByText(`'a "b"'`)).toBeTruthy();
+  });
+
   it('displays individual passed and failed results', async () => {
     render(<PublicTests task={task} code="print(input())" />);
 
@@ -51,7 +71,7 @@ describe('PublicTests', () => {
 
     expect(await screen.findByText('Passed')).toBeTruthy();
     expect(screen.getByText('Failed')).toBeTruthy();
-    expect(screen.getAllByText('Actual output')).toHaveLength(2);
+    expect(screen.getAllByText('Actual output:')).toHaveLength(2);
 
     const [first, second] = screen.getAllByRole('article');
 
@@ -150,7 +170,7 @@ describe('PublicTests', () => {
 
       expect(screen.queryByText('Passed')).toBeNull();
       expect(screen.queryByText('Failed')).toBeNull();
-      expect(screen.queryByText('Actual output')).toBeNull();
+      expect(screen.queryByText('Actual output:')).toBeNull();
       expect(consoleError).toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
@@ -189,7 +209,7 @@ it('does not display old results when the task changes', async () => {
 
   expect(screen.queryByText('Passed')).toBeNull();
   expect(screen.queryByText('Failed')).toBeNull();
-  expect(screen.queryByText('Actual output')).toBeNull();
+  expect(screen.queryByText('Actual output:')).toBeNull();
   expect(screen.getByText('The code or the task has changed. Run the tests again.')).toBeTruthy();
 });
 
@@ -226,7 +246,48 @@ it('warns when the task changes while public tests are running', async () => {
 
   expect(screen.queryByText('Passed')).toBeNull();
   expect(screen.queryByText('Failed')).toBeNull();
-  expect(screen.queryByText('Actual output')).toBeNull();
+  expect(screen.queryByText('Actual output:')).toBeNull();
+});
+
+it('says in the test results that the program crashed, not only in the program output', async () => {
+  const runner = createFakeRunner();
+  vi.spyOn(runner, 'run').mockResolvedValueOnce([
+    {
+      stdout: '',
+      stderr: 'NameError: name x is not defined',
+      exitCode: 1,
+      timedOut: false,
+      durationMs: 5,
+    },
+  ]);
+  vi.mocked(useRunner).mockReturnValue(runner);
+  render(<PublicTests task={{ ...task, publicTests: [task.publicTests[0]!] }} code="print(x)" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
+
+  expect(
+    await screen.findByText(
+      'The program stopped with an error. The details are in the Program output tab.',
+    ),
+  ).toBeTruthy();
+});
+
+it('goes by the exit code, not the error output, to say that the program crashed', async () => {
+  const runner = createFakeRunner();
+  vi.spyOn(runner, 'run').mockResolvedValueOnce([
+    { stdout: '41\n', stderr: 'debug', exitCode: 0, timedOut: false, durationMs: 5 },
+    { stdout: '20\n', stderr: '', exitCode: 2, timedOut: false, durationMs: 5 },
+  ]);
+  vi.mocked(useRunner).mockReturnValue(runner);
+  render(<PublicTests task={task} code="print(41)" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
+
+  await screen.findAllByText('Failed');
+  const crashed = 'The program stopped with an error. The details are in the Program output tab.';
+  const [wrongAnswer, exited] = screen.getAllByRole('article');
+  expect(within(wrongAnswer!).queryByText(crashed)).toBeNull();
+  expect(within(exited!).getByText(crashed)).toBeTruthy();
 });
 
 it('displays timeout and exit code for individual results', async () => {
@@ -255,7 +316,10 @@ it('displays timeout and exit code for individual results', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
 
-  await screen.findByText('Time limit exceeded');
+  await screen.findByText('Passed');
+  // in the test results too, or the timeout would look like an empty output
+  expect(within(screen.getAllByRole('article')[0]!).getByText('Time limit exceeded')).toBeTruthy();
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Program output' }));
 
   const [first, second] = screen.getAllByRole('article');
 

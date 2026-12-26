@@ -48,4 +48,4 @@ schema.ts                                         @EloRSL
 /e2e/playwright.config.ts                         @EloRSL
 /apps/api/src/http/registry.ts                    @EloRSL
 /packages/core/src/hiddenData.ts                  @EloRSL
-/apps/web/public/privacy.html                     @EloRSL
+/apps/web/privacy.html                            @EloRSL

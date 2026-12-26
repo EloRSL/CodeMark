@@ -1,14 +1,26 @@
+import type { MyResults } from '@codemark/contracts';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { api, errorKey } from '@/lib/api';
+import { CodeEditor } from '@/lib/editor';
 import { useExamStatus } from '@/lib/status';
+import { pointsOf } from '@/modules/exams/criteria';
 
-/** A student's results (S38): released points, reasons, comments, check results and grade. */
+type TaskResult = MyResults['tasks'][number];
+
+/**
+ * A student's results (S38): released points, reasons, comments, check results and grade. With a
+ * task in the address, that task's submitted code and its criteria.
+ */
 export function ResultsPage() {
-  const { examId = '' } = useParams();
+  const { examId = '', taskId } = useParams();
   const { t } = useTranslation();
   const results = useQuery({
     queryKey: ['review.myResults', examId],
@@ -24,86 +36,177 @@ export function ResultsPage() {
     if (releasedSinceRead) void refetch();
   }, [releasedSinceRead, refetch]);
 
-  // A failed reload keeps the old data, so the results stay on screen under the error.
-  const resultsError = results.isError && (
-    <p role="alert" className="text-destructive">
-      {t(errorKey(results.error))}
-    </p>
-  );
-  if (!results.data) return resultsError || <p>{t('common.loading')}</p>;
-  const { released, tasks, total, max, percent, grade } = results.data;
+  const index = results.data?.tasks.findIndex((task) => task.taskId === taskId) ?? -1;
+  const open = results.data?.released ? results.data.tasks[index] : undefined;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" asChild>
-          <Link to={`/exams/${examId}`}>{t('results.backToExam')}</Link>
-        </Button>
-        <h1 className="text-2xl font-semibold">{t('results.title')}</h1>
+    <div className="-m-4 min-h-[calc(100dvh-4rem)] bg-background sm:-m-6">
+      <HeaderSlot back={open ? `/exams/${examId}/results` : `/exams/${examId}`} />
+      <div className="mx-auto max-w-[960px] space-y-4 px-4 py-8">
+        <h1 className="text-[28px] font-bold break-words">
+          {open ? open.title : t('results.title')}
+        </h1>
+
+        {/* A failed reload keeps the old data, so the results stay on screen under the error. */}
+        {results.isError && <Alert>{t(errorKey(results.error))}</Alert>}
+        {statusError && (
+          <Alert>
+            <p>{t(errorKey(statusError))}</p>
+            <p>{t('student.statusOutdated')}</p>
+          </Alert>
+        )}
+
+        {!results.data ? (
+          !results.isError && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        ) : !results.data.released ? (
+          <p className="text-sm text-muted-foreground">{t('results.notReleased')}</p>
+        ) : open ? (
+          <TaskDetail task={open} number={index + 1} />
+        ) : (
+          <>
+            {/* an old link, or a task the final version doesn't have */}
+            {taskId && <Alert>{t('errors.NOT_FOUND')}</Alert>}
+            <Overview results={results.data} examId={examId} />
+          </>
+        )}
       </div>
-
-      {resultsError}
-      {statusError && (
-        <div role="alert" className="text-destructive">
-          <p>{t(errorKey(statusError))}</p>
-          <p>{t('student.statusOutdated')}</p>
-        </div>
-      )}
-
-      {!released ? (
-        <p>{t('results.notReleased')}</p>
-      ) : (
-        <>
-          <p className="text-sm text-muted-foreground">{t('results.label')}</p>
-          <div className="rounded border p-4">
-            <p className="text-lg font-semibold">{t('results.grade', { grade })}</p>
-            <p>{t('results.total', { total, max, percent })}</p>
-          </div>
-
-          {tasks.map((task) => (
-            <section key={task.taskId} className="space-y-2">
-              <h2 className="text-xl font-semibold">{task.title}</h2>
-              {task.removed && (
-                <p className="text-sm text-muted-foreground">
-                  {t(task.keepAsBonus ? 'results.bonus' : 'results.removed')}
-                </p>
-              )}
-              <p>
-                {task.check
-                  ? t('results.check', { passed: task.check.passed, total: task.check.total })
-                  : t('results.checkMissing')}
-              </p>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b text-muted-foreground">
-                  <tr>
-                    <th className="py-2">{t('results.columns.criterion')}</th>
-                    <th>{t('results.columns.points')}</th>
-                    <th>{t('results.columns.reason')}</th>
-                    <th>{t('results.columns.comment')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {task.criteria.map((criterion) => (
-                    <tr key={criterion.criterionId} className="border-b align-top [&>td]:py-2">
-                      <td>{criterion.name}</td>
-                      <td className="whitespace-nowrap">
-                        {criterion.points === null
-                          ? t('results.noPoints')
-                          : t('results.points', {
-                              points: criterion.points,
-                              max: criterion.maxPoints,
-                            })}
-                      </td>
-                      <td>{criterion.reason}</td>
-                      <td>{criterion.comment}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          ))}
-        </>
-      )}
     </div>
+  );
+}
+
+function Overview({ results, examId }: { results: MyResults; examId: string }) {
+  const { t } = useTranslation();
+  const { tasks, total, max, percent, grade } = results;
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">{t('results.label')}</p>
+      <Card className="gap-0 p-6">
+        <p className="text-2xl font-bold">{t('results.grade', { grade })}</p>
+        <p className="text-base">{t('results.total', { total, max, percent })}</p>
+      </Card>
+
+      {tasks.map((task) => (
+        <CriteriaCard
+          key={task.taskId}
+          title={task.title}
+          task={task}
+          action={
+            task.code !== null && (
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/exams/${examId}/results/${task.taskId}`}>
+                  {t('results.code')}
+                  <span className="sr-only">: {task.title}</span>
+                  <CaretRightIcon aria-hidden="true" />
+                </Link>
+              </Button>
+            )
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+/** One task: its points, the code that was graded and the criteria. Never a hidden test (SEC-1). */
+function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
+  const { t } = useTranslation();
+  const { examId = '' } = useParams();
+  // the results don't name the exam
+  const exam = useQuery({
+    queryKey: ['exam', examId],
+    queryFn: () => api('exams.get', { params: { examId } }),
+  });
+  const released = task.criteria.every((criterion) => criterion.points !== null);
+  return (
+    <>
+      {exam.isError && <Alert>{t(errorKey(exam.error))}</Alert>}
+      <p className="text-xs text-muted-foreground">
+        {exam.data && `${exam.data.exam.title} · `}
+        {t('student.task', { number })}
+      </p>
+      <Card className="gap-0 p-6">
+        <p className="text-2xl font-bold">
+          {released
+            ? t('results.points', {
+                points: task.criteria.reduce((sum, criterion) => sum + criterion.points!, 0),
+                max: pointsOf(task),
+              })
+            : t('results.noPoints')}
+        </p>
+        <p className="text-sm text-muted-foreground">{t('results.label')}</p>
+      </Card>
+
+      {task.code !== null && (
+        <Card className="p-6">
+          <h2 className="text-lg font-bold">{t('results.submittedCode')}</h2>
+          <CodeEditor value={task.code} readOnly fitContent autocomplete={false} />
+        </Card>
+      )}
+
+      <CriteriaCard title={t('results.criteria')} task={task} />
+    </>
+  );
+}
+
+function CriteriaCard({
+  title,
+  task,
+  action,
+}: {
+  title: string;
+  task: TaskResult;
+  action?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Card className="gap-2 p-6">
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold break-words">{title}</h2>
+            {task.removed && (
+              <p className="text-[13px] text-muted-foreground">
+                {t(task.keepAsBonus ? 'results.bonus' : 'results.removed')}
+              </p>
+            )}
+            <p className="text-sm">
+              {task.check
+                ? t('results.check', { passed: task.check.passed, total: task.check.total })
+                : t('results.checkMissing')}
+            </p>
+          </div>
+          {action}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="border-b text-[13px] text-muted-foreground">
+              <tr>
+                <th className="py-3 pr-3 font-semibold">{t('results.columns.criterion')}</th>
+                <th className="pr-3 font-semibold">{t('results.columns.points')}</th>
+                <th className="pr-3 font-semibold">{t('results.columns.reason')}</th>
+                <th className="font-semibold">{t('results.columns.comment')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {task.criteria.map((criterion) => (
+                <tr key={criterion.criterionId} className="align-top [&>td]:py-3 [&>td]:pr-3">
+                  <td>{criterion.name}</td>
+                  <td className="whitespace-nowrap">
+                    {criterion.points === null
+                      ? t('results.noPoints')
+                      : t('results.points', {
+                          points: criterion.points,
+                          max: criterion.maxPoints,
+                        })}
+                  </td>
+                  <td>{criterion.reason || '—'}</td>
+                  <td>{criterion.comment || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </Card>
   );
 }

@@ -2,6 +2,7 @@ import { LIMITS } from '@codemark/contracts';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiClientError, api, errorKey } from '@/lib/api';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
 
 const isDenied = (e: unknown) =>
   e instanceof ApiClientError && ['UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND'].includes(e.code);
@@ -33,9 +34,15 @@ export function AiStatusPanel({ examId }: { examId: string }) {
   if (isDenied(error)) denials.set(examId, errorUpdatedAt);
   const data = dataUpdatedAt > (denials.get(examId) ?? 0) ? cached : undefined;
 
+  // nothing waiting and nothing failed: one line instead of a card
+  const quiet = !error && data?.jobsQueued === 0 && data.jobsFailed === 0;
+
   return (
-    <section aria-labelledby="ai-status-title" className="rounded border p-4">
-      <h2 id="ai-status-title" className="font-medium">
+    <section
+      aria-labelledby="ai-status-title"
+      className={quiet ? 'text-[13px] text-muted-foreground' : 'rounded-xl border bg-card p-4'}
+    >
+      <h2 id="ai-status-title" className={quiet ? 'sr-only' : 'font-medium'}>
         {t('grading.title')}
       </h2>
       {/* a failed refetch keeps the last status on screen, under the error, unless access was denied */}
@@ -45,7 +52,7 @@ export function AiStatusPanel({ examId }: { examId: string }) {
         </p>
       )}
       {data ? (
-        <div className="mt-2 space-y-1 text-sm">
+        <div className={quiet ? 'flex flex-wrap gap-x-4' : 'mt-2 space-y-1 text-sm'}>
           <p>{t('grading.queued', { jobs: data.jobsQueued })}</p>
           {data.jobsFailed > 0 && <p>{t('grading.failed', { jobs: data.jobsFailed })}</p>}
           <p>
@@ -58,9 +65,7 @@ export function AiStatusPanel({ examId }: { examId: string }) {
             <p>
               {data.estimatedFinish
                 ? t('grading.finish', {
-                    time: new Date(data.estimatedFinish).toLocaleString(i18n.language, {
-                      timeZone: 'Europe/Ljubljana',
-                    }),
+                    time: formatExamDateTime(data.estimatedFinish, i18n.language),
                   })
                 : t('grading.noEstimate')}
             </p>

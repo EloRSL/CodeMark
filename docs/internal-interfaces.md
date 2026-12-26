@@ -63,7 +63,7 @@ const clock: {
 };
 ```
 
-A middleware sets `c.set('now', clock.now())` once per request. Apart from test files and the seed script (`apps/api/seed/generate.ts`), this file is the only place in `apps/api` allowed to call `Date.now()` (G4).
+A middleware sets `c.set('now', clock.now())` once per request. Apart from test files and the seed scripts (`apps/api/seed/generate.ts` and `apps/api/seed/generate-reset.ts`), this file is the only place in `apps/api` allowed to call `Date.now()` (G4).
 
 ## 2. packages/core (pure functions)
 
@@ -211,8 +211,8 @@ function runDueJobs(db: Db, env: Env, now: number, limit: number, handlers: JobH
 - `notifyIfQuery` inserts the notice only while `condition` holds (`INSERT ... SELECT ... WHERE <condition>`), decided inside the statement, so a write in the same batch that checks the same condition adds a notice exactly when it changes a row. `notifyOnceQuery` is `notifyIfQuery` with its `NOT EXISTS` condition. `submissions.lateDecision` uses it with the submission's `late_decision = 'pending'`.
 - `runDueJobs`:
   1. Jobs with an expired lock (`status = 'running' AND locked_until < now`): the run that held the job was stopped before it finished, usually by the CPU limit. Set `last_error` to "run stopped before it finished". If `attempts < LIMITS.jobMaxAttempts`, the job goes back to `queued` with its `run_after` unchanged. Otherwise it becomes `failed` and its `onFailed` runs (step 6 applies). Each job failed here counts toward `limit`.
-  2. Select jobs with `status = 'queued' AND run_after <= now`, by type in the order of `JobType` (so `grade.repeat` only when no `grade.submission` job is due, S46), then oldest `run_after` first, up to `limit` minus the number of jobs failed in step 1: one query per type, each on the index `(status, type, run_after)`.
-  3. Claim and run them one at a time, so a stopped run leaves at most one job locked. Claim with `UPDATE jobs SET status = 'running', locked_until = now + LIMITS.jobLockMs, attempts = attempts + 1 WHERE id = ? AND status = 'queued'`. Skip the job if no row changed.
+  2. If step 1 already reached `limit`, the run ends. Otherwise find and claim the next job in one statement, so runs that start together never take the same job (`LIMITS.cronRunsPerMinute`, issue #185): for each type in the order of `JobType` (so `grade.repeat` only when no `grade.submission` job is due, S46), set `status = 'running'`, `locked_until = now + LIMITS.jobLockMs` and `attempts = attempts + 1` on the row whose `id` is `(SELECT id FROM jobs WHERE status = 'queued' AND type = ? AND run_after <= now ORDER BY run_after LIMIT 1)`, and return it (Drizzle's `update().where(inArray(jobs.id, <select>)).returning()`), on the index `(status, type, run_after)`, until one returns a row. None returns one: nothing is due, and the run ends. An idle run so makes one update per type that writes nothing. The order holds for each statement: a run may take a `grade.repeat` while another run still grades the last due `grade.submission`, which is fine, because only a queued job is due.
+  3. Run the claimed job (steps 4 to 6), then repeat step 2 until the jobs failed in step 1 and the jobs claimed in step 2, those failed in step 4 included, reach `limit`. One job at a time, so a stopped run leaves at most one job locked.
   4. A payload that fails its schema: `failed` at once, with the validation error in `last_error`. `onFailed` doesn't run, because it needs a valid payload.
   5. `run` returns `done`: status `done`. Returns `wait`: status `queued`, `run_after = runAfter`, `attempts = attempts - 1` (a wait spends no attempt). Throws: `last_error` = message (first 1000 characters); if `attempts < LIMITS.jobMaxAttempts`, status `queued` and `run_after = now + LIMITS.jobRetryDelaysMs[attempts - 1]`; otherwise status `failed`, then `onFailed`.
   6. If `onFailed` throws: log it and write `onFailed: ` plus the message to `last_error`. The job stays `failed`, and the run goes on with the next job.
@@ -250,12 +250,12 @@ function getVersion(db: Db, examId: string, version: number):
   Promise<{ snapshot: ExamContent; studentView: StudentExamView; note: string; createdAt: number } | null>;
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
-function closeDueExams(db: Db, now: number): Promise<number>;
+function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
 function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```
 
 - `getFinalVersion` returns the current version. Callers use it only in state `closed` or `released`, when it can no longer change.
-- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`) and `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
+- `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while `closed_at IS NULL`), `platform.notifyOnceQuery` with `exam_closed {}` for the professor who created the exam (`created_by`), and the caller's `also(examId)` statements. The cron passes `submissions.sandboxQueueQuery` with the condition `closed_at = now` on that exam, so only the run that closed it queues it for the server sandbox (S44); `exams` doesn't import `submissions` (II-4). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
 - `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
 
 ### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
@@ -272,7 +272,10 @@ function isCounted(db: Db, submissionId: string): Promise<boolean>;
 function getSubmission(db: Db, submissionId: string): Promise<SubmissionRecord | null>;
 function getCheckResult(db: Db, submissionId: string): Promise<CheckResult | null>;
 function submissionExamId(db: Db, submissionId: string): Promise<string | null>;   // scope resolver, wired in app.ts
+function sandboxQueueQuery(db: Db, examId: string, now: number, condition: SQL): BatchItem;   // S44
 ```
+
+`sandboxQueueQuery` puts the exam on `sandbox_queue` with `queued_at = now` and `open_batches = 0`, or sets both when it is there already (`ON CONFLICT DO UPDATE`), so `sandbox.next` doesn't delete it for an older read (`api.md` #36 rules 2 and 5). Like `platform.notifyIfQuery`, it writes only while `condition` holds.
 
 `getCountedSubmissions` applies the counted-submission rule in `data-model.md` to the final version's task IDs, and returns `[]` for a practice exam. With `studentId`, it returns only that student's counted submissions and reads only that student's rows; a request for one student (`review.myResults`) passes it, so it doesn't work through the whole exam.
 
@@ -338,13 +341,15 @@ Providers:
 
 ## 4. The cron [timursic2]
 
-`apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has `crons = ["* * * * *"]`.
+`apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has four triggers that each mean every minute, `crons = ["* * * * *", "*/1 * * * *", "0-59 * * * *", "0-59/1 * * * *"]`, so `LIMITS.cronRunsPerMinute` runs start each minute (issue #185).
 
 ```ts
 async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
   const db = createDb(env.DB);
   const now = clock.now();
-  await exams.closeDueExams(db, now);
+  await exams.closeDueExams(db, now, (examId) => [   // S44
+    submissions.sandboxQueueQuery(db, examId, now, sql`EXISTS (SELECT 1 FROM exams WHERE id = ${examId} AND closed_at = ${now})`),
+  ]);
   await platform.runDueJobs(db, env, now, LIMITS.jobsPerCronRun, jobHandlers);
 }
 const jobHandlers: JobHandlers = {
@@ -417,7 +422,7 @@ After it sends a request, `createIframeRunner` waits at most `LIMITS.runnerReady
 | `HiddenTestCheck` | `apps/web/src/modules/submissions/HiddenTestCheck.tsx` | butarca (what it shows), timursic2 (`runHiddenTestCheck.ts`, which does the steps below) | `examId: string; onDone?: () => void` |
 | `DemoBanner` | `apps/web/src/lib/DemoBanner.tsx` | butarca | none |
 
-`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". When one runner request takes longer than `LIMITS.runnerReadyMs`, it also shows that it is still checking that submission and that the page must stay open, because a new visit starts that submission again. It starts on mount and stops on unmount. If `run()` rejects with a `RunnerNoReplyError` (the runner stopped answering, for example because the student's code killed its process), it runs that submission again with one input per request. An input whose own request rejects with a `RunnerNoReplyError` again gets the crash result of section 6 step 9 with `durationMs: 0`, because the app can't measure it. Once two of the submission's inputs have that result, its remaining inputs get it too without running, so code that kills the runner on every input can't hold up the check for long. The other inputs get their real results, and the check goes on. If `run()` rejects in any other way, also during such a rerun (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
+`HiddenTestCheck` runs the hidden-test check. It repeats these steps until `remaining` is 0: call `recheck.next`; run each item through `useRunner()` one at a time (one runner request per submission); cut stdout and stderr to `LIMITS.storedOutputBytes`; then call `recheck.submit` for the batch. It shows "{done} of {total}". When `recheck.next` answers `sandbox: true`, the server sandbox is checking the exam: it runs nothing, shows that the server is checking instead of "{done} of {total}", and calls `recheck.next` again after `LIMITS.pollIntervalMs`, a wait that ends at once on unmount. When `sandbox` turns false with work left, it checks the rest itself. When one runner request takes longer than `LIMITS.runnerReadyMs`, it also shows that it is still checking that submission and that the page must stay open, because a new visit starts that submission again. It starts on mount and stops on unmount. If `run()` rejects with a `RunnerNoReplyError` (the runner stopped answering, for example because the student's code killed its process), it runs that submission again with one input per request. An input whose own request rejects with a `RunnerNoReplyError` again gets the crash result of section 6 step 9 with `durationMs: 0`, because the app can't measure it. Once two of the submission's inputs have that result, its remaining inputs get it too without running, so code that kills the runner on every input can't hold up the check for long. The other inputs get their real results, and the check goes on. If `run()` rejects in any other way, also during such a rerun (the runner site or Pyodide didn't load), it stops without submitting that batch and shows the error; the next visit continues where it stopped.
 
 ### Translations [butarca]
 
@@ -426,6 +431,8 @@ Keys are grouped by module: `common.*`, `errors.<CODE>`, `accounts.*`, `exams.*`
 Plurals use i18next's suffixes: Slovene needs all four forms (`_one`, `_two`, `_few`, `_other`), English two (`_one`, `_other`). Pass `count` and let i18next pick the form. `check:i18n` compares keys with those suffixes removed and fails when a plural key in `sl.json` lacks one of its four forms.
 
 Translation keys are typed from `en.json`: a key that isn't in the files fails typecheck, so add the key to both files before you use it.
+
+In Slovene, the names Google and GitHub aren't declined: "Prijava z Google", "z Google ali GitHub" (lukaazman, #177). The privacy page (`apps/web/privacy.html`) follows this too.
 
 ## 6. Runner protocol [timursic2]
 

@@ -194,6 +194,15 @@ describe('ExamsPage create form', () => {
     expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull();
   });
 
+  it('closes the message about the new exam with its x', async () => {
+    fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Ustvari izpit' }));
+    await screen.findByText('Izpit je bil uspešno ustvarjen.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zapri' }));
+    await waitFor(() => expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull());
+  });
+
   it('keeps the dialog open and shows the error when creating fails', async () => {
     apiMock.mockImplementation(async (name: string) => {
       if (name === 'exams.list') return { exams: [] };
@@ -257,6 +266,19 @@ describe('ExamsPage list', () => {
     expect(within(second).getByText('Preglej in oceni')).toBeTruthy();
   });
 
+  it('writes the opening time in Ljubljana time without seconds, in both languages (#179)', async () => {
+    apiMock.mockImplementation(async () => ({ exams: [draft] }));
+    renderPage();
+    const row = (await screen.findByText(draft.title)).closest('a')!;
+    expect(within(row).getByText('1. 2. 2027 10:00')).toBeTruthy();
+    cleanup();
+
+    await i18n.changeLanguage('en');
+    renderPage();
+    const english = (await screen.findByText(draft.title)).closest('a')!;
+    expect(within(english).getByText('1 February 2027 10:00')).toBeTruthy();
+  });
+
   it.each([
     ['scheduled', 'Načrtovan', 'Uredi'],
     ['open', 'Odprt', 'Spremljaj'],
@@ -283,6 +305,9 @@ describe('ExamsPage list', () => {
     const choose = (label: string, value: string) =>
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     expect(titles().join('')).toBe('ECADBF');
+    for (const label of ['Razvrsti', 'Izpitov na stran'])
+      // the shared Select, with its own arrow (#193)
+      expect(screen.getByLabelText(label).className).toContain('appearance-none');
     choose('Razvrsti', 'opening-oldest');
     expect(titles().join('')).toBe('FBDACE');
     choose('Razvrsti', 'title-desc');

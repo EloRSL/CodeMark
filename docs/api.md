@@ -1,6 +1,6 @@
 # API
 
-All 35 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 37 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -9,8 +9,8 @@ All 35 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpo
 - **API-3.** Every success is `200` with the response type named below. No other success codes, except the `302` redirects of #1 and #2.
 - **API-4.** Errors are `ApiErrorBody` with the status from `types.md` (G10).
 - **API-5.** The Worker checks every request in this order, before the handler runs:
-  1. POST, PUT, PATCH, DELETE: the `Origin` header equals `APP_ORIGIN`, or `403 FORBIDDEN_ORIGIN` (SEC-4).
-  2. Access is not `public`: a valid, unexpired session, or `401 UNAUTHENTICATED`.
+  1. POST, PUT, PATCH, DELETE: the `Origin` header equals `APP_ORIGIN`, or `403 FORBIDDEN_ORIGIN` (SEC-4). Access `sandbox` skips this step: no browser sends those requests.
+  2. Access `signed-in`, `professor` or `student`: a valid, unexpired session, or `401 UNAUTHENTICATED`. Access `sandbox` reads no session: while `SANDBOX_SECRET` isn't set, `404 NOT_FOUND`; otherwise the `Authorization` header is `Bearer ` and `SANDBOX_SECRET`, compared in constant time, or `401 UNAUTHENTICATED` (SEC-14).
   3. Scope `exam`, `submission` or `scoreRecord`: the exam, submission or score record exists and the caller is a member of its exam, or `404 NOT_FOUND`. A `submission` or `scoreRecord` resolves to its exam first.
   4. Access `professor` or `student`: the caller's role matches, or `403 FORBIDDEN`. The role checked is the caller's role in the exam when the endpoint's scope isn't `none`, and the user's role otherwise.
   5. Query and body pass their schemas, or `400 BAD_REQUEST` with the zod issues in `details`. Path parameters have no schemas: they are strings, and a wrong or unknown ID ends in `404 NOT_FOUND` from the scope check or the handler.
@@ -58,6 +58,8 @@ Index:
 | 33 | `review.myResults` | GET `/api/exams/{examId}/my-results` | student, exam | review | bjaksic84 |
 | 34 | `grading.draft` | POST `/api/exams/{examId}/tasks/{taskId}/ai-draft` | professor, exam | grading | bjaksic84 |
 | 35 | `exams.finish` | POST `/api/exams/{examId}/finish` | student, exam | accounts | butarca |
+| 36 | `sandbox.next` | GET `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
+| 37 | `sandbox.submit` | POST `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
@@ -228,7 +230,7 @@ Index:
 
 ---
 
-## submissions (timursic2; #23 bjaksic84)
+## submissions (timursic2; #23, #36 and #37 bjaksic84)
 
 ### 20. `submissions.create`: POST `/api/exams/{examId}/tasks/{taskId}/submissions`
 
@@ -255,7 +257,7 @@ Index:
 
 - **Body:** `LateDecisionBody`. **Response:** `Ok`.
 - **Errors:** `409 CONFLICT` when the submission isn't late or its decision isn't `pending`.
-- **Rules:** in one batch: set `late_decision`, `late_decided_by`, `late_decided_at`, and add a `late_decision` notice `{ submissionId, taskId, decision }` for the student. An accepted submission that is now counted appears in the next `recheck.next` batch, even after the release (ADR-002).
+- **Rules:** in one batch: set `late_decision`, `late_decided_by`, `late_decided_at`, and add a `late_decision` notice `{ submissionId, taskId, decision }` for the student. An accepted submission that is now counted appears in the next `recheck.next` batch, even after the release (ADR-002). When the decision is `accepted`, the batch also has `sandboxQueueQuery` with the condition that this request's update set `late_decision = 'accepted'` (`late_decided_at = now`), so the server sandbox checks it (S44), and a refused request queues nothing.
 
 ### 24. `recheck.next`: GET `/api/exams/{examId}/recheck`
 
@@ -266,6 +268,7 @@ Index:
   2. Each item: the final version, the task's `timeLimitMs`, and the task's hidden tests as `{ testId, input }` in task order. A task without hidden tests gives `tests: []`.
   3. MUST NOT include any expected output (SEC-2).
   4. `remaining` = unchecked counted submissions minus `items.length`.
+  5. `sandbox` is true while the server sandbox checks this exam: some counted submission is unchecked, the exam has a `sandbox_queue` row, and `now` is before `sandbox_status.seen_until`. Then `items` is empty, `remaining` counts every unchecked counted submission, and `HiddenTestCheck` asks again after `LIMITS.pollIntervalMs` instead of running the tests (S44). Otherwise `sandbox` is false and the browser checks as before.
 
 ### 25. `recheck.submit`: POST `/api/exams/{examId}/recheck`
 
@@ -276,6 +279,24 @@ Index:
   2. For each test: `passed = testPassed(output, expectedOutput)` (core). Each submission's result also gets the counts `passed` and `total`.
   3. In one batch for the whole request: insert each `hidden_results` row (`ON CONFLICT DO NOTHING`) and, for each, `platform.enqueueQuery(db, { type: 'grade.submission', payload: { submissionId }, dedupeKey: 'grade:' + submissionId, runAfter: now }, now)`.
   4. `gradingJobsQueued` = number of stored results.
+
+### 36. `sandbox.next`: GET `/api/sandbox/recheck`
+
+- **Response:** `SandboxBatch`.
+- **Rules:** the server sandbox (S44, SEC-14) asks for work. There is one sandbox, and it asks again only after it has sent the results of its last batch, or found it has none to send. Only a student's program that crashes gets the crash result (`internal-interfaces.md` section 6, step 9). When the sandbox itself fails on a submission (a container doesn't start), it leaves that submission out of its results, so our fault never costs a student points. When no result is left, it sends nothing and asks again; after `LIMITS.sandboxTries` such batches the professor's browser checks the rest (rule 2). When the answer to `sandbox.submit` is lost, it sends the same results again, which is safe because stored results are skipped (#37). It cuts stdout and stderr to `LIMITS.storedOutputBytes`.
+  1. Take the `sandbox_queue` row with the oldest `queued_at`, then the smallest `exam_id`. With none, set `sandbox_status.seen_until = now + LIMITS.sandboxSeenMs` (insert the row when it's missing) and answer `{ examId: null, items: [] }`: the sandbox asks again after `LIMITS.sandboxPollMs`.
+  2. When the row's `open_batches` has reached `LIMITS.sandboxTries`, the sandbox got that exam's batch that often without sending results: delete the row while its `queued_at` is still the one read, and answer `{ examId, items: [] }`. The professor's browser then checks the exam (#24 rule 5), and the sandbox asks again at once.
+  3. The exam's state is `closed` or `released`; otherwise the data is broken, so throw (G21).
+  4. Items: as #24 rules 1 to 3, with `limit` `LIMITS.recheckBatchSize`. No item says whose code it is (SEC-14).
+  5. With no item, delete the queue row while its `queued_at` is still the one read in step 1, so late work accepted meanwhile stays queued, set `seen_until` as in step 1, and answer `{ examId, items: [] }`: the sandbox asks again at once.
+  6. With items, in one batch: add 1 to the row's `open_batches`, and set `sandbox_status.seen_until = now + LIMITS.sandboxSeenMs` plus, for each item, its `timeLimitMs` times its number of tests, so the browser doesn't start a batch the sandbox may still be running. Answer `{ examId, items }`.
+  7. Reads only the queue's first row and that exam's rows (CAP-8).
+
+### 37. `sandbox.submit`: POST `/api/sandbox/recheck`
+
+- **Body:** `SandboxSubmitBody`. **Response:** `RecheckSubmitResponse`.
+- **Errors:** `404 NOT_FOUND` when `examId` isn't an exam; as #25 otherwise.
+- **Rules:** as #25 for the exam `examId`, with `hidden_results.checked_by` null, and in the same batch `open_batches = 0` on the exam's `sandbox_queue` row. A result the professor's browser stored first is skipped, as #25 rule 1 says.
 
 ---
 
@@ -298,8 +319,8 @@ Index:
 - **Rules:**
   1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
-     - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / `LIMITS.jobsPerCronRun`) minutes.
-     - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / `LIMITS.jobsPerCronRun`) minutes.
+     - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
+     - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
      - A known limit: the estimate counts only our own Neurons. While the jobs wait an hour because of error 3036 or 4006, it is too early.
 
 ### 34. `grading.draft`: POST `/api/exams/{examId}/tasks/{taskId}/ai-draft`
@@ -326,8 +347,8 @@ Index:
   1. Items are counted submissions only.
   2. `checked`: a `hidden_results` row exists. `ai`: `waiting` when the submission has no score records; `manual` when a record of an "ai" criterion has no suggestion; `done` otherwise.
   3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything.
-  4. Order: task position in the final version, then enrolment number, then `submissionId`. `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
-  5. `notChecked` counts the whole exam, whatever the filter.
+  4. Order: enrolment number, then task position in the final version, then `submissionId` (Figma A4, #200). `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
+  5. `notChecked`, `needsReview`, `confirmed` and `total` count the whole exam, whatever the filter: the counted submissions of the `not-checked`, `needs-review` and `confirmed` filters, and all of them. The screen shows them on the filter tabs.
   6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds an "ai" criterion of the final version in the item's `grading_rounds`, and `rounds` counts them (S46). It reads only the rounds of the page's items. The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning, so a warning still to come doesn't look like rounds that agree.
 
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`
@@ -374,7 +395,7 @@ Index:
 
 ## Test-only endpoints (timursic2)
 
-The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 35 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
+The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 37 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
 
 ### T1. `test.clock`: POST `/api/test/clock`
 

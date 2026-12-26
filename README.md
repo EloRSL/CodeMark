@@ -8,7 +8,7 @@ CodeMark is a web platform for programming exams in Python. The professor builds
 > This is Part 1 of the project.
 >
 > - **For demo and test users only.** Don't use it for a real exam or with real students' data.
-> - **Hidden tests run in the professor's browser** until Part 2 adds a server sandbox. Student code never runs on our server.
+> - **Hidden tests run in the professor's browser** until Part 2's server sandbox (S44) takes them over. Student code never runs on the Cloudflare Worker.
 > - **It assumes a supervised exam**, in a room with someone watching, as for an exam on paper.
 
 ## How an exam works
@@ -57,7 +57,7 @@ The full design is in [`docs/architecture.md`](docs/architecture.md) and the six
 
 ## Roadmap
 
-Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. Only 31 December and 1 January are off.
+Part 1, the basic platform, was built up to M3 by everyone together. Since 16 December the team works as two teams: the frontend team gives every screen one design and builds what it still needs from the server, and the backend team finishes the server side of Part 1 and builds Part 2, which adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, and more reliable grading. Everything is handed in at M6. Each bar below is an activity of the project plan. A0, project management, runs the whole time: the risk register, a progress report at every milestone, and the final report. Only 31 December and 1 January are off.
 
 ```mermaid
 %%{init: {"gantt": {"useWidth": 800}}}%%
@@ -194,7 +194,7 @@ From M4 on, the two teams work side by side, and fixes that a gate needs always 
 
 | GitHub                                     | Team       | Area                                                                                        | Role file                                   |
 | ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen                                                     | [`frontend.md`](docs/roles/frontend.md)     |
+| [lukaazman](https://github.com/lukaazman)  | Frontend   | The design and the code of every screen, with what it needs from the server                 | [`frontend.md`](docs/roles/frontend.md)     |
 | [butarca](https://github.com/butarca)      | Frontend   | Reviewing, fixing and merging the screens; their bugs                                       | [`frontend.md`](docs/roles/frontend.md)     |
 | [timursic2](https://github.com/timursic2)  | Backend    | Submissions, jobs, the code runner, the server sandbox, the deployment, the AI quality test | [`backend.md`](docs/roles/backend.md)       |
 | [bjaksic84](https://github.com/bjaksic84)  | Backend    | Accounts, exams, AI grading and drafts, review and results                                  | [`backend.md`](docs/roles/backend.md)       |
@@ -234,7 +234,7 @@ Section 12 of `docs/conventions.md` has the details.
 | [`architecture.md`](docs/architecture.md)               | the stack, the decisions, the limits, the security rules, the deployment |
 | [`adr/`](docs/adr/README.md)                            | the six architecture decisions                                           |
 | [`data-model.md`](docs/data-model.md)                   | every table and column                                                   |
-| [`types.md`](docs/types.md) and [`api.md`](docs/api.md) | every shared type, and all 35 endpoints                                  |
+| [`types.md`](docs/types.md) and [`api.md`](docs/api.md) | every shared type, and all 37 endpoints                                  |
 | [`internal-interfaces.md`](docs/internal-interfaces.md) | the functions modules call on each other, and the runner protocol        |
 | [`flows.md`](docs/flows.md)                             | the exam lifecycle and every main flow, step by step                     |
 | [`gate1.md`](docs/gate1.md)                             | the Gate 1 script with its expected results                              |

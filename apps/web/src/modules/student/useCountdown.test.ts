@@ -67,6 +67,18 @@ describe('useCountdown', () => {
     expect(onZero).toHaveBeenCalledTimes(2);
   });
 
+  it('does not call a new onZero for a deadline it has reported', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = renderHook(
+      ({ onZero }) => useCountdown('2026-12-01T10:00:00.000Z', 0, onZero),
+      { initialProps: { onZero: first } },
+    );
+    rerender({ onZero: second });
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+  });
+
   it('returns null when the exam has no closing time', () => {
     const onZero = vi.fn();
 

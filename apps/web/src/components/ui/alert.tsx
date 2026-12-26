@@ -1,6 +1,9 @@
 import * as React from 'react';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
@@ -66,4 +69,36 @@ function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) 
   );
 }
 
-export { Alert, AlertTitle, AlertDescription };
+/** How long a "saved" message stays before it closes itself (#196). */
+const SAVED_MS = 5000;
+
+/** A "saved" message: it closes after a few seconds, or with its x. */
+function SavedAlert({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const { t } = useTranslation();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => close.current(), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <Alert
+      variant="success"
+      className="items-center has-[>svg]:grid-cols-[auto_1fr_auto] gap-y-0 *:[svg]:translate-y-0"
+    >
+      {children}
+      <button
+        type="button"
+        aria-label={t('common.close')}
+        className="-my-1 flex size-6 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"
+        onClick={() => close.current()}
+      >
+        <XIcon aria-hidden="true" className="size-4" />
+      </button>
+    </Alert>
+  );
+}
+
+export { Alert, AlertTitle, AlertDescription, SavedAlert };

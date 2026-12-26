@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { existsInLjubljana, formatLjubljanaDateTime, parseLjubljanaDateTime } from './dateTime';
+import {
+  existsInLjubljana,
+  formatExamDateTime,
+  formatLjubljanaDateTime,
+  parseLjubljanaDateTime,
+} from './dateTime';
+
+describe('formatExamDateTime', () => {
+  it('writes the date as Figma has it in Slovene, and in full in English, without seconds', () => {
+    expect(formatExamDateTime('2026-12-15T09:00:00.000Z', 'sl')).toBe('15. 12. 2026 10:00');
+    expect(formatExamDateTime('2026-12-15T09:00:00.000Z', 'en')).toBe('15 December 2026 10:00');
+    expect(formatExamDateTime('2026-12-15T09:00:00.000Z', 'en-GB')).toBe('15 December 2026 10:00');
+  });
+
+  it('uses Ljubljana time, a day and month without a leading zero, and a 24-hour clock', () => {
+    expect(formatExamDateTime('2026-07-05T21:30:45.000Z', 'sl')).toBe('5. 7. 2026 23:30');
+    expect(formatExamDateTime('2026-07-05T21:30:45.000Z', 'en')).toBe('5 July 2026 23:30');
+    expect(formatExamDateTime('2026-12-31T23:30:00.000Z', 'sl')).toBe('1. 1. 2027 00:30');
+  });
+});
 
 describe('Europe/Ljubljana date-time conversion', () => {
   it('formats UTC values in winter and summer local time', () => {

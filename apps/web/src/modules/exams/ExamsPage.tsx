@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Alert } from '@/components/ui/alert';
+import { Alert, SavedAlert } from '@/components/ui/alert';
 import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,10 +28,11 @@ import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import {
   existsInLjubljana,
-  formatLjubljanaDateTime,
+  formatExamDateTime,
   LAST_TIME,
   parseLjubljanaDateTime,
 } from './dateTime';
+import { RequiredLabel, Select } from './formParts';
 
 type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
 
@@ -43,24 +44,6 @@ const ACTION = {
   closed: { key: 'review.open', Icon: PencilSimpleIcon },
   released: { key: 'review.open', Icon: PencilSimpleIcon },
 } as const satisfies Record<ExamState, { key: string; Icon: unknown }>;
-
-/** The select looks like an Input (components/ui/input.tsx). */
-const SELECT_CLASS =
-  'w-full rounded-lg border border-input bg-card px-3 py-[9px] text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11';
-
-/** A label with its star; the star isn't in the label, so the field's name stays the same. */
-function RequiredLabel({ htmlFor, children }: { htmlFor: string; children: string }) {
-  return (
-    <div className="flex gap-1">
-      <FieldLabel htmlFor={htmlFor} className="leading-[1.2]">
-        {children}
-      </FieldLabel>
-      <span aria-hidden="true" className="text-[13px] leading-[1.2] font-semibold">
-        *
-      </span>
-    </div>
-  );
-}
 
 export function ExamsPage() {
   const { t, i18n } = useTranslation();
@@ -258,7 +241,9 @@ export function ExamsPage() {
           </Dialog>
         )}
       </div>
-      {create.isSuccess && <Alert variant="success">{t('exams.createSuccess')}</Alert>}
+      {create.isSuccess && (
+        <SavedAlert onClose={create.reset}>{t('exams.createSuccess')}</SavedAlert>
+      )}
 
       {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
       {/* Not after a create: the new exam isn't in the list until it is loaded again. */}
@@ -282,9 +267,8 @@ export function ExamsPage() {
             </Field>
             <Field>
               <FieldLabel htmlFor="exam-sort">{t('exams.sort')}</FieldLabel>
-              <select
+              <Select
                 id="exam-sort"
-                className={SELECT_CLASS}
                 value={sort}
                 onChange={(event) => {
                   setSort(event.target.value as Sort);
@@ -295,13 +279,12 @@ export function ExamsPage() {
                 <option value="opening-oldest">{t('exams.sortOptions.openingOldest')}</option>
                 <option value="title-asc">{t('exams.sortOptions.titleAsc')}</option>
                 <option value="title-desc">{t('exams.sortOptions.titleDesc')}</option>
-              </select>
+              </Select>
             </Field>
             <Field>
               <FieldLabel htmlFor="exam-page-size">{t('exams.pageSize')}</FieldLabel>
-              <select
+              <Select
                 id="exam-page-size"
-                className={SELECT_CLASS}
                 value={pageSize}
                 onChange={(event) => {
                   setPageSize(Number(event.target.value));
@@ -311,7 +294,7 @@ export function ExamsPage() {
                 <option value={5}>5</option>
                 <option value={10}>10</option>
                 <option value={20}>20</option>
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="flex flex-col gap-3">
@@ -329,7 +312,7 @@ export function ExamsPage() {
                         {exam.title}
                       </strong>
                       <span className="text-[13px] leading-[1.2] text-muted-foreground">
-                        {formatLjubljanaDateTime(exam.opensAt).replace('T', ' ')}
+                        {formatExamDateTime(exam.opensAt, i18n.language)}
                       </span>
                     </div>
                     <Badge variant={EXAM_STATE_BADGE[exam.state]}>

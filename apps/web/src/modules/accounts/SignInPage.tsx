@@ -22,6 +22,12 @@ function callbackErrorKey(code: ErrorCode) {
   return `errors.${code}` as const;
 }
 
+/** Frame A1 is 1440 x 680; the page grows with the window up to a third, so the browser's own zoom still works on big screens (#177). */
+const MAX_ZOOM = 1.33;
+export function pageZoom(width: number, height: number) {
+  return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / 1440, height / 680)));
+}
+
 const PROVIDER = {
   google: { Icon: GoogleLogoIcon, variant: 'default' },
   github: { Icon: GithubLogoIcon, variant: 'outline' },
@@ -38,10 +44,10 @@ export function SignInPage() {
   const callbackError = ErrorCode.safeParse(params.get('error'));
   const returnTo = safeReturnTo(params.get('returnTo') ?? undefined);
   const queryClient = useQueryClient();
-  // From 1440 px up the whole page grows with the window, so it looks like frame A1 on any screen.
+  // From 1440 x 680 px up the whole page grows with the window, so it looks like frame A1 on any screen.
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
-    const update = () => setZoom(Math.max(1, window.innerWidth / 1440));
+    const update = () => setZoom(pageZoom(window.innerWidth, window.innerHeight));
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
@@ -123,7 +129,7 @@ export function SignInPage() {
           )}
           {signIn.isError && <Alert>{t(errorKey(signIn.error))}</Alert>}
         </div>
-        {/* A static file in public/, not a route. Google needs it before anyone can sign in. */}
+        {/* A page of its own (apps/web/privacy.html), not a route. Google needs it before anyone can sign in. */}
         <a
           href="/privacy.html"
           className="w-fit rounded-sm text-xs text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-3.5"

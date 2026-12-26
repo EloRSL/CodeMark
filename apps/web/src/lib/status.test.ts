@@ -131,6 +131,18 @@ describe('useExamStatus', () => {
     expect(urls()).toEqual(['/api/exams/e1/status', '/api/exams/e1/status?since=2']);
   });
 
+  it('asks nothing while it is not enabled', async () => {
+    const hook = renderHook(({ enabled }) => useExamStatus('e1', { enabled }), {
+      wrapper,
+      initialProps: { enabled: false },
+    });
+    await tick(2 * POLL);
+    expect(urls()).toHaveLength(0);
+    hook.rerender({ enabled: true });
+    await tick(0);
+    expect(urls()).toHaveLength(1);
+  });
+
   it('pauses while the tab is hidden and polls at once when it is visible again', async () => {
     await mountStatus();
     await setVisibility('hidden');
@@ -178,6 +190,28 @@ describe('useExamStatus', () => {
     await tick(POLL);
     expect(ids(later)).toEqual([5]);
     expect(ids(first)).toEqual([2, 3, 4, 5]);
+  });
+
+  it('gives a notice to the newest onNotice, and only once when the server repeats it', async () => {
+    const old = vi.fn();
+    const newest = vi.fn();
+    const { rerender } = renderHook(({ onNotice }) => useExamStatus('e1', { onNotice }), {
+      wrapper,
+      initialProps: { onNotice: old },
+    });
+    await tick(0);
+    rerender({ onNotice: newest });
+    served = [notice(1)];
+    await tick(POLL);
+    const repeated = { ...status(2, [1, 2]) };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => repeated,
+    } as Response);
+    await tick(POLL);
+    expect(ids(newest)).toEqual([1, 2]);
+    expect(old).not.toHaveBeenCalled();
   });
 
   it('reads more than 50 new notices over two polls without skipping any', async () => {

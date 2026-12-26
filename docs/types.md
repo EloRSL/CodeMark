@@ -7,7 +7,7 @@ Rules:
 - **T-1.** Field names, types, enums and nullability MUST match this file exactly. `?` means the field may be absent; `| null` means it is always present and may be null.
 - **T-2.** `Uuid` is `z.uuid()`. `IsoDateTime` is `z.iso.datetime()` (UTC, ending in `Z`). `EnrolmentNo` is a string of exactly 8 digits (`/^\d{8}$/`).
 - **T-3.** "bytes" limits count UTF-8 bytes (`boundedText(max)` in `common.ts`), not characters.
-- **T-4.** A change here comes first, then the code. The backend team writes it and Rok approves it (`conventions.md` section 2).
+- **T-4.** A change here comes first, then the code. The backend team writes it, or the author of the screen that needs it, and Rok approves it (`conventions.md` section 2).
 
 Files: `common.ts`, `limits.ts`, `errors.ts`, `exam.ts`, `examContent.ts`, `jobs.ts`, `notices.ts`, `runner.ts`, `ai.ts`, `api/accounts.ts`, `api/platform.ts`, `api/exams.ts`, `api/submissions.ts`, `api/grading.ts`, `api/review.ts`, `endpoints.ts`.
 
@@ -116,7 +116,7 @@ type TestCase = {
 type Task = {
   id: Uuid;
   title: string;             // 1 to 200 characters
-  instructions: string;      // Markdown, at most 10000 characters
+  instructions: string;      // Markdown, at most 10000 characters; a line "Primer: ..." or "Example: ..." outside a code block is shown as an example box (#194)
   tips: string;              // Markdown, at most 10000 characters
   starterCode: string;       // at most LIMITS.codeBytes
   timeLimitMs: number;       // integer, LIMITS.timeLimitMs.min to .max
@@ -481,7 +481,13 @@ type RecheckItem = {
   timeLimitMs: number;
   tests: { testId: Uuid; input: string }[];   // hidden tests of the task, in order; inputs only (SEC-2)
 };
-type RecheckBatch = { items: RecheckItem[]; remaining: number };   // remaining: unchecked after this batch
+type RecheckBatch = {
+  items: RecheckItem[];
+  remaining: number;              // unchecked after this batch
+  sandbox: boolean;               // the server sandbox checks this exam now: items is empty, ask again later (S44)
+};
+/** The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after LIMITS.sandboxPollMs; examId with no items: ask again at once. Send a result for every item the sandbox ran, also those the browser stored first; leave out a submission the sandbox itself failed on (api.md #36). */
+type SandboxBatch = { examId: Uuid | null; items: RecheckItem[] };
 
 type CheckedOutput = RunResult & { testId: Uuid };   // stdout and stderr at most LIMITS.storedOutputBytes
 
@@ -489,6 +495,7 @@ type RecheckSubmitBody = {
   results: { submissionId: Uuid; version: number; outputs: CheckedOutput[] }[];   // 1 to LIMITS.recheckBatchSize
 };
 type RecheckSubmitResponse = { stored: number; gradingJobsQueued: number };
+type SandboxSubmitBody = RecheckSubmitBody & { examId: Uuid };   // the examId of the SandboxBatch (S44)
 
 /** One element of hidden_results.results. */
 type StoredTestResult = {
@@ -550,6 +557,9 @@ type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
   nextCursor: Cursor | null;
   notChecked: number;             // counted submissions without a check result, whole exam
+  needsReview: number;            // in the needs-review filter, whole exam
+  confirmed: number;              // in the confirmed filter, whole exam
+  total: number;                  // counted submissions, whole exam
 };
 
 type CheckResult = {
@@ -655,11 +665,12 @@ type AiDraftResponse =
 The endpoint registry: one entry per endpoint in `api.md` (the test endpoints T1 and T2 are in the separate `testEndpoints` registry), with `method`, `path` (Hono style, `:examId`), `module`, `access`, `scope`, `summary`, `body?`, `query?`, `response`.
 
 ```ts
-type Access = 'public' | 'signed-in' | 'professor' | 'student';
+type Access = 'public' | 'signed-in' | 'professor' | 'student' | 'sandbox';
 type Scope = 'none' | 'exam' | 'submission' | 'scoreRecord';
 type ModuleName = 'platform' | 'accounts' | 'exams' | 'submissions' | 'review' | 'grading';
 type ResponseKind = z.ZodType | 'redirect' | 'csv';
 ```
 
 - `access: 'professor'` or `'student'` means the caller's role **in the exam** when `scope` isn't `none`, and the user's role when it is `none`.
+- `access: 'sandbox'` means the server sandbox, with `SANDBOX_SECRET` instead of a session and no Origin check (`api.md` API-5, S44). Its endpoints have `scope: 'none'`.
 - A test in `apps/api/src/http/endpoints.test.ts` checks that the Worker registers every entry and that every Worker route has an entry.

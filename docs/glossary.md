@@ -52,7 +52,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Late submission | `late: true` | Arrived at or after the closing time plus the grace period, while the exam is closed. Stored and shown to the professor, who decides on it. |
 | Late decision | `lateDecision` | The professor's decision on a late submission: `pending`, `accepted` or `rejected`. Only late submissions have one. |
 | Counted submission | (none) | For one student and one task: the latest accepted late submission if there is one, otherwise the latest on-time submission. The only submission that is checked, graded and shown in review. |
-| Hidden-test check | "the check" | Running every counted submission against the hidden tests of the final version, in the professor's browser, after the exam closes. Endpoint names use `recheck`; prose always says "hidden-test check". |
+| Hidden-test check | "the check" | Running every counted submission against the hidden tests of the final version, after the exam closes: in the server sandbox (S44), or in the professor's browser while the sandbox is off or doesn't answer. Endpoint names use `recheck`; prose always says "hidden-test check". |
 | Check result | `hidden_results` row, `CheckResult` | The stored outcome of the hidden-test check for one submission: per-test pass or fail, output and errors. |
 | Comparison rule | `outputsMatch()` | Expected and actual output are equal after: (1) line endings become `\n`, (2) spaces and tabs at the end of each line are removed, (3) empty lines at the end are removed. Everything else counts. |
 | Runner | `Runner` | Code that runs Python: `run(code, inputs, timeLimitMs)`. In Part 1, the runner site does this. |
@@ -78,7 +78,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Term | Code name | Meaning |
 | --- | --- | --- |
 | Job | `jobs` row | Work done outside a request, run by the cron. Part 1 has one job type: `grade.submission`. Repeated grading (S46) adds `grade.repeat`. |
-| Cron run | `scheduled()` | Runs every minute: closes due exams, then runs one due job (`LIMITS.jobsPerCronRun`). |
+| Cron run | `scheduled()` | `LIMITS.cronRunsPerMinute` runs start every minute. Each closes due exams, then runs one due job (`LIMITS.jobsPerCronRun`). |
 | Notice | `notices` row, `Notice` | A message to the browser, picked up by the next status poll. There are five kinds; their payloads and recipients are in `docs/types.md`. |
 | Status poll | `GET /api/exams/{examId}/status` | The exam page asks every 60 seconds for the state, times, version and new notices. It pauses in hidden tabs. |
 | Neuron | `neurons` | Workers AI's unit of usage. 10,000 a day are free; grading stops at 9,000 and keeps 1,000 for trial grading and AI drafts. |

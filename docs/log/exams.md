@@ -4,13 +4,38 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### AI drafts in the task editor (S45)
+- Where: `apps/web/src/modules/exams/AiDraft.tsx`; `TaskTestsSection` and `TaskScoringSection` take `requestDraft`.
+- What: the professor asks for tests or criteria, changes them, and accepts (they replace the current ones) or rejects. The draft is saved before the request (`api.md` #34 rule 1); a closed exam offers none.
+- Added: 2026-12-24.
+
+### The overview tab of a published exam
+- Where: `ExamOverview.tsx` and `closing.tsx` in `apps/web/src/modules/exams/`.
+- What: the first tab from publishing on: the join code, the closing time, the live list and the versions; after the exam the tasks in the grade. The CSV link is in the exam's header. `useExamSettings().saveClosingTime` saves the closing time and no other changed setting.
+- Added: 2026-12-23.
+
+### Task points, a new criterion and the closed state
+- Where: `apps/web/src/modules/exams/criteria.ts` (`pointsOf`, `newCriterion`) and `apps/web/src/lib/examState.ts` (`isClosed`).
+- What: One place for a task's points, for the criterion a new task starts with, and for "is the exam closed or released".
+- Added: 2026-12-22.
+
 ### `getDraft(db: Db, examId: string): Promise<ExamContent | null>`
 - Where: `apps/api/src/modules/exams/service.ts`, exported from the module's `index.ts`.
 - What: the exam's draft, in every state, for `grading.trial`. Only for the professor's requests (CAP-5). `null` when the exam doesn't exist.
 - Added: 2026-12-17, pull request #159.
 
+### `formatExamDateTime(value: string, language: string): string`
+- Where: `apps/web/src/modules/exams/dateTime.ts`.
+- What: an exam's date and time for a person: Ljubljana time, 24-hour clock, no seconds. `15. 12. 2026 10:00` in Slovene, `15 December 2026 10:00` in English (lukaazman, #179). The professor's exam list, the student's home page and the publish dialog use it, so a date looks the same on each.
+- Added: 2026-12-20.
+
+### The exam editor's hooks: `useDraftSaving`, `useExamSettings`, `useLeaveGuard`
+- Where: `apps/web/src/modules/exams/`; `ExamPage.tsx` only puts them together and `ExamEditor.tsx` draws the page.
+- What: the draft and its saves (by hand, 2 seconds after the last change, before leaving), the settings form with its two saves (the form, and Close now), and everything that asks before the page is left. They live above the tabs, because the editor shows one tab at a time. Leaving waits for a running settings save and, if it fails, saves the tasks and stays. It also waits for a running Publish, New version (from its draft save on) or change of a published task, and stays with its error if that fails; a published task's changes run one at a time. Typing in the tasks during the save before leaving is saved too, and settings typed meanwhile are asked about. When the draft can't be saved, signing out asks once more and then goes on, so an expired session never keeps the professor on the page. The settings form and Close now never save at the same time. When `exams.status` reports a new state, the page loads the exam again. Close now sends the server's time (`exams.status` `serverTime`), and the closing-time check uses it, so a wrong computer clock changes neither.
+- Added: 2026-12-20.
+
 ### The app runs in a data router, and the exam editor blocks leaving
-- Where: `apps/web/src/App.tsx` (`createBrowserRouter`), `useBlocker` in `apps/web/src/modules/exams/ExamPage.tsx`.
+- Where: `apps/web/src/App.tsx` (`createBrowserRouter`), `useBlocker` in `apps/web/src/modules/exams/useLeaveGuard.ts`.
 - What: every way out of the editor (its Back, Students and Review, the browser's Back) asks about unsaved changes and saves the draft first. A page that uses `useBlocker` must be tested in `createMemoryRouter` with `RouterProvider`, not in `MemoryRouter`.
 - Added: 2026-12-17, pull request #143.
 

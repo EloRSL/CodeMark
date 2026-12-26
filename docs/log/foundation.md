@@ -4,6 +4,26 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `SavedAlert` and `Table`
+- Where: `apps/web/src/components/ui/alert.tsx` and `table.tsx`.
+- What: `SavedAlert` is a success message that closes after 5 seconds or with its x (#196). `Table`, `Th` and `Td` are a table that scrolls sideways in its card.
+- Added: 2026-12-23.
+
+### The privacy page is a second page of the web app
+- Where: `apps/web/privacy.html` (before: `public/privacy.html`), `src/privacy.ts`, `vite.config.ts` (`build.rolldownOptions.input`), `.github/CODEOWNERS`.
+- What: the page of A1 "Politika zasebnosti" with the app's styles, header and saved language. It stays at `/privacy.html`, a page without React. Without JavaScript both languages show.
+- Added: 2026-12-23.
+
+### `TestCase`: one test with its input and outputs
+- Where: `apps/web/src/components/ui/test-case.tsx`; the public tests of the exam page and the hidden tests on the review screen use it.
+- What: the input, the actual output after a run, the expected output and why a run stopped, as `DESIGN.md` section 5 has them. Its texts are the `student.*` test keys. Never give it a hidden test on a student's screen (SEC-1).
+- Added: 2026-12-22.
+
+### Buttons next to sign-out
+- Where: `HeaderSlot` in `apps/web/src/components/ui/app-header.tsx`, prop `endActions`.
+- What: Puts a page's button on the right of the header, between the language switch and sign-out.
+- Added: 2026-12-22.
+
 ### `EXAM_STATE_BADGE`
 - Where: `apps/web/src/components/ui/badge.tsx`.
 - What: the `Badge` variant of each exam state (`draft`, `scheduled`, `open`, `closed`, `released`). The exam list and the student's home page both use it, so a state looks the same on both.
@@ -48,6 +68,26 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - Where: `apps/web/src/components/ui/`, from the shadcn CLI, styled as `apps/web/src/DESIGN.md` section 5 says.
 - What: `Alert` has the variants `error`, `warning` and `success`; `Badge` has `draft`, `open`, `closed` and `late`. `Button` has the design's variants and sizes (`default`, `sm`, `icon`, `icon-sm`; 44 px high on a phone). `Dialog` has no close button by default: its buttons and Esc close it.
 - Added: 2026-12-17, pull request #152.
+
+### `useSignOutGuard(guard: () => Promise<boolean>)`
+- Where: `apps/web/src/components/ui/app-header.tsx`; the exam editor uses it.
+- What: a page with unsaved work asks before the user signs out. Sign-out waits for `guard` and stops when it returns `false`. Signing out reloads the page, so the router's blocker never sees it. It throws outside `AppFrame`.
+- Added: 2026-12-20.
+
+### `useExamStatus` option `enabled`
+- Where: `apps/web/src/lib/status.ts`; it isn't in `internal-interfaces.md`.
+- What: `enabled: false` sends no request, for a page that doesn't know yet whether it needs the status. The exam page uses it so that a student's page, which polls by itself, doesn't ask twice when it opens.
+- Added: 2026-12-21.
+
+### `CodeEditor` props `label` and `fitContent`
+- Where: `apps/web/src/lib/editor/CodeEditor.tsx`.
+- What: `label` is the accessible name of the editor and follows a change of language. `fitContent` makes the editor as high as its lines, with no minimum height, for a short read-only code.
+- Added: 2026-12-20.
+
+### `pageZoom(width, height)`
+- Where: `apps/web/src/modules/accounts/SignInPage.tsx`.
+- What: the zoom of the sign-in page, `min(width / 1440, height / 680)`, at least 1 and at most 1.33 (lukaazman, #177).
+- Added: 2026-12-20.
 
 ## Changed
 

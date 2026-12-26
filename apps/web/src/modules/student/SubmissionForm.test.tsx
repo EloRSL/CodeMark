@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Receipt } from '@codemark/contracts';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from 'i18next';
 import '../../i18n';
@@ -34,9 +34,22 @@ const props = {
   onSubmitted: vi.fn(),
 };
 
+function ask() {
+  fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+  return within(screen.getByRole('dialog'));
+}
+
+function submit() {
+  fireEvent.click(ask().getByRole('button', { name: 'Submit for grading' }));
+}
+
+async function submitted() {
+  const dialog = await screen.findByRole('dialog', { name: 'Submitted at 16:00' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+}
+
 beforeEach(async () => {
   vi.resetAllMocks();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   await i18n.changeLanguage('en');
 });
 
@@ -48,15 +61,13 @@ afterEach(() => {
 
 describe('SubmissionForm', () => {
   it('does not submit when confirmation is cancelled', () => {
-    vi.mocked(window.confirm).mockReturnValue(false);
-
     render(<SubmitCode {...props} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    const dialog = ask();
+    expect(dialog.getByText('Are you sure you want to submit your code for grading?')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(
-      'Are you sure you want to submit your code for grading?',
-    );
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(submitCode).not.toHaveBeenCalled();
   });
   it('warns when time is up but still allows submission', async () => {
@@ -64,13 +75,15 @@ describe('SubmissionForm', () => {
 
     render(<SubmitCode {...props} timeIsUp={true} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    const dialog = ask();
+    expect(
+      dialog.getByText(
+        'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Submit for grading' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(
-      'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
-    );
-
-    await screen.findByRole('button', { name: 'Submit for grading' });
+    await submitted();
 
     expect(submitCode).toHaveBeenCalledWith(examId, taskId, 1, 'print(42)', expect.any(Function));
 
@@ -81,15 +94,69 @@ describe('SubmissionForm', () => {
 
     render(<SubmitCode {...props} version={3} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    submit();
 
-    await screen.findByRole('button', {
-      name: 'Submit for grading',
-    });
+    await submitted();
 
     expect(submitCode).toHaveBeenCalledWith(examId, taskId, 3, 'print(42)', expect.any(Function));
 
     expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
+  });
+
+  it('does not show the receipt dialog later when the panel was off screen', async () => {
+    let finish: (value: Receipt) => void = () => {};
+    vi.mocked(submitCode).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { rerender } = render(<SubmitCode {...props} />);
+
+    submit();
+    rerender(<SubmitCode {...props} disabled offScreen />);
+    await act(async () => finish(receipt));
+    rerender(<SubmitCode {...props} />);
+
+    expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the receipt that arrives while new submissions are held back', async () => {
+    let finish: (value: Receipt) => void = () => {};
+    vi.mocked(submitCode).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { rerender } = render(<SubmitCode {...props} />);
+
+    submit();
+    rerender(<SubmitCode {...props} disabled />);
+    await act(async () => finish(receipt));
+
+    expect(screen.getByRole('dialog', { name: 'Submitted at 16:00' })).toBeTruthy();
+  });
+
+  it('puts the focus back on the submit button when a submission fails', async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(submitCode).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<SubmitCode {...props} />);
+
+    submit();
+    // the confirm dialog gives its focus to a button that is disabled by now
+    // past the dialog's own, delayed, attempt to focus it
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => fail(new NetworkError()));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Submit for grading' }));
+  });
+
+  it('puts the focus back on the submit button when the receipt is closed', async () => {
+    vi.mocked(submitCode).mockResolvedValueOnce(receipt);
+    render(<SubmitCode {...props} />);
+
+    submit();
+    await submitted();
+
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Submit for grading' }),
+      ),
+    );
   });
 
   it('displays the receipt in Ljubljana time', () => {
@@ -106,7 +173,7 @@ describe('SubmissionForm', () => {
 
     render(<SubmitCode {...props} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    submit();
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
@@ -114,9 +181,7 @@ describe('SubmissionForm', () => {
       }).disabled,
     ).toBe(true);
 
-    await screen.findByRole('button', {
-      name: 'Submit for grading',
-    });
+    await submitted();
   });
 
   it('displays the API error and clears it on a new submission', async () => {
@@ -128,16 +193,16 @@ describe('SubmissionForm', () => {
 
     render(<SubmitCode {...props} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    submit();
 
     expect((await screen.findByRole('alert')).textContent).toBe('A limit has been reached.');
     expect(props.onSubmitted).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    submit();
 
     expect(screen.queryByRole('alert')).toBeNull();
 
-    await screen.findByRole('button', { name: 'Submit for grading' });
+    await submitted();
 
     expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -156,7 +221,7 @@ describe('SubmissionForm', () => {
 
     render(<SubmitCode {...props} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    submit();
 
     expect(screen.getByText('Connection lost. Retrying submission...')).toBeTruthy();
 
@@ -187,7 +252,7 @@ describe('SubmissionForm', () => {
 
     render(<SubmitCode {...props} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
+    submit();
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       "The server isn't answering. Check your connection and try again.",

@@ -1,12 +1,26 @@
-import { ConfirmBody, type Criterion, type ScoreRecord } from '@codemark/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import {
+  ConfirmBody,
+  type Criterion,
+  LIMITS,
+  type ScoreRecord,
+  type SubmissionReview as Review,
+} from '@codemark/contracts';
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useBlocker, useLocation, useNavigate, useParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { useSignOutGuard } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { TestCase } from '@/components/ui/test-case';
+import { Textarea } from '@/components/ui/textarea';
 import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
-import type { QueueState } from './ReviewPage';
+import { formatExamDateTime } from '@/modules/exams/dateTime';
+import { ScoreHistory } from './ScoreHistory';
+import type { QueueState } from './ReviewQueueList';
 
 /** One submission on the review screen (S33, S34): its code, check result and scores. */
 export function SubmissionReviewPage() {
@@ -24,223 +38,471 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
   const at = queue.indexOf(submissionId);
   const next = at === -1 ? undefined : queue[at + 1];
 
+  const reviewKey = ['review.submission', submissionId];
   const review = useQuery({
-    queryKey: ['review.submission', submissionId],
+    queryKey: reviewKey,
     queryFn: () => api('review.submission', { params: { submissionId } }),
   });
-  // A confirm changes this submission's records and the queue's counts.
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: ['review.submission', submissionId] }),
-      client.invalidateQueries({ queryKey: ['review.queue', examId] }),
-    ]);
+  // A confirm changes this submission's records and the queue's counts. False when they couldn't
+  // be read again: the query then shows its error.
+  const refresh = () => {
+    // the graded counts reload on their own: a save doesn't wait for every page of the exam
+    void client.invalidateQueries({ queryKey: ['review.all', examId] });
+    return Promise.all([
+      client.invalidateQueries({ queryKey: reviewKey }, { throwOnError: true }),
+      client.invalidateQueries({ queryKey: ['review.queue', examId] }, { throwOnError: true }),
+    ]).then(
+      () => true,
+      () => false,
+    );
+  };
+
+  // The criteria with points or a comment that aren't stored yet, and what each row shows now.
+  const unsaved = useRef(new Set<string>());
+  // Those of them whose points can't be stored at all.
+  const refused = useRef(new Set<string>());
+  // Those whose last save failed.
+  const failed = useRef(new Set<string>());
+  // A criterion whose typed values accepting all would overwrite: refused, or not saved.
+  const stuck = () => [...refused.current, ...failed.current].find((id) => unsaved.current.has(id));
+  const showStuck = (id: string) => document.getElementById(`criterion-${id}-points`)?.focus();
+  const [typed, setTyped] = useState<Record<string, number>>({});
+  const saving = useIsMutating({ mutationKey: ['review.save', submissionId] });
+  const askLeave = () => window.confirm(t('review.unsavedConfirm'));
+
+  // Leaving waits for a score on its way, and asks when one wasn't stored (G21).
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname && unsaved.current.size > 0,
+  );
+  useEffect(() => {
+    if (blocker.state !== 'blocked' || saving > 0) return;
+    if (unsaved.current.size === 0 || askLeave()) blocker.proceed();
+    else blocker.reset();
+    // Only when these change: the router shows "proceeding" in a transition, so a render before it
+    // still says "blocked", and a second proceed() makes the router throw (#208).
+  }, [blocker.state, saving]);
+  // Signing out reloads the page, so the router never sees it: it waits for those saves too (each
+  // ends within LIMITS.requestMs).
+  const savesDone = () =>
+    new Promise<void>((resolve) => {
+      const done = () => client.isMutating({ mutationKey: ['review.save', submissionId] }) === 0;
+      if (done()) return resolve();
+      const stop = client.getMutationCache().subscribe(() => {
+        if (!done()) return;
+        stop();
+        resolve();
+      });
+    });
+  useSignOutGuard(async () => {
+    await savesDone();
+    return unsaved.current.size === 0 || askLeave();
+  });
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.current.size > 0) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
   const acceptAll = useMutation({
-    mutationFn: () => api('review.confirmAll', { params: { submissionId } }),
+    mutationKey: ['review.save', submissionId],
+    // Runs after the saves before it, one at a time.
+    scope: { id: submissionId },
+    // checked here, after those saves: one of them may just have failed
+    mutationFn: async () =>
+      stuck() ? null : api('review.confirmAll', { params: { submissionId } }),
     onSettled: refresh,
   });
 
   // A failed refetch keeps the old data, so the forms and what was typed in them stay.
-  const reviewError = review.isError && (
-    <p role="alert" className="text-destructive">
-      {t(errorKey(review.error))}
-    </p>
-  );
-  if (!review.data) return reviewError || <p>{t('common.loading')}</p>;
+  const reviewError = review.isError && <Alert>{t(errorKey(review.error))}</Alert>;
+  if (!review.data) {
+    return (
+      <div className="px-4 py-4 sm:px-6">
+        {reviewError || <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+      </div>
+    );
+  }
 
-  const { submission, task, check, scoreRecords } = review.data;
+  const { submission, task, check, scoreRecords, history, rounds, disagreeing } = review.data;
   const quotedLines = scoreRecords.flatMap(
     (record) => record.suggestion?.quotes.map((quote) => quote.line) ?? [],
   );
   const canAcceptAll = scoreRecords.some(
     (record) => record.state === 'suggested' && record.suggestion,
   );
+  const total = task.criteria.reduce((sum, criterion) => sum + (typed[criterion.id] ?? 0), 0);
+  const max = task.criteria.reduce((sum, criterion) => sum + criterion.maxPoints, 0);
+
+  const goNext = () => {
+    if (next) void navigate(`/exams/${examId}/review/${next}`, { state: location.state });
+  };
+  // A criterion without a suggestion still waits for the professor's points, unless they are on
+  // their way: its field gets the focus instead of the next submission.
+  const goOn = (records: ScoreRecord[]) => {
+    const open = records.find(
+      (record) =>
+        record.state !== 'confirmed' &&
+        !record.suggestion &&
+        !unsaved.current.has(record.criterionId),
+    );
+    if (open) showStuck(open.criterionId);
+    else goNext();
+  };
+  const confirmAndGo = () => {
+    // Points that can't be stored keep the professor here, at their field.
+    const [invalid] = refused.current;
+    if (invalid) return showStuck(invalid);
+    if (!canAcceptAll) return goOn(scoreRecords);
+    acceptAll.mutate(undefined, {
+      onSuccess: (accepted) => {
+        const id = stuck();
+        if (!accepted) return id && showStuck(id);
+        goOn(client.getQueryData<Review>(reviewKey)?.scoreRecords ?? []);
+      },
+    });
+  };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" asChild>
-            <Link to={`/exams/${examId}/review`}>{t('review.backToQueue')}</Link>
-          </Button>
-          <div>
-            <h1 className="text-2xl font-semibold">
-              {submission.studentName}{' '}
-              <span className="text-muted-foreground">{submission.enrolmentNo}</span>
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {task.title} ·{' '}
-              {t('review.arrivedAt', {
-                time: new Date(submission.arrivedAt).toLocaleString(i18n.language, {
-                  timeZone: 'Europe/Ljubljana',
-                }),
-              })}
-              {submission.late && <span className="ml-2 text-destructive">{t('review.late')}</span>}
-            </p>
-          </div>
+    <div className="flex flex-1 flex-col">
+      <div className="min-w-0 flex-1 space-y-3 px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          {/* name and number as one, as the header names a student (S5) */}
+          <h1 className="text-xl font-bold break-words">
+            {submission.enrolmentNo
+              ? `${submission.studentName} (${submission.enrolmentNo})`
+              : submission.studentName}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {task.title} ·{' '}
+            {t('review.arrivedAt', {
+              time: formatExamDateTime(submission.arrivedAt, i18n.language),
+            })}
+            {submission.late && <span className="ml-2 text-warning">{t('review.late')}</span>}
+          </p>
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            disabled={!canAcceptAll || acceptAll.isPending}
-            onClick={() => acceptAll.mutate()}
-          >
-            {t('review.acceptAll')}
-          </Button>
-          {next && (
-            <Button
-              onClick={() => navigate(`/exams/${examId}/review/${next}`, { state: location.state })}
-            >
-              {t('review.next')}
-            </Button>
-          )}
-        </div>
-      </div>
-      {reviewError}
-      {acceptAll.isError && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(acceptAll.error))}
-        </p>
-      )}
+        {reviewError}
+        {acceptAll.isError && <Alert>{t(errorKey(acceptAll.error))}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-2">
-          <p role="status">
+        <section className="rounded-xl border border-primary bg-card p-2">
+          <p role="status" className="px-1 pb-1 font-bold">
             {check
               ? t('review.check', { passed: check.passed, total: check.total })
               : t('review.checkMissing')}
           </p>
+          {check && check.tests.length > 0 && (
+            <div className="max-h-96 space-y-1.5 overflow-y-auto">
+              {check.tests.map((result, index) => {
+                const test = task.tests.find((one) => one.id === result.testId);
+                return (
+                  <TestCase
+                    key={result.testId}
+                    name={t(
+                      test?.visibility === 'public' ? 'student.publicTest' : 'review.hiddenTest',
+                      { number: index + 1 },
+                    )}
+                    input={test?.input}
+                    expectedOutput={test?.expectedOutput}
+                    result={result}
+                  >
+                    {result.stderr && (
+                      <pre className="font-mono break-words whitespace-pre-wrap">
+                        {result.stderr}
+                      </pre>
+                    )}
+                  </TestCase>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <div className="space-y-2">
+          <h2 className="text-[13px] font-semibold">{t('review.code')}</h2>
           <CodeEditor
             value={submission.code}
             readOnly
+            fitContent
             autocomplete={false}
             highlightLines={quotedLines}
           />
         </div>
-        <div className="space-y-4">
-          {task.criteria.map((criterion) => {
-            const record = scoreRecords.find((r) => r.criterionId === criterion.id);
-            return (
-              <CriterionReview
-                key={record?.id ?? criterion.id}
-                criterion={criterion}
-                record={record}
-                onSaved={refresh}
-              />
-            );
-          })}
+
+        {rounds.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t('review.rounds', { rounds: rounds.length, total: LIMITS.gradingRounds })}
+          </p>
+        )}
+
+        {task.criteria.map((criterion) => {
+          const record = scoreRecords.find((r) => r.criterionId === criterion.id);
+          return (
+            <CriterionReview
+              key={record?.id ?? criterion.id}
+              submissionId={submissionId}
+              criterion={criterion}
+              record={record}
+              roundPoints={
+                disagreeing.includes(criterion.id)
+                  ? rounds.flatMap(
+                      (round) =>
+                        round.points?.find((one) => one.criterionId === criterion.id)?.points ?? [],
+                    )
+                  : undefined
+              }
+              onShown={(points) =>
+                setTyped((now) =>
+                  now[criterion.id] === points ? now : { ...now, [criterion.id]: points },
+                )
+              }
+              onUnsaved={(is, bad) => {
+                if (is) unsaved.current.add(criterion.id);
+                else unsaved.current.delete(criterion.id);
+                if (bad) refused.current.add(criterion.id);
+                else refused.current.delete(criterion.id);
+              }}
+              onFailed={(is) => {
+                if (is) failed.current.add(criterion.id);
+                else failed.current.delete(criterion.id);
+              }}
+              onSaved={refresh}
+            />
+          );
+        })}
+
+        <ScoreHistory history={history} scoreRecords={scoreRecords} criteria={task.criteria} />
+      </div>
+
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-card px-4 py-3 sm:px-6">
+        <p className="text-xs text-muted-foreground">{t('review.autosave')}</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="text-lg font-bold">{t('review.total', { total, max })}</p>
+          <Button disabled={acceptAll.isPending || (!canAcceptAll && !next)} onClick={confirmAndGo}>
+            <CheckIcon aria-hidden="true" />
+            {t(next ? 'review.confirmAndNext' : 'review.acceptAll')}
+          </Button>
         </div>
       </div>
     </div>
   );
 }
 
-/** One criterion: the suggestion, and the controls to confirm or change its points. */
+/**
+ * One criterion: the suggestion, and its points and comment. What the professor changes is stored,
+ * and so confirmed, when they leave the criterion (lukaazman, 2026-12-22).
+ */
 function CriterionReview({
+  submissionId,
   criterion,
   record,
+  roundPoints,
+  onShown,
+  onUnsaved,
+  onFailed,
   onSaved,
 }: {
+  submissionId: string;
   criterion: Criterion;
   record: ScoreRecord | undefined;
-  onSaved: () => Promise<unknown>;
+  /** The points of each grading round, when they disagree (S46). */
+  roundPoints: number[] | undefined;
+  onShown: (points: number) => void;
+  onUnsaved: (unsaved: boolean, refused: boolean) => void;
+  onFailed: (failed: boolean) => void;
+  onSaved: () => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   // What the professor typed; null shows the stored values, so a refetch never wipes typing.
   const [typedPoints, setTypedPoints] = useState<string | null>(null);
   const [typedComment, setTypedComment] = useState<string | null>(null);
-  const points = typedPoints ?? String(record?.points ?? record?.suggestion?.points ?? '');
-  const comment = typedComment ?? record?.comment ?? '';
+  const [invalid, setInvalid] = useState(false);
+  const storedPoints = String(record?.points ?? record?.suggestion?.points ?? '');
+  const points = typedPoints ?? storedPoints;
+  const storedComment = record?.comment ?? '';
+  const comment = typedComment ?? storedComment;
+  const dirty = points !== storedPoints || comment !== storedComment;
+  // what is typed now, for a save that ends before the next render
+  const typedNow = useRef({ points: typedPoints, comment: typedComment });
+  typedNow.current = { points: typedPoints, comment: typedComment };
+  // half points from 0 to the criterion's maximum (ConfirmBody, api.md #30)
+  const value = Number(points);
+  const ok = points !== '' && value >= 0 && value <= criterion.maxPoints && value % 0.5 === 0;
+
   const confirm = useMutation({
-    mutationFn: (scoreRecordId: string) =>
+    mutationKey: ['review.save', submissionId],
+    scope: { id: submissionId },
+    mutationFn: ({ points, comment }: { points: string; comment: string }) =>
       api('review.confirm', {
-        params: { scoreRecordId },
+        params: { scoreRecordId: record!.id },
         body: {
-          points: points === '' ? undefined : Number(points),
+          points: Number(points),
           // Only a changed comment is sent, so an untouched form changes no comment.
-          comment: comment === (record?.comment ?? '') ? undefined : comment,
+          comment: comment === storedComment ? undefined : comment,
         },
       }),
-    onSettled: async (_saved, error) => {
-      await onSaved();
-      if (error) return;
-      setTypedPoints(null);
-      setTypedComment(null);
+    onSettled: async (_saved, error, sent) => {
+      onFailed(!!error);
+      const reloaded = await onSaved();
+      // After a failed save or reload the typed values stay, not the old ones.
+      if (error || !reloaded) return;
+      // Stored as typed: not unsaved any more, already for a sign-out waiting for this save.
+      const now = typedNow.current;
+      if (
+        (now.points ?? sent.points) === sent.points &&
+        (now.comment ?? sent.comment) === sent.comment
+      )
+        onUnsaved(false, false);
+      // What was typed after the save started stays.
+      setTypedPoints((now) => (now === sent.points ? null : now));
+      setTypedComment((now) => (now === sent.comment ? null : now));
     },
   });
 
+  useEffect(() => {
+    onShown(Number(points) || 0);
+    onUnsaved(dirty, dirty && !ok);
+  });
+
+  function send() {
+    setInvalid(!ok);
+    if (ok) confirm.mutate({ points, comment });
+  }
+  function save() {
+    if (record && dirty) send();
+  }
+
+  const id = `criterion-${criterion.id}`;
+  const source = !record?.suggestion
+    ? 'review.sourceNone'
+    : record.suggestion.source === 'tests'
+      ? 'review.sourceTests'
+      : 'review.sourceAi';
+
   return (
-    <section className="space-y-2 rounded border p-4">
-      <h2 className="font-semibold">
-        {criterion.name}{' '}
-        <span className="text-sm font-normal text-muted-foreground">
-          {t('review.maxPoints', { max: criterion.maxPoints })}
-        </span>
-      </h2>
-      {!record ? (
-        <p className="text-muted-foreground">{t('review.waiting')}</p>
-      ) : (
-        <>
-          {record.suggestion ? (
-            <div className="space-y-1 text-sm">
-              <p>{t('review.suggested', { points: record.suggestion.points })}</p>
-              <p>{record.suggestion.reason}</p>
-              {record.suggestion.flagged && <p className="text-amber-700">{t('review.flagged')}</p>}
-            </div>
+    <section>
+      <form
+        noValidate
+        className="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[180px_auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+        // Saved when the professor leaves the criterion, so points and comment are one entry of
+        // the history, not two.
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) save();
+        }}
+      >
+        <div>
+          <h2 className="text-sm font-bold break-words">{criterion.name}</h2>
+          {/* where the score comes from (S35): the professor once confirmed */}
+          {record?.state === 'confirmed' ? (
+            <p className="flex items-center gap-1 text-[11px] font-semibold text-primary-hover">
+              <CheckIcon aria-hidden="true" />
+              {t('review.confirmedState')}
+            </p>
           ) : (
-            <p className="text-sm">{t('review.noSuggestion')}</p>
+            record && <p className="text-[11px] text-muted-foreground">{t(source)}</p>
           )}
-          {record.state === 'confirmed' && (
-            <p className="text-sm font-medium">
-              {t('review.confirmed', { points: record.points })}
-            </p>
-          )}
-          {record.newSuggestion && (
-            <p role="status" className="text-sm text-amber-700">
-              {t('review.newSuggestion')}
-            </p>
-          )}
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              confirm.mutate(record.id);
-            }}
-          >
-            <label className="text-sm">
-              {t('review.points')}
-              <input
+        </div>
+        {!record ? (
+          <p className="text-sm text-muted-foreground sm:col-span-2">{t('review.waiting')}</p>
+        ) : (
+          <>
+            <div className="flex items-center gap-3">
+              <Input
+                id={`${id}-points`}
                 type="number"
                 min={0}
                 max={criterion.maxPoints}
                 step={0.5}
-                // Without a suggestion there are no points to keep (api.md #30).
-                required={!record.suggestion}
+                aria-label={t('review.points')}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? `${id}-error` : undefined}
                 value={points}
-                onChange={(event) => setTypedPoints(event.target.value)}
-                className="ml-2 w-20 rounded border px-2 py-1"
+                onChange={(event) => {
+                  setTypedPoints(event.target.value);
+                  setInvalid(false);
+                }}
+                // a wheel over the focused field would change the points, and they'd be saved
+                onWheel={(event) => event.currentTarget.blur()}
+                className="w-16 [appearance:textfield] text-right [&::-webkit-inner-spin-button]:appearance-none"
               />
-            </label>
-            <label className="min-w-48 flex-1 text-sm">
-              {t('review.comment')}
-              <textarea
+              <span className="text-[13px] whitespace-nowrap text-muted-foreground">
+                {t('review.maxPoints', { max: criterion.maxPoints })}
+              </span>
+            </div>
+            <label className="flex items-start gap-3 text-[13px] text-muted-foreground sm:col-start-3 sm:row-span-2 sm:row-start-1">
+              <span className="pt-2">{t('review.comment')}</span>
+              <Textarea
                 // ConfirmBody's limit, so a long comment stops at the field, not at a 400.
                 maxLength={ConfirmBody.shape.comment.unwrap().maxLength ?? undefined}
                 value={comment}
                 onChange={(event) => setTypedComment(event.target.value)}
-                className="block w-full rounded border px-2 py-1"
+                className="min-w-0 flex-1 text-foreground"
               />
             </label>
-            <Button type="submit" size="sm" disabled={confirm.isPending}>
-              {t('review.confirm')}
-            </Button>
-          </form>
-          {confirm.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {t(errorKey(confirm.error))}
-            </p>
-          )}
-        </>
-      )}
+          </>
+        )}
+        {record && (
+          <div className="space-y-0.5 py-2 text-[13px] empty:hidden sm:col-span-2 sm:col-start-1 sm:row-start-2">
+            {invalid && (
+              <p id={`${id}-error`} role="alert" className="text-destructive">
+                {t('review.pointsInvalid', { max: criterion.maxPoints })}
+              </p>
+            )}
+            {record.suggestion ? (
+              // no reason and nothing changed: no line and no room for one
+              (points !== String(record.suggestion.points) || record.suggestion.reason !== '') && (
+                <p className="text-muted-foreground">
+                  {/* the field holds the suggestion until the professor changes it */}
+                  {points !== String(record.suggestion.points) && (
+                    <span className="font-semibold">
+                      {t('review.suggested', { points: record.suggestion.points })}{' '}
+                    </span>
+                  )}
+                  {record.suggestion.reason && (
+                    <span className="inline-block rounded-md bg-muted px-2 py-0.5">
+                      {record.suggestion.reason}
+                    </span>
+                  )}
+                </p>
+              )
+            ) : (
+              <p>{t('review.noSuggestion')}</p>
+            )}
+            {record.newSuggestion && (
+              <div className="space-y-1">
+                <p role="status" className="font-semibold text-warning">
+                  {t('review.newSuggestion')}
+                </p>
+                {/* keeping the points changes no field, so nothing would save by itself */}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={confirm.isPending}
+                  onClick={send}
+                >
+                  <CheckIcon aria-hidden="true" />
+                  {t('review.confirmNew')}
+                </Button>
+              </div>
+            )}
+            {record.suggestion?.flagged && (
+              <p className="font-semibold text-warning">{t('review.flagged')}</p>
+            )}
+            {roundPoints && (
+              <p className="font-semibold text-warning">
+                {t('review.disagreesPoints', { points: roundPoints.join(' · ') })}
+              </p>
+            )}
+            {confirm.isError && <Alert>{t(errorKey(confirm.error))}</Alert>}
+          </div>
+        )}
+      </form>
     </section>
   );
 }

@@ -148,7 +148,7 @@ async function acceptCheckGradeConfirm(
   submissionId: string,
   whileSuggested?: () => Promise<void>,
 ) {
-  expect(await nextBatch(examId)).toEqual({ items: [], remaining: 0 }); // pending: not counted
+  expect(await nextBatch(examId)).toEqual({ items: [], remaining: 0, sandbox: false }); // pending: not counted
   await ok(
     await professor.request('POST', `/submissions/${submissionId}/late-decision`, {
       decision: 'accepted',
@@ -165,6 +165,7 @@ async function acceptCheckGradeConfirm(
       },
     ],
     remaining: 0,
+    sandbox: false,
   });
   await check(examId, submissionId);
 

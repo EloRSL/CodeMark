@@ -1,9 +1,14 @@
 import type { SubmissionListMember } from '@codemark/contracts';
+import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { Alert } from '@/components/ui/alert';
+import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Table, Td, Th } from '@/components/ui/table';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 
 /** The exam's students by enrolment number, where the professor corrects a number (S2). */
@@ -14,37 +19,39 @@ export function MembersPage() {
     queryKey: ['submissions.list', examId],
     queryFn: () => api('submissions.list', { params: { examId } }),
   });
+  // Only for the title in the header; a failure shows below like the list's own.
+  const exam = useQuery({
+    queryKey: ['exam', examId],
+    queryFn: () => api('exams.get', { params: { examId } }),
+  });
   const members = list.data?.members;
+  const error = list.error ?? exam.error;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" asChild>
-          <Link to={`/exams/${examId}`}>{t('accounts.members.backToExam')}</Link>
-        </Button>
-        <h1 className="text-2xl font-semibold">{t('accounts.members.title')}</h1>
-      </div>
-      {list.isLoading && <p>{t('common.loading')}</p>}
-      {list.isError && (
-        <p role="alert" className="text-destructive">
-          {t(errorKey(list.error))}
-        </p>
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5 sm:py-2">
+      <HeaderSlot back={`/exams/${encodeURIComponent(examId)}`} title={exam.data?.exam.title} />
+      <h1 className="text-[28px] font-bold">{t('accounts.members.title')}</h1>
+      {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+      {error && <Alert>{t(errorKey(error))}</Alert>}
+      {members?.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('accounts.members.empty')}</p>
       )}
-      {members?.length === 0 && <p>{t('accounts.members.empty')}</p>}
       {members && members.length > 0 && (
-        <table className="w-full text-left">
-          <thead>
-            <tr>
-              <th className="py-2 pr-3">{t('accounts.members.name')}</th>
-              <th className="py-2">{t('accounts.members.enrolmentNo')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((member) => (
-              <MemberRow key={member.userId} examId={examId} member={member} />
-            ))}
-          </tbody>
-        </table>
+        <div className="rounded-xl border bg-card px-5 py-2">
+          <Table className="[&_td]:border-b-0">
+            <thead>
+              <tr>
+                <Th>{t('accounts.members.name')}</Th>
+                <Th>{t('accounts.members.enrolmentNo')}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <MemberRow key={member.userId} examId={examId} member={member} />
+              ))}
+            </tbody>
+          </Table>
+        </div>
       )}
     </div>
   );
@@ -73,21 +80,21 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
   const errorId = `enrolment-error-${member.userId}`;
 
   return (
-    <tr className="border-t align-top">
-      <td className="py-2 pr-3">{member.name}</td>
-      <td className="py-2">
+    <tr>
+      <Td className="w-64 pt-5">{member.name}</Td>
+      <Td>
         <form
-          className="flex flex-wrap items-center gap-2"
+          className="flex min-w-64 flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             update.mutate();
           }}
         >
-          <input
+          <Input
             aria-label={t('accounts.members.enrolmentNoOf', { name: member.name })}
             aria-invalid={update.isError}
             aria-describedby={update.isError ? errorId : undefined}
-            className="w-32 rounded border px-2 py-1"
+            className="w-32"
             inputMode="numeric"
             maxLength={8}
             value={enrolmentNo}
@@ -98,16 +105,16 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
           />
           <Button
             type="submit"
-            size="sm"
             variant="outline"
             disabled={
               update.isPending || enrolmentNo === member.enrolmentNo || !/^\d{8}$/.test(enrolmentNo)
             }
           >
+            <FloppyDiskIcon aria-hidden="true" />
             {t('accounts.members.save')}
           </Button>
           {update.isError && (
-            <p id={errorId} role="alert" className="text-sm text-destructive">
+            <p id={errorId} role="alert" className="text-[13px] text-destructive">
               {/* The general text tells a joining student to ask the professor; this is the professor. */}
               {update.error instanceof ApiClientError && update.error.code === 'ENROLMENT_TAKEN'
                 ? t('accounts.members.enrolmentTaken')
@@ -115,11 +122,11 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
             </p>
           )}
           {/* Always present, so screen readers announce the text when it appears. */}
-          <p role="status" className="text-sm">
+          <p role="status" className="text-[13px] text-primary-hover">
             {update.isSuccess && t('accounts.members.saved')}
           </p>
         </form>
-      </td>
+      </Td>
     </tr>
   );
 }

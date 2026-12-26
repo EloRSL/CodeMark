@@ -13,7 +13,8 @@
     "loading": "Loading …",
     "networkError": "The server isn't answering. Check your connection and try again.",
     "notFound": "There's no page at {{path}}.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "close": "Close"
   },
   "accounts": {
     "signIn": {
@@ -49,12 +50,12 @@
       "join": "Join",
       "myExams": "My exams",
       "noExams": "You haven't joined an exam yet.",
-      "codeNotFound": "No exam has this join code. Check the code and try again."
+      "codeNotFound": "No exam has this join code. Check the code and try again.",
+      "checkNumber": "Check your enrolment number and join again."
     },
     "members": {
       "open": "Students",
       "title": "Students",
-      "backToExam": "Back to the exam",
       "empty": "No student has joined yet.",
       "name": "Name",
       "enrolmentNo": "Enrolment number (8 digits)",
@@ -62,12 +63,28 @@
       "save": "Save",
       "saved": "Saved.",
       "enrolmentTaken": "Another student on this exam already uses this enrolment number."
+    },
+    "classList": {
+      "title": "Class list",
+      "note": "Only enrolment numbers on the list can join. Without a list, anyone can join.",
+      "file": "A .txt file, one enrolment number per line",
+      "upload": "Upload list",
+      "remove": "Remove list",
+      "removeTitle": "Remove the list?",
+      "removeConfirm": "Then anyone with the code can join.",
+      "saved_one": "List saved: {{count}} enrolment number.",
+      "saved_other": "List saved: {{count}} enrolment numbers.",
+      "removed": "The list is removed.",
+      "emptyFile": "The file has no enrolment numbers.",
+      "invalidLine": "Line {{line}} is not an enrolment number (8 digits).",
+      "tooMany": "A list can have at most {{max}} enrolment numbers.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
+      "unreadable": "The file couldn't be read."
     }
   },
   "exams": {
     "title": "Exams",
     "back": "Back",
-    "backToEditor": "Back to editor",
     "unsavedChangesConfirm": "You have unsaved changes. Leave this page? Exercise changes will be saved; unsaved settings will be discarded.",
     "unsavedChangesClosedConfirm": "You have unsaved changes. Leave this page? The exam is closed, so exercise changes can't be saved; unsaved settings will be discarded.",
     "addExam": "New exam",
@@ -77,21 +94,19 @@
     "create": "Create exam",
     "createSuccess": "Exam created successfully.",
     "preview": "Preview",
-    "publish": "Publish",
+    "publish": "Publish exam",
     "saveDraft": "Save draft",
     "saveSuccess": "Draft saved successfully.",
     "task": "Task",
     "tasks": "Exam tasks",
     "defaultTaskTitle": "Task {{number}}",
-    "criteria": "Criteria",
+    "defaultCriterionName": "Correctness",
     "tests": "Tests",
     "addCriterion": "Add criterion",
     "removeCriterion": "Remove criterion",
     "removeTest": "Remove test",
     "keepAsBonus": "Keep as bonus",
     "joinCode": "Join code",
-    "public": "Public",
-    "hidden": "Hidden",
     "addTest": "Add test",
     "addTask": "Add task",
     "settings": "Settings",
@@ -117,7 +132,8 @@
     "hiddenTests": "Hidden tests",
     "publicTests": "Public tests",
     "criterionKinds": {
-      "runs": "Runs"
+      "ai": "AI suggestion",
+      "runs": "From tests"
     },
     "markdownSupported": "Markdown formatting is supported.",
     "search": "Search by title",
@@ -145,16 +161,16 @@
       "instructions": "Instructions",
       "tips": "Tips",
       "starterCode": "Starter code",
-      "solvingTime": "Solving time",
+      "solvingTime": "Run time limit",
       "timeUnit": "Unit",
       "scale": "Grading scale",
       "criterionName": "Criterion name",
       "criterionKind": "Criterion kind",
       "criterionPoints": "Maximum points",
       "criterionDescription": "Description",
-      "testVisibility": "Visibility",
       "testInput": "Test input",
-      "testOutput": "Expected output"
+      "testOutput": "Expected output",
+      "hiddenTest": "Hidden test"
     },
     "validation": {
       "titleRequired": "The title is required.",
@@ -168,16 +184,16 @@
       "numberGreaterThan": "More than {{minimum}}.",
       "numberMaximum": "At most {{maximum}}.",
       "numberMultipleOf": "Use increments of {{divisor, number}}.",
-      "timeLimitMinimum": "The time limit must be at least {{minimum}} milliseconds.",
-      "timeLimitMaximum": "The time limit must be at most {{maximum}} milliseconds.",
+      "timeLimitMinimum": "The run time limit must be at least {{minimum}} milliseconds.",
+      "timeLimitMaximum": "The run time limit must be at most {{maximum}} milliseconds.",
       "invalidFormat": "The value has an invalid format.",
       "invalidValue": "The value is invalid.",
       "invalidType": "The value has an invalid type.",
       "textTooLong": "Use at most {{kb}} KB of text.",
       "tooManyPublicTests": "Use at most {{publicTestsPerTask}} public tests.",
       "tooManyHiddenTests": "Use at most {{hiddenTestsPerTask}} hidden tests.",
-      "runsNeedsHiddenTest": "A runs criterion needs at least one hidden test.",
-      "oneRunsCriterion": "Only one runs criterion is allowed.",
+      "runsNeedsHiddenTest": "A From tests criterion needs at least one hidden test.",
+      "oneRunsCriterion": "Only one From tests criterion is allowed.",
       "thresholdsNotDecreasing": "Thresholds must not decrease from grade 6 to grade 10.",
       "percentThresholdTen": "The grade 10 threshold cannot exceed 100 on the percent scale."
     },
@@ -191,6 +207,45 @@
       "open": "Open",
       "closed": "Closed",
       "released": "Released"
+    },
+    "remove": "Remove",
+    "pointsUnit": "points",
+    "totalPoints": "Total possible points: {{points}}",
+    "publishTitle": "Publish exam",
+    "publishNote": "Opens {{opens}}, closes {{closes}}. The join code shows after publishing.",
+    "publishNotePractice": "Opens {{opens}} and never closes. The join code shows after publishing.",
+    "signOutUnsavedConfirm": "The changes couldn't be saved. Sign out anyway and lose them?",
+    "closedNotice": "The exam is closed. Task changes can't be saved.",
+    "closingNow_one": "The exam is closing. Students can still submit for {{count}} more minute.",
+    "closingNow_other": "The exam is closing. Students can still submit for {{count}} more minutes.",
+    "unsavedChangesSettingsSaving": "Settings that are already saving will be saved.",
+    "gradeLabel": "Grade {{grade}}",
+    "thresholds": "Grade thresholds",
+    "sections": {
+      "text": "Task text",
+      "scoring": "Scoring"
+    },
+    "markdown": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "code": "Code",
+      "list": "List",
+      "toolbar": "Formatting"
+    },
+    "taskCount_one": "{{count}} task",
+    "taskCount_other": "{{count}} tasks",
+    "pointCount_one": "{{count}} point",
+    "pointCount_other": "{{count}} points",
+    "testCount_one": "{{count}} test",
+    "testCount_other": "{{count}} tests",
+    "overview": {
+      "tab": "Progress",
+      "copyCode": "Copy code",
+      "copied": "Code copied.",
+      "copyFailed": "The code couldn't be copied. Type it instead.",
+      "opensAt": "Opening time: {{time}}",
+      "saveClosing": "Save closing time",
+      "tasksInGrade": "Tasks in the grade"
     }
   },
   "student": {
@@ -231,7 +286,60 @@
     "opensAt": "The exam opens at {{time}}.",
     "statusOutdated": "The exam status may be out of date.",
     "taskChanged": "The exam tasks have changed.",
-    "canSubmitAgain": "This task changed. You can submit again."
+    "canSubmitAgain": "This task changed. You can submit again.",
+    "task": "Task {{number}}",
+    "nextTask": "Next",
+    "taskSubmitted": "Submitted",
+    "taskOpen": "Open",
+    "taskNotSubmitted": "Not submitted yet",
+    "taskChangedSubmitAgain": "Changed, submit it again",
+    "submitFailedElsewhere": "Task {{number}} couldn't be submitted.",
+    "retryingElsewhere": "Connection lost. Task {{number}} is being submitted again, so don't close the page yet.",
+    "openTask": "Open task {{number}}",
+    "testCrashed": "The program stopped with an error. The details are in the Program output tab.",
+    "taskPoints_one": "{{count}} point",
+    "taskPoints_two": "{{count}} points",
+    "taskPoints_few": "{{count}} points",
+    "taskPoints_other": "{{count}} points",
+    "testResults": "Public test results",
+    "programOutput": "Program output",
+    "noOutput": "Run the public tests to see the program output here.",
+    "resubmitHint": "You can submit a task more than once. The last submission counts, but after the deadline only if the professor accepts it.",
+    "deadline": "Deadline: {{time}}",
+    "nextTaskButton": "Next task",
+    "close": "Close",
+    "finish": {
+      "button": "Finish exam",
+      "title": "Finish the exam",
+      "submittedAt": "Submitted at {{time}}",
+      "notSubmitted": "Not submitted",
+      "warning": "Finishing is final: you can't submit anything more. Check the tasks without a submission and those with unsubmitted changes.",
+      "back": "Back to the exam",
+      "done": "You finished the exam: {{time}}. You can't submit anything more.",
+      "tests": "Tests: {{passed}} of {{total}}",
+      "notTested": "Not checked"
+    },
+    "lateDecision": {
+      "pending": "Waiting for the professor's decision.",
+      "accepted": "Your late submission was accepted.",
+      "rejected": "Your late submission was rejected.",
+      "unavailable": "The professor's decisions on late submissions couldn't be loaded. Reload to see them."
+    },
+    "practice": "Practice",
+    "savedAt": "Last saved at {{time}}",
+    "saveFailed": "Your code is not being saved in this browser, because its storage is full or blocked. Submit it before you close the page.",
+    "autosaveOff": "Autosave is not working",
+    "upload": {
+      "button": "Upload .txt",
+      "replaceTitle": "Replace the code?",
+      "replace": "The editor already has code. The file {{file}} will replace it.",
+      "replaceConfirm": "Replace code",
+      "notText": "Only a .txt file can be uploaded.",
+      "notUtf8": "The file isn't plain text in UTF-8. Save it as UTF-8 and try again.",
+      "tooBig": "The file is too big to submit.",
+      "unreadable": "The file couldn't be read."
+    },
+    "previousTask": "Previous"
   },
   "grading": {
     "title": "AI grading",
@@ -244,7 +352,6 @@
   "results": {
     "title": "Results",
     "open": "See your results",
-    "backToExam": "Back to the exam",
     "notReleased": "Your results aren't released yet.",
     "label": "Suggested by AI, confirmed by your professor",
     "grade": "Grade: {{grade}}",
@@ -260,14 +367,47 @@
       "comment": "Comment"
     },
     "points": "{{points, number}} of {{max, number}}",
-    "noPoints": "No released points"
+    "noPoints": "No released points",
+    "code": "Code and errors",
+    "submittedCode": "Submitted code",
+    "criteria": "Points by criterion"
   },
   "submissions": {
     "hiddenTestCheck": "Hidden-test check",
     "checkProgress": "{{done}} of {{total}}",
+    "checkSandbox": "The server is checking these submissions. Keep this page open: it takes over if the server stops.",
     "checkSlow": "Still checking this submission. Keep this page open.",
     "checkDone": "Hidden-test check complete.",
-    "checkFailed": "Hidden-test check stopped. Reopen this page to continue."
+    "checkFailed": "Hidden-test check stopped. Reopen this page to continue.",
+    "list": {
+      "students": "Students",
+      "student": "Student",
+      "enrolmentNo": "Enrolment number",
+      "submitted": "Submitted tasks",
+      "submittedAndFinished": "Submitted tasks · finished",
+      "of": "{{done}} of {{total}}",
+      "finishedAt": "finished at {{time}}",
+      "joined": "Students joined: {{count}}",
+      "allDone": "Students who submitted every task: {{count}}",
+      "tasksDone": "Submitted tasks: {{done}} of {{total}}"
+    },
+    "late": {
+      "title": "Late submissions",
+      "task": "Task",
+      "taskNumber": "Task {{number}}",
+      "arrived": "Submitted",
+      "afterClosing": "{{time}} · {{minutes}} min",
+      "state": "State",
+      "decision": "Decision",
+      "pending": "Waiting",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "accept": "Accept",
+      "reject": "Reject",
+      "acceptFor": "Accept: {{name}}, task {{number}}, {{time}}",
+      "rejectFor": "Reject: {{name}}, task {{number}}, {{time}}",
+      "alreadyDecided": "This submission has already been decided."
+    }
   },
   "errors": {
     "BAD_REQUEST": "The data isn't valid.",
@@ -288,9 +428,7 @@
     "INTERNAL": "Something went wrong. Try again."
   },
   "review": {
-    "title": "Review",
     "open": "Review and grade",
-    "backToExam": "Back to the exam",
     "backToQueue": "Back to the list",
     "notClosed": "The review opens once the exam has closed.",
     "filter": "Show",
@@ -301,13 +439,6 @@
       "all": "All"
     },
     "empty": "No submissions here.",
-    "columns": {
-      "student": "Student",
-      "task": "Task",
-      "check": "Hidden tests",
-      "ai": "AI",
-      "confirmed": "Confirmed"
-    },
     "late": "Late",
     "checked": "Checked",
     "notCheckedYet": "Not checked",
@@ -321,13 +452,12 @@
     "releaseConfirm": "Release the results to every student? This can't be undone.",
     "released": "The results are released.",
     "releasedAt": "The results were released at {{time}}.",
-    "notReady": "Not ready yet. Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
+    "notReady": "Not checked: {{notChecked}}. Not fully confirmed: {{notConfirmed}}.",
     "arrivedAt": "submitted at {{time}}",
-    "acceptAll": "Accept all",
-    "next": "Next submission",
+    "acceptAll": "Accept all and confirm",
     "check": "Hidden tests: {{passed}} of {{total}} passed",
     "checkMissing": "Hidden tests: not checked yet",
-    "maxPoints": "(max {{max, number}})",
+    "maxPoints": "of {{max, number}}",
     "waiting": "Waiting for grading.",
     "suggested": "Suggested points: {{points, number}}",
     "noSuggestion": "No suggestion: grade it yourself.",
@@ -336,6 +466,47 @@
     "newSuggestion": "A new suggestion arrived after you confirmed this score.",
     "points": "Points",
     "comment": "Comment",
-    "confirm": "Confirm"
+    "queue": "Submissions",
+    "notCheckedCount": "Not checked: {{count}}",
+    "gradedCount": "Graded: {{graded}} of {{total}}",
+    "disagrees": "AI gradings disagree",
+    "rounds": "AI gradings: {{rounds}} of {{total}}",
+    "disagreesPoints": "AI gradings disagree: {{points}} points",
+    "notReadyTitle": "Not ready yet",
+    "pick": "Choose a submission from the list.",
+    "code": "Submitted code",
+    "hiddenTest": "Hidden test {{number}}",
+    "sourceNone": "no suggestion",
+    "sourceTests": "from the tests",
+    "sourceAi": "AI suggestion",
+    "autosave": "Changes are saved automatically.",
+    "unsavedConfirm": "The score isn't saved. Leave the page anyway?",
+    "total": "Total: {{total, number}} of {{max, number}}",
+    "confirmAndNext": "Confirm score and continue",
+    "pointsInvalid": "Enter points from 0 to {{max, number}}, in half points.",
+    "history": "Score history",
+    "actorTests": "Tests",
+    "confirmedState": "confirmed",
+    "gradedTotal": "Graded: {{graded}} of {{total}}",
+    "countsFailed": "The graded submissions couldn't be counted.",
+    "confirmNew": "Confirm",
+    "actorAi": "AI",
+    "testCrashed": "The program stopped with an error."
+  },
+  "trial": {
+    "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",
+    "code": "Sample code for the task {{title}}",
+    "run": "Try the grading",
+    "suggestion": "Suggestion",
+    "line": "{{name}}: {{points, number}} of {{max, number}}."
+  },
+  "aiDraft": {
+    "rubric": "Draft criteria with AI",
+    "tests": "Draft tests with AI",
+    "rubricNote": "AI draft (criteria: {{number}}). It enters the task only when you accept it, and replaces the current criteria.",
+    "testsNote": "AI draft (tests: {{number}}). It enters the task only when you accept it, and replaces the current tests.",
+    "pending": "The AI is preparing the draft.",
+    "accept": "Accept draft",
+    "reject": "Reject draft"
   }
 }

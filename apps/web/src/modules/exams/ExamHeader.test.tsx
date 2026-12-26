@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import '@/i18n';
+import i18n from 'i18next';
+import { ExamHeader } from './ExamHeader';
+
+afterEach(cleanup);
+
+const nothing = () => undefined;
+const exam: ExamForProfessor['exam'] = {
+  id: '00000000-0000-4000-8000-000000000057',
+  title: 'Test exam',
+  state: 'draft',
+  opensAt: '2026-12-15T09:00:00.000Z',
+  closesAt: '2026-12-15T10:30:00.000Z',
+  currentVersion: 0,
+  role: 'professor',
+  practice: false,
+};
+
+function renderHeader(patch: Partial<ExamForProfessor['exam']> = {}, saved = false) {
+  render(
+    <ExamHeader
+      professor={{
+        role: 'professor',
+        exam: { ...exam, ...patch },
+        joinCode: 'TEST-CODE',
+        settings: DEFAULT_SETTINGS,
+        draft: { schemaVersion: 1, tasks: [] },
+        finalVersionTasks: [],
+        versions: [],
+        adjustments: [],
+      }}
+      hasDraft
+      saving={false}
+      saved={saved}
+      publishing={false}
+      onPreview={nothing}
+      overview={false}
+      onStudents={nothing}
+      onReview={nothing}
+      onSaveDraft={nothing}
+      onPublish={nothing}
+    />,
+  );
+}
+
+describe('the publish dialog', () => {
+  it.each([
+    [
+      'sl',
+      {},
+      'Odpre se 15. 12. 2026 10:00, zapre se 15. 12. 2026 11:30. Koda za pridružitev se pokaže po objavi.',
+    ],
+    [
+      'en',
+      {},
+      'Opens 15 December 2026 10:00, closes 15 December 2026 11:30. The join code shows after publishing.',
+    ],
+    [
+      'sl',
+      { practice: true, closesAt: null },
+      'Odpre se 15. 12. 2026 10:00 in se ne zapre. Koda za pridružitev se pokaže po objavi.',
+    ],
+  ])('says when the exam opens and closes (%s %#)', async (language, patch, text) => {
+    await i18n.changeLanguage(language);
+    renderHeader(patch);
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('exams.publish') }));
+    expect(screen.getByRole('dialog').textContent).toContain(text);
+  });
+});
+
+it('says that the draft is saved, and nothing once it has changed', async () => {
+  await i18n.changeLanguage('sl');
+  renderHeader({}, true);
+  expect(screen.getByRole('status').textContent).toBe('Osnutek je bil uspešno shranjen.');
+  cleanup();
+  renderHeader();
+  expect(screen.getByRole('status').textContent).toBe('');
+});

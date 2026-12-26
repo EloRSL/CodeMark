@@ -8,7 +8,7 @@ There are three deployed parts and three outside services.
 
 | Component | What it is | Serves | Talks to |
 | --- | --- | --- | --- |
-| App Worker | One Cloudflare Worker on the free plan (`apps/api`, with `apps/web` built into its static assets) | The React app as static assets, the JSON API under `/api/*`, and the cron handler every minute | D1, Workers AI, Google, GitHub |
+| App Worker | One Cloudflare Worker on the free plan (`apps/api`, with `apps/web` built into its static assets) | The React app as static assets, the JSON API under `/api/*`, and the cron handler, `LIMITS.cronRunsPerMinute` runs every minute | D1, Workers AI, Google, GitHub |
 | Runner site | A static site on Cloudflare Pages (`apps/runner`) | The runner page, its Web Worker script and the pinned Pyodide files | Nothing. Its CSP blocks every connection except to itself. |
 | Browser app | The React app running in a browser | Students and professors | Only `/api/*` on its own origin, and the runner iframe through `postMessage` |
 | D1 | Cloudflare D1 (SQLite), created in Western Europe | All data | |
@@ -19,7 +19,7 @@ Facts every agent MUST respect:
 
 - **A-1.** Only requests to `/api/*` run the Worker (`run_worker_first = ["/api/*"]` in `wrangler.toml`). Every other path is a static asset. The app is a single-page app: unknown paths return `index.html` (`not_found_handling = "single-page-application"`).
 - **A-2.** The runner site is a different site from the app. In the deployment the app is on `*.workers.dev` and the runner site on `*.pages.dev`, which are separate entries in the Public Suffix List. Never move the runner site onto `workers.dev` or under the app's origin.
-- **A-3.** Student code runs only in the runner iframe: in the student's browser for public tests, in the professor's browser for the hidden-test check.
+- **A-3.** Student code runs only in the runner iframe and in the server sandbox (S44, SEC-14): in the student's browser for public tests, and for the hidden-test check in the server sandbox, or in the professor's browser while the sandbox is off or doesn't answer.
 - **A-4.** The API has six modules: `platform`, `accounts`, `exams`, `submissions`, `review`, `grading`. A module's service code may call only modules earlier in that list, always through their `index.ts`. Route handlers may call any module's `index.ts`. The cron and the job handlers are wired in `apps/api/src/app.ts`, the only file that imports every module.
 
 ## 2. Stack
@@ -47,7 +47,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Browser tests | `@playwright/test` | Chromium |
 | Web unit tests | `@testing-library/react`, `jsdom` | dev only; for hooks and components in `apps/web` under Vitest. Screens and flows stay in Playwright |
 | Test coverage | `@vitest/coverage-istanbul` | dev only; istanbul because the Workers pool doesn't support v8 coverage. The thresholds are in `vitest.config.ts` |
-| Mutation testing | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, `@stryker-mutator/typescript-checker` | dev only; `pnpm mutate` and the Mutation workflow. The configs and their thresholds are `stryker.config.mjs` (the packages and the web app) and `stryker.api.config.mjs` (the API, whose tests it runs in the Workers runtime) |
+| Mutation testing | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, `@stryker-mutator/typescript-checker` | dev only; `pnpm mutate` and the Mutation workflow. The configs and their thresholds are `stryker.config.mjs` (the packages and the web app) and `stryker.api.config.mjs` (the API, whose tests it runs in the Workers runtime); a nightly part can have a higher one in the workflow |
 | Lint and format | `eslint`, `prettier` | |
 
 ## 3. Decisions
@@ -76,7 +76,7 @@ Rok made these decisions. Build on them. MUST NOT work around any of them.
 | D18 | CSV export: UTF-8 with a byte order mark, semicolon-separated, decimal comma. |
 | D19 | One GitHub monorepo with pnpm workspaces, one short branch per feature, named after its activity (for example `A22-runner-timeouts`, `conventions.md` section 12), squash merges, plain commit messages written like a person would (G19), CODEOWNERS. |
 | D20 | Vitest for unit and Worker tests, Playwright for the runner and the Gate 1 script. Both run in CI on every pull request. |
-| D21 | Hidden tests run only in the professor's browser after the exam closes, one submission at a time. |
+| D21 | Hidden tests run only after the exam closes, one submission at a time: in the server sandbox (S44), or in the professor's browser while the sandbox is off or doesn't answer. |
 | D22 | An enrolment number is unique per exam and checked against the class list when one exists. The professor can correct any number. |
 | D23 | Rok leads the project and owns the GitHub repository (`EloRSL/CodeMark`) as its only admin; teammates are collaborators with write access. The Cloudflare account has three administrators, Rok, timursic2 and tzuntar, so the deployment never depends on one person. The database is exported after every release. |
 | D24 | Three environments: local, CI, and one deployment from `main`, which is also the demo. |
@@ -108,6 +108,9 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `requestMs` | 20000 | how long `api()` waits for an answer; then it throws a `NetworkError` |
 | `noticesPerPoll` | 50 | notices in one status response; the rest come with the next polls |
 | `recheckBatchSize` | 10 | submissions per hidden-test check batch |
+| `sandboxPollMs` | 30000 | how long the server sandbox waits before it asks `sandbox.next` again after an answer with nothing to do (S44) |
+| `sandboxSeenMs` | 120000 | added to the time limits of a batch the server sandbox gets: until then, the professor's browser leaves the exam to the sandbox (`sandbox_status.seen_until`, S44) |
+| `sandboxTries` | 2 | how often `sandbox.next` hands out a batch of one exam that doesn't come back before the exam leaves `sandbox_queue` and the professor's browser checks it (S44) |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message, and the runner page for `clear.txt` before each request |
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
@@ -124,6 +127,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `jobMaxAttempts` | 5 | |
 | `jobRetryDelaysMs` | `[60000, 300000, 900000, 3600000]` | wait after attempts 1, 2, 3 and 4 |
 | `jobsPerCronRun` | 1 | |
+| `cronRunsPerMinute` | 4 | cron runs that start each minute: four triggers in `apps/api/wrangler.toml` that each mean every minute (issue #185) |
 | `examsClosedPerCronRun` | 10 | exams one cron run closes; the rest close in the next runs |
 | `jobsPerTestRun` | 100 | jobs one `test.runJobs` call runs at most |
 | `jobLockMs` | 600000 | a running job's lock |
@@ -131,7 +135,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `classListMax` | 2000 | enrolment numbers in one class list |
 | `reviewPageSize` | 50 | review queue items per page |
 
-The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
+The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, and `cronRunsPerMinute` starts four runs a minute (issue #185). On 2026-12-22 four triggers started exactly four runs a minute with no job due: 4 to 13 ms of CPU, and Cloudflare stopped none. Runs with real grading jobs are still to be measured (#185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
 
 The CPU benchmark (#173) ran on 2026-12-21 to 2026-12-23 on a temporary Worker with a separate D1 database, using commit `1271fa3`. CPU times were measured using `$workers.cpuTimeMs` in Workers Logs. The large exam snapshot was 524,160 bytes, and the normal snapshot was 655 bytes. The maximum recheck workload used 16 hidden tests per submission, with 10 KiB of stdout and stderr per test.
 
@@ -175,6 +179,7 @@ Worker variables and secrets. Names MUST be exactly these.
 | `PROFESSOR_EMAILS` | variable | comma-separated, compared lowercase and trimmed | accounts module |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | secret | | accounts module |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | secret | | accounts module |
+| `SANDBOX_SECRET` | secret | at least 32 random characters | the server sandbox's endpoints (`api.md` #36 and #37, SEC-14); unset turns the sandbox off |
 | `DB` | D1 binding | | every module through `c.get('db')` |
 | `AI` | Workers AI binding | | grading module only |
 | `ASSETS` | static assets binding | | the app |
@@ -196,7 +201,7 @@ Deployment names: Worker `codemark`, Pages project `codemark-runner`, D1 databas
 | App and API | `https://codemark.elorsl.workers.dev`, the Worker `codemark` on the account's `elorsl.workers.dev` subdomain |
 | Runner site | `https://codemark-runner.pages.dev`, the production branch (`main`) of the Pages project `codemark-runner`. Each deploy also gets its own address, `https://<hash>.codemark-runner.pages.dev`; the app never uses those. |
 | Database | D1 `codemark-db` in Western Europe (`WEUR`); its ID is in `apps/api/wrangler.toml` |
-| Cron | the Cron Trigger `* * * * *` from `apps/api/wrangler.toml` |
+| Cron | the four Cron Triggers from `apps/api/wrangler.toml`, which each mean every minute (`LIMITS.cronRunsPerMinute`) |
 | Deploy | `.github/workflows/deploy.yml`, on every push to `main` (`conventions.md` section 12) |
 
 The deploy workflow runs these steps. When one fails, the ones after it don't run.
@@ -225,9 +230,9 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - The `[vars]` in `apps/api/wrangler.toml` are only the local values; the deploy replaces every one of them. To change a deployed value, Rok changes the repository variable, and the new value takes effect at the next deploy.
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
-- The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set.
+- The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set. `SANDBOX_SECRET` is set the same way but isn't required: without it the sandbox is off.
 - The `AI` binding is in `wrangler.toml`. The deployment grades with Workers AI (issue #91). To go back to the AI fake, set `AI_PROVIDER` to `fake` and deploy again.
-- The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #91. A Cloudflare administrator seeds it from `apps/api` with `pnpm exec tsx seed/generate.ts`, then `pnpm exec wrangler d1 execute codemark-db --remote --file=seed/demo.sql`. The seed keeps demo users that are already there, but its other rows can be added only once: running it again fails on the first exam.
+- The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #91. A Cloudflare administrator loads it, and puts it back as often as needed, with the demo reset of `docs/demo-data.md` (issue #183). Only a Cloudflare administrator runs it, after a backup, and never during a gate run; while a grading job of these exams runs, it changes nothing and says so.
 
 ## 6. Security rules
 
@@ -238,7 +243,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | SEC-1 | No response to a student contains a hidden test's input or expected output. Hidden inputs go only to the exam's professor: in the hidden-test check (`recheck.next`, `GET /api/exams/{examId}/recheck`), the exam editor (`exams.get`) and the review screen (`review.submission`), and from S44 on to the server sandbox (SEC-14). Hidden expected outputs go only to the exam's professor, in the exam editor and the review screen. Public tests' expected outputs also go to the student in the student view (`StudentTestCase`), because the browser compares the outputs of **Run public tests** (ADR-004). No expected output goes to the runner or the AI (SEC-2). Each endpoint has a test that asserts this for a student caller. |
 | SEC-2 | Expected outputs never go to the runner (no field for them in `RunnerRequest`) and never to the AI (no field in `GradingRequest`). |
 | SEC-3 | Every route's access and scope come from the endpoint registry and are checked by one helper, `checkAccess` in `accounts`, before the handler runs (G8). |
-| SEC-4 | Every request with method POST, PUT, PATCH or DELETE MUST carry an `Origin` header equal to `APP_ORIGIN`, or it gets `403 FORBIDDEN_ORIGIN`. |
+| SEC-4 | Every request with method POST, PUT, PATCH or DELETE MUST carry an `Origin` header equal to `APP_ORIGIN`, or it gets `403 FORBIDDEN_ORIGIN`. The server sandbox's `sandbox.submit` is the exception: no browser sends it, and `SANDBOX_SECRET` proves who sends it (SEC-14). |
 | SEC-5 | Session cookie: `__Host-session`, HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 14 days. Value: 32 random bytes, base64url. The database stores only its SHA-256 (hex). Logout deletes the row. The OAuth cookie is `__Host-oauth` with the same flags and Max-Age 600. |
 | SEC-6 | The runner iframe: `<iframe src="{VITE_RUNNER_ORIGIN}/" sandbox="allow-scripts allow-same-origin">`, hidden. Both sides check `event.origin` on every message and pass an explicit `targetOrigin` to `postMessage`, never `"*"`. |
 | SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. If Pyodide needs `'unsafe-eval'`, it MAY be added to `script-src`; `connect-src` MUST stay `'self'`. |
@@ -254,7 +259,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 
 | ID | Rule |
 | --- | --- |
-| CAP-1 | A cron run claims at most `LIMITS.jobsPerCronRun` (1) job. The reason: a run has 10 ms of CPU time and 50 D1 queries, and one grading job already took 24 ms of CPU time in the limits test (section 4). |
+| CAP-1 | A cron run claims at most `LIMITS.jobsPerCronRun` (1) job, and `LIMITS.cronRunsPerMinute` (4) runs start each minute. The reason: a run has 10 ms of CPU time and 50 D1 queries, and one grading job already took 24 ms of CPU time in the limits test (section 4). Runs that start together each claim a different job in one statement (`runDueJobs`). |
 | CAP-2 | A grading job uses at most 10 D1 queries. |
 | CAP-3 | Bulk writes go in one `db.batch()` or one `INSERT ... SELECT`, which D1 counts as one query. |
 | CAP-4 | The status endpoint reads one exam row, one membership row and the new notices, with the indexes on `notices(exam_id, id)` and `notices(exam_id, user_id, id)`. Nothing else. |

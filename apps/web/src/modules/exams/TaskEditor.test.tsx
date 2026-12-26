@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { LIMITS, type Task } from '@codemark/contracts';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
@@ -41,20 +41,25 @@ function renderTask(
   render(
     <TaskEditor
       task={{ ...base, ...patch }}
-      number={1}
       timeUnit={timeUnit}
       onTimeUnitChange={nothing}
       onChange={onChange}
-      onRemove={nothing}
     />,
   );
 }
 
-/** The error next to each field with this label, in row order. */
+/** The error next to each field with this label, in row order; an input is linked to it. */
 function errorsNextTo(label: string) {
   return screen
     .getAllByText(label)
-    .map((span) => span.parentElement?.querySelector('.text-red-700')?.textContent ?? null);
+    .filter((title) => title.closest('[data-slot=field]')) // not the column headings of the tests
+    .map((title) => {
+      const field = title.closest('[data-slot=field]')!;
+      const error = field.querySelector('[role=alert]');
+      const input = field.querySelector('input, textarea');
+      if (input) expect(input.getAttribute('aria-describedby')).toBe(error?.id ?? null);
+      return error?.textContent ?? null;
+    });
 }
 
 describe('TaskEditor limits', () => {
@@ -66,7 +71,6 @@ describe('TaskEditor limits', () => {
     ['criterionDescription', 'maxlength', '2000'],
     ['criterionPoints', 'max', '100'],
     ['criterionPoints', 'min', '0.5'],
-    ['starterCode', 'maxlength', String(LIMITS.codeBytes)],
   ] as const)("sets the contract's limit on %s", (field, attribute, limit) => {
     renderTask({});
     const input = screen.getByLabelText(i18n.t(`exams.fields.${field}`));
@@ -76,10 +80,27 @@ describe('TaskEditor limits', () => {
   it.each([
     ['milliseconds', String(timeLimitMs.min), String(timeLimitMs.max)],
     ['seconds', String(timeLimitMs.min / 1000), String(timeLimitMs.max / 1000)],
-  ] as const)('sets the solving time limits in %s', (unit, min, max) => {
+  ] as const)('sets the run time limits in %s', (unit, min, max) => {
     renderTask({}, unit);
     const input = screen.getByLabelText(i18n.t('exams.fields.solvingTime'));
     expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([min, max]);
+  });
+});
+
+describe('TaskEditor run time limit', () => {
+  it('shows 2000 ms as 2.000 s and sends 2500 ms for 2.5 s', () => {
+    const onChange = vi.fn();
+    renderTask({ timeLimitMs: 2000 }, 'seconds', onChange);
+    const input = screen.getByLabelText<HTMLInputElement>(i18n.t('exams.fields.solvingTime'));
+    expect(input.value).toBe('2.000');
+    fireEvent.change(input, { target: { value: '2.5' } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...base, timeLimitMs: 2500 });
+    cleanup();
+    renderTask({}, 'milliseconds', onChange);
+    const inMs = screen.getByLabelText<HTMLInputElement>(i18n.t('exams.fields.solvingTime'));
+    expect(inMs.value).toBe('2000');
+    fireEvent.change(inMs, { target: { value: '2500' } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, timeLimitMs: 2500 });
   });
 });
 
@@ -106,6 +127,37 @@ describe('TaskEditor edits', () => {
     });
   });
 
+  it("names a new criterion in the professor's language", async () => {
+    const onChange = vi.fn();
+    renderTask({ criteria }, 'milliseconds', onChange);
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj merilo' }));
+    expect(onChange.mock.lastCall?.[0].criteria.at(-1)).toMatchObject({ name: 'Pravilnost' });
+    cleanup();
+    await i18n.changeLanguage('en');
+    renderTask({ criteria }, 'milliseconds', onChange);
+    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    expect(onChange.mock.lastCall?.[0].criteria.at(-1)).toMatchObject({ name: 'Correctness' });
+  });
+
+  it('removes only the test or the criterion that was chosen', () => {
+    const onChange = vi.fn();
+    renderTask({ criteria, tests }, 'milliseconds', onChange);
+    fireEvent.click(screen.getAllByRole('button', { name: i18n.t('exams.removeTest') })[1]!);
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, criteria, tests: [tests[0]] });
+    fireEvent.click(screen.getAllByRole('button', { name: i18n.t('exams.removeCriterion') })[0]!);
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, criteria: [criteria[1]], tests });
+  });
+
+  it('formats the selected instructions with the toolbar', () => {
+    const onChange = vi.fn();
+    renderTask({ instructions: 'one two' }, 'milliseconds', onChange);
+    const field = screen.getByLabelText<HTMLTextAreaElement>(i18n.t('exams.fields.instructions'));
+    field.setSelectionRange(4, 7);
+    const toolbar = screen.getByRole('toolbar', { name: /Navodila/ });
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Ležeče' }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, instructions: 'one *two*' });
+  });
+
   it('changes only the test that was edited', () => {
     const onChange = vi.fn();
     renderTask({ criteria, tests }, 'milliseconds', onChange);
@@ -119,6 +171,53 @@ describe('TaskEditor edits', () => {
       criteria,
       tests: [tests[0], { ...tests[1], expectedOutput: '5\n' }],
     });
+  });
+});
+
+describe('the height of a test', () => {
+  // jsdom has no layout: 20 px a line, and the text wraps on a narrow window
+  let perLine = 20;
+  beforeEach(() => {
+    perLine = 20;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (this as HTMLTextAreaElement).value.split('\n').length * perLine;
+    });
+  });
+  afterEach(() => void vi.restoreAllMocks());
+  const input = () => screen.getByLabelText<HTMLTextAreaElement>(i18n.t('exams.fields.testInput'));
+  const show = (text: string) => renderTask({ tests: [{ ...testCase, id: id(), input: text }] });
+
+  it('leaves out the last newline until the box is used, and never shrinks on blur', () => {
+    show('1\n2\n');
+    expect([input().style.height, input().value]).toEqual(['40px', '1\n2\n']);
+    input().focus();
+    expect(input().style.height).toBe('60px');
+    input().blur(); // a smaller box would move the button under the mouse, and lose the click
+    expect(input().style.height).toBe('60px');
+  });
+
+  it('keeps a long text where it was scrolled', () => {
+    show('1\n'.repeat(500));
+    // jsdom has no layout: a browser scrolls to the start when the box is as high as its text
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => {
+      input().scrollTop = 0;
+      return 10_000;
+    });
+    input().scrollTop = 500;
+    input().focus();
+    expect(input().scrollTop).toBe(500);
+  });
+
+  it('fits again on a narrower window, and scrolls a long text', () => {
+    show('1');
+    perLine = 40;
+    fireEvent(window, new Event('resize'));
+    expect([input().style.height, input().style.overflowY]).toEqual(['40px', 'hidden']);
+    cleanup();
+    show('1\n'.repeat(500));
+    expect([input().style.height, input().style.overflowY]).toEqual(['256px', 'auto']);
   });
 });
 
@@ -144,8 +243,16 @@ describe('TaskEditor validation messages', () => {
         { ...testCase, id: id(), expectedOutput: tooLong },
       ],
     });
-    expect(errorsNextTo('Vhod preizkusa')).toEqual([null, 'Največ 8 KB besedila.', null]);
-    expect(errorsNextTo('Pričakovani izhod')).toEqual([null, null, 'Največ 8 KB besedila.']);
+    expect(errorsNextTo(i18n.t('exams.fields.testInput'))).toEqual([
+      null,
+      'Največ 8 KB besedila.',
+      null,
+    ]);
+    expect(errorsNextTo(i18n.t('exams.fields.testOutput'))).toEqual([
+      null,
+      null,
+      'Največ 8 KB besedila.',
+    ]);
   });
 
   it('shows text errors next to instructions, tips and starter code', () => {
@@ -172,14 +279,14 @@ describe('TaskEditor validation messages', () => {
     [
       { timeLimitMs: timeLimitMs.min - 1 },
       'solvingTime' as const,
-      `Čas reševanja mora biti najmanj ${timeLimitMs.min} ms.`,
-      `The time limit must be at least ${timeLimitMs.min} milliseconds.`,
+      `Časovna omejitev izvajanja testa mora biti najmanj ${timeLimitMs.min} ms.`,
+      `The run time limit must be at least ${timeLimitMs.min} milliseconds.`,
     ],
     [
       { timeLimitMs: timeLimitMs.max + 1 },
       'solvingTime' as const,
-      `Čas reševanja mora biti največ ${timeLimitMs.max} ms.`,
-      `The time limit must be at most ${timeLimitMs.max} milliseconds.`,
+      `Časovna omejitev izvajanja testa mora biti največ ${timeLimitMs.max} ms.`,
+      `The run time limit must be at most ${timeLimitMs.max} milliseconds.`,
     ],
     [
       { starterCode: 'x'.repeat(LIMITS.codeBytes + 1) },
@@ -211,12 +318,12 @@ describe('TaskEditor validation messages', () => {
   it.each([
     [
       { tests: publicTests(LIMITS.publicTestsPerTask + 1) },
-      `Največ ${LIMITS.publicTestsPerTask} javnih preizkusov.`,
+      `Največ ${LIMITS.publicTestsPerTask} javnih testov.`,
       `Use at most ${LIMITS.publicTestsPerTask} public tests.`,
     ],
     [
       { tests: hiddenTests(LIMITS.hiddenTestsPerTask + 1) },
-      `Največ ${LIMITS.hiddenTestsPerTask} skritih preizkusov.`,
+      `Največ ${LIMITS.hiddenTestsPerTask} skritih testov.`,
       `Use at most ${LIMITS.hiddenTestsPerTask} hidden tests.`,
     ],
     [
@@ -227,8 +334,8 @@ describe('TaskEditor validation messages', () => {
         ],
         tests: hiddenTests(1),
       },
-      'Dovoljeno je samo eno merilo Izvajanje testov.',
-      'Only one runs criterion is allowed.',
+      'Dovoljeno je samo eno merilo Iz testov.',
+      'Only one From tests criterion is allowed.',
     ],
   ])('shows the task-level limit in both languages (%#)', async (patch, sl, en) => {
     for (const [language, text] of [

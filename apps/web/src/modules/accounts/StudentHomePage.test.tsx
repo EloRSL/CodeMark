@@ -3,8 +3,8 @@ import type { ExamSummary, Me } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import '@/i18n';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { setLocale } from '@/i18n';
 import sl from '@/i18n/locales/sl.json';
 import { api, ApiClientError } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
@@ -81,11 +81,18 @@ describe('StudentHomePage', () => {
     const links = await screen.findAllByRole('link');
     // 10:10 and 08:00 UTC are 11:10 and 9:00 in Ljubljana.
     expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
-      [`/exams/${examId}`, `Gate exam1. 12. 2026, 11:10:00${sl.exams.states.scheduled}`],
-      [`/exams/${otherExam.id}`, `Practice round3. 12. 2026, 09:00:00${sl.exams.states.open}`],
+      [`/exams/${examId}`, `Gate exam1. 12. 2026 11:10${sl.exams.states.scheduled}`],
+      [`/exams/${otherExam.id}`, `Practice round3. 12. 2026 09:00${sl.exams.states.open}`],
     ]);
     expect(screen.queryByText(sl.accounts.home.noExams)).toBeNull();
     expect(screen.queryByText(sl.common.loading)).toBeNull();
+  });
+
+  it('writes the opening time in English in full, without seconds (#179)', async () => {
+    setLocale('en');
+    onTestFinished(() => setLocale('sl'));
+    renderPage(ana, [exam], () => Promise.reject(new Error('no join')));
+    expect(await screen.findByText('1 December 2026 11:10')).toBeTruthy();
   });
 
   // A scheduled exam isn't open yet: grey like a closed one, never the warning colour of a draft.
@@ -161,7 +168,9 @@ describe('StudentHomePage', () => {
     renderPage(ana, [], () => Promise.reject(errors.shift()));
     type(sl.accounts.home.joinCode, 'AB12CD');
     submit();
-    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.ENROLMENT_TAKEN);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      sl.errors.ENROLMENT_TAKEN + sl.accounts.home.checkNumber,
+    );
 
     submit();
     await screen.findByText(sl.accounts.home.codeNotFound);
@@ -169,5 +178,43 @@ describe('StudentHomePage', () => {
       sl.accounts.home.codeNotFound,
     ]);
     expect(screen.queryByText('exam page')).toBeNull();
+  });
+});
+
+describe('StudentHomePage, a refused enrolment number', () => {
+  it.each(['ENROLMENT_NOT_LISTED', 'ENROLMENT_TAKEN'] as const)(
+    'asks for the number again after %s and sends the corrected one (#133)',
+    async (code) => {
+      let calls = 0;
+      renderPage(ana, [], () =>
+        ++calls === 1
+          ? Promise.reject(new ApiClientError(code, 409, 'refused'))
+          : Promise.resolve({ examId }),
+      );
+      expect(field(sl.accounts.home.enrolmentNo)).toBeNull();
+
+      type(sl.accounts.home.joinCode, 'ABCD');
+      submit();
+      await screen.findByText(sl.errors[code]);
+      expect(field(sl.accounts.home.enrolmentNo)).toHaveProperty('value', '63240001');
+      expect(document.activeElement).toBe(field(sl.accounts.home.enrolmentNo));
+      expect(screen.getByText(sl.accounts.home.checkNumber)).toBeTruthy();
+
+      type(sl.accounts.home.enrolmentNo, '63240002');
+      submit();
+      await screen.findByText('exam page');
+      expect(api).toHaveBeenCalledWith('exams.join', {
+        body: { joinCode: 'ABCD', enrolmentNo: '63240002' },
+      });
+    },
+  );
+
+  it('keeps the number hidden after another error, as a wrong join code', async () => {
+    renderPage(ana, [], () => Promise.reject(new ApiClientError('NOT_FOUND', 404, 'no exam')));
+    type(sl.accounts.home.joinCode, 'ABCD');
+    submit();
+    await screen.findByText(sl.accounts.home.codeNotFound);
+    expect(field(sl.accounts.home.enrolmentNo)).toBeNull();
+    expect(screen.queryByText(sl.accounts.home.checkNumber)).toBeNull();
   });
 });
