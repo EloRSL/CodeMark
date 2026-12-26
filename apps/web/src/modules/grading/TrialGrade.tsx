@@ -16,6 +16,10 @@ export function TrialGrade({ examId, task }: { examId: string; task: Task }) {
     mutationFn: () => api('grading.trial', { params: { examId, taskId: task.id }, body: { code } }),
   });
 
+  const stale = trial.data?.suggestions.some(
+    (suggestion) => !task.criteria.some((c) => c.id === suggestion.criterionId),
+  );
+
   return (
     <div className="flex flex-col items-start gap-3 border-t pt-3">
       <p className="text-[13px] text-muted-foreground">{t('trial.hint')}</p>
@@ -47,14 +51,14 @@ export function TrialGrade({ examId, task }: { examId: string; task: Task }) {
         </p>
       )}
       {trial.isError && <Alert>{t(errorKey(trial.error))}</Alert>}
-      {trial.data && !trial.isPending && (
+      {/* graded by the saved rubric: another tab may have replaced its criteria */}
+      {trial.data && !trial.isPending && stale && <Alert>{t('errors.CONFLICT')}</Alert>}
+      {trial.data && !trial.isPending && !stale && (
         <Alert variant="success">
           <div className="flex flex-col gap-1">
             <p>{t('trial.suggestion')}</p>
             {trial.data.suggestions.map((suggestion) => {
-              const criterion = task.criteria.find((c) => c.id === suggestion.criterionId);
-              // graded by the saved rubric, which another tab may have changed
-              if (!criterion) return null;
+              const criterion = task.criteria.find((c) => c.id === suggestion.criterionId)!;
               return (
                 <p key={suggestion.criterionId} className="font-normal">
                   {t('trial.line', {

@@ -51,10 +51,7 @@ function renderTrial() {
 describe('TrialGrade', () => {
   it('sends the sample code and shows the suggested points with their reason', async () => {
     vi.mocked(api).mockResolvedValue({
-      suggestions: [
-        { criterionId, points: 1.5, reason: 'Imena so jasna.' },
-        { criterionId: crypto.randomUUID(), points: 1, reason: 'Merilo, ki ga ni več.' },
-      ],
+      suggestions: [{ criterionId, points: 1.5, reason: 'Imena so jasna.' }],
     } as never);
     renderTrial();
     expect(run().disabled).toBe(true); // no code yet
@@ -65,9 +62,22 @@ describe('TrialGrade', () => {
       params: { examId: 'exam', taskId: task.id },
       body: { code: 'print(1)' },
     });
-    expect(screen.queryByText(/Merilo, ki ga ni več/)).toBeNull();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'print(2)' } });
     await waitFor(() => expect(screen.queryByText(/Imena so jasna/)).toBeNull());
+  });
+
+  it('asks for a reload when another tab replaced the rubric the AI graded by', async () => {
+    vi.mocked(api).mockResolvedValue({
+      suggestions: [
+        { criterionId, points: 1.5, reason: 'Imena so jasna.' },
+        { criterionId: crypto.randomUUID(), points: 1, reason: 'Merilo, ki ga ni več.' },
+      ],
+    } as never);
+    renderTrial();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'print(1)' } });
+    fireEvent.click(run());
+    expect((await screen.findByRole('alert')).textContent).toContain('Osvežite stran');
+    expect(screen.queryByText(/Imena so jasna/)).toBeNull();
   });
 
   it('keeps the code unchanged while the AI grades it', async () => {
