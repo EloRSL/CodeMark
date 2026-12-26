@@ -262,6 +262,24 @@ describe('AI drafts', () => {
     expect(order.indexOf('exams.saveDraft')).toBeLessThan(order.indexOf('grading.draft'));
   });
 
+  it('asks the AI nothing when that save fails, and says so', async () => {
+    server = withInstructions('open');
+    handlers['grading.draft'] = () => ({ part: 'tests', tests: [], neuronsUsed: 0, model: 'fake' });
+    await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new ApiClientError('INTERNAL', 500, 'broken');
+    };
+    typeTask('New title');
+    press('aiDraft.tests');
+    // the AI would draft from the old saved instructions, or not find a new task
+    await waitFor(() =>
+      expect(screen.getAllByRole('alert').some((a) => a.textContent === 'errors.INTERNAL')).toBe(
+        true,
+      ),
+    );
+    expect(calls('grading.draft')).toHaveLength(0);
+  });
+
   it('offers none on a closed exam, whose draft cannot be saved', async () => {
     server = withInstructions('closed');
     await openExam();

@@ -560,6 +560,9 @@ type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
   nextCursor: Cursor | null;
   notChecked: number;             // counted submissions without a check result, whole exam
+  needsReview: number;            // in the needs-review filter, whole exam
+  confirmed: number;              // in the confirmed filter, whole exam
+  total: number;                  // counted submissions, whole exam
 };
 
 type CheckResult = {

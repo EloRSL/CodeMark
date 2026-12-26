@@ -63,6 +63,9 @@ export const ReviewQueue = z.object({
   items: z.array(ReviewQueueItem).max(LIMITS.reviewPageSize),
   nextCursor: Cursor.nullable(),
   notChecked: z.number(), // counted submissions without a check result, whole exam
+  needsReview: z.number(), // in the needs-review filter, whole exam
+  confirmed: z.number(), // in the confirmed filter, whole exam
+  total: z.number(), // counted submissions, whole exam
 });
 export type ReviewQueue = z.infer<typeof ReviewQueue>;
 

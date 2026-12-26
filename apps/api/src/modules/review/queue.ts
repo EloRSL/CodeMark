@@ -160,7 +160,11 @@ export async function reviewQueue(
       };
     }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
-    notChecked: entries.filter((entry) => !entry.item.checked).length, // rule 5: the whole exam
+    // rule 5: the whole exam
+    notChecked: entries.filter(matches['not-checked']).length,
+    needsReview: entries.filter(matches['needs-review']).length,
+    confirmed: entries.filter(matches.confirmed).length,
+    total: entries.length,
   };
 }
 

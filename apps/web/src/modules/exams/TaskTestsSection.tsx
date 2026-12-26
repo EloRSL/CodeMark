@@ -155,20 +155,22 @@ export function TaskTestsSection({
     update({ tests: task.tests.map((test, j) => (j === index ? { ...test, ...patch } : test)) });
   const timeError = errorText('timeLimitMs');
   const testsError = errorText('tests');
+  // from sm up the rows hide their own titles, so their tests and the AI's draft need these
+  const columnTitles = (
+    <div
+      aria-hidden="true"
+      className={`${ROW} hidden text-[13px] font-semibold text-muted-foreground`}
+    >
+      <span />
+      <span>{t('exams.fields.testInput')}</span>
+      <span>{t('exams.fields.testOutput')}</span>
+      <span>{t('exams.fields.hiddenTest')}</span>
+    </div>
+  );
 
   return (
     <SectionCard number={2} title={t('exams.tests')}>
-      {task.tests.length > 0 && (
-        <div
-          aria-hidden="true"
-          className={`${ROW} hidden text-[13px] font-semibold text-muted-foreground`}
-        >
-          <span />
-          <span>{t('exams.fields.testInput')}</span>
-          <span>{t('exams.fields.testOutput')}</span>
-          <span>{t('exams.fields.hiddenTest')}</span>
-        </div>
-      )}
+      {task.tests.length > 0 && columnTitles}
       {task.tests.map((test, index) => (
         <TestRow
           key={test.id}
@@ -210,20 +212,23 @@ export function TaskTestsSection({
           note={(number) => t('aiDraft.testsNote', { number })}
           onAccept={(tests) => update({ tests })}
         >
-          {(drafted, setDrafted) =>
-            drafted.map((test) => (
-              <TestRow
-                key={test.id}
-                test={test}
-                inputError={null}
-                outputError={null}
-                onChange={(patch) =>
-                  setDrafted(drafted.map((d) => (d.id === test.id ? { ...d, ...patch } : d)))
-                }
-                onRemove={() => setDrafted(drafted.filter((d) => d.id !== test.id))}
-              />
-            ))
-          }
+          {(drafted, setDrafted) => (
+            <>
+              {drafted.length > 0 && columnTitles}
+              {drafted.map((test) => (
+                <TestRow
+                  key={test.id}
+                  test={test}
+                  inputError={null}
+                  outputError={null}
+                  onChange={(patch) =>
+                    setDrafted(drafted.map((d) => (d.id === test.id ? { ...d, ...patch } : d)))
+                  }
+                  onRemove={() => setDrafted(drafted.filter((d) => d.id !== test.id))}
+                />
+              ))}
+            </>
+          )}
         </AiDraft>
       )}
       <Field data-invalid={timeError !== null} className="max-w-sm">
