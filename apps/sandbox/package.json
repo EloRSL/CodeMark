@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "start": "node dist/main.js"
   },
   "dependencies": {
     "@codemark/contracts": "workspace:*"
@@ -11,6 +13,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }
