@@ -136,6 +136,8 @@ const item = (
   rounds: 0,
   studentGraded: 0,
   studentTotal: 1,
+  identical: 0,
+  identicalTo: [],
   ...fields,
 });
 // The two rows differ in every field, so a value shown in the wrong row fails a test.

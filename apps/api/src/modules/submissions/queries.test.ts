@@ -124,9 +124,24 @@ describe('getCountedSubmissions (S19)', () => {
         taskId: vowels,
         arrivedAt: T0 + 2000,
         late: false,
+        sha256: '0'.repeat(64),
       },
-      { submissionId: anaSum, studentId: ana, taskId: sum, arrivedAt: T0 + 3000, late: false },
-      { submissionId: borSum, studentId: bor, taskId: sum, arrivedAt: LATE - 1, late: false },
+      {
+        submissionId: anaSum,
+        studentId: ana,
+        taskId: sum,
+        arrivedAt: T0 + 3000,
+        late: false,
+        sha256: '0'.repeat(64),
+      },
+      {
+        submissionId: borSum,
+        studentId: bor,
+        taskId: sum,
+        arrivedAt: LATE - 1,
+        late: false,
+        sha256: '0'.repeat(64),
+      },
     ]);
   });
 

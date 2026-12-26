@@ -7,7 +7,7 @@ import {
   type SubmissionReview,
   type Task,
 } from '@codemark/contracts';
-import { disagreeing } from '@codemark/core';
+import { disagreeing, sha256Hex } from '@codemark/core';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
@@ -24,11 +24,15 @@ import { scoreHistory, scoreRecords } from './schema';
 type QueueKey = { t: number; e: string | null; s: string };
 
 type Entry = {
-  item: Omit<ReviewQueueItem, 'disagrees' | 'rounds' | 'studentGraded' | 'studentTotal'>;
+  item: Omit<
+    ReviewQueueItem,
+    'disagrees' | 'rounds' | 'studentGraded' | 'studentTotal' | 'identical' | 'identicalTo'
+  >;
   studentId: string;
   key: QueueKey;
   needsReview: boolean;
   confirmed: boolean;
+  solution: string | null; // the same for identical solutions; null: nothing of the student's own
   aiCriteria: Task['criteria']; // disagreeing compares only these (ADR-006, bar 1)
 };
 
@@ -87,8 +91,17 @@ async function loadQueue(db: Db, examId: string) {
     recordStates(db, examId),
   ]);
   const memberById = new Map(members.map((member) => [member.userId, member]));
+  // Everyone who hands in the starter code or nothing has the same code without copying it (S49).
+  const notOwn = new Map(
+    await Promise.all(
+      snapshot.tasks.map(
+        async (task) =>
+          [task.id, await Promise.all(['', task.starterCode].map(sha256Hex))] as const,
+      ),
+    ),
+  );
 
-  const entries = counted.map(({ submissionId, studentId, taskId, late }): Entry => {
+  const entries = counted.map(({ submissionId, studentId, taskId, late, sha256 }): Entry => {
     const position = snapshot.tasks.findIndex((task) => task.id === taskId);
     const task = snapshot.tasks[position];
     const member = memberById.get(studentId);
@@ -126,6 +139,7 @@ async function loadQueue(db: Db, examId: string) {
       key: { t: position, e: member.enrolmentNo, s: submissionId },
       needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
+      solution: notOwn.get(taskId)!.includes(sha256) ? null : `${taskId} ${sha256}`,
       aiCriteria: task.criteria.filter((c) => c.kind === 'ai'),
     };
   });
@@ -154,18 +168,28 @@ export async function reviewQueue(
     page.map((entry) => entry.item.submissionId),
   );
   const byStudent = Map.groupBy(entries, (entry) => entry.studentId);
+  const bySolution = Map.groupBy(entries, (entry) => entry.solution);
   const pointsOf = (submissionId: string) =>
     rounds.filter((r) => r.submissionId === submissionId).map((r) => r.points);
   return {
     items: page.map((entry) => {
       const points = pointsOf(entry.item.submissionId);
       const work = byStudent.get(entry.studentId)!;
+      // one student has one counted submission of a task, so the others are other students'
+      const identical =
+        entry.solution === null
+          ? []
+          : bySolution.get(entry.solution)!.filter((other) => other !== entry);
       return {
         ...entry.item,
         disagrees: disagreeing(points, entry.aiCriteria).length > 0,
         rounds: points.length,
         studentGraded: gradedIn(work),
         studentTotal: work.length,
+        identical: identical.length,
+        identicalTo: identical
+          .slice(0, LIMITS.identicalShown)
+          .map(({ item }) => ({ submissionId: item.submissionId, studentName: item.studentName })),
       };
     }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
