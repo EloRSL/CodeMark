@@ -307,6 +307,6 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 - Missing in the app: trial grading in the preview (S10) and the screens of the AI drafts (S45). Smaller points of the other screens are in issues #193, #195, #198 and #200.
 - The new design (`apps/web/src/DESIGN.md`) is on every screen that exists.
 - The deployment grades with Workers AI (issue #91). The full demo seed comes next, with the reset of issue #183. `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
-- The cron closes due exams, then runs one job per run (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); `gradeSubmissionJob` and `recheck.submit` still need measuring on Cloudflare (issue #173).
-- There are no stand-ins in the app or the API (G21). The Gate 1 script still calls the API instead of a screen in steps 3, 4 and 10 (`// stand-in` in `e2e/gate1.spec.ts`).
+- The cron runs `LIMITS.cronRunsPerMinute` (4) times a minute (issue #185). Each run closes due exams, then runs one job (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); the CPU times of `gradeSubmissionJob` and `recheck.submit` on Cloudflare are in issue #173.
+- There are no stand-ins in the app or the API (G21). The Gate 1 script still calls the API instead of a screen in step 10 (`// stand-in` in `e2e/gate1.spec.ts`).
 - What comes next, by person, is in `docs/roles/`.

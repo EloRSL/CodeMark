@@ -211,8 +211,8 @@ function runDueJobs(db: Db, env: Env, now: number, limit: number, handlers: JobH
 - `notifyIfQuery` inserts the notice only while `condition` holds (`INSERT ... SELECT ... WHERE <condition>`), decided inside the statement, so a write in the same batch that checks the same condition adds a notice exactly when it changes a row. `notifyOnceQuery` is `notifyIfQuery` with its `NOT EXISTS` condition. `submissions.lateDecision` uses it with the submission's `late_decision = 'pending'`.
 - `runDueJobs`:
   1. Jobs with an expired lock (`status = 'running' AND locked_until < now`): the run that held the job was stopped before it finished, usually by the CPU limit. Set `last_error` to "run stopped before it finished". If `attempts < LIMITS.jobMaxAttempts`, the job goes back to `queued` with its `run_after` unchanged. Otherwise it becomes `failed` and its `onFailed` runs (step 6 applies). Each job failed here counts toward `limit`.
-  2. Select jobs with `status = 'queued' AND run_after <= now`, by type in the order of `JobType` (so `grade.repeat` only when no `grade.submission` job is due, S46), then oldest `run_after` first, up to `limit` minus the number of jobs failed in step 1: one query per type, each on the index `(status, type, run_after)`.
-  3. Claim and run them one at a time, so a stopped run leaves at most one job locked. Claim with `UPDATE jobs SET status = 'running', locked_until = now + LIMITS.jobLockMs, attempts = attempts + 1 WHERE id = ? AND status = 'queued'`. Skip the job if no row changed.
+  2. If step 1 already reached `limit`, the run ends. Otherwise find and claim the next job in one statement, so runs that start together never take the same job (`LIMITS.cronRunsPerMinute`, issue #185): for each type in the order of `JobType` (so `grade.repeat` only when no `grade.submission` job is due, S46), set `status = 'running'`, `locked_until = now + LIMITS.jobLockMs` and `attempts = attempts + 1` on the row whose `id` is `(SELECT id FROM jobs WHERE status = 'queued' AND type = ? AND run_after <= now ORDER BY run_after LIMIT 1)`, and return it (Drizzle's `update().where(inArray(jobs.id, <select>)).returning()`), on the index `(status, type, run_after)`, until one returns a row. None returns one: nothing is due, and the run ends. An idle run so makes one update per type that writes nothing. The order holds for each statement: a run may take a `grade.repeat` while another run still grades the last due `grade.submission`, which is fine, because only a queued job is due.
+  3. Run the claimed job (steps 4 to 6), then repeat step 2 until the jobs failed in step 1 and the jobs claimed in step 2, those failed in step 4 included, reach `limit`. One job at a time, so a stopped run leaves at most one job locked.
   4. A payload that fails its schema: `failed` at once, with the validation error in `last_error`. `onFailed` doesn't run, because it needs a valid payload.
   5. `run` returns `done`: status `done`. Returns `wait`: status `queued`, `run_after = runAfter`, `attempts = attempts - 1` (a wait spends no attempt). Throws: `last_error` = message (first 1000 characters); if `attempts < LIMITS.jobMaxAttempts`, status `queued` and `run_after = now + LIMITS.jobRetryDelaysMs[attempts - 1]`; otherwise status `failed`, then `onFailed`.
   6. If `onFailed` throws: log it and write `onFailed: ` plus the message to `last_error`. The job stays `failed`, and the run goes on with the next job.
@@ -341,7 +341,7 @@ Providers:
 
 ## 4. The cron [timursic2]
 
-`apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has `crons = ["* * * * *"]`.
+`apps/api/src/scheduled.ts`, wired in `apps/api/src/app.ts`; `wrangler.toml` has four triggers that each mean every minute, `crons = ["* * * * *", "*/1 * * * *", "0-59 * * * *", "0-59/1 * * * *"]`, so `LIMITS.cronRunsPerMinute` runs start each minute (issue #185).
 
 ```ts
 async function scheduled(_event: ScheduledController, env: Env): Promise<void> {
