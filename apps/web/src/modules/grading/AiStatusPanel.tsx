@@ -1,5 +1,6 @@
 import { LIMITS } from '@codemark/contracts';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
@@ -12,7 +13,14 @@ const isDenied = (e: unknown) =>
 const deniedAt = new WeakMap<QueryClient, Map<string, number>>();
 
 /** The exam's grading queue and today's AI budget (grading.aiStatus), for its professor. */
-export function AiStatusPanel({ examId }: { examId: string }) {
+export function AiStatusPanel({
+  examId,
+  onProgress,
+}: {
+  examId: string;
+  /** Gradings ended since the last answer, so there are new suggestions; `last`: none is waiting. */
+  onProgress?: (last: boolean) => void;
+}) {
   const { t, i18n } = useTranslation();
   const {
     data: cached,
@@ -33,6 +41,14 @@ export function AiStatusPanel({ examId }: { examId: string }) {
   const denials = deniedAt.get(client) ?? deniedAt.set(client, new Map()).get(client)!;
   if (isDenied(error)) denials.set(examId, errorUpdatedAt);
   const data = dataUpdatedAt > (denials.get(examId) ?? 0) ? cached : undefined;
+
+  const jobs = data && `${data.jobsQueued} ${data.jobsFailed}`;
+  const lastJobs = useRef(jobs);
+  useEffect(() => {
+    if (jobs === undefined || jobs === lastJobs.current) return;
+    if (lastJobs.current !== undefined) onProgress?.(data?.jobsQueued === 0);
+    lastJobs.current = jobs;
+  }, [jobs, onProgress]);
 
   // nothing waiting and nothing failed: one line instead of a card
   const quiet = !error && data?.jobsQueued === 0 && data.jobsFailed === 0;

@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, memo, Suspense } from 'react';
 
 const ReactMarkdown = lazy(() => import('react-markdown'));
 
-export function MarkdownContent({ source }: { source: string }) {
+/** Memoized: on the student's page every key in the editor renders every task again. */
+export const MarkdownContent = memo(function MarkdownContent({ source }: { source: string }) {
   if (!source) return null;
 
   return (
@@ -22,4 +23,4 @@ export function MarkdownContent({ source }: { source: string }) {
       </Suspense>
     </div>
   );
-}
+});

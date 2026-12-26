@@ -1785,6 +1785,16 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
     expect(screen.getByRole('textbox')).toHaveProperty('value', 'print(42)');
   });
 
+  it("doesn't write the loaded code back over what another tab saved since", () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    const key = savedCodeKey(examId, taskA.id, studentA.id);
+    localStorage.setItem(key, 'print("saved")');
+    renderPage();
+    localStorage.setItem(key, 'print("newer")');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(localStorage.getItem(key)).toBe('print("newer")');
+  });
+
   it('marks a practice exam on the task', () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
     renderPage({ ...detail, exam: { ...detail.exam, practice: true, closesAt: null } });

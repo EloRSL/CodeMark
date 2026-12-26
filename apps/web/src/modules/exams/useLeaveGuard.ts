@@ -4,6 +4,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useBlocker } from 'react-router';
 import { ME_QUERY_KEY } from '@/lib/me';
+import { isConflict } from './useDraftSaving';
 
 /**
  * Every way of leaving the editor (its Back, Students and Review, the browser's Back, closing the
@@ -25,7 +26,9 @@ export function useLeaveGuard({
   actionRunning,
   waitForActions,
   closed,
+  conflict,
   persistDraft,
+  draftRev,
 }: {
   examId: string;
   draft: ExamContent | null;
@@ -46,7 +49,11 @@ export function useLeaveGuard({
   /** Ends when every running one does, and fails when one fails. */
   waitForActions: () => Promise<unknown>;
   closed: boolean;
+  /** Someone else saved a newer draft, so this one can't be saved any more. */
+  conflict: boolean;
   persistDraft: (content: ExamContent) => Promise<void>;
+  /** The revision of the stored draft that this page's draft started from. */
+  draftRev: RefObject<number | undefined>;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -62,13 +69,18 @@ export function useLeaveGuard({
   );
   /** False when the professor is asked and says no. */
   const askToLeave = () => {
-    const question = closed ? 'exams.unsavedChangesClosedConfirm' : 'exams.unsavedChangesConfirm';
+    const question = closed
+      ? 'exams.unsavedChangesClosedConfirm'
+      : conflict
+        ? 'exams.unsavedChangesConflictConfirm'
+        : 'exams.unsavedChangesConfirm';
     const note = settingsSaving ? ` ${t('exams.unsavedChangesSettingsSaving')}` : '';
     return !(draftChanged || settingsChanged) || window.confirm(`${t(question)}${note}`);
   };
   /**
    * Ends with true when the page may be left. A failed save rejects and keeps the professor here,
-   * with its error. No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
+   * with its error, unless a newer draft refused it: that one never succeeds, so the professor may
+   * leave without it. No draft save once the exam closes: exams.saveDraft then answers EXAM_CLOSED.
    */
   const savesBeforeLeaving = async () => {
     const editsAsked = settingsEdits.current;
@@ -76,12 +88,18 @@ export function useLeaveGuard({
     // when it fails, the tasks are saved first
     const settingsSave = settingsSaving ? waitForSettingsSave() : null;
     await settingsSave?.catch(() => undefined);
-    if (draft && !closed) {
-      let saved = draft;
-      await persistDraft(saved);
-      while (latestDraft.current && latestDraft.current !== saved) {
-        saved = latestDraft.current;
+    if (draft && !closed && !conflict) {
+      try {
+        let saved = draft;
         await persistDraft(saved);
+        while (latestDraft.current && latestDraft.current !== saved) {
+          saved = latestDraft.current;
+          await persistDraft(saved);
+        }
+      } catch (error) {
+        if (!isConflict(error)) throw error;
+        // the question before the saves said they would work
+        if (!window.confirm(t('exams.unsavedChangesConflictConfirm'))) return false;
       }
     }
     await settingsSave;
@@ -90,14 +108,22 @@ export function useLeaveGuard({
     const notAsked = !settingsChanged || settingsEdits.current !== editsAsked;
     return !(notAsked && settingsUnsaved()) || window.confirm(t('exams.unsavedChangesConfirm'));
   };
+  /** The question was answered with yes, and the saves before leaving still run. */
+  const leaving = useRef(false);
   useEffect(() => {
-    if (blocker.state !== 'blocked') return;
+    if (blocker.state !== 'blocked' || leaving.current) return;
     if (!askToLeave()) return blocker.reset();
-    void savesBeforeLeaving().then(
-      (leave) => (leave ? blocker.proceed() : blocker.reset()),
-      blocker.reset,
-    );
-  }, [blocker.state]); // only when a navigation is stopped, with the values it was stopped with
+    leaving.current = true;
+    const end = (leave: boolean) => {
+      leaving.current = false;
+      if (leave) blocker.proceed();
+      else blocker.reset();
+    };
+    void savesBeforeLeaving().then(end, () => end(false));
+    // Only when a navigation is stopped, with the values it was stopped with. Not on blocker.state:
+    // a click right after a reset is stopped before the page has drawn it, so the state stays
+    // 'blocked', and nobody would ask again.
+  }, [blocker]);
 
   useEffect(() => {
     if (!draft || !initialized) return;
@@ -107,13 +133,17 @@ export function useLeaveGuard({
       encodeURIComponent(examId),
     );
     // A save still running holds an older draft, so a change undone meanwhile must be sent too.
-    const draftUnsaved = (draftChanged || saving) && !closed;
+    const draftUnsaved = (draftChanged || saving) && !closed && !conflict;
     // A closing page can't show an error, so a failed save goes to the console (G21). The browser
     // refuses a keepalive body over 64 KiB: then only the save started by beforeunload can help, if
     // it finishes while the browser asks.
     const saveOnExit = () => {
       if (!draftUnsaved) return;
-      void fetch(`/api${saveDraftPath}`, {
+      // shortcut: no revision while a save runs, because that save changes it and this draft is the
+      // newer one. When that save is refused, this one replaces someone else's draft; the server
+      // would have to know the page to tell the two apart.
+      const query = saving || draftRev.current === undefined ? '' : `?rev=${draftRev.current}`;
+      void fetch(`/api${saveDraftPath}${query}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: draftJson,
@@ -150,6 +180,7 @@ export function useLeaveGuard({
     settingsSaving,
     actionRunning,
     closed,
+    conflict,
     persistDraft,
   ]);
   return { askToLeave, savesBeforeLeaving };

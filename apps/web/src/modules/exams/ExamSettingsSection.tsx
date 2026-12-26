@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { CloseNowButton, closingTimeIssue, ClosingTimeField, SettingsMessages } from './closing';
 import { existsInLjubljana, LAST_TIME } from './dateTime';
 import { Select } from './formParts';
@@ -148,9 +149,8 @@ export function ExamSettingsSection({
                 >
                   {t('exams.gradeLabel', { grade })}
                 </FieldLabel>
-                <Input
+                <NumberInput
                   id={`${id}-threshold-${grade}`}
-                  type="number"
                   step="0.5"
                   className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                   disabled={released}
@@ -159,9 +159,7 @@ export function ExamSettingsSection({
                     issues.length > 0 ? `${id}-threshold-${grade}-error` : undefined
                   }
                   value={form.thresholds[grade]}
-                  onChange={(e) =>
-                    set({ thresholds: { ...form.thresholds, [grade]: Number(e.target.value) } })
-                  }
+                  onChange={(value) => set({ thresholds: { ...form.thresholds, [grade]: value } })}
                 />
                 {issues.length > 0 && (
                   <div id={`${id}-threshold-${grade}-error`}>

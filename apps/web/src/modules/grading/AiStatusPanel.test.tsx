@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AiStatus } from '@codemark/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api';
@@ -68,6 +68,33 @@ describe('AiStatusPanel', () => {
     show();
     expect(await screen.findByText('grading.queued {"jobs":0}')).toBeTruthy();
     expect(screen.queryByText(/grading\.(finish|noEstimate|failed)/)).toBeNull();
+  });
+
+  it('says when the queue moved, but not for the first answer or an equal one', async () => {
+    apiMock.mockResolvedValue(status);
+    const onProgress = vi.fn();
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AiStatusPanel examId={examId} onProgress={onProgress} />
+      </QueryClientProvider>,
+    );
+    const answer = (fields: Partial<AiStatus>) =>
+      act(async () => {
+        apiMock.mockResolvedValue({ ...status, ...fields });
+        await client.invalidateQueries();
+      });
+    await screen.findByText('grading.queued {"jobs":3}');
+    await answer({ neuronsUsedToday: 1300 });
+    await screen.findByText(/"used":1300/);
+    expect(onProgress).not.toHaveBeenCalled();
+    await answer({ jobsQueued: 2 });
+    await waitFor(() => expect(onProgress).toHaveBeenCalledTimes(1));
+    await answer({ jobsQueued: 2, jobsFailed: 2 });
+    await waitFor(() => expect(onProgress).toHaveBeenCalledTimes(2));
+    expect(onProgress).toHaveBeenLastCalledWith(false);
+    await answer({ jobsQueued: 0 });
+    await waitFor(() => expect(onProgress).toHaveBeenLastCalledWith(true)); // the last one ended
   });
 
   it('keeps the last status under the error when a reload fails, and clears it after a good one', async () => {

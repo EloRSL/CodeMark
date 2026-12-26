@@ -60,6 +60,7 @@ export const ExamForProfessor = z.object({
   joinCode: z.string(),
   settings: ExamSettings,
   draft: ExamContent,
+  draftRev: z.number(), // one more with every saved draft; exams.saveDraft takes it back
   finalVersionTasks: z.array(z.object({ id: Uuid, title: z.string() })),
   versions: z.array(ExamVersionInfo), // oldest first
   adjustments: z.array(TaskAdjustment),
@@ -79,7 +80,11 @@ export type ExamForStudent = z.infer<typeof ExamForStudent>;
 export const ExamDetail = z.discriminatedUnion('role', [ExamForProfessor, ExamForStudent]);
 export type ExamDetail = z.infer<typeof ExamDetail>;
 
-export const SaveDraftResponse = z.object({ savedAt: IsoDateTime });
+/** rev: the draftRev this draft started from. Absent: the draft replaces whatever is stored. */
+export const SaveDraftQuery = z.object({ rev: z.coerce.number().int().min(0).optional() });
+export type SaveDraftQuery = z.infer<typeof SaveDraftQuery>;
+
+export const SaveDraftResponse = z.object({ savedAt: IsoDateTime, rev: z.number() });
 export type SaveDraftResponse = z.infer<typeof SaveDraftResponse>;
 
 export const UpdateSettingsBody = z

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { AiDraft, type RequestDraft } from './AiDraft';
 import { Select } from './formParts';
 import { SectionCard } from './SectionCard';
@@ -62,9 +63,8 @@ function CriterionFields({
         <Field data-invalid={pointsError !== null}>
           <FieldTitle>{t('exams.fields.criterionPoints')}</FieldTitle>
           <div className="flex items-center gap-2">
-            <Input
+            <NumberInput
               className="w-16 [appearance:textfield] text-right [&::-webkit-inner-spin-button]:appearance-none"
-              type="number"
               step="0.5"
               min="0.5"
               max={CriterionSchema.shape.maxPoints.maxValue!}
@@ -72,7 +72,7 @@ function CriterionFields({
               aria-invalid={pointsError !== null}
               aria-describedby={pointsError ? `${criterion.id}-points-error` : undefined}
               value={criterion.maxPoints}
-              onChange={(e) => onChange({ maxPoints: Number(e.target.value) })}
+              onChange={(maxPoints) => onChange({ maxPoints })}
             />
             <span className="text-sm text-muted-foreground">{t('exams.pointsUnit')}</span>
           </div>

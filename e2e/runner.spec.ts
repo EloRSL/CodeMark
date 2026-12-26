@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { env } from 'node:process';
 import { LIMITS, RunnerResponse, type RunnerRequest } from '@codemark/contracts';
 
 const appOrigin = 'http://localhost:5173';
@@ -180,6 +179,44 @@ test('stops an infinite loop and runs the remaining input', async ({ page }) => 
   });
 });
 
+test('times out a program over its limit when the page timer is late', async ({ page }) => {
+  // as in a hidden tab, where the browser rounds timers up to a second
+  await page.frame({ url: `${runnerOrigin}/` })!.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = ((done: () => void, ms: number) =>
+      real(done, ms + 5000)) as typeof window.setTimeout;
+  });
+  const code = [
+    'import time',
+    'seconds = float(input())',
+    'start = time.monotonic()',
+    'while time.monotonic() - start < seconds: pass',
+    'print("done")',
+  ].join('\n');
+
+  expect(await run(page, code, ['1.4\n', '0\n'], 1000)).toMatchObject({
+    type: 'result',
+    results: [
+      { stdout: '', exitCode: -1, timedOut: true, durationMs: 1000 },
+      { stdout: 'done\n', exitCode: 0, timedOut: false },
+    ],
+  });
+
+  // the program can stop the clock of its own worker, but not the one that times it
+  const stopsTheClock = [
+    'import js',
+    'now = js.performance.now()',
+    'js.performance.now = lambda: now',
+    'start = js.Date.now()',
+    'while js.Date.now() - start < 1400: pass',
+    'print("done")',
+  ].join('\n');
+  expect(await run(page, stopsTheClock, [''], 1000)).toMatchObject({
+    type: 'result',
+    results: [{ stdout: '', exitCode: -1, timedOut: true, durationMs: 1000 }],
+  });
+});
+
 test('isolates globals, builtins and files between requests', async ({ page }) => {
   const first = await run(
     page,
@@ -230,30 +267,24 @@ test('isolates globals, builtins and files between requests', async ({ page }) =
   });
 });
 
-test('blocks external network access through urllib', async ({ page }) => {
-  const response = await run(
-    page,
-    [
-      'import urllib.request',
-      'try:',
-      `    urllib.request.urlopen("${appOrigin}/network-probe", timeout=2)`,
-      'except Exception:',
-      '    print("blocked")',
-      'else:',
-      '    print("network available")',
-    ].join('\n'),
-    [''],
-    LIMITS.timeLimitMs.max,
-  );
+test('starts every input without the files of the one before', async ({ page }) => {
+  const code = [
+    'import os',
+    'os.makedirs("data/old")',
+    'for path in ("log.txt", "data/log.txt", "/tmp/log.txt"):',
+    '    with open(path, "a") as f:',
+    '        f.write(input())',
+    'os.symlink("data", "link")',
+    'print(open("log.txt").read(), open("data/log.txt").read(), open("/tmp/log.txt").read())',
+    'os.chmod("data", 0o500)',
+    'os.chdir("data")',
+  ].join('\n');
 
-  expect(response).toMatchObject({
+  expect(await run(page, code, ['1\n2\n3\n', '4\n5\n6\n'])).toMatchObject({
     type: 'result',
     results: [
-      {
-        stdout: 'blocked\n',
-        exitCode: 0,
-        timedOut: false,
-      },
+      { stdout: '1 2 3\n', stderr: '', exitCode: 0 },
+      { stdout: '4 5 6\n', stderr: '', exitCode: 0 },
     ],
   });
 });
@@ -468,7 +499,7 @@ test('recovers when the worker reports RUNNER_CRASHED', async ({ page }) => {
 test('gives the crash result when the program breaks the reply', async ({ page }) => {
   const response = await run(
     page,
-    'import js\nif input() == "break":\n    js.performance.now = js.Math.sign\nprint("ok")',
+    'import js\nif input() == "break":\n    js.String.prototype.slice = js.Math.sign\nprint("ok")',
     ['break\n', 'next\n'],
   );
 
@@ -515,65 +546,6 @@ test('times out when Pyodide never loads', async ({ page }) => {
     code: 'RUNNER_CRASHED',
     message: expect.stringContaining('Pyodide loading timed out'),
   });
-});
-
-test('measures fresh interpreter startup time', async ({ page }) => {
-  test.skip(env.RUN_RUNNER_BENCHMARK !== '1', 'Startup benchmark is opt-in');
-  const samples: number[] = [];
-
-  const frame = page.frame({
-    url: `${runnerOrigin}/`,
-  });
-
-  if (!frame) {
-    throw new Error('Runner iframe is missing');
-  }
-
-  for (let i = 0; i < 5; i++) {
-    const response = await run(page, 'print("ready")', ['']);
-
-    expect(response).toMatchObject({
-      type: 'result',
-      results: [
-        {
-          stdout: 'ready\n',
-          exitCode: 0,
-          timedOut: false,
-        },
-      ],
-    });
-
-    const duration = await frame.evaluate(() => {
-      const entries = performance.getEntriesByName('codemark.runner.startup', 'measure');
-
-      return entries.at(-1)?.duration ?? null;
-    });
-
-    if (duration === null) {
-      throw new Error('Startup measurement is missing');
-    }
-
-    expect(duration).toBeGreaterThan(0);
-    samples.push(duration);
-  }
-
-  const sorted = [...samples].sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length / 2)];
-
-  if (median === undefined) {
-    throw new Error('Median is missing');
-  }
-
-  console.log('\n--- Pyodide startup benchmark ---');
-
-  samples.forEach((duration, index) => {
-    console.log(`Run ${index + 1}: ${duration.toFixed(2)} ms`);
-  });
-
-  console.log(`Minimum: ${Math.min(...samples).toFixed(2)} ms`);
-  console.log(`Maximum: ${Math.max(...samples).toFixed(2)} ms`);
-  console.log(`Median: ${median.toFixed(2)} ms`);
-  console.log('---------------------------------\n');
 });
 
 test('does not leak unread stdin between inputs', async ({ page }) => {

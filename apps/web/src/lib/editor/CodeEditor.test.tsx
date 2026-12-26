@@ -2,7 +2,7 @@
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CodeEditor } from './CodeEditor';
 
@@ -98,6 +98,43 @@ describe('CodeEditor', () => {
 
     expect(view.state.facet(EditorState.readOnly)).toBe(false);
     expect(view.state.facet(EditorView.editable)).toBe(true);
+  });
+
+  it.each([
+    ['four spaces, as Python code usually is', 'def f(n):\n    total = 0', '    '],
+    ['four spaces in a new block', 'x = 1\ndef f(n):', '    '],
+    ['two spaces in code that has two', 'def f(n):\n  total = 0', '  '],
+    ['two spaces after a comment and an empty line', 'if a:  # why\n\n  b()', '  '],
+    ['a tab in code that has tabs', 'def f(n):\n\ttotal = 0', '\t'],
+    [
+      'four below a docstring with an example',
+      '"""Example:\n  f(2)\n"""\ndef f(n):\n    x = 1',
+      '    ',
+    ],
+    ['four below a dictionary', 'd = {"a":\n  1}\ndef f(n):\n    x = 1', '    '],
+    ['four below a comment further in', 'def f(n):\n        # why\n    x = 1', '    '],
+    ['two in a block that has only a comment yet', 'def f(n):\n  # your code', '  '],
+    ['two inside a method of a class', 'class A:\n  def f(self):\n    x = 1', '    '],
+  ])('indents by %s', (_, code, indent) => {
+    const { container } = render(<CodeEditor value={code} autocomplete={false} />);
+    const view = getEditor(container);
+    const enter = () =>
+      runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'Enter' }), 'editor');
+    act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+    act(() => void enter());
+    expect(view.state.doc.toString()).toBe(`${code}\n${indent}`);
+  });
+
+  it.each([
+    ['many empty lines', `"""\nif 0${':#'.repeat(25_600)}\n${'\n'.repeat(51_000)}"""\n`],
+    // line breaks for a regular expression, but not for Python
+    ['U+2028', `if 0${':#'.repeat(51_000)}\u2028`],
+    ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
+  ])('opens code made to slow it down at once: %s', (_, code) => {
+    // a student could send this: the professor's review screen stood still for 9 seconds
+    const start = performance.now();
+    render(<CodeEditor value={code} autocomplete={false} readOnly />);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('highlights selected lines', () => {

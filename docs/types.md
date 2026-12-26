@@ -209,7 +209,7 @@ type RunResult = {
 };
 
 interface Runner {
-  /** Runs code once per input, in order, each with a fresh globals dict. One RunResult per input. */
+  /** Runs code once per input, in order, each with a fresh globals dict, an empty working folder and an empty /tmp. One RunResult per input. */
   run(code: string, inputs: string[], timeLimitMs: number): Promise<RunResult[]>;
 }
 
@@ -401,6 +401,7 @@ type ExamForProfessor = {
   joinCode: string;
   settings: ExamSettings;
   draft: ExamContent;
+  draftRev: number;               // one more with every saved draft; exams.saveDraft takes it back
   finalVersionTasks: { id: Uuid; title: string }[]; // the current version's tasks for adjustments (the final version once closed); [] before publishing
   versions: ExamVersionInfo[];    // oldest first
   adjustments: TaskAdjustment[];
@@ -416,7 +417,8 @@ type ExamForStudent = {
 
 type ExamDetail = ExamForProfessor | ExamForStudent;   // discriminated on role
 
-type SaveDraftResponse = { savedAt: IsoDateTime };
+type SaveDraftQuery = { rev?: number };   // the draftRev the draft started from; absent: replace whatever is stored
+type SaveDraftResponse = { savedAt: IsoDateTime; rev: number };   // rev: the new draftRev
 
 type UpdateSettingsBody = {
   title?: string;                 // 1 to 200 characters
@@ -555,13 +557,16 @@ type ReviewQueueItem = {
   criteria: number;               // criteria of the task in the final version
   disagrees: boolean;             // the AI's grading rounds disagree on an "ai" criterion (S46)
   rounds: number;                 // grading rounds stored so far, 0 to LIMITS.gradingRounds (S46)
+  studentGraded: number;          // of all the student's counted submissions, those with every criterion confirmed
+  studentTotal: number;           // all the student's counted submissions, whatever the filter
 };
 type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
   nextCursor: Cursor | null;
   notChecked: number;             // counted submissions without a check result, whole exam
   needsReview: number;            // in the needs-review filter, whole exam
-  confirmed: number;              // in the confirmed filter, whole exam
+  confirmed: number;              // in the confirmed filter, whole exam: graded, and without a new suggestion
+  graded: number;                 // counted submissions with every criterion confirmed, whole exam
   total: number;                  // counted submissions, whole exam
 };
 

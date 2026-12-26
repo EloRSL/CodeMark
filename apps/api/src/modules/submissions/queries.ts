@@ -1,6 +1,5 @@
 import { CheckResult, type LateDecision } from '@codemark/contracts';
 import { and, asc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db/client';
 import { examVersions, exams } from '../../db/schema';
 import { hiddenResults, submissions } from './schema';
@@ -49,13 +48,6 @@ function finalTaskIds(examId: SQLWrapper | string): SQL {
 }
 
 /**
- * The order of one student's submissions of one task that can be counted (data-model.md); the
- * first one is counted. A late one is accepted, so it comes first, then the later arrival, and two
- * arrivals in the same millisecond go by insert order (rowid), as in submissions.mine.
- */
-const countOrder = sql`${submissions.late} DESC, ${submissions.arrivedAt} DESC, ${submissions}.rowid DESC`;
-
-/**
  * Throws when the exam's current version has no row. A read of its tasks would find none, so
  * nothing would count or be listed, with no error (G21).
  */
@@ -88,18 +80,19 @@ export async function getCountedSubmissions(
   examId: string,
   studentId?: string,
 ): Promise<CountedSubmission[]> {
-  const ranked = db
+  const rows = await db
     .select({
       submissionId: submissions.id,
       studentId: submissions.studentId,
       taskId: submissions.taskId,
       arrivedAt: submissions.arrivedAt,
       late: submissions.late,
-      // 1 for the counted submission of each student and task. One pass over the rows, so the
-      // rows read grow with the submissions, not with their square.
-      rank: sql<number>`ROW_NUMBER() OVER (PARTITION BY ${submissions.studentId}, ${submissions.taskId} ORDER BY ${countOrder})`.as(
-        'rank',
-      ),
+      // Of one student's submissions of a task, the counted one (data-model.md): a late one is
+      // accepted, so it comes before the others, then the later arrival, and two arrivals in the
+      // same millisecond go by insert order (rowid), as in submissions.mine. SQLite takes the other
+      // columns from the row that has the max(), so each row is read once; a window function read
+      // it four times.
+      first: sql<string>`max(printf('%d%015d%015d', ${submissions.late}, ${submissions.arrivedAt}, ${submissions}.rowid))`,
     })
     .from(submissions)
     .where(
@@ -110,55 +103,16 @@ export async function getCountedSubmissions(
         sql`${submissions.taskId} IN (${finalTaskIds(examId)})`,
       ),
     )
-    .as('ranked');
-  const rows = await db
-    .select({
-      submissionId: ranked.submissionId,
-      studentId: ranked.studentId,
-      taskId: ranked.taskId,
-      arrivedAt: ranked.arrivedAt,
-      late: ranked.late,
-    })
-    .from(ranked)
-    .where(eq(ranked.rank, 1))
-    .orderBy(asc(ranked.arrivedAt), asc(ranked.submissionId));
+    .groupBy(submissions.taskId, submissions.studentId)
+    .orderBy(asc(submissions.arrivedAt), asc(submissions.id));
   if (rows.length === 0) await expectVersionRow(db, examId);
-  return rows;
-}
-
-/**
- * Whether the submission is the counted one for its student and task. False for an unknown ID;
- * throws when its exam's current version has no row.
- */
-export async function isCounted(db: Db, submissionId: string): Promise<boolean> {
-  // The submission's own row picks the exam, student and task; the first in countOrder counts.
-  const target = alias(submissions, 'target');
-  const first = await db
-    .select({ submissionId: submissions.id })
-    .from(submissions)
-    .innerJoin(
-      target,
-      and(
-        eq(target.examId, submissions.examId),
-        eq(target.studentId, submissions.studentId),
-        eq(target.taskId, submissions.taskId),
-      ),
-    )
-    .where(
-      and(
-        eq(target.id, submissionId),
-        canCount,
-        // Every row here has the target's task, so the final version is read once, for it.
-        sql`${target.taskId} IN (${finalTaskIds(target.examId)})`,
-      ),
-    )
-    .orderBy(countOrder)
-    .limit(1)
-    .get();
-  if (first?.submissionId === submissionId) return true;
-  const examId = await submissionExamId(db, submissionId);
-  if (examId !== null) await expectVersionRow(db, examId);
-  return false;
+  return rows.map(({ submissionId, studentId, taskId, arrivedAt, late }) => ({
+    submissionId,
+    studentId,
+    taskId,
+    arrivedAt,
+    late,
+  }));
 }
 
 export async function getSubmission(

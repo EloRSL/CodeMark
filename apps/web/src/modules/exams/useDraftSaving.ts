@@ -1,7 +1,11 @@
-import type { ExamContent, ExamDetail } from '@codemark/contracts';
+import type { ExamContent, ExamDetail, ExamForProfessor } from '@codemark/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiClientError, NetworkError } from '@/lib/api';
+
+/** Another tab or another person saved a newer draft than the one this page started from. */
+export const isConflict = (error: unknown) =>
+  error instanceof ApiClientError && error.code === 'CONFLICT';
 
 /**
  * The professor's draft of the tasks and how it is saved: by hand, 2 seconds after the last change,
@@ -21,14 +25,44 @@ export function useDraftSaving({
   const initializedExamId = useRef<string | null>(null);
   const savedDraftJson = useRef<string | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  /** The revision of the stored draft that this page's draft started from. */
+  const rev = useRef<number | undefined>(undefined);
+  /** The drafts sent without an answer since the last saved one: the server may have any of them. */
+  const unanswered = useRef(new Set<string>());
   const [savedDraftJsonForFeedback, setSavedDraftJsonForFeedback] = useState<string | null>(null);
+  /** A save was refused, and the page has taken the newer draft over since. */
+  const [takenOver, setTakenOver] = useState(false);
 
   const save = useMutation({
     mutationKey: ['exam', examId],
-    mutationFn: (content: ExamContent) =>
-      api('exams.saveDraft', { params: { examId }, body: content }),
+    mutationFn: async (content: ExamContent) => {
+      const lost = new Set(unanswered.current);
+      const send = () => {
+        unanswered.current.add(JSON.stringify(content));
+        return api('exams.saveDraft', {
+          params: { examId },
+          query: { rev: rev.current },
+          body: content,
+        });
+      };
+      try {
+        return await send();
+      } catch (error) {
+        if (!isConflict(error)) throw error;
+        unanswered.current = lost; // this one was refused, so it isn't stored
+        if (lost.size === 0) throw error;
+        // The newer draft may be this page's own: a save that arrived although its answer was lost.
+        const stored = await api('exams.get', { params: { examId } });
+        if (stored.role !== 'professor' || !lost.has(JSON.stringify(stored.draft))) throw error;
+        rev.current = stored.draftRev;
+        return send();
+      }
+    },
     // Here, not after mutateAsync, so the cache has the draft before the saves running drop.
-    onSuccess: (_, content) => {
+    onSuccess: (saved, content) => {
+      setTakenOver(false);
+      rev.current = saved.rev;
+      unanswered.current.clear();
       const refreshError = client.getQueryState(['exam', examId])?.error;
       // An exams.get still running may have read the draft before this save, and after a failed one
       // the rest of the exam may be old. Start it again before setQueryData clears its error.
@@ -45,23 +79,30 @@ export function useDraftSaving({
       }
       // The page fills its draft from this cache when it opens again.
       client.setQueryData<ExamDetail>(['exam', examId], (cached) =>
-        cached?.role === 'professor' ? { ...cached, draft: content } : cached,
+        cached?.role === 'professor' ? { ...cached, draft: content, draftRev: saved.rev } : cached,
       );
     },
     // The exam closed while this page was open: reload it, so leaving no longer tries to save. The
     // server checks the draft before the state, so a draft it refuses may be the one of a closed exam.
+    // After a conflict the reload brings the newer draft, for a page that changed nothing itself.
     onError: (error) => {
-      if (error instanceof ApiClientError && (error.code === 'EXAM_CLOSED' || error.status === 400))
+      if (
+        isConflict(error) ||
+        (error instanceof ApiClientError && (error.code === 'EXAM_CLOSED' || error.status === 400))
+      )
         void client.invalidateQueries({ queryKey: ['exam', examId] });
     },
   });
 
-  /** Saves after every save before it; a draft that is already saved isn't sent again. */
+  /**
+   * Saves after every save before it; a draft that is already saved isn't sent again, unless
+   * `always`: publishing must fail when the server has a newer draft than the page shows.
+   */
   const persistDraft = useCallback(
-    (content: ExamContent) => {
+    (content: ExamContent, always = false) => {
       const contentJson = JSON.stringify(content);
       const operation = saveQueue.current.then(async () => {
-        if (savedDraftJson.current === contentJson) return;
+        if (savedDraftJson.current === contentJson && !always) return;
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
@@ -72,24 +113,36 @@ export function useDraftSaving({
     [save.mutateAsync],
   );
 
-  /** The draft the server has, when the page opens (or opens again after the saves of the last visit). */
-  const initialize = (content: ExamContent) => {
+  /**
+   * The draft the server has, when the page opens (or opens again after the saves of the last visit)
+   * and when it takes a newer one over.
+   */
+  const initialize = ({ draft: content, draftRev }: ExamForProfessor) => {
+    const contentJson = JSON.stringify(content);
+    // This page's own save, whose answer was lost: what was changed back since stays on the page.
+    const own = unanswered.current.has(contentJson);
+    unanswered.current.clear();
+    setTakenOver(!own && isConflict(save.error));
+    save.reset(); // the refused save was of the draft replaced here
     initializedExamId.current = examId;
-    savedDraftJson.current = JSON.stringify(content);
-    setSavedDraftJsonForFeedback(savedDraftJson.current);
-    setDraft(content);
+    rev.current = draftRev;
+    savedDraftJson.current = contentJson;
+    setSavedDraftJsonForFeedback(contentJson);
+    if (!own) setDraft(content);
   };
   const initialized = initializedExamId.current === examId;
+  /** The server has a newer draft, so no save of this one can succeed. */
+  const conflict = isConflict(save.error);
 
   useEffect(() => {
-    if (!draft || !autosave || initializedExamId.current !== examId) return;
+    if (!draft || !autosave || conflict || initializedExamId.current !== examId) return;
     // The state, not the ref: a save that ends runs this again, for a change undone while it ran.
     if (JSON.stringify(draft) === savedDraftJsonForFeedback) return;
     const timer = window.setTimeout(() => {
       void persistDraft(draft).catch(() => undefined);
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [draft, examId, autosave, persistDraft, savedDraftJsonForFeedback]);
+  }, [draft, examId, autosave, conflict, persistDraft, savedDraftJsonForFeedback]);
 
   // The state, not the ref, so a save that ends shows here (a change undone while it ran).
   const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJsonForFeedback;
@@ -103,7 +156,9 @@ export function useDraftSaving({
     persistDraft,
     draftChanged,
     /** Not once the draft is changed back to what is saved: it isn't sent again, so this would stay. */
-    saveError: draftChanged ? save.error : null,
-    savedDraftJsonForFeedback,
+    saveError: draftChanged || conflict ? save.error : null,
+    conflict,
+    takenOver: takenOver && !conflict, // a newer one again: this page no longer shows it
+    rev,
   };
 }

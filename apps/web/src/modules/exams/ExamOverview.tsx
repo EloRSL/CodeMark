@@ -39,7 +39,7 @@ export function ExamOverview({
       <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5">
         {versions}
         <HiddenTestsCard examId={exam.id} />
-        <SubmissionLists examId={exam.id} closesAt={exam.closesAt} />
+        <SubmissionLists examId={exam.id} closesAt={exam.closesAt} closed />
       </div>
     );
 

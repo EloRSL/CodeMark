@@ -431,6 +431,7 @@ export function StudentExamPage({
                         (lateDecisions.data[receipt.submissionId] ?? 'pending')
                       }
                       editedCode={codeOf(task.id)}
+                      typedCode={codes[codeKey]}
                       storageKey={storageKeyOf(task.id)}
                       practice={exam.practice}
                       onSaveFailedChange={onSaveFailedChange}

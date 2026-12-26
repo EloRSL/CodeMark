@@ -86,6 +86,7 @@ beforeEach(() => {
         },
       ],
     },
+    draftRev: 0,
     finalVersionTasks: [],
     versions: [],
     adjustments: [],
@@ -263,6 +264,54 @@ describe("the browser's Back", () => {
   });
 });
 
+describe('leaving after someone else saved a newer draft', () => {
+  const question = 'exams.unsavedChangesConflictConfirm';
+  const asked = () => confirm.mock.calls.map(([text]) => text);
+  /** Every draft save from now on is refused; the server's own draft stays. */
+  function refuseSaves() {
+    const answer = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation(async (key: string, ...args: unknown[]) => {
+      if (key === 'exams.saveDraft') throw new ApiClientError('CONFLICT', 409, 'older draft');
+      return answer(key, ...args);
+    });
+  }
+
+  it('asks whether to lose the changes, and once that is known asks only that', async () => {
+    await openExam();
+    refuseSaves();
+    type(taskTitle, 'New title');
+    confirm.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    click('exams.back');
+    await waitFor(() => expect(asked()).toEqual(['exams.unsavedChangesConfirm', question]));
+    await staysHere();
+    expect(valueOf(taskTitle)).toBe('New title');
+
+    click('exams.back');
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(asked()).toEqual(['exams.unsavedChangesConfirm', question, question]);
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('asks the same before signing out, and sends nothing when the tab closes', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await openExam();
+    refuseSaves();
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await screen.findByText('exams.draftConflict');
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true); // the browser still asks
+    window.dispatchEvent(new Event('pagehide'));
+    expect(await act(() => signOutGuard.current!())).toBe(true);
+    expect(asked()).toEqual([question]);
+    expect(saves()).toHaveLength(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("the page's Back while a save runs", () => {
   it('waits, then saves a change undone during that save', async () => {
     await openExam();
@@ -278,6 +327,46 @@ describe("the page's Back while a save runs", () => {
     expect(await screen.findByText('Open the exam')).toBeTruthy();
     expect(server.draft.tasks[0]?.title).toBe('Old title');
     expect(confirm).not.toHaveBeenCalled(); // nothing was unsaved when Back was clicked
+  });
+});
+
+describe('Back clicked again', () => {
+  /** A draft save that fails when the test says so. */
+  function failingSave() {
+    const save = Promise.withResolvers<never>();
+    apiMock.mockImplementationOnce(() => save.promise);
+    return () => save.reject(new ApiClientError('INTERNAL', 500, 'broken'));
+  }
+
+  it('asks again right after a failed save, before the page has redrawn', async () => {
+    await openExam();
+    const fail = failingSave();
+    type(taskTitle, 'New title');
+    click('exams.back');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+
+    await act(async () => {
+      fail();
+      await new Promise((resolve) => setTimeout(resolve)); // the page stays, and isn't drawn yet
+      screen.getByRole('link', { name: 'common.back' }).click();
+    });
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(server.draft.tasks[0]?.title).toBe('New title');
+  });
+
+  it('asks and saves once while the first save still runs', async () => {
+    await openExam();
+    const finishSave = holdNextCall();
+    type(taskTitle, 'New title');
+    click('exams.back');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    click('exams.back');
+    await staysHere();
+    await finishSave();
+    expect(await screen.findByText('Open the exam')).toBeTruthy();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(saves()).toHaveLength(1);
   });
 });
 
@@ -687,6 +776,8 @@ describe('closing the tab', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('Old title');
+    // without a revision: the running save is about to change it, and this draft is the newer one
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`/api/exams/${examId}/draft`);
     await finishSave();
     await waitFor(() => expect(server.draft.tasks[0]?.title).toBe('Old title'));
   });

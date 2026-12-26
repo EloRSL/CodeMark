@@ -170,15 +170,13 @@ async function openSubmission(user: (typeof students)[number]): Promise<Submissi
   // This student's submission only: a reload of the one opened before can still arrive.
   const submissionId = (await link.getAttribute('href'))!.split('/').pop()!;
   const heading = page.getByRole('heading', { name: new RegExp(`^${names[user]}`) });
-  // The screen may have stepped here by itself. Then its load ends first, and a reload loads it
-  // again, because a click on the open submission loads nothing.
-  const open = page.url().endsWith(submissionId);
-  if (open) await expect(heading).toBeVisible();
+  // The screen may have stepped here by itself. A click would then load nothing, and a load still on
+  // its way behind the cached submission would be taken for the new one: start from the queue again.
+  if (page.url().endsWith(submissionId)) await page.goto(`${app}/exams/${examId}/review`);
   const response = page.waitForResponse((r) =>
     r.url().endsWith(`/api/submissions/${submissionId}/review`),
   );
-  if (open) await page.reload();
-  else await link.click();
+  await link.click();
   const review = SubmissionReview.parse(await (await response).json());
   expect(review.submission.submissionId).toBe(submissionId);
   await expect(heading).toBeVisible();
@@ -330,7 +328,8 @@ test.describe.serial('Gate 1', () => {
     }
 
     const saved = page.waitForRequest(
-      (r) => r.url() === `${app}/api/exams/${examId}/draft` && r.method() === 'PUT',
+      // with ?rev=, the draft it started from (api.md #14)
+      (r) => r.url().startsWith(`${app}/api/exams/${examId}/draft?`) && r.method() === 'PUT',
     );
     await page.getByRole('button', { name: sl.exams.saveDraft }).click();
     // The IDs are the page's: what the students get is what the editor sent.

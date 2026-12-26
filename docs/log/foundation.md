@@ -4,6 +4,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `NumberInput`
+- Where: `apps/web/src/components/ui/number-input.tsx`.
+- What: a number field that keeps what is typed and gives the page a number. Use it instead of `<Input type="number">` with `Number(event.target.value)`: the browser reports a half-typed "2." as empty, so that saved 5 for "2.5". An empty field is 0; `format` says how the number looks while nobody types. A mouse wheel takes the focus away instead of changing the number.
+- Added: 2026-12-24.
+
 ### `SavedAlert` and `Table`
 - Where: `apps/web/src/components/ui/alert.tsx` and `table.tsx`.
 - What: `SavedAlert` is a success message that closes after 5 seconds or with its x (#196). `Table`, `Th` and `Td` are a table that scrolls sideways in its card.

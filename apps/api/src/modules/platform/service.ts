@@ -134,7 +134,13 @@ export async function runDueJobs(
       await onFailed(payload.data, { db, env, now, attempt: job.attempts });
     } catch (error) {
       console.error(`onFailed of job ${job.id} threw`, error);
-      await setJob(job.id, { lastError: `onFailed: ${errorText(error)}`.slice(0, 1000) });
+      // Left failed, its submission would never get score records, and nothing queues it again.
+      // The next claim is attempt 6 or later, which runs only onFailed.
+      await setJob(job.id, {
+        status: 'queued',
+        runAfter: now + LIMITS.jobRetryDelaysMs[LIMITS.jobRetryDelaysMs.length - 1]!,
+        lastError: `onFailed: ${errorText(error)}`.slice(0, 1000),
+      });
     }
   };
 
@@ -205,6 +211,12 @@ export async function runDueJobs(
         payload.error,
       );
       await setJob(job.id, { status: 'failed', lastError: errorText(payload.error) });
+      continue;
+    }
+
+    if (job.attempts > LIMITS.jobMaxAttempts) {
+      await setJob(job.id, { status: 'failed' });
+      await failed(job);
       continue;
     }
 

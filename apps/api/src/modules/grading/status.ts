@@ -7,6 +7,9 @@ import { aiRequests } from './schema';
 
 const MINUTE_MS = 60_000;
 
+/** SQL: 1 for a job that used up its attempts and is queued only to try its onFailed again. */
+const spent = sql`(${jobs.status} = 'queued' and ${jobs.attempts} >= ${LIMITS.jobMaxAttempts})`;
+
 /** api.md #27 rule 2. `average` is null while no grading has succeeded. */
 export function estimatedFinish(input: {
   now: number;
@@ -33,8 +36,8 @@ export async function aiStatus(db: Db, examId: string, now: number): Promise<AiS
   // from the exam's submissions to their jobs by dedupe key, so no other exam's job is read
   const counts = db
     .select({
-      queued: sql<number>`coalesce(sum(${jobs.status} in ('queued', 'running')), 0)`,
-      failed: sql<number>`coalesce(sum(${jobs.status} = 'failed'), 0)`,
+      queued: sql<number>`coalesce(sum(${jobs.status} in ('queued', 'running') and not ${spent}), 0)`,
+      failed: sql<number>`coalesce(sum(${jobs.status} = 'failed' or ${spent}), 0)`,
     })
     .from(submissions)
     .innerJoin(jobs, eq(jobs.dedupeKey, sql`'grade:' || ${submissions.id}`))

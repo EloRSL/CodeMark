@@ -64,6 +64,7 @@ beforeEach(() => {
     joinCode: 'TEST-CODE',
     settings: DEFAULT_SETTINGS,
     draft: { schemaVersion: 1, tasks: [] },
+    draftRev: 0,
     finalVersionTasks: [],
     versions: [],
     adjustments: [],
