@@ -58,14 +58,16 @@ export async function examStatistics(
       .where(eq(submissions.examId, examId)),
   ]);
 
-  // checked once here, so the grades and the AI counts can't treat a broken record differently
-  const confirmedRecords = records
-    .filter((record) => record.state === 'confirmed')
-    .map(({ points, ...record }) => {
+  const recordsOf = Map.groupBy(
+    records.filter((record) => record.state === 'confirmed'),
+    (record) => record.submissionId,
+  );
+  /** The confirmed records of counted submissions, which the figures use; broken ones throw. */
+  const pointsOf = (submissionId: string) =>
+    (recordsOf.get(submissionId) ?? []).map(({ points, ...record }) => {
       if (points === null) throw new Error(`Confirmed score ${record.id} has no points`);
       return { ...record, points };
     });
-  const recordsOf = Map.groupBy(confirmedRecords, (record) => record.submissionId);
   const checkOf = new Map(checks.map((check) => [check.submissionId, check]));
   const gradeTasks = snapshot.tasks.map((task) => ({
     taskId: task.id,
@@ -86,7 +88,7 @@ export async function examStatistics(
     .filter((own) => own.every((s) => isReady(s.submissionId, s.taskId)))
     .map((own) => {
       const confirmed = own.flatMap(({ submissionId, taskId }) =>
-        (recordsOf.get(submissionId) ?? []).map((record) => ({
+        pointsOf(submissionId).map((record) => ({
           taskId,
           criterionId: record.criterionId,
           points: record.points,
@@ -98,7 +100,7 @@ export async function examStatistics(
   /** How many of the AI's confirmed points the professor kept, raised or lowered. */
   const aiOf = (ids: string[]) => {
     const suggested = ids
-      .flatMap((id) => recordsOf.get(id) ?? [])
+      .flatMap(pointsOf)
       // a newer suggestion replaced the one the professor decided on, so it says nothing
       .filter((r) => r.source === 'ai' && r.suggestedPoints !== null && !r.newSuggestion);
     return {
