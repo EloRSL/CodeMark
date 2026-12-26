@@ -235,7 +235,10 @@ test.describe.serial('Gate 1', () => {
   });
 
   test('0. Set up', async () => {
-    test.skip(deployed, 'Nobody resets the deployed database (gate1.md, "On the deployment")');
+    test.skip(
+      deployed,
+      'The script doesn\'t reset the deployed database (gate1.md, "On the deployment")',
+    );
     // The fresh database with the demo seed comes from the webServer in playwright.config.ts.
     await setClock(T0);
   });

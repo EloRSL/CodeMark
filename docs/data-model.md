@@ -157,7 +157,7 @@ Readers: every module, through `exams` functions.
 | note | text | not null; empty for version 1, the professor's note otherwise |
 | created_at | integer | not null |
 
-Primary key `(exam_id, version)`. Rows are never updated or deleted. Once the exam is closed, `exams.current_version` is the **final version**.
+Primary key `(exam_id, version)`. Rows are never updated or deleted, except by the demo reset (`demo-data.md`). Once the exam is closed, `exams.current_version` is the **final version**.
 
 ### task_adjustments
 
@@ -192,7 +192,7 @@ Primary key `(exam_id, task_id)`. No row means the task counts normally.
 | late_decided_at | integer | null |
 | retry_key | text | not null |
 
-Unique `(student_id, retry_key)`. Index `(exam_id, task_id, student_id, arrived_at)`. Rows are never deleted; only `late_decision`, `late_decided_by` and `late_decided_at` change.
+Unique `(student_id, retry_key)`. Index `(exam_id, task_id, student_id, arrived_at)`. Rows are never deleted, except by the demo reset (`demo-data.md`); only `late_decision`, `late_decided_by` and `late_decided_at` change.
 
 **Counted submission** (`getCountedSubmissions`): for each student and each task in the final version, the latest accepted late submission if there is one, otherwise the latest on-time submission. Practice exams have no counted submissions. Rejected and pending late submissions never count.
 
