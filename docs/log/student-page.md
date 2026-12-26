@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### `demoResetSql(r)` and `seed/generate-reset.ts` (bjaksic84)
+- Where: `apps/api/seed/demoReset.ts`, with `DEMO_EXAM_CLOSES_AT`; `generate-reset.ts` writes `seed/demo-reset.sql` (git-ignored).
+- What: the demo reset of `demo-data.md` (issue #183): a guard that stops the reset while a job of a demo submission runs, 14 `DELETE` statements for the exams of the demo professor, then `demoSeedSql(r)`, then the Demo exam's closing time. It replaces "a one-time initialization" in the entry of pull request #98. A new table with an `exam_id`, `submission_id` or `score_record_id` column fails `test/demoReset.test.ts` until it is in the list; one that finds its exam another way (as `jobs` does through its payload) needs its own line there and a row in that test's `used`.
+- Added: 2026-12-22, pull request #190.
+
 ### Test results in the finish overview
 - Where: `apps/web/src/modules/student/FinishExam.tsx`, `StudentExamPage.tsx`, `PublicTests.tsx` (`onTested`, `TestRun`).
 - What: a task with public tests shows the result of its last run, or that it wasn't checked: no run, a change of code or task since, or a reload. Nothing stores the result (#194).
