@@ -35,6 +35,7 @@ export async function examStatistics(
     getCountedSubmissions(db, examId),
     db
       .select({
+        id: scoreRecords.id,
         submissionId: scoreRecords.submissionId,
         criterionId: scoreRecords.criterionId,
         state: scoreRecords.state,
@@ -57,10 +58,14 @@ export async function examStatistics(
       .where(eq(submissions.examId, examId)),
   ]);
 
-  const recordsOf = Map.groupBy(
-    records.filter((record) => record.state === 'confirmed'),
-    (record) => record.submissionId,
-  );
+  // checked once here, so the grades and the AI counts can't treat a broken record differently
+  const confirmedRecords = records
+    .filter((record) => record.state === 'confirmed')
+    .map(({ points, ...record }) => {
+      if (points === null) throw new Error(`Confirmed score ${record.id} has no points`);
+      return { ...record, points };
+    });
+  const recordsOf = Map.groupBy(confirmedRecords, (record) => record.submissionId);
   const checkOf = new Map(checks.map((check) => [check.submissionId, check]));
   const gradeTasks = snapshot.tasks.map((task) => ({
     taskId: task.id,
@@ -81,10 +86,11 @@ export async function examStatistics(
     .filter((own) => own.every((s) => isReady(s.submissionId, s.taskId)))
     .map((own) => {
       const confirmed = own.flatMap(({ submissionId, taskId }) =>
-        (recordsOf.get(submissionId) ?? []).map((record) => {
-          if (record.points === null) throw new Error(`A confirmed score has no points`);
-          return { taskId, criterionId: record.criterionId, points: record.points };
-        }),
+        (recordsOf.get(submissionId) ?? []).map((record) => ({
+          taskId,
+          criterionId: record.criterionId,
+          points: record.points,
+        })),
       );
       return { confirmed, ...resultOf(confirmed) };
     });
@@ -98,8 +104,8 @@ export async function examStatistics(
     return {
       count: suggested.filter((r) => r.points === r.suggestedPoints).length,
       total: suggested.length,
-      higher: suggested.filter((r) => r.points! > r.suggestedPoints!).length,
-      lower: suggested.filter((r) => r.points! < r.suggestedPoints!).length,
+      higher: suggested.filter((r) => r.points > r.suggestedPoints!).length,
+      lower: suggested.filter((r) => r.points < r.suggestedPoints!).length,
     };
   };
 
