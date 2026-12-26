@@ -8,7 +8,10 @@ import {
   type ExamSummary,
   type ExamTiming,
   type StudentExamView,
+  type Criterion,
+  type CriterionAdjustment,
   type TaskAdjustment,
+  type TaskAdjustmentBody,
   type ExamContent,
   type ExamVersionInfo,
 } from '@codemark/contracts';
@@ -19,7 +22,7 @@ import { ApiError } from '../../http/errors';
 import { addMemberQuery, type Membership } from '../accounts';
 import { examMembers } from '../../db/schema';
 import { notifyIfQuery, notifyQuery } from '../platform';
-import { exams, examVersions, taskAdjustments } from './schema';
+import { criterionAdjustments, exams, examVersions, taskAdjustments } from './schema';
 
 export type ExamRecord = ExamTiming & {
   id: string;
@@ -145,6 +148,21 @@ export async function getTaskAdjustments(db: Db, examId: string): Promise<TaskAd
   return rows.map(toAdjustment);
 }
 
+const toCriterionAdjustment = (
+  row: typeof criterionAdjustments.$inferSelect,
+): CriterionAdjustment => ({ ...toAdjustment(row), criterionId: row.criterionId });
+
+export async function getCriterionAdjustments(
+  db: Db,
+  examId: string,
+): Promise<CriterionAdjustment[]> {
+  const rows = await db
+    .select()
+    .from(criterionAdjustments)
+    .where(eq(criterionAdjustments.examId, examId));
+  return rows.map(toCriterionAdjustment);
+}
+
 function summary(
   row: Pick<
     typeof exams.$inferSelect,
@@ -242,7 +260,7 @@ export async function getExamDetail(
     const row = await examRow(db, examId);
     if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
     const examSummary = summary(row, caller.role, now);
-    const [versions, adjustments, finalVersionRows] = await db.batch([
+    const [versions, adjustments, byCriterion, finalVersionRows] = await db.batch([
       db
         .select({
           version: examVersions.version,
@@ -253,10 +271,12 @@ export async function getExamDetail(
         .where(eq(examVersions.examId, examId))
         .orderBy(asc(examVersions.version)),
       db.select().from(taskAdjustments).where(eq(taskAdjustments.examId, examId)),
+      db.select().from(criterionAdjustments).where(eq(criterionAdjustments.examId, examId)),
       db
         .select({
           id: sql<string | null>`json_extract(task.value, '$.id')`,
           title: sql<string | null>`json_extract(task.value, '$.title')`,
+          criteria: sql<string | null>`json_extract(task.value, '$.criteria')`, // as JSON text
         })
         .from(examVersions)
         .leftJoin(sql`json_each(${examVersions.snapshot}, '$.tasks') AS task`, sql`true`)
@@ -266,7 +286,7 @@ export async function getExamDetail(
       if (finalVersionRows.length === 0) {
         throw new Error(`Exam ${examId} has no row for version ${row.currentVersion}`);
       }
-      if (finalVersionRows.some(({ id, title }) => id === null || title === null)) {
+      if (finalVersionRows.some((t) => t.id === null || t.title === null || t.criteria === null)) {
         throw new Error(`Exam ${examId} has a broken row for version ${row.currentVersion}`);
       }
     }
@@ -282,12 +302,16 @@ export async function getExamDetail(
       settings: row.settings,
       draft: row.draft,
       draftRev: row.draftRev,
-      finalVersionTasks: finalVersionRows.map(({ id, title }) => ({
+      finalVersionTasks: finalVersionRows.map(({ id, title, criteria }) => ({
         id: id as string,
         title: title as string,
+        criteria: (JSON.parse(criteria as string) as Criterion[]).map(
+          ({ id, name, maxPoints }) => ({ id, name, maxPoints }),
+        ),
       })),
       versions: versionInfo,
       adjustments: adjustments.map(toAdjustment),
+      criterionAdjustments: byCriterion.map(toCriterionAdjustment),
     };
   }
   const row = await db
@@ -532,56 +556,74 @@ export function releaseQuery(db: Db, examId: string, now: number): BatchItem {
     .where(and(eq(exams.id, examId), eq(exams.phase, 'published')));
 }
 
-export async function adjustTask(
-  db: Db,
-  examId: string,
-  taskId: string,
-  body: { removed: boolean; keepAsBonus: boolean },
-  now: number,
-  callerId: string,
-) {
+/** The final version's task, for an adjustment; only in Closed and Released. */
+async function adjustableTask(db: Db, examId: string, taskId: string, now: number) {
   const row = await examRow(db, examId);
   if (!row) throw new ApiError('NOT_FOUND', 'No such exam');
   const state = stateOf(row, now);
   if (state !== 'closed' && state !== 'released') {
-    throw new ApiError('CONFLICT', 'Task adjustments are allowed only after closing');
+    throw new ApiError('CONFLICT', 'Adjustments are allowed only after closing');
   }
-  const finalVersion = await getFinalVersion(db, examId);
-  if (!finalVersion.snapshot.tasks.some((task) => task.id === taskId)) {
-    throw new ApiError('NOT_FOUND', 'No such task in the final version');
-  }
-  const value = {
-    examId,
-    taskId,
-    removed: body.removed,
-    keepAsBonus: body.keepAsBonus,
-    decidedBy: callerId,
-    decidedAt: now,
-  };
-  const statements: BatchItem[] = [
+  const { snapshot } = await getFinalVersion(db, examId);
+  const task = snapshot.tasks.find((t) => t.id === taskId);
+  if (!task) throw new ApiError('NOT_FOUND', 'No such task in the final version');
+  return { task, released: state === 'released' };
+}
+
+const gradeChangedQuery = (db: Db, examId: string, taskId: string, now: number) =>
+  notifyQuery(db, { examId, userId: null, kind: 'grade_changed', payload: { taskId } }, now);
+
+export async function adjustTask(
+  db: Db,
+  examId: string,
+  taskId: string,
+  { removed, keepAsBonus }: TaskAdjustmentBody,
+  now: number,
+  callerId: string,
+): Promise<TaskAdjustment> {
+  const { released } = await adjustableTask(db, examId, taskId, now);
+  const decision = { removed, keepAsBonus, decidedBy: callerId, decidedAt: now };
+  const row = { examId, taskId, ...decision };
+  await db.batch([
     db
       .insert(taskAdjustments)
-      .values(value)
+      .values(row)
       .onConflictDoUpdate({
         target: [taskAdjustments.examId, taskAdjustments.taskId],
-        set: {
-          removed: body.removed,
-          keepAsBonus: body.keepAsBonus,
-          decidedBy: callerId,
-          decidedAt: now,
-        },
+        set: decision,
       }),
-  ];
-  if (state === 'released') {
-    statements.push(
-      notifyQuery(db, { examId, userId: null, kind: 'grade_changed', payload: { taskId } }, now),
-    );
+    ...(released ? [gradeChangedQuery(db, examId, taskId, now)] : []),
+  ]);
+  return toAdjustment(row);
+}
+
+export async function adjustCriterion(
+  db: Db,
+  examId: string,
+  { taskId, criterionId }: { taskId: string; criterionId: string },
+  { removed, keepAsBonus }: TaskAdjustmentBody,
+  now: number,
+  callerId: string,
+): Promise<CriterionAdjustment> {
+  const { task, released } = await adjustableTask(db, examId, taskId, now);
+  if (!task.criteria.some((criterion) => criterion.id === criterionId)) {
+    throw new ApiError('NOT_FOUND', 'No such criterion in the task');
   }
-  await db.batch(statements as [BatchItem, ...BatchItem[]]);
-  return {
-    taskId,
-    removed: body.removed,
-    keepAsBonus: body.keepAsBonus,
-    decidedAt: new Date(now).toISOString(),
-  };
+  const decision = { removed, keepAsBonus, decidedBy: callerId, decidedAt: now };
+  const row = { examId, taskId, criterionId, ...decision };
+  await db.batch([
+    db
+      .insert(criterionAdjustments)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [
+          criterionAdjustments.examId,
+          criterionAdjustments.taskId,
+          criterionAdjustments.criterionId,
+        ],
+        set: decision,
+      }),
+    ...(released ? [gradeChangedQuery(db, examId, taskId, now)] : []),
+  ]);
+  return toCriterionAdjustment(row);
 }

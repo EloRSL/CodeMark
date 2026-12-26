@@ -4,7 +4,12 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { submissions } from '../../db/schema';
 import { ApiError } from '../../http/errors';
-import { getFinalVersion, getTaskAdjustments, releaseQuery } from '../exams';
+import {
+  getCriterionAdjustments,
+  getFinalVersion,
+  getTaskAdjustments,
+  releaseQuery,
+} from '../exams';
 import { notifyOnceQuery } from '../platform';
 import { getCheckResult, getCountedSubmissions } from '../submissions';
 import { checkedIds, examAndState, recordStates, type ExamRecord } from './records';
@@ -25,14 +30,35 @@ function storedReleasedAt(exam: ExamRecord): ReleaseResponse {
  */
 const randomUuid = sql<string>`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89AB', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
 
-/** The tasks whose submissions need no confirmed score: removed without bonus. */
-export function skippedTasks(
-  adjustments: { taskId: string; removed: boolean; keepAsBonus: boolean }[],
-): Set<string> {
-  return new Set(adjustments.filter((a) => a.removed && !a.keepAsBonus).map((a) => a.taskId));
+type Adjustment = { taskId: string; removed: boolean; keepAsBonus: boolean };
+
+/**
+ * The criteria of each task that need a confirmed score: all but those removed without bonus,
+ * alone (S50) or with their task (S26). A task with none left counts as removed without bonus.
+ */
+export function neededCriteria(
+  tasks: { id: string; criteria: { id: string }[] }[],
+  adjustments: Adjustment[],
+  criterionAdjustments: (Adjustment & { criterionId: string })[],
+): Map<string, string[]> {
+  const isOut = (a: Adjustment) => a.removed && !a.keepAsBonus;
+  return new Map(
+    tasks.map(({ id, criteria }) => [
+      id,
+      criteria
+        .map((criterion) => criterion.id)
+        .filter(
+          (criterionId) =>
+            !adjustments.some((a) => a.taskId === id && isOut(a)) &&
+            !criterionAdjustments.some(
+              (a) => a.taskId === id && a.criterionId === criterionId && isOut(a),
+            ),
+        ),
+    ]),
+  );
 }
 
-/** Whether there is a confirmed record for every one of the task's criteria. */
+/** Whether there is a confirmed record for every one of the criteria. */
 export function isConfirmed(
   records: { criterionId: string; state: string }[] | undefined,
   criterionIds: string[],
@@ -44,29 +70,28 @@ export function isConfirmed(
 }
 
 /**
- * Rule 2: counted submissions, except those of tasks removed without bonus, without a check
- * result, and without a confirmed record for every criterion of their task.
+ * Rule 2: counted submissions, except those of tasks that need no score, without a check
+ * result, and without a confirmed record for every criterion that needs one.
  */
 async function notReady(db: Db, examId: string) {
-  const [counted, adjustments] = await Promise.all([
-    getCountedSubmissions(db, examId),
-    getTaskAdjustments(db, examId),
-  ]);
-  const skipped = skippedTasks(adjustments);
-  const needed = counted.filter((c) => !skipped.has(c.taskId));
-  if (needed.length === 0) return { notChecked: 0, notConfirmed: 0 };
-  const [{ snapshot }, checked, recordsOf] = await Promise.all([
+  const counted = await getCountedSubmissions(db, examId);
+  if (counted.length === 0) return { notChecked: 0, notConfirmed: 0 };
+  const [{ snapshot }, adjustments, byCriterion, checked, recordsOf] = await Promise.all([
     getFinalVersion(db, examId),
+    getTaskAdjustments(db, examId),
+    getCriterionAdjustments(db, examId),
     checkedIds(db, examId),
     recordStates(db, examId),
   ]);
-  const criteriaOf = new Map(snapshot.tasks.map((t) => [t.id, t.criteria.map((c) => c.id)]));
+  const needed = neededCriteria(snapshot.tasks, adjustments, byCriterion);
   let notChecked = 0;
   let notConfirmed = 0;
-  for (const { submissionId, taskId } of needed) {
-    if (!checked.has(submissionId)) notChecked++;
+  for (const { submissionId, taskId } of counted) {
     // Counted submissions are of final-version tasks only, so the task is there.
-    if (!isConfirmed(recordsOf.get(submissionId), criteriaOf.get(taskId)!)) notConfirmed++;
+    const criteria = needed.get(taskId)!;
+    if (criteria.length === 0) continue;
+    if (!checked.has(submissionId)) notChecked++;
+    if (!isConfirmed(recordsOf.get(submissionId), criteria)) notConfirmed++;
   }
   return { notChecked, notConfirmed };
 }
@@ -147,10 +172,11 @@ export async function myResults(
   const { exam, state } = await examAndState(db, examId, now);
   if (state !== 'released') return NOT_RELEASED; // rule 1
 
-  const [{ snapshot }, own, adjustments] = await Promise.all([
+  const [{ snapshot }, own, adjustments, byCriterion] = await Promise.all([
     getFinalVersion(db, examId),
     getCountedSubmissions(db, examId, studentId), // only the caller's rows
     getTaskAdjustments(db, examId),
+    getCriterionAdjustments(db, examId),
   ]);
   // Rule 2: the caller's counted submission of each task.
   const mine = new Map(own.map((c) => [c.taskId, c.submissionId]));
@@ -186,11 +212,14 @@ export async function myResults(
       code: submissionId === undefined ? null : codeOf.get(submissionId)!,
       criteria: task.criteria.map((criterion) => {
         const record = releasedOf(submissionId, criterion.id);
+        const own = byCriterion.find((a) => a.taskId === task.id && a.criterionId === criterion.id);
         return {
           criterionId: criterion.id,
           name: criterion.name,
           kind: criterion.kind,
           maxPoints: criterion.maxPoints,
+          removed: own?.removed ?? false,
+          keepAsBonus: own?.keepAsBonus ?? false,
           points: record?.points ?? null,
           reason: record?.reason ?? null,
           comment: record?.comment ?? null,
@@ -210,6 +239,7 @@ export async function myResults(
       return { taskId: taskOf.get(r.submissionId)!, criterionId: r.criterionId, points: r.points };
     }),
     adjustments,
+    criterionAdjustments: byCriterion,
     settings: exam.settings,
   });
   return {

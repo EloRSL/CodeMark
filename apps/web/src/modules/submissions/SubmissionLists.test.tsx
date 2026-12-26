@@ -96,6 +96,7 @@ function renderOverview(state: ExamState) {
           draftRev: 0,
           finalVersionTasks: [],
           adjustments: [],
+          criterionAdjustments: [],
         }}
         // no form: these tests change no setting
         settings={{ form: null } as never}

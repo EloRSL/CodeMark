@@ -104,6 +104,7 @@ describe('exams endpoints', () => {
           decidedAt: new Date(T0).toISOString(),
         },
       ],
+      [],
       DEFAULT_SETTINGS,
     );
     expect(rows).toEqual([
@@ -111,6 +112,61 @@ describe('exams endpoints', () => {
       ['63240002', '=SUM(1)', '', '6,00', '6,00', '6,00', '100,00', '10'],
       ['', 'Cene', '', '', '0,00', '6,00', '0,00', '5'],
     ]);
+  });
+
+  it("leaves a criterion removed without bonus out of its task's column (S50)", () => {
+    const [taskId, kept, gone] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const otherId = crypto.randomUUID();
+    const criterion = (id: string, maxPoints: number) => ({
+      id,
+      name: 'Criterion',
+      description: '',
+      maxPoints,
+      kind: 'ai' as const,
+    });
+    const task = {
+      id: taskId,
+      title: 'Task',
+      instructions: '',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria: [criterion(kept, 4), criterion(gone, 6)],
+      tests: [],
+    };
+    const row = (keepAsBonus: boolean, points: [string, number][], removed = true) =>
+      buildGradesCsvRows(
+        [{ userId: 'student-1', name: 'Ana', enrolmentNo: '63240001' }],
+        [task, { ...task, id: otherId }], // the same criterion IDs in another task
+        [
+          ...points.map(([criterionId, p]) => ({
+            studentId: 'student-1',
+            taskId,
+            criterionId,
+            points: p,
+          })),
+          { studentId: 'student-1', taskId: otherId, criterionId: gone, points: 2 },
+        ],
+        [],
+        [
+          {
+            taskId,
+            criterionId: gone,
+            removed,
+            keepAsBonus,
+            decidedAt: new Date(T0).toISOString(),
+          },
+        ],
+        DEFAULT_SETTINGS,
+      )[0]!.slice(2);
+    const both: [string, number][] = [
+      [kept, 3],
+      [gone, 5],
+    ];
+    expect(row(false, both)).toEqual(['3,00', '2,00', '5,00', '14,00', '35,71', '5']);
+    expect(row(true, both)).toEqual(['8,00', '2,00', '10,00', '14,00', '71,43', '8']);
+    expect(row(false, both, false)).toEqual(['8,00', '2,00', '10,00', '20,00', '50,00', '6']);
+    expect(row(false, [[gone, 5]])).toEqual(['', '2,00', '2,00', '14,00', '14,29', '5']);
   });
 
   it('creates and lists an exam, then protects student draft access', async () => {
@@ -237,11 +293,13 @@ describe('exams endpoints', () => {
       await professor.request('GET', `/exams/${summary.id}`)
     ).json()) as {
       draft: { tasks: { title: string }[] };
-      finalVersionTasks: { id: string; title: string }[];
+      finalVersionTasks: { id: string; title: string; criteria: unknown[] }[];
       joinCode: string;
     };
     expect(professorGet.draft.tasks[0]?.title).toBe('Current draft title');
-    expect(professorGet.finalVersionTasks).toEqual([{ id: taskId, title: 'Task' }]);
+    expect(professorGet.finalVersionTasks).toMatchObject([
+      { id: taskId, title: 'Task', criteria: [{ id: criterionId }] },
+    ]);
     expect(professorGet.joinCode).toBe('SECR-ETS2');
     clock.set(T0 + 600000);
     await db
@@ -890,6 +948,107 @@ describe('exams endpoints', () => {
         })
       ).status,
     ).toBe(409);
+  });
+
+  it('adjusts one criterion, only after closing, and tells the students after the release (S50)', async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const create = await professor.request('POST', '/exams', {
+      title: 'Criteria',
+      opensAt: new Date(T0).toISOString(),
+      closesAt: new Date(T0 + 7200000).toISOString(),
+      practice: false,
+    });
+    const exam = (await create.json()) as { id: string };
+    const shared = crypto.randomUUID(); // both tasks have it: IDs are unique only within a task
+    const criterion = (id: string, name: string) => ({
+      id,
+      name,
+      description: '',
+      maxPoints: 2,
+      kind: 'ai' as const,
+    });
+    const only = crypto.randomUUID();
+    const task = (title: string, criteria: ReturnType<typeof criterion>[]) => ({
+      id: crypto.randomUUID(),
+      title,
+      instructions: '',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria,
+      tests: [],
+    });
+    const [first, second] = [
+      task('First', [criterion(shared, 'Shared'), criterion(only, 'Only')]),
+      task('Second', [criterion(shared, 'Shared')]),
+    ];
+    await professor.request('PUT', `/exams/${exam.id}/draft`, {
+      schemaVersion: 1,
+      tasks: [first, second],
+    });
+    await professor.request('POST', `/exams/${exam.id}/publish`);
+    const adjust = (taskId: string, criterionId: string, body: unknown) =>
+      professor.request(
+        'PUT',
+        `/exams/${exam.id}/tasks/${taskId}/criteria/${criterionId}/adjustment`,
+        body,
+      );
+    const removed = { removed: true, keepAsBonus: false };
+    expect(await errorCode(await adjust(first!.id, shared, removed))).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
+    });
+    await db.update(exams).set({ closedAt: T0 }).where(eq(exams.id, exam.id));
+    expect(await errorCode(await adjust(first!.id, shared, {}))).toMatchObject({ status: 400 });
+    for (const [taskId, criterionId] of [
+      [crypto.randomUUID(), shared],
+      [first!.id, crypto.randomUUID()],
+      [second!.id, only], // another task's criterion
+    ] as const) {
+      expect(await errorCode(await adjust(taskId, criterionId, removed))).toMatchObject({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    }
+
+    const detail = async () =>
+      ExamForProfessor.parse(await (await professor.request('GET', `/exams/${exam.id}`)).json());
+    const saved = { taskId: first!.id, criterionId: shared, decidedAt: new Date(T0).toISOString() };
+    const res = await adjust(first!.id, shared, removed);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ...saved, ...removed });
+    const before = await detail();
+    expect(before.criterionAdjustments).toEqual([{ ...saved, ...removed }]);
+    expect(before.adjustments).toEqual([]);
+    expect(before.finalVersionTasks).toEqual([
+      {
+        id: first!.id,
+        title: 'First',
+        criteria: [
+          { id: shared, name: 'Shared', maxPoints: 2 },
+          { id: only, name: 'Only', maxPoints: 2 },
+        ],
+      },
+      { id: second!.id, title: 'Second', criteria: [{ id: shared, name: 'Shared', maxPoints: 2 }] },
+    ]);
+    const sent = () => db.select().from(notices).where(eq(notices.examId, exam.id));
+    expect(await sent()).toEqual([]); // no grade to change before the release
+
+    await db.update(exams).set({ phase: 'released' }).where(eq(exams.id, exam.id));
+    clock.set(T0 + 1000);
+    const bonus = { removed: true, keepAsBonus: true };
+    expect((await adjust(first!.id, shared, bonus)).status).toBe(200);
+    expect((await detail()).criterionAdjustments).toEqual([
+      { ...saved, ...bonus, decidedAt: new Date(T0 + 1000).toISOString() },
+    ]);
+    expect(await sent()).toEqual([
+      expect.objectContaining({
+        userId: null,
+        kind: 'grade_changed',
+        payload: { taskId: first!.id },
+      }),
+    ]);
   });
 
   it('returns the documented create, save, and settings errors', async () => {

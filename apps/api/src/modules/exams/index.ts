@@ -3,6 +3,7 @@ export {
   closeDueExams,
   getDraft,
   getExam,
+  getCriterionAdjustments,
   getExamState,
   getFinalVersion,
   getStarterCodes,

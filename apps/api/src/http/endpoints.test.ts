@@ -13,8 +13,8 @@ const routes = app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.meth
 
 describe('endpoint registry', () => {
   it('has the 39 endpoints of api.md', () => {
-    expect(registry).toHaveLength(38);
-    expect(new Set(registry).size).toBe(38);
+    expect(registry).toHaveLength(39);
+    expect(new Set(registry).size).toBe(39);
   });
 
   it('the Worker registers every entry once, implemented or stubbed, and nothing else', () => {
