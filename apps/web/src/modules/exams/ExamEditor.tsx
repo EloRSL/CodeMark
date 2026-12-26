@@ -130,6 +130,7 @@ export function ExamEditor({
           onPreview={() => leaveFor('preview')}
           onStudents={() => void navigate('students')}
           onReview={() => void navigate('review')}
+          onStatistics={() => void navigate('statistics')}
           onSaveDraft={() => draft && void persistDraft(draft).catch(() => undefined)}
           onPublish={onPublish}
         />

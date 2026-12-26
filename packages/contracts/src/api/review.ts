@@ -131,6 +131,33 @@ export type ConfirmAllResponse = z.infer<typeof ConfirmAllResponse>;
 export const ReleaseResponse = z.object({ releasedAt: IsoDateTime });
 export type ReleaseResponse = z.infer<typeof ReleaseResponse>;
 
+const Share = z.object({ count: z.int().min(0), total: z.int().min(0) });
+
+/** The class statistics of a closed exam. Only confirmed points count. */
+export const ExamStatistics = z.object({
+  students: z.int().min(0), // joined the exam
+  submitted: z.int().min(0), // students with a counted submission of a task not removed without bonus
+  graded: z.int().min(0), // of those, the ones whose submissions of such tasks are all confirmed
+  max: z.number().min(0),
+  averageGrade: z.number().nullable(), // null when graded is 0, as the three below
+  medianGrade: z.number().nullable(),
+  averagePoints: z.number().nullable(),
+  averagePercent: z.number().nullable(),
+  passed: z.int().min(0), // graded students with 6 or more
+  grades: z.array(z.int().min(0)).length(6), // how many got 5, 6, 7, 8, 9 and 10
+  ai: Share.extend({ higher: z.int().min(0), lower: z.int().min(0) }), // AI suggestions kept
+  tasks: z.array(
+    z.object({
+      taskId: Uuid,
+      title: z.string(),
+      averagePercent: z.number().nullable(), // over the graded students
+      tests: Share, // hidden tests passed
+      ai: Share,
+    }),
+  ),
+});
+export type ExamStatistics = z.infer<typeof ExamStatistics>;
+
 export const MyResults = z
   .object({
     released: z.boolean(),

@@ -28,6 +28,7 @@ import { ExamsPage } from '@/modules/exams/ExamsPage';
 import { ExamPage } from '@/modules/exams/ExamPage';
 import { ExamPreviewPage } from '@/modules/exams/ExamPreviewPage';
 import { ReviewLayout, ReviewPage } from '@/modules/review/ReviewPage';
+import { StatisticsPage } from '@/modules/review/StatisticsPage';
 import { SubmissionReviewPage } from '@/modules/review/SubmissionReviewPage';
 
 /** Screens show only errors.<CODE>; the console gets the rest, so a failed request can be traced (G21). */
@@ -70,6 +71,7 @@ const routes = createRoutesFromElements(
             <Route path=":submissionId" element={<SubmissionReviewPage />} />
           </Route>
           <Route path="students" element={<MembersPage />} />
+          <Route path="statistics" element={<StatisticsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

@@ -48,7 +48,11 @@ export const SubmissionListMember = z.object({
 export type SubmissionListMember = z.infer<typeof SubmissionListMember>;
 
 /** Students only, by enrolment number. */
-export const SubmissionListResponse = z.object({ members: z.array(SubmissionListMember) });
+export const SubmissionListResponse = z.object({
+  members: z.array(SubmissionListMember),
+  // who stored the hidden-test checks of the counted submissions (S44); empty before the first one
+  checkedBy: z.array(z.enum(['sandbox', 'browser'])),
+});
 export type SubmissionListResponse = z.infer<typeof SubmissionListResponse>;
 
 export const LateDecisionBody = z.object({ decision: z.enum(['accepted', 'rejected']) });

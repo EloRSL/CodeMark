@@ -31,7 +31,7 @@ The review module owns one score record per criterion per counted submission (`s
 
 - The score history and Part 2's measure of "how often the professor keeps the AI's points" both come from one table.
 - Grading and review can't change the suggestion shape without Rok changing `types.md`.
-- Part 3 class statistics may add a stored summary later, filled from these records.
+- The class statistics (S54) are computed from these records. Part 3 may add a stored summary later, filled from them.
 
 ## Action items
 

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import {
   ApiErrorBody,
   DEFAULT_SETTINGS,
+  ExamStatistics,
   LIMITS,
   MyResults,
   Uuid,
@@ -1482,6 +1483,12 @@ describe('rows read as the class grows (CAP-8)', () => {
       'suggested',
     ],
     ['review.release', 'POST', (exam: LoadExam) => `/exams/${exam.examId}/release`, 'confirmed'],
+    [
+      'review.statistics',
+      'GET',
+      (exam: LoadExam) => `/exams/${exam.examId}/statistics`,
+      'confirmed',
+    ],
   ] as const)('%s grows at most linearly', async (_, method, path, state) => {
     clock.set(NOW);
     await expectRowsGrowth({
@@ -1523,6 +1530,170 @@ describe('rows read as the class grows (CAP-8)', () => {
       closed: true,
       path: (exam) => `/exams/${exam.examId}/my-results`,
       setup: graded('released'),
+    });
+  });
+});
+
+describe('review.statistics', () => {
+  const statisticsOf = (examId: string, client = professor) =>
+    client.request('GET', `/exams/${examId}/statistics`);
+
+  it('counts only the students whose submissions are all confirmed', async () => {
+    const task = makeTask('First');
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anas = await submit(examId, task, ana.me.id);
+    const bors = await submit(examId, task, bor.me.id);
+    await check(anas, 1, 1);
+    await check(bors, 0, 1);
+    await grade(anas, task, [1, 2, 3]);
+    await grade(bors, task, [0, 1, 0]);
+    await professor.request('POST', `/submissions/${anas}/confirm-all`);
+
+    const res = await statisticsOf(examId);
+    expect(res.status).toBe(200);
+    expect(ExamStatistics.parse(await res.json())).toMatchObject({
+      students: 2,
+      submitted: 2,
+      graded: 1,
+      max: 6,
+      averageGrade: 10,
+      medianGrade: 10,
+      averagePoints: 6,
+      averagePercent: 100,
+      passed: 1,
+      grades: [0, 0, 0, 0, 0, 1],
+      ai: { count: 2, total: 2, higher: 0, lower: 0 },
+      tasks: [{ title: 'First', averagePercent: 100, tests: { count: 1, total: 2 } }],
+    });
+  });
+
+  it('counts no suggestion that arrived after the confirm', async () => {
+    const task = makeTask('First');
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anas = await submit(examId, task, ana.me.id);
+    await grade(anas, task, [1, 2, 3]);
+    await professor.request('POST', `/submissions/${anas}/confirm-all`);
+    // the first of the two AI records
+    await db
+      .update(scoreRecords)
+      .set({ suggestedPoints: 0, newSuggestion: true })
+      .where(
+        and(
+          eq(scoreRecords.submissionId, anas),
+          eq(scoreRecords.criterionId, task.criteria[0]!.id),
+        ),
+      );
+
+    expect(await (await statisticsOf(examId)).json()).toMatchObject({
+      ai: { count: 1, total: 1, higher: 0, lower: 0 },
+    });
+  });
+
+  it('leaves out a task removed without bonus, and keeps a bonus task', async () => {
+    const [kept, dropped] = [makeTask('Bonus'), makeTask('Removed')];
+    const { examId } = await makeExam({ versions: [[kept, dropped]] });
+    for (const task of [kept, dropped]) {
+      await grade(await submit(examId, task, ana.me.id), task, [1, 2, 3]);
+      await db.insert(taskAdjustments).values({
+        examId,
+        taskId: task.id,
+        removed: true,
+        keepAsBonus: task === kept,
+        decidedBy: professor.me.id,
+        decidedAt: NOW,
+      });
+    }
+
+    const body = ExamStatistics.parse(await (await statisticsOf(examId)).json());
+    expect(body.tasks.map((task) => task.title)).toEqual(['Bonus']);
+    expect(body.ai.total).toBe(body.tasks[0]!.ai.total);
+  });
+
+  it('counts no student who submitted only a task removed without bonus', async () => {
+    const [kept, dropped] = [makeTask('Kept'), makeTask('Removed')];
+    const { examId } = await makeExam({ versions: [[kept, dropped]] });
+    const anas = await submit(examId, kept, ana.me.id);
+    await grade(anas, kept, [1, 2, 3]);
+    await professor.request('POST', `/submissions/${anas}/confirm-all`);
+    await submit(examId, dropped, bor.me.id);
+    await db.insert(taskAdjustments).values({
+      examId,
+      taskId: dropped.id,
+      removed: true,
+      keepAsBonus: false,
+      decidedBy: professor.me.id,
+      decidedAt: NOW,
+    });
+
+    expect(await (await statisticsOf(examId)).json()).toMatchObject({
+      submitted: 1,
+      graded: 1,
+      averageGrade: 10,
+      tasks: [{ title: 'Kept', averagePercent: 100 }],
+    });
+  });
+
+  it('counts a raised AI suggestion, and has no averages without a graded student', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anas = await submit(examId, task, ana.me.id);
+    await grade(anas, task, [0, 1, 0]);
+    const reads = (await recordOf(anas, task.criteria[0]!.id)).id;
+    await professor.request('POST', `/score-records/${reads}/confirm`, { points: 1 });
+
+    const body = ExamStatistics.parse(await (await statisticsOf(examId)).json());
+    expect(body).toMatchObject({
+      graded: 0,
+      averageGrade: null,
+      medianGrade: null,
+      ai: { count: 0, total: 1, higher: 1, lower: 0 },
+    });
+  });
+
+  it('computes the class figures over several graded students', async () => {
+    const [first, second] = [makeTask('First'), makeTask('Second')];
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    // Ana: everything right in both tasks, 12 of 12 (grade 10)
+    for (const task of [first, second]) {
+      const id = await submit(examId, task, ana.me.id);
+      await check(id, 1, 1);
+      await grade(id, task, [1, 2, 3]);
+      await professor.request('POST', `/submissions/${id}/confirm-all`);
+    }
+    // Bor: only the first task, 1 of 12 (grade 5); his older, checked submission doesn't count
+    await check(await submit(examId, first, bor.me.id, { arrivedAt: T0 + 300000 }), 1, 1);
+    const bors = await submit(examId, first, bor.me.id);
+    await check(bors, 0, 1);
+    await grade(bors, first, [1, 1, 0]);
+    const loop = (await recordOf(bors, first.criteria[1]!.id)).id;
+    await professor.request('POST', `/score-records/${loop}/confirm`, { points: 0 });
+    await professor.request('POST', `/submissions/${bors}/confirm-all`);
+
+    const body = ExamStatistics.parse(await (await statisticsOf(examId)).json());
+    expect(body).toMatchObject({
+      submitted: 2,
+      graded: 2,
+      averageGrade: 7.5,
+      medianGrade: 7.5,
+      averagePoints: 6.5,
+      passed: 1,
+      grades: [1, 0, 0, 0, 0, 1],
+      ai: { count: 5, total: 6, higher: 0, lower: 1 },
+    });
+    expect(body.averagePercent).toBeCloseTo((100 + 100 / 12) / 2);
+    // Bor counts with 0 in the task he didn't submit
+    expect(body.tasks[0]!.averagePercent).toBeCloseTo((100 + 100 / 6) / 2);
+    expect(body.tasks[0]!.tests).toEqual({ count: 1, total: 2 });
+    expect(body.tasks[1]).toMatchObject({ averagePercent: 50, tests: { count: 1, total: 1 } });
+  });
+
+  it('is only for the professor, and only after the exam closes', async () => {
+    const { examId } = await makeExam();
+    await expectAccessChecks('GET', `/exams/${examId}/statistics`, ana);
+    const open = await makeExam({ state: 'open' });
+    expect(await errorOf(await statisticsOf(open.examId))).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
     });
   });
 });

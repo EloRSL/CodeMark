@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
 import { ExamHeader } from './ExamHeader';
@@ -24,6 +24,7 @@ function renderHeader(
   patch: Partial<ExamForProfessor['exam']> = {},
   saved = false,
   serverNow: number | null = Date.parse(exam.opensAt),
+  onStatistics: () => void = nothing,
 ) {
   render(
     <ExamHeader
@@ -47,6 +48,7 @@ function renderHeader(
       overview={false}
       onStudents={nothing}
       onReview={nothing}
+      onStatistics={onStatistics}
       onSaveDraft={nothing}
       onPublish={nothing}
     />,
@@ -89,6 +91,17 @@ describe('the publish dialog', () => {
     const publish = dialog.getByRole<HTMLButtonElement>('button', { name: 'Publish exam' });
     expect(publish.disabled).toBe(refused);
   });
+});
+
+it('offers the statistics only once the exam is closed', async () => {
+  await i18n.changeLanguage('sl');
+  const open = vi.fn();
+  renderHeader({ state: 'open' }, false, null, open);
+  expect(screen.queryByRole('button', { name: i18n.t('statistics.open') })).toBeNull();
+  cleanup();
+  renderHeader({ state: 'closed' }, false, null, open);
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('statistics.open') }));
+  expect(open).toHaveBeenCalledOnce();
 });
 
 it('says that the draft is saved, and nothing once it has changed', async () => {

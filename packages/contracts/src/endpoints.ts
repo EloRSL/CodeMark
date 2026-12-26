@@ -43,6 +43,7 @@ import {
 import {
   ConfirmAllResponse,
   ConfirmBody,
+  ExamStatistics,
   MyResults,
   ReleaseResponse,
   ReviewQuery,
@@ -96,7 +97,7 @@ export type EndpointDef = {
   response: ResponseKind;
 };
 
-/** The 37 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
+/** The 38 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
 export const endpoints = {
   'auth.start': {
     method: 'GET',
@@ -424,6 +425,15 @@ export const endpoints = {
     scope: 'exam',
     summary: "The caller's released results",
     response: MyResults,
+  },
+  'review.statistics': {
+    method: 'GET',
+    path: '/exams/:examId/statistics',
+    module: 'review',
+    access: 'professor',
+    scope: 'exam',
+    summary: 'The class statistics of a closed exam',
+    response: ExamStatistics,
   },
   'exams.finish': {
     method: 'POST',

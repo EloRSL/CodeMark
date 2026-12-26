@@ -234,7 +234,7 @@ Section 12 of `docs/conventions.md` has the details.
 | [`architecture.md`](docs/architecture.md)               | the stack, the decisions, the limits, the security rules, the deployment |
 | [`adr/`](docs/adr/README.md)                            | the six architecture decisions                                           |
 | [`data-model.md`](docs/data-model.md)                   | every table and column                                                   |
-| [`types.md`](docs/types.md) and [`api.md`](docs/api.md) | every shared type, and all 37 endpoints                                  |
+| [`types.md`](docs/types.md) and [`api.md`](docs/api.md) | every shared type, and all 38 endpoints                                  |
 | [`internal-interfaces.md`](docs/internal-interfaces.md) | the functions modules call on each other, and the runner protocol        |
 | [`flows.md`](docs/flows.md)                             | the exam lifecycle and every main flow, step by step                     |
 | [`gate1.md`](docs/gate1.md)                             | the Gate 1 script with its expected results                              |

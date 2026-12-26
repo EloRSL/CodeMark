@@ -1,5 +1,6 @@
 import type { ExamForProfessor } from '@codemark/contracts';
 import { isClosed } from '@/lib/examState';
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar';
 import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
@@ -35,6 +36,7 @@ export function ExamHeader({
   onPreview,
   onStudents,
   onReview,
+  onStatistics,
   onSaveDraft,
   onPublish,
 }: {
@@ -51,6 +53,7 @@ export function ExamHeader({
   onPreview: () => void;
   onStudents: () => void;
   onReview: () => void;
+  onStatistics: () => void;
   onSaveDraft: () => void;
   onPublish: () => void;
 }) {
@@ -97,6 +100,12 @@ export function ExamHeader({
           <Button variant={overview && !closed ? 'outline' : 'secondary'} onClick={onStudents}>
             <UserCircleIcon aria-hidden="true" />
             {t('accounts.members.open')}
+          </Button>
+        )}
+        {closed && (
+          <Button variant="secondary" onClick={onStatistics}>
+            <ChartBarIcon aria-hidden="true" />
+            {t('statistics.open')}
           </Button>
         )}
         {closed && overview && (
