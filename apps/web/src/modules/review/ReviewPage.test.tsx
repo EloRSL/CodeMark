@@ -144,6 +144,9 @@ const firstPage: ReviewQueue = {
   ],
   nextCursor: 'page-2',
   notChecked: 1,
+  needsReview: 2,
+  confirmed: 1,
+  total: 5,
 };
 
 const review: SubmissionReview = {
@@ -252,7 +255,14 @@ describe('ReviewPage', () => {
       if (key === 'review.queue')
         return Promise.resolve(
           args.query?.cursor
-            ? { items: [item(S2, 'Cvetka')], nextCursor: null, notChecked: 1 }
+            ? {
+                items: [item(S2, 'Cvetka')],
+                nextCursor: null,
+                notChecked: 1,
+                needsReview: 2,
+                confirmed: 1,
+                total: 5,
+              }
             : firstPage,
         );
       throw new Error(`unexpected ${key}`);
@@ -282,6 +292,12 @@ describe('ReviewPage', () => {
         'review.notCheckedYet · review.ai.manual',
     );
     expect(screen.getByText('review.notCheckedCount {"count":1}')).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'review.filters.needs-review: 2',
+      'review.filters.not-checked: 1',
+      'review.filters.confirmed: 1',
+      'review.filters.all: 5',
+    ]);
     expect(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` })).toBeTruthy();
     expect(screen.getByText(`AI status of ${EXAM}`)).toBeTruthy();
     expect(callsOf('review.queue')).toContainEqual({
@@ -300,6 +316,9 @@ describe('ReviewPage', () => {
                 items: [item(S2, 'Cvetka', { confirmed: 3, criteria: 3 })],
                 nextCursor: null,
                 notChecked: 0,
+                needsReview: 2,
+                confirmed: 1,
+                total: 5,
               }
             : firstPage,
       ),
@@ -336,6 +355,9 @@ describe('ReviewPage', () => {
               ],
               nextCursor: null,
               notChecked: 0,
+              needsReview: 2,
+              confirmed: 1,
+              total: 5,
             },
       ),
     );
@@ -352,6 +374,9 @@ describe('ReviewPage', () => {
               items: [item(S0, 'Ana', { rounds: 2, disagrees: true }), item(S1, 'Bor')],
               nextCursor: null,
               notChecked: 0,
+              needsReview: 2,
+              confirmed: 1,
+              total: 5,
             },
       ),
     );
@@ -377,6 +402,9 @@ describe('ReviewPage', () => {
           ],
           nextCursor: null,
           notChecked: 0,
+          needsReview: 2,
+          confirmed: 1,
+          total: 5,
         });
       // nothing left to accept, so the green button only steps on
       if (key === 'review.submission')
@@ -440,7 +468,7 @@ describe('ReviewPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'exams.nextPage' }));
     await screen.findByRole('link', { name: /^Cvetka/ });
-    fireEvent.click(screen.getByRole('tab', { name: 'review.filters.all' }));
+    fireEvent.click(screen.getByRole('tab', { name: /filters\.all/ }));
     // A new filter starts again from its first page.
     await waitFor(() =>
       expect(callsOf('review.queue').at(-1)).toEqual({
@@ -448,7 +476,7 @@ describe('ReviewPage', () => {
         query: { filter: 'all', cursor: undefined },
       }),
     );
-    expect(screen.getByRole('tab', { name: 'review.filters.all' }).ariaSelected).toBe('true');
+    expect(screen.getByRole('tab', { name: /filters\.all/ }).ariaSelected).toBe('true');
   });
 
   const confirmRelease = () =>
@@ -590,7 +618,14 @@ describe('SubmissionReviewPage', () => {
       }
       // the queue and the header's graded count
       if (key === 'review.queue')
-        return Promise.resolve({ items: [], nextCursor: null, notChecked: 0 });
+        return Promise.resolve({
+          items: [],
+          nextCursor: null,
+          notChecked: 0,
+          needsReview: 2,
+          confirmed: 1,
+          total: 5,
+        });
       if (key === 'review.confirm') return Promise.resolve(review.scoreRecords[0]);
       if (key === 'review.confirmAll') return Promise.resolve({ confirmed: 1 });
       throw new Error(`unexpected ${key}`);
@@ -731,7 +766,14 @@ describe('SubmissionReviewPage', () => {
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) =>
       key === 'review.queue'
-        ? Promise.resolve({ items: [item(S0, 'Ana')], nextCursor: null, notChecked: 0 })
+        ? Promise.resolve({
+            items: [item(S0, 'Ana')],
+            nextCursor: null,
+            notChecked: 0,
+            needsReview: 2,
+            confirmed: 1,
+            total: 5,
+          })
         : base(key, args),
     );
     renderAt(fromQueue(S1));
@@ -795,7 +837,14 @@ describe('SubmissionReviewPage', () => {
     apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) => {
       const stored = { ...review.scoreRecords[0]!, state: 'confirmed' as const, points: 2 };
       if (key === 'review.queue')
-        return Promise.resolve({ items: [item(S0, 'Ana')], nextCursor: null, notChecked: 0 });
+        return Promise.resolve({
+          items: [item(S0, 'Ana')],
+          nextCursor: null,
+          notChecked: 0,
+          needsReview: 2,
+          confirmed: 1,
+          total: 5,
+        });
       if (key === 'review.confirm')
         return new Promise((resolve) => {
           store = () => resolve(stored);

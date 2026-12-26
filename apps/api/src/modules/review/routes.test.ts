@@ -360,7 +360,13 @@ describe('review.queue', () => {
       }),
       expect.objectContaining({ submissionId: borSecond, ai: 'done', confirmed: 3 }),
     ]);
-    expect(all).toMatchObject({ nextCursor: null, notChecked: 1 });
+    expect(all).toMatchObject({
+      nextCursor: null,
+      notChecked: 1,
+      needsReview: 2,
+      confirmed: 1,
+      total: 4,
+    });
     // After Ana's last task comes Bor's first, though its task position is lower.
     const afterAna = btoa(JSON.stringify({ t: 1, e: '63240001', s: anaSecond }));
     expect((await queue(examId, `?filter=all&cursor=${afterAna}`)).items).toEqual([
@@ -379,6 +385,7 @@ describe('review.queue', () => {
     await grade(borSecond, second, [1, 0, 3], NOW);
     expect(await ids('')).toEqual([anaFirst, anaSecond, borSecond]);
     expect(await ids('?filter=confirmed')).toEqual([]);
+    expect(await queue(examId)).toMatchObject({ needsReview: 3, confirmed: 0, total: 4 });
   });
 
   it("pages through the queue with the cursor, also between a student's two tasks", async () => {
