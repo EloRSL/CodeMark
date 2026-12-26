@@ -417,6 +417,15 @@
       "acceptFor": "Sprejmi: {{name}}, {{number}}. naloga, {{time}}",
       "rejectFor": "Zavrni: {{name}}, {{number}}. naloga, {{time}}",
       "alreadyDecided": "O tej oddaji je že bilo odločeno."
+    },
+    "hiddenTests": {
+      "title": "Skriti testi",
+      "sandbox": "Preveril: strežniški peskovnik",
+      "browser": "Preveril: vaš brskalnik",
+      "both": "Preverila: strežniški peskovnik in vaš brskalnik",
+      "none": "Še niso preverjeni. Preveri jih strežniški peskovnik, sicer vaš brskalnik, ko odprete »Preglej in oceni«.",
+      "waiting": "Nekatere oddaje še čakajo na preverjanje.",
+      "fallback": "Če peskovnik ne odgovori, teste požene vaš brskalnik."
     }
   },
   "errors": {
@@ -502,6 +511,28 @@
     "confirmNew": "Potrdi",
     "actorAi": "UI",
     "testCrashed": "Program se je končal z napako."
+  },
+  "statistics": {
+    "open": "Statistika",
+    "title": "Statistika razreda",
+    "submitted": "Oddalo je {{submitted}} od {{students}} študentov.",
+    "confirmedOnly": "Upoštevane so potrjene točke.",
+    "notGraded": "Ocene so izračunane za {{graded}} od {{submitted}} študentov. Ostalim točke še niso potrjene.",
+    "averageGrade": "Povprečna ocena",
+    "median": "Mediana {{median}}",
+    "averagePoints": "Povprečje točk",
+    "pointsOf": "{{points}} od {{max}} točk",
+    "passed": "Pozitivnih",
+    "passedOf": "{{passed}} od {{graded}}",
+    "ofGraded": "{{percent}} ocenjenih",
+    "aiKept": "Obdržani predlogi UI",
+    "aiKeptNote": "{{count}} od {{total}} · {{higher}} višje, {{lower}} nižje",
+    "distribution": "Porazdelitev ocen",
+    "grade": "Ocena {{grade}}",
+    "tasks": "Naloge",
+    "tasksNote": "Od najtežje do najlažje po povprečju točk.",
+    "task": "Naloga",
+    "testsPassed": "Skriti testi uspešni"
   },
   "trial": {
     "hint": "Preizkus ocenjevanja: vzorec študentove kode, ki ga umetna inteligenca oceni po lestvici zgoraj. Ocena se ne shrani.",

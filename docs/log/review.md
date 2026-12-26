@@ -4,6 +4,12 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### `review.statistics` and the class statistics screen
+- What: `GET /api/exams/{examId}/statistics` (`review/statistics.ts`, `ExamStatistics` in the contracts) and `StatisticsPage.tsx` at `/exams/:examId/statistics`, opened from the header of a closed exam.
+- Shared with release: `skippedTasks` and `isConfirmed` in `review/release.ts` say when a submission needs no more confirming.
+- Why: the design has the screen (A2-statistika). It is S54 in `scope.md`.
+- Added: 2026-12-24.
+
 ### `ClassListForm({ examId })` (S3)
 - Where: `apps/web/src/modules/accounts/ClassListForm.tsx`, on the exam's Settings tab.
 - What: uploads a `.txt` file with one enrolment number per line, or removes the list after a question. A wrong or empty file sends nothing. `exams.classList` has no read, so the form can't show the stored list.

@@ -55,7 +55,7 @@ The screens and the server always disagree somewhere. When they do:
 
 ### By 2027-01-03
 
-5. The screens of S44, S45 and S46 (`scope.md`): which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). S47 to S52 come after everything above, or while it waits for someone.
+5. The screens of S44, S45 and S46 (`scope.md`): which runner does the hidden-test check (S44), the AI's drafts of a rubric and tests (S45), and the warning when suggestions disagree (S46). S47 to S52 and S54 come after everything above, or while it waits for someone.
 
 ## Tasks of butarca, in order
 

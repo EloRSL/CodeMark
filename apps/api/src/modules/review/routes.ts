@@ -4,6 +4,7 @@ import { implement } from '../../http/registry';
 import { confirmAll, confirmScore } from './confirm';
 import { reviewQueue, submissionReview } from './queue';
 import { myResults, releaseResults } from './release';
+import { examStatistics } from './statistics';
 
 export function reviewRoutes(app: Hono<AppEnv>): void {
   implement(app, 'review.queue', async ({ db, examId, query, now }) =>
@@ -26,6 +27,9 @@ export function reviewRoutes(app: Hono<AppEnv>): void {
   );
   implement(app, 'review.release', async ({ db, examId, user, now }) =>
     releaseResults(db, { examId, professorId: user.id, now }),
+  );
+  implement(app, 'review.statistics', async ({ db, examId, now }) =>
+    examStatistics(db, { examId, now }),
   );
   implement(app, 'review.myResults', async ({ db, examId, user, now }) =>
     myResults(db, { examId, studentId: user.id, now }),

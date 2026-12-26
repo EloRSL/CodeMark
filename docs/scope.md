@@ -60,7 +60,7 @@ The milestones M4 to M6 now only group the work. The role files have the details
 | Mon 2027-01-04 | everyone: what is still open, one rehearsal of the presentation | | | | Gate 2 |
 | **Tue 2027-01-05** | everyone: the presentation and demo | | | | the final report, **the hand-in** |
 
-S47 to S52 have no date. Take the next one when everything of yours above is finished or waits for someone; what isn't done when we agree to stop (SC-6) stays out.
+S47 to S52 and S54 have no date. Take the next one when everything of yours above is finished or waits for someone; what isn't done when we agree to stop (SC-6) stays out.
 
 ### What we hand in
 
@@ -99,7 +99,7 @@ Rok looks at this table on every date above. The sign decides, not the hope that
 | Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
 | The live site, the AI or the sandbox is down during the presentation | We show the recording, or the app on our own computer with the demo data (`pnpm dev`) |
 
-After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S53 are A33, each with its screen.
+After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S54 are A33, each with its screen.
 
 If time runs short, the Part 2 items that aren't Core are left out first, from the last one in the table up. The server sandbox isn't one of them: we finish it before the hand-in. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
 
@@ -205,12 +205,13 @@ If time runs short, the Part 2 items that aren't Core are left out first, from t
 | S45 | Core | **AI drafts.** The AI drafts a task's rubric and its tests from the instructions. The professor changes and accepts each draft; nothing reaches the exam without that. | bjaksic84 | lukaazman | 2026-12-26 |
 | S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | 2027-01-03 |
 | S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | if there is time |
-| S48 | | The professor sees how often they kept the AI's points. | bjaksic84 | lukaazman | if there is time |
+| S48 | | The professor sees how often they kept the AI's points. | lukaazman | lukaazman | if there is time |
 | S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | if there is time |
 | S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | if there is time |
 | S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | if there is time |
 | S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | if there is time |
 | S53 | | **Finish early.** A student finishes the exam before the closing time, after an overview that shows every task without a submission or with changes that weren't submitted (S17). It is final: they can't submit anything more in that exam. What they submitted before counts as usual, the hidden-test check and the grading still wait for the closing time, the professor's live list (S31) shows who has finished, and a practice exam can't be finished (#144). | butarca | lukaazman | 2026-12-30 |
+| S54 | | **Class statistics.** After an exam closes, the professor opens one page about the whole class: how many students submitted, the average and median grade, how many passed, how the grades are spread, and for each task the average points and the hidden tests that passed. Only confirmed points count. It also shows S48. | lukaazman | lukaazman | if there is time |
 
 ## Gate 2
 
@@ -229,7 +230,7 @@ Gate 2 ends Part 2. Rok runs it on the deployment on 2027-01-04, with the real A
 | Student code running on any server except the sandbox of S44 | Never |
 | AI drafting of whole tasks | Part 3 |
 | Languages other than Python | Part 3 |
-| Class statistics, common-mistake summaries | Part 3 |
+| Common-mistake summaries, statistics over several exams | Part 3 |
 | Sign in with Microsoft, passwords, email sign-in | Not planned (Microsoft is reviewed at Gate 1) |
 | An admin page | Not planned |
 | Email or push notifications | Not planned |

@@ -468,7 +468,10 @@ type SubmissionListMember = {
     checked: boolean;             // the counted submission has a hidden_results row
   }[];                            // one per task of the current version, in order
 };
-type SubmissionListResponse = { members: SubmissionListMember[] };   // students only, by enrolment number
+type SubmissionListResponse = {
+  members: SubmissionListMember[];   // students only, by enrolment number
+  checkedBy: ('sandbox' | 'browser')[];   // who checked the counted submissions' hidden tests (S44); empty before the first
+};
 
 type LateDecisionBody = { decision: 'accepted' | 'rejected' };
 
@@ -628,6 +631,27 @@ type MyResults = {
   max: number;
   percent: number;                // rounded to 2 decimals for display
   grade: 5 | 6 | 7 | 8 | 9 | 10 | null;   // null when released is false
+};
+
+type ExamStatistics = {
+  students: number;             // joined the exam
+  submitted: number;            // students with a counted submission of a task not removed without bonus
+  graded: number;               // of those, the ones whose submissions of such tasks are all confirmed
+  max: number;
+  averageGrade: number | null;  // null when graded is 0, as the three below
+  medianGrade: number | null;
+  averagePoints: number | null;
+  averagePercent: number | null;
+  passed: number;               // graded students with 6 or more
+  grades: number[];             // 6 counts: how many got 5, 6, 7, 8, 9 and 10
+  ai: { count: number; total: number; higher: number; lower: number };  // AI suggestions kept
+  tasks: {
+    taskId: Uuid;
+    title: string;
+    averagePercent: number | null;  // over the graded students
+    tests: { count: number; total: number };  // hidden tests passed
+    ai: { count: number; total: number };
+  }[];
 };
 ```
 

@@ -407,6 +407,15 @@
       "acceptFor": "Accept: {{name}}, task {{number}}, {{time}}",
       "rejectFor": "Reject: {{name}}, task {{number}}, {{time}}",
       "alreadyDecided": "This submission has already been decided."
+    },
+    "hiddenTests": {
+      "title": "Hidden tests",
+      "sandbox": "Checked by: the server sandbox",
+      "browser": "Checked by: your browser",
+      "both": "Checked by: the server sandbox and your browser",
+      "none": "Not checked yet. The server sandbox checks them, or else your browser when you open “Review and grade”.",
+      "waiting": "Some submissions still wait for the check.",
+      "fallback": "If the sandbox does not answer, your browser runs the tests."
     }
   },
   "errors": {
@@ -492,6 +501,28 @@
     "confirmNew": "Confirm",
     "actorAi": "AI",
     "testCrashed": "The program stopped with an error."
+  },
+  "statistics": {
+    "open": "Statistics",
+    "title": "Class statistics",
+    "submitted": "{{submitted}} of {{students}} students submitted.",
+    "confirmedOnly": "Only confirmed points count.",
+    "notGraded": "Grades are calculated for {{graded}} of {{submitted}} students. The points of the others aren’t confirmed yet.",
+    "averageGrade": "Average grade",
+    "median": "Median {{median}}",
+    "averagePoints": "Average points",
+    "pointsOf": "{{points}} of {{max}} points",
+    "passed": "Passed",
+    "passedOf": "{{passed}} of {{graded}}",
+    "ofGraded": "{{percent}} of those graded",
+    "aiKept": "AI suggestions kept",
+    "aiKeptNote": "{{count}} of {{total}} · {{higher}} higher, {{lower}} lower",
+    "distribution": "Grade distribution",
+    "grade": "Grade {{grade}}",
+    "tasks": "Tasks",
+    "tasksNote": "From hardest to easiest by average points.",
+    "task": "Task",
+    "testsPassed": "Hidden tests passed"
   },
   "trial": {
     "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",
