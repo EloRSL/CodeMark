@@ -3,6 +3,7 @@ import type { AiDraftResponse, Task } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '@/lib/api';
 import '@/i18n';
 import i18n from 'i18next';
 import type { RequestDraft } from './AiDraft';
@@ -65,6 +66,45 @@ describe('AI draft', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Zavrni osnutek' }));
     expect(onChange).not.toHaveBeenCalled();
     expect(ask()).toBeTruthy();
+  });
+
+  it('replaces the tests the task has, with titles over its columns', async () => {
+    const old = { ...test, id: crypto.randomUUID(), input: '9', expectedOutput: '9' };
+    const onChange = renderEditor(() => Promise.resolve(answer), { tests: [old] });
+    fireEvent.click(ask());
+    const draft = within(await screen.findByRole('group', { name: /Osnutek umetne inteligence/ }));
+    // from sm up the row's own title is hidden: the draft repeats the column titles above it
+    expect(draft.getAllByText(i18n.t('exams.fields.testInput'))).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Sprejmi osnutek' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...task, tests: drafted });
+  });
+
+  it('replaces the criteria with an accepted rubric', async () => {
+    const criteria = [
+      {
+        id: crypto.randomUUID(),
+        name: 'Pravilnost',
+        description: '',
+        maxPoints: 3,
+        kind: 'runs' as const,
+      },
+    ];
+    const onChange = renderEditor(() =>
+      Promise.resolve({ part: 'rubric', criteria, neuronsUsed: 1, model: 'fake' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Predlagaj merila z UI' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sprejmi osnutek' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...task, criteria });
+  });
+
+  it('says why no draft came, and can ask again', async () => {
+    const onChange = renderEditor(() =>
+      Promise.reject(new ApiClientError('LIMIT_EXCEEDED', 422, 'quota')),
+    );
+    fireEvent.click(ask());
+    expect((await screen.findByRole('alert')).textContent).toContain('Dosežena je omejitev');
+    expect(ask().disabled).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('asks for nothing without instructions', () => {

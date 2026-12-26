@@ -31,6 +31,18 @@ const draft: ExamContent = {
       ],
       tests: [],
     },
+    {
+      id: crypto.randomUUID(),
+      title: 'Count',
+      instructions: '',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria: [
+        { id: crypto.randomUUID(), name: 'Runs', description: '', maxPoints: 1, kind: 'runs' },
+      ],
+      tests: [],
+    },
   ],
 };
 
@@ -60,6 +72,9 @@ describe('ExamPreviewPage, trial grading (S10)', () => {
   it('offers it while the draft can still be saved', async () => {
     await open('draft');
     expect(await screen.findByText('trial grading')).toBeTruthy();
+    // only for a task with an "ai" criterion: the API refuses the others
+    expect(screen.getByText('Count')).toBeTruthy();
+    expect(screen.getAllByText('trial grading')).toHaveLength(1);
   });
 
   it('offers none on a closed exam: the AI would grade the saved rubric, not the shown one', async () => {

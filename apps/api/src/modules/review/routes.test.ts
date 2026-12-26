@@ -379,7 +379,13 @@ describe('review.queue', () => {
     expect(await ids('')).toEqual([anaFirst, anaSecond]); // needs-review is the default
     expect(await ids('?filter=not-checked')).toEqual([borFirst]);
     expect(await ids('?filter=confirmed')).toEqual([borSecond]);
-    expect((await queue(examId, '?filter=confirmed')).notChecked).toBe(1);
+    // the counts are of the whole exam, whatever the filter (rule 5)
+    expect(await queue(examId, '?filter=confirmed')).toMatchObject({
+      notChecked: 1,
+      needsReview: 2,
+      confirmed: 1,
+      total: 4,
+    });
 
     // A new suggestion on a confirmed record puts the submission back into needs-review.
     await grade(borSecond, second, [1, 0, 3], NOW);
