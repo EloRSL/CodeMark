@@ -9,6 +9,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 - What: every save sends the revision the page started from (`api.md` #14). When a newer draft is stored, the page keeps what was typed and says so; a page where nothing was changed takes the newer draft over. After saves whose answers were lost, the page compares the stored draft with what it sent, so its own save isn't a conflict. A refused page saves nothing more by itself, and leaving it asks whether to lose the changes.
 - Added: 2026-12-24.
 
+### AI drafts in the task editor (S45)
+- Where: `apps/web/src/modules/exams/AiDraft.tsx`; `TaskTestsSection` and `TaskScoringSection` take `requestDraft`.
+- What: the professor asks for tests or criteria, changes them, and accepts (they replace the current ones) or rejects. The draft is saved before the request (`api.md` #34 rule 1); a closed exam offers none.
+- Added: 2026-12-24.
+
 ### The overview tab of a published exam
 - Where: `ExamOverview.tsx` and `closing.tsx` in `apps/web/src/modules/exams/`.
 - What: the first tab from publishing on: the join code, the closing time, the live list and the versions; after the exam the tasks in the grade. The CSV link is in the exam's header. `useExamSettings().saveClosingTime` saves the closing time and no other changed setting.

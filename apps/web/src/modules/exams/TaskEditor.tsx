@@ -1,5 +1,6 @@
 import { Task as TaskSchema, type Task } from '@codemark/contracts';
 import { useTranslation } from 'react-i18next';
+import type { RequestDraft } from './AiDraft';
 import { schemaValidationKey, schemaValidationValues } from './schemaValidation';
 import { TaskScoringSection } from './TaskScoringSection';
 import { TaskTestsSection, type TimeUnit } from './TaskTestsSection';
@@ -13,11 +14,13 @@ export function TaskEditor({
   timeUnit,
   onTimeUnitChange,
   onChange,
+  requestDraft,
 }: {
   task: Task;
   timeUnit: TimeUnit;
   onTimeUnitChange: (unit: TimeUnit) => void;
   onChange: (task: Task) => void;
+  requestDraft?: RequestDraft;
 }) {
   const { t } = useTranslation();
   const update = (patch: Partial<Task>) => onChange({ ...task, ...patch });
@@ -38,8 +41,14 @@ export function TaskEditor({
         errorText={errorText}
         timeUnit={timeUnit}
         onTimeUnitChange={onTimeUnitChange}
+        requestDraft={requestDraft}
       />
-      <TaskScoringSection task={task} update={update} errorText={errorText} />
+      <TaskScoringSection
+        task={task}
+        update={update}
+        errorText={errorText}
+        requestDraft={requestDraft}
+      />
     </div>
   );
 }

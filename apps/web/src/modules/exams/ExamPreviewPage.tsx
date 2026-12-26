@@ -1,7 +1,11 @@
 import { buildStudentView } from '@codemark/core';
 import type { ExamContent } from '@codemark/contracts';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useOutletContext } from 'react-router';
+import { useOutletContext, useParams } from 'react-router';
+import { api } from '@/lib/api';
+import { isClosed } from '@/lib/examState';
+import { TrialGrade } from '@/modules/grading';
 import { TaskTextContent } from './TaskTextContent';
 
 /** The design's columns: a wide input and a narrower output (A2-predogled). */
@@ -9,12 +13,19 @@ const TEST_ROW = 'grid gap-3 sm:grid-cols-[minmax(0,560px)_minmax(0,300px)]';
 
 export function ExamPreviewPage() {
   const { t } = useTranslation();
+  const { examId = '' } = useParams();
   const content = useOutletContext<ExamContent>();
+  // the exam page's own read, never a second one: here only for the state, for the trial grading
+  const detail = useQuery({
+    queryKey: ['exam', examId],
+    queryFn: () => api('exams.get', { params: { examId } }),
+    refetchOnMount: false,
+  });
   const view = buildStudentView(content);
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-5">
       <h1 className="text-[28px] leading-tight font-bold">{t('exams.preview')}</h1>
-      {view.tasks.map((task) => (
+      {view.tasks.map((task, index) => (
         <article
           key={task.id}
           className="flex flex-col gap-3 rounded-xl border bg-card p-6 max-sm:p-4"
@@ -48,6 +59,13 @@ export function ExamPreviewPage() {
               </pre>
             </div>
           ))}
+          {/* The AI grades the saved draft, which a closed exam can't bring up to the screen.
+              The student view has no criterion kinds; a task without an "ai" one can't be tried. */}
+          {detail.data &&
+            !isClosed(detail.data.exam.state) &&
+            content.tasks[index]!.criteria.some((criterion) => criterion.kind === 'ai') && (
+              <TrialGrade examId={examId} task={content.tasks[index]!} />
+            )}
         </article>
       ))}
     </div>

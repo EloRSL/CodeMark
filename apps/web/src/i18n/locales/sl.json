@@ -86,7 +86,6 @@
   },
   "exams": {
     "title": "Izpiti",
-    "backToEditor": "Nazaj v urejevalnik",
     "unsavedChangesConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Spremembe nalog bodo shranjene; neshranjene nastavitve bodo zavržene.",
     "unsavedChangesClosedConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Izpit je zaprt, zato sprememb nalog ni mogoče shraniti; neshranjene nastavitve bodo zavržene.",
     "unsavedChangesConflictConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Novejši osnutek je bil shranjen v drugem zavihku ali ga je shranil nekdo drug, zato sprememb nalog ni mogoče shraniti; neshranjene nastavitve bodo zavržene.",
@@ -506,5 +505,21 @@
     "confirmNew": "Potrdi",
     "actorAi": "UI",
     "testCrashed": "Program se je končal z napako."
+  },
+  "trial": {
+    "hint": "Preizkus ocenjevanja: vzorec študentove kode, ki ga umetna inteligenca oceni po lestvici zgoraj. Ocena se ne shrani.",
+    "code": "Vzorec kode za nalogo {{title}}",
+    "run": "Preizkusi ocenjevanje",
+    "suggestion": "Predlog",
+    "line": "{{name}}: {{points, number}} od {{max, number}}."
+  },
+  "aiDraft": {
+    "rubric": "Predlagaj merila z UI",
+    "tests": "Predlagaj teste z UI",
+    "rubricNote": "Osnutek umetne inteligence (meril: {{number}}). V nalogo pride šele, ko ga sprejmete, in zamenja sedanja merila.",
+    "testsNote": "Osnutek umetne inteligence (testov: {{number}}). V nalogo pride šele, ko ga sprejmete, in zamenja sedanje teste.",
+    "pending": "Umetna inteligenca pripravlja osnutek.",
+    "accept": "Sprejmi osnutek",
+    "reject": "Zavrni osnutek"
   }
 }

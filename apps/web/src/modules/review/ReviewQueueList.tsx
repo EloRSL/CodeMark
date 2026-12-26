@@ -63,8 +63,13 @@ export function storeInQueue(
   const confirmed = (review: Review) =>
     review.scoreRecords.filter((record) => record.state === 'confirmed').length;
   const graded = (review: Review) => confirmed(review) >= review.task.criteria.length;
-  const change = Number(graded(after)) - Number(graded(before));
-  const done = graded(after) && !after.scoreRecords.some((record) => record.newSuggestion);
+  // the server's filters (api.md #28, rule 3)
+  const done = (review: Review) =>
+    graded(review) && !review.scoreRecords.some((record) => record.newSuggestion);
+  const needsReview = (review: Review) =>
+    review.scoreRecords.some((record) => record.state !== 'confirmed' || record.newSuggestion);
+  const change = (counts: (review: Review) => boolean) =>
+    Number(counts(after)) - Number(counts(before));
   const pages = client.getQueriesData<ReviewQueue>({ queryKey: ['review.queue', examId] });
   for (const [queryKey, page] of pages) {
     const { dataUpdatedAt: updatedAt, fetchStatus, status } = client.getQueryState(queryKey)!;
@@ -77,16 +82,23 @@ export function storeInQueue(
     if (!page) continue;
     const items = page.items
       .filter(
-        (item) => item.submissionId !== submissionId || !done || queryKey[2] !== 'needs-review',
+        (item) =>
+          item.submissionId !== submissionId || !done(after) || queryKey[2] !== 'needs-review',
       )
       .map((item) => ({
         ...item,
         ...(item.submissionId === submissionId && { confirmed: confirmed(after) }),
         ...(sameStudent(item, { studentName, enrolmentNo }) && {
-          studentGraded: item.studentGraded + change,
+          studentGraded: item.studentGraded + change(graded),
         }),
       }));
-    const next = { ...page, items, graded: page.graded + change };
+    const next = {
+      ...page,
+      items,
+      needsReview: page.needsReview + change(needsReview),
+      confirmed: page.confirmed + change(done),
+      graded: page.graded + change(graded),
+    };
     // updatedAt stays when the server was read, so new AI suggestions load it in time (ReviewPage)
     client.setQueryData<ReviewQueue>(queryKey, next, { updatedAt });
     // nothing left on the page: the next submissions take its place
@@ -109,6 +121,16 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
 
   const queue = useReviewQueue(examId, filter, cursor);
 
+  // the last answer's counts, so the tabs keep them while another filter loads
+  const [counted, setCounted] = useState<ReviewQueue>();
+  if (queue.data && queue.data !== counted) setCounted(queue.data);
+  const counts = counted && {
+    'needs-review': counted.needsReview,
+    'not-checked': counted.notChecked,
+    confirmed: counted.confirmed,
+    all: counted.total,
+  };
+
   const items = queue.data?.items ?? [];
   const groups = byStudent(items);
   const openInPage = items.some((item) => item.submissionId === submissionId);
@@ -117,7 +139,7 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
 
   return (
     <nav aria-label={t('review.queue')} className="space-y-2 p-2">
-      <div role="tablist" aria-label={t('review.filter')} className="flex gap-1">
+      <div role="tablist" aria-label={t('review.filter')} className="flex flex-wrap gap-0.5">
         {ReviewFilter.options.map((option) => (
           <Button
             key={option}
@@ -125,14 +147,18 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
             aria-selected={option === filter}
             variant="ghost"
             size="sm"
-            // one row from edge to edge, the free room shared alike
-            className={cn('flex-auto px-2', option === filter && 'bg-accent text-primary-hover')}
+            // one row from edge to edge, the free room shared alike; large counts wrap, never scroll
+            className={cn(
+              'flex-auto px-1.5 text-xs',
+              option === filter && 'bg-accent text-primary-hover',
+            )}
             onClick={() => {
               setFilter(option);
               setCursors([undefined]);
             }}
           >
             {t(`review.filters.${option}`)}
+            {counts && `: ${counts[option]}`}
           </Button>
         ))}
       </div>

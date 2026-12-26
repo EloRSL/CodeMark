@@ -84,7 +84,6 @@
   },
   "exams": {
     "title": "Exams",
-    "backToEditor": "Back to editor",
     "unsavedChangesConfirm": "You have unsaved changes. Leave this page? Exercise changes will be saved; unsaved settings will be discarded.",
     "unsavedChangesClosedConfirm": "You have unsaved changes. Leave this page? The exam is closed, so exercise changes can't be saved; unsaved settings will be discarded.",
     "unsavedChangesConflictConfirm": "You have unsaved changes. Leave this page? A newer draft was saved in another tab or by someone else, so exercise changes can't be saved; unsaved settings will be discarded.",
@@ -496,5 +495,21 @@
     "confirmNew": "Confirm",
     "actorAi": "AI",
     "testCrashed": "The program stopped with an error."
+  },
+  "trial": {
+    "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",
+    "code": "Sample code for the task {{title}}",
+    "run": "Try the grading",
+    "suggestion": "Suggestion",
+    "line": "{{name}}: {{points, number}} of {{max, number}}."
+  },
+  "aiDraft": {
+    "rubric": "Draft criteria with AI",
+    "tests": "Draft tests with AI",
+    "rubricNote": "AI draft (criteria: {{number}}). It enters the task only when you accept it, and replaces the current criteria.",
+    "testsNote": "AI draft (tests: {{number}}). It enters the task only when you accept it, and replaces the current tests.",
+    "pending": "The AI is preparing the draft.",
+    "accept": "Accept draft",
+    "reject": "Reject draft"
   }
 }

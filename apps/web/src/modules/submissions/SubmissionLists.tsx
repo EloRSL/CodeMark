@@ -193,7 +193,7 @@ function Late({
           {t(conflict ? 'submissions.late.alreadyDecided' : errorKey(decide.error))}
         </Alert>
       )}
-      <Table>
+      <Table className="[&_td]:border-b-0 [&_td]:align-middle">
         <thead>
           <tr>
             <Th>{t('submissions.list.student')}</Th>

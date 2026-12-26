@@ -67,6 +67,8 @@ export const ReviewQueue = z.object({
   nextCursor: Cursor.nullable(),
   // counted submissions of the whole exam, whatever the filter
   notChecked: z.number(), // without a check result
+  needsReview: z.number(), // in the needs-review filter
+  confirmed: z.number(), // in the confirmed filter: graded, and without a new suggestion
   graded: z.number(), // with every criterion confirmed
   total: z.number(),
 });

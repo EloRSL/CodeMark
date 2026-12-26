@@ -243,7 +243,15 @@ export function StudentExamPage({
   );
 
   return (
-    <div className="-m-4 bg-card sm:-m-6">
+    <div
+      className={cn(
+        '-m-4 sm:-m-6',
+        // the finished page is grey with white cards, as the other pages
+        finishedAt !== null && view !== null
+          ? 'min-h-[calc(100dvh-4rem)] bg-background'
+          : 'bg-card',
+      )}
+    >
       {accessDenied && showStatusError && (
         <Alert className="m-4 w-auto">{t(errorKey(error))}</Alert>
       )}

@@ -84,11 +84,6 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 - What: `enabled: false` sends no request, for a page that doesn't know yet whether it needs the status. The exam page uses it so that a student's page, which polls by itself, doesn't ask twice when it opens.
 - Added: 2026-12-21.
 
-### `HeaderSlot` prop `backLabel`
-- Where: `apps/web/src/components/ui/app-header.tsx`.
-- What: the text of the back link in the header, in the page's own words (`Nazaj v urejevalnik`); without it the link says `Nazaj`.
-- Added: 2026-12-20.
-
 ### `CodeEditor` props `label` and `fitContent`
 - Where: `apps/web/src/lib/editor/CodeEditor.tsx`.
 - What: `label` is the accessible name of the editor and follows a change of language. `fitContent` makes the editor as high as its lines, with no minimum height, for a short read-only code.

@@ -170,7 +170,9 @@ export async function reviewQueue(
     }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,
     // rule 5: the whole exam
-    notChecked: entries.filter((entry) => !entry.item.checked).length,
+    notChecked: entries.filter(matches['not-checked']).length,
+    needsReview: entries.filter(matches['needs-review']).length,
+    confirmed: entries.filter(matches.confirmed).length,
     graded: gradedIn(entries),
     total: entries.length,
   };

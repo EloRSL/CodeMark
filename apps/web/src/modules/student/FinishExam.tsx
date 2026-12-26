@@ -127,7 +127,14 @@ export function FinishExam({
                     )}
                   </span>
                   {task.tests !== undefined && (
-                    <span className="shrink-0 text-xs text-muted-foreground">
+                    <span
+                      className={cn(
+                        'shrink-0 text-xs',
+                        task.tests && task.tests.passed < task.tests.total
+                          ? 'font-semibold text-destructive'
+                          : 'text-muted-foreground',
+                      )}
+                    >
                       {task.tests
                         ? t('student.finish.tests', {
                             passed: task.tests.passed,
@@ -183,7 +190,7 @@ export function FinishedExam({
         <p>{t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}</p>
       </Alert>
       {tasks?.map((task, index) => (
-        <section key={task.id} className="space-y-2 rounded-lg border p-3">
+        <section key={task.id} className="space-y-2 rounded-lg border bg-card p-3">
           <h2 className="font-bold break-words">
             {t('student.task', { number: index + 1 })} · {task.title}
           </h2>

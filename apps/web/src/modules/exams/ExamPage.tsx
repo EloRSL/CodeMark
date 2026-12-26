@@ -44,6 +44,8 @@ export function ExamPage() {
       initialize(professorDetail);
       setActiveTaskId(tasks[0]?.id ?? null);
       settings.initialize(professorDetail);
+      // set once: an exam that isn't open yet starts on its tasks, and stays there when it opens
+      if (professorDetail.exam.state === 'scheduled') setTab('tasks');
     } else if (professorDetail.draftRev > (drafting.rev.current ?? 0) && !draftChanged) {
       // saved in another tab or by someone else, and nothing was changed here
       initialize(professorDetail);
@@ -181,7 +183,6 @@ export function ExamPage() {
         )}
         <HeaderSlot
           back={`/exams/${encodeURIComponent(examId)}`}
-          backLabel={t('exams.backToEditor')}
           title={professorDetail.exam.title}
         />
         {/* the draft is null only until the effect above has filled it in */}

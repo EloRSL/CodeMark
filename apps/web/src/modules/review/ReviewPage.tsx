@@ -64,7 +64,7 @@ export function ReviewLayout() {
   const state = exam.exam.state;
   const closed = isClosed(state);
 
-  // The AI's suggestions come one a minute, for hours after the check, and each read of the queue
+  // The AI's suggestions come every minute, for long after the check, and each read of the queue
   // reads the whole exam (CAP-8): in a big one every five minutes, and once more after the last.
   // shortcut: the AI status doesn't count the repeats (S46), so a disagreement they find shows with
   // the next read of the queue; an open submission always shows its own.
@@ -93,22 +93,19 @@ export function ReviewLayout() {
           {detailError}
           {/* Another exam starts without the last one's release result. */}
           <ReleaseControls key={examId} examId={examId} exam={exam} />
-          {/* two cards while there is work, one line once there is none */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {closed && (
-              <HiddenTestCheck
-                examId={examId}
-                // The check stores results and queues grading jobs, so the queue, a submission's
-                // check and the AI status change.
-                onDone={() => {
-                  void client.invalidateQueries({ queryKey: ['review.queue', examId] });
-                  void client.invalidateQueries({ queryKey: ['review.submission'] });
-                  void client.invalidateQueries({ queryKey: ['grading.aiStatus', examId] });
-                }}
-              />
-            )}
-            <AiStatusPanel examId={examId} onProgress={showSuggestions} />
-          </div>
+          {closed && (
+            <HiddenTestCheck
+              examId={examId}
+              // The check stores results and queues grading jobs, so the queue, a submission's
+              // check and the AI status change.
+              onDone={() => {
+                void client.invalidateQueries({ queryKey: ['review.queue', examId] });
+                void client.invalidateQueries({ queryKey: ['review.submission'] });
+                void client.invalidateQueries({ queryKey: ['grading.aiStatus', examId] });
+              }}
+            />
+          )}
+          <AiStatusPanel examId={examId} onProgress={showSuggestions} />
         </div>
         <Outlet context={exam} />
       </div>

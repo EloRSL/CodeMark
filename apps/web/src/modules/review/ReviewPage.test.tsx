@@ -154,13 +154,17 @@ const firstPage: ReviewQueue = {
   ],
   nextCursor: 'page-2',
   notChecked: 1,
+  needsReview: 2,
+  confirmed: 1,
   graded: 0,
-  total: 3,
+  total: 5,
 };
 const queueOf = (items: ReviewQueue['items'], fields: Partial<ReviewQueue> = {}): ReviewQueue => ({
   items,
   nextCursor: null,
   notChecked: 0,
+  needsReview: 0,
+  confirmed: 0,
   graded: 0,
   total: items.length,
   ...fields,
@@ -272,7 +276,12 @@ describe('ReviewPage', () => {
       if (key === 'review.queue')
         return Promise.resolve(
           args.query?.cursor
-            ? queueOf([item(S2, 'Cvetka')], { notChecked: 1, total: 3 })
+            ? queueOf([item(S2, 'Cvetka')], {
+                notChecked: 1,
+                needsReview: 2,
+                confirmed: 1,
+                total: 5,
+              })
             : firstPage,
         );
       throw new Error(`unexpected ${key}`);
@@ -302,6 +311,12 @@ describe('ReviewPage', () => {
         'review.notCheckedYet · review.ai.manual',
     );
     expect(screen.getByText('review.notCheckedCount {"count":1}')).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'review.filters.needs-review: 2',
+      'review.filters.not-checked: 1',
+      'review.filters.confirmed: 1',
+      'review.filters.all: 5',
+    ]);
     expect(screen.getByRole('button', { name: `hidden-test check of ${EXAM}` })).toBeTruthy();
     expect(screen.getByText(`AI status of ${EXAM}`)).toBeTruthy();
     expect(callsOf('review.queue')).toContainEqual({
@@ -365,7 +380,7 @@ describe('ReviewPage', () => {
     });
     renderAt(`/exams/${EXAM}/review`);
     await screen.findByText(/review\.gradedTotal/);
-    fireEvent.click(screen.getByRole('tab', { name: 'review.filters.all' }));
+    fireEvent.click(screen.getByRole('tab', { name: /filters\.all/ }));
     fails = true;
     fireEvent.click(screen.getByText(`more suggestions of ${EXAM}`));
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -467,7 +482,7 @@ describe('ReviewPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'exams.nextPage' }));
     await screen.findByRole('link', { name: /^Cvetka/ });
-    fireEvent.click(screen.getByRole('tab', { name: 'review.filters.all' }));
+    fireEvent.click(screen.getByRole('tab', { name: /filters\.all/ }));
     // A new filter starts again from its first page.
     await waitFor(() =>
       expect(callsOf('review.queue').at(-1)).toEqual({
@@ -475,7 +490,7 @@ describe('ReviewPage', () => {
         query: { filter: 'all', cursor: undefined },
       }),
     );
-    expect(screen.getByRole('tab', { name: 'review.filters.all' }).ariaSelected).toBe('true');
+    expect(screen.getByRole('tab', { name: /filters\.all/ }).ariaSelected).toBe('true');
   });
 
   const confirmRelease = () =>
@@ -820,7 +835,10 @@ describe('SubmissionReviewPage', () => {
     const pages = (items: ReviewQueue['items'], total = 9, newSuggestion = false) => {
       const base = apiMock.getMockImplementation()!;
       apiMock.mockImplementation((key: string, args: unknown) => {
-        if (key === 'review.queue') return Promise.resolve(queueOf(items, { graded: 4, total }));
+        if (key === 'review.queue')
+          return Promise.resolve(
+            queueOf(items, { needsReview: 3, confirmed: 2, graded: 4, total }),
+          );
         if (key === 'review.submission')
           return Promise.resolve({
             ...review,
@@ -834,6 +852,13 @@ describe('SubmissionReviewPage', () => {
       });
     };
     const openLink = () => document.querySelector(`a[aria-current="page"][href$="/review/${S1}"]`);
+    const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+    const tabsOf = (needsReview: number, confirmed: number) => [
+      `review.filters.needs-review: ${needsReview}`,
+      'review.filters.not-checked: 0',
+      `review.filters.confirmed: ${confirmed}`,
+      'review.filters.all: 9',
+    ];
     const saveFirst = async () => {
       renderAt(fromQueue(S1));
       await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
@@ -852,6 +877,7 @@ describe('SubmissionReviewPage', () => {
       const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
       expect(links).not.toContain(`/exams/${EXAM}/review/${S1}`);
       expect(links).toContain(`/exams/${EXAM}/review/${S2}`);
+      expect(tabs()).toEqual(tabsOf(2, 3));
       expect(callsOf('review.queue')).toHaveLength(1); // each read reads the whole exam (CAP-8)
     });
 
@@ -859,12 +885,35 @@ describe('SubmissionReviewPage', () => {
       pages([item(S1, 'Bor', bor), item(S2, 'Cvetka')], 9, true);
       await saveFirst();
       expect(openLink()).not.toBeNull();
+      expect(tabs()).toEqual(tabsOf(3, 2));
+    });
+
+    it('counts a graded submission as confirmed once its new suggestion is decided', async () => {
+      const confirmed = { ...review.scoreRecords[1]!, newSuggestion: false };
+      const before = [{ ...stored, points: 1, newSuggestion: true }, confirmed];
+      pages([item(S1, 'Bor', { ...bor, criteria: 2, confirmed: 2 }), item(S2, 'Cvetka')]);
+      const base = apiMock.getMockImplementation()!;
+      apiMock.mockImplementation((key: string, args: unknown) =>
+        key === 'review.submission'
+          ? Promise.resolve({
+              ...review,
+              task: { ...review.task, criteria },
+              scoreRecords: callsOf('review.confirm').length > 0 ? [stored, confirmed] : before,
+            })
+          : base(key, args),
+      );
+      renderAt(fromQueue(S1));
+      await screen.findByText('review.gradedTotal {"graded":4,"total":9}');
+      leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
+      await waitFor(() => expect(tabs()).toEqual(tabsOf(2, 3)));
+      expect(screen.getByText('review.gradedTotal {"graded":4,"total":9}')).toBeTruthy();
+      expect(callsOf('review.queue')).toHaveLength(1);
     });
 
     it('keeps a graded submission on the other lists', async () => {
       pages([item(S1, 'Bor', bor), item(S2, 'Cvetka')]);
       renderAt(fromQueue(S1));
-      fireEvent.click(await screen.findByRole('tab', { name: 'review.filters.all' }));
+      fireEvent.click(await screen.findByRole('tab', { name: /filters\.all/ }));
       await waitFor(() => expect(callsOf('review.queue')).toHaveLength(2));
       const [points] = await screen.findAllByLabelText('review.points');
       await act(() => new Promise((resolve) => setTimeout(resolve, 5))); // a later millisecond
@@ -993,7 +1042,7 @@ describe('SubmissionReviewPage', () => {
       leave((await screen.findAllByLabelText('review.points'))[0]!, '2');
       await waitFor(() => expect(callsOf('review.confirm')).toHaveLength(1));
       await act(() => new Promise((resolve) => setTimeout(resolve, 5))); // a later millisecond
-      fireEvent.click(screen.getByRole('tab', { name: 'review.filters.all' }));
+      fireEvent.click(screen.getByRole('tab', { name: /filters\.all/ }));
       await screen.findByText('review.gradedCount {"graded":1,"total":2}');
       saved.resolve(stored);
       await screen.findByText('review.gradedTotal {"graded":5,"total":9}');

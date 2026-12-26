@@ -244,6 +244,51 @@ describe('a closed exam', () => {
   });
 });
 
+describe('AI drafts', () => {
+  const withInstructions = (state: 'open' | 'closed') => {
+    const exam = detail({ state });
+    exam.draft.tasks[0]!.instructions = 'Print the sum.';
+    return exam;
+  };
+
+  it('saves the draft before it asks the AI, which reads the saved one', async () => {
+    server = withInstructions('open');
+    handlers['grading.draft'] = () => ({ part: 'tests', tests: [], neuronsUsed: 0, model: 'fake' });
+    await openExam();
+    typeTask('New title');
+    press('aiDraft.tests');
+    await waitFor(() => expect(calls('grading.draft')).toHaveLength(1));
+    const order = apiMock.mock.calls.map(([name]) => name);
+    expect(order.indexOf('exams.saveDraft')).toBeGreaterThan(-1);
+    expect(order.indexOf('exams.saveDraft')).toBeLessThan(order.indexOf('grading.draft'));
+  });
+
+  it('asks the AI nothing when that save fails, and says so', async () => {
+    server = withInstructions('open');
+    handlers['grading.draft'] = () => ({ part: 'tests', tests: [], neuronsUsed: 0, model: 'fake' });
+    await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new ApiClientError('INTERNAL', 500, 'broken');
+    };
+    typeTask('New title');
+    press('aiDraft.tests');
+    // the AI would draft from the old saved instructions, or not find a new task
+    await waitFor(() =>
+      expect(screen.getAllByRole('alert').some((a) => a.textContent === 'errors.INTERNAL')).toBe(
+        true,
+      ),
+    );
+    expect(calls('grading.draft')).toHaveLength(0);
+  });
+
+  it('offers none on a closed exam, whose draft cannot be saved', async () => {
+    server = withInstructions('closed');
+    await openExam();
+    expect(screen.queryByRole('button', { name: 'aiDraft.tests' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'aiDraft.rubric' })).toBeNull();
+  });
+});
+
 describe('leaving and signing out', () => {
   it('shows a failed save under the header, on both tabs', async () => {
     await openExam();
