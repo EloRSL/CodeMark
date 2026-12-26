@@ -192,14 +192,11 @@ export function AppFrame({
 /** Puts a page's back link (to `back`), title and buttons into the header of `AppFrame`. */
 export function HeaderSlot({
   back,
-  backLabel,
   title,
   actions,
   endActions,
 }: {
   back?: string;
-  /** The back link's text, when "Back" isn't enough. */
-  backLabel?: string;
   title?: ReactNode;
   actions?: ReactNode;
   /** Buttons on the right, next to sign-out. */
@@ -218,7 +215,7 @@ export function HeaderSlot({
               <Button asChild variant="ghost" size="sm">
                 <Link to={back}>
                   <ArrowLeftIcon aria-hidden="true" />
-                  {backLabel ?? t('common.back')}
+                  {t('common.back')}
                 </Link>
               </Button>
             )}

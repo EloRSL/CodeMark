@@ -2,6 +2,7 @@ import {
   type ExamForProfessor,
   LIMITS,
   ReviewFilter,
+  type ReviewQueue,
   type ReviewQueueItem,
 } from '@codemark/contracts';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
@@ -77,6 +78,16 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
     queryFn: () => api('review.queue', { params: { examId }, query: { filter, cursor } }),
   });
 
+  // the last answer's counts, so the tabs keep them while another filter loads
+  const [counted, setCounted] = useState<ReviewQueue>();
+  if (queue.data && queue.data !== counted) setCounted(queue.data);
+  const counts = counted && {
+    'needs-review': counted.needsReview,
+    'not-checked': counted.notChecked,
+    confirmed: counted.confirmed,
+    all: counted.total,
+  };
+
   // its error shows with the header's count (ReviewPage)
   const all = useAllSubmissions(examId);
 
@@ -88,7 +99,7 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
 
   return (
     <nav aria-label={t('review.queue')} className="space-y-2 p-2">
-      <div role="tablist" aria-label={t('review.filter')} className="flex gap-1">
+      <div role="tablist" aria-label={t('review.filter')} className="flex flex-wrap gap-0.5">
         {ReviewFilter.options.map((option) => (
           <Button
             key={option}
@@ -96,14 +107,18 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
             aria-selected={option === filter}
             variant="ghost"
             size="sm"
-            // one row from edge to edge, the free room shared alike
-            className={cn('flex-auto px-2', option === filter && 'bg-accent text-primary-hover')}
+            // one row from edge to edge, the free room shared alike; large counts wrap, never scroll
+            className={cn(
+              'flex-auto px-1.5 text-xs',
+              option === filter && 'bg-accent text-primary-hover',
+            )}
             onClick={() => {
               setFilter(option);
               setCursors([undefined]);
             }}
           >
             {t(`review.filters.${option}`)}
+            {counts && `: ${counts[option]}`}
           </Button>
         ))}
       </div>

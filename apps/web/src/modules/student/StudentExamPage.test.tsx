@@ -1497,6 +1497,12 @@ describe('StudentExamPage, finishing early (S53)', () => {
       const verdict = await screen.findByText(/^(Passed|Failed)$/);
       const passed = verdict.textContent === 'Passed' ? 1 : 0;
       await vi.waitFor(async () => expect((await rows())[0]).toContain(`Tests: ${passed} of 1`));
+      fireEvent.click(finishButton()!);
+      const dialog = within(screen.getByRole('dialog'));
+      const result = await dialog.findByText(`Tests: ${passed} of 1`);
+      // a failed test shows its result in red (#198)
+      expect(result.classList.contains('text-destructive')).toBe(passed === 0);
+      fireEvent.click(dialog.getByRole('button', { name: 'Back to the exam' }));
     };
 
     const [first, second] = await rows();

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { HeaderSlot } from '@/components/ui/app-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { errorKey } from '@/lib/api';
+import { api, errorKey } from '@/lib/api';
 import { ClassListForm } from '@/modules/accounts/ClassListForm';
 import { ExamHeader } from './ExamHeader';
 import { ExamOverview } from './ExamOverview';
@@ -141,9 +141,10 @@ export function ExamEditor({
         )}
       </div>
       {closed && tab !== 'overview' && (
-        <div className="px-4 pt-3 sm:px-6">
-          <Alert role="status">{t('exams.closedNotice')}</Alert>
-        </div>
+        // the fill runs to both edges; the icon and the text stay where the padded page had them
+        <Alert role="status" className="rounded-none px-[30px] sm:px-[38px]">
+          {t('exams.closedNotice')}
+        </Alert>
       )}
       <Tabs value={tab} onValueChange={(next) => onTabChange(next as ExamTab)} className="gap-0">
         <TabsList className="bg-card px-4 sm:px-6">
@@ -201,6 +202,18 @@ export function ExamEditor({
                   task={activeTask}
                   timeUnit={timeUnit}
                   onTimeUnitChange={onTimeUnitChange}
+                  // a closed exam refuses the draft's save, so nothing drafted could be kept
+                  requestDraft={
+                    closed
+                      ? undefined
+                      : async (part) => {
+                          await persistDraft(draft);
+                          return api('grading.draft', {
+                            params: { examId, taskId: activeTask.id },
+                            body: { part },
+                          });
+                        }
+                  }
                   onChange={(task) =>
                     setDraft({
                       ...draft,

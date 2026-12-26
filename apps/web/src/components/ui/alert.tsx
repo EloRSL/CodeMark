@@ -84,7 +84,10 @@ function SavedAlert({ children, onClose }: { children: React.ReactNode; onClose:
     return () => clearTimeout(timer);
   }, []);
   return (
-    <Alert variant="success" className="items-center has-[>svg]:grid-cols-[auto_1fr_auto]">
+    <Alert
+      variant="success"
+      className="items-center has-[>svg]:grid-cols-[auto_1fr_auto] gap-y-0 *:[svg]:translate-y-0"
+    >
       {children}
       <button
         type="button"

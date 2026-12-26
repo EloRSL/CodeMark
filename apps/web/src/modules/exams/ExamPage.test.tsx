@@ -158,6 +158,27 @@ describe('a saved draft', () => {
     return client;
   }
 
+  it('starts an exam that is not open yet on its tasks, and stays there when it opens', async () => {
+    server = { ...server, exam: { ...server.exam, state: 'scheduled', currentVersion: 1 } };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider
+          router={createMemoryRouter(
+            createRoutesFromElements(<Route path="/exams/:examId" element={<ExamPage />} />),
+            { initialEntries: [`/exams/${examId}`] },
+          )}
+        />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByLabelText(taskTitle)).toBeTruthy();
+    server = { ...server, exam: { ...server.exam, state: 'open' } };
+    await act(() => client.refetchQueries({ queryKey: ['exam', examId] }));
+    expect(screen.getByRole('tab', { name: 'exams.tasks' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
   const type = (label: string, value: string) => {
     showFieldOf(label);
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
