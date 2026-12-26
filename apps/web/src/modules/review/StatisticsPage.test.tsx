@@ -76,6 +76,31 @@ describe('StatisticsPage', () => {
     expect(rows[1]!.textContent).toMatch(/25\s%/); // Slovene spaces the sign
   });
 
+  it('shows no made-up numbers before anything is confirmed', async () => {
+    renderPage(() =>
+      Promise.resolve({
+        ...statistics,
+        graded: 0,
+        averageGrade: null,
+        medianGrade: null,
+        averagePoints: null,
+        averagePercent: null,
+        passed: 0,
+        grades: [0, 0, 0, 0, 0, 0],
+        ai: { count: 0, total: 0, higher: 0, lower: 0 },
+        tasks: statistics.tasks.map((task) => ({
+          ...task,
+          averagePercent: null,
+          tests: { count: 0, total: 0 },
+          ai: { count: 0, total: 0 },
+        })),
+      }),
+    );
+    await screen.findByRole('table');
+    // right after the exam closes: every share would divide by 0
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
+  });
+
   it('warns about ungraded students', async () => {
     renderPage(() => Promise.resolve({ ...statistics, graded: 1 }));
     expect((await screen.findByRole('alert')).textContent).toContain('statistics.notGraded');

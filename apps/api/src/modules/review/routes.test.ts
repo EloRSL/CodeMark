@@ -1639,6 +1639,43 @@ describe('review.statistics', () => {
     });
   });
 
+  it('computes the class figures over several graded students', async () => {
+    const [first, second] = [makeTask('First'), makeTask('Second')];
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    // Ana: everything right in both tasks, 12 of 12 (grade 10)
+    for (const task of [first, second]) {
+      const id = await submit(examId, task, ana.me.id);
+      await check(id, 1, 1);
+      await grade(id, task, [1, 2, 3]);
+      await professor.request('POST', `/submissions/${id}/confirm-all`);
+    }
+    // Bor: only the first task, 1 of 12 (grade 5); his older, checked submission doesn't count
+    await check(await submit(examId, first, bor.me.id, { arrivedAt: T0 + 300000 }), 1, 1);
+    const bors = await submit(examId, first, bor.me.id);
+    await check(bors, 0, 1);
+    await grade(bors, first, [1, 1, 0]);
+    const loop = (await recordOf(bors, first.criteria[1]!.id)).id;
+    await professor.request('POST', `/score-records/${loop}/confirm`, { points: 0 });
+    await professor.request('POST', `/submissions/${bors}/confirm-all`);
+
+    const body = ExamStatistics.parse(await (await statisticsOf(examId)).json());
+    expect(body).toMatchObject({
+      submitted: 2,
+      graded: 2,
+      averageGrade: 7.5,
+      medianGrade: 7.5,
+      averagePoints: 6.5,
+      passed: 1,
+      grades: [1, 0, 0, 0, 0, 1],
+      ai: { count: 5, total: 6, higher: 0, lower: 1 },
+    });
+    expect(body.averagePercent).toBeCloseTo((100 + 100 / 12) / 2);
+    // Bor counts with 0 in the task he didn't submit
+    expect(body.tasks[0]!.averagePercent).toBeCloseTo((100 + 100 / 6) / 2);
+    expect(body.tasks[0]!.tests).toEqual({ count: 1, total: 2 });
+    expect(body.tasks[1]).toMatchObject({ averagePercent: 50, tests: { count: 1, total: 1 } });
+  });
+
   it('is only for the professor, and only after the exam closes', async () => {
     const { examId } = await makeExam();
     await expectAccessChecks('GET', `/exams/${examId}/statistics`, ana);
