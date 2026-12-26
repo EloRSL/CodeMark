@@ -12,7 +12,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { getMembership, getUserNames, listStudentMembers } from '../accounts';
-import { getFinalVersion } from '../exams';
+import { getFinalVersion, getStarterCodes } from '../exams';
 import { getGradingRounds } from '../grading';
 import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { checkedIds, closedExam, recordStates, toScoreRecord } from './records';
@@ -83,21 +83,20 @@ const matches: Record<ReviewFilter, (entry: Entry) => boolean> = {
 
 /** Every counted submission of the exam with its queue fields, in queue order. */
 async function loadQueue(db: Db, examId: string) {
-  const [{ snapshot }, counted, members, checked, recordsOf] = await Promise.all([
+  const [{ snapshot }, counted, members, checked, recordsOf, starterCodes] = await Promise.all([
     getFinalVersion(db, examId),
     getCountedSubmissions(db, examId),
     listStudentMembers(db, examId),
     checkedIds(db, examId),
     recordStates(db, examId),
+    getStarterCodes(db, examId),
   ]);
   const memberById = new Map(members.map((member) => [member.userId, member]));
   // Everyone who hands in the starter code or nothing has the same code without copying it (S49).
-  const notOwn = new Map(
+  const empty = await sha256Hex('');
+  const starters = new Set(
     await Promise.all(
-      snapshot.tasks.map(
-        async (task) =>
-          [task.id, await Promise.all(['', task.starterCode].map(sha256Hex))] as const,
-      ),
+      starterCodes.map(async ({ taskId, code }) => `${taskId} ${await sha256Hex(code)}`),
     ),
   );
 
@@ -115,6 +114,7 @@ async function loadQueue(db: Db, examId: string) {
     const confirmedIds = new Set(
       own.filter((r) => r.state === 'confirmed').map((r) => r.criterionId),
     );
+    const solution = `${taskId} ${sha256}`;
     const anyNew = own.some((r) => r.newSuggestion);
     const isChecked = checked.has(submissionId);
     return {
@@ -139,7 +139,7 @@ async function loadQueue(db: Db, examId: string) {
       key: { t: position, e: member.enrolmentNo, s: submissionId },
       needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
-      solution: notOwn.get(taskId)!.includes(sha256) ? null : `${taskId} ${sha256}`,
+      solution: sha256 === empty || starters.has(solution) ? null : solution,
       aiCriteria: task.criteria.filter((c) => c.kind === 'ai'),
     };
   });

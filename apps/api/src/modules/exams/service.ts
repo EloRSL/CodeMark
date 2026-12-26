@@ -118,6 +118,21 @@ export async function getFinalVersion(
   return { version: exam.currentVersion, snapshot: version.snapshot };
 }
 
+/** Each task's starter code in every version, because a student may have started from an older one. */
+export function getStarterCodes(
+  db: Db,
+  examId: string,
+): Promise<{ taskId: string; code: string }[]> {
+  return db
+    .selectDistinct({
+      taskId: sql<string>`json_extract(task.value, '$.id')`,
+      code: sql<string>`json_extract(task.value, '$.starterCode')`,
+    })
+    .from(examVersions)
+    .innerJoin(sql`json_each(${examVersions.studentView}, '$.tasks') AS task`, sql`true`)
+    .where(eq(examVersions.examId, examId));
+}
+
 const toAdjustment = (row: typeof taskAdjustments.$inferSelect): TaskAdjustment => ({
   taskId: row.taskId,
   removed: row.removed,

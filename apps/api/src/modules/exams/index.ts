@@ -5,6 +5,7 @@ export {
   getExam,
   getExamState,
   getFinalVersion,
+  getStarterCodes,
   getTaskAdjustments,
   getVersion,
   releaseQuery,

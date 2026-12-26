@@ -545,7 +545,10 @@ describe('review.queue', () => {
   });
 
   it('flags identical solutions to the same task, and names the first of them (S49)', async () => {
-    const [first, second] = [{ ...makeTask('First'), starterCode: 'n = 0\n' }, makeTask('Second')];
+    const [first, second] = [
+      { ...makeTask('First'), starterCode: 'n = 0\n' },
+      { ...makeTask('Second'), starterCode: 'm = 0\n' }, // not empty, so empty code has its own check
+    ];
     const { examId } = await makeExam({ versions: [[first, second]] });
     const others = Array.from({ length: LIMITS.identicalShown + 1 }, (_, i) => ({
       id: crypto.randomUUID(),
@@ -596,12 +599,26 @@ describe('review.queue', () => {
     await grade(borFirst, first, [1, 2, 3]);
     expect([...(await flags('?filter=needs-review'))]).toEqual([[borFirst, [6, same.slice(0, 5)]]]);
 
-    // Unchanged starter code is nobody's own solution.
-    const left = await makeExam({ versions: [[first]] });
-    for (const student of [ana, bor]) {
-      await submit(left.examId, first, student.me.id, { code: first.starterCode });
+    // Unchanged starter code is nobody's own solution, also that of an older version, but
+    // another task's starter code is.
+    const newer = { ...first, starterCode: 'n = 1\n' };
+    for (const [code, identical] of [
+      [first.starterCode, 0],
+      [newer.starterCode, 0],
+      [second.starterCode, 1],
+    ] as const) {
+      const left = await makeExam({
+        versions: [
+          [first, second],
+          [newer, second],
+        ],
+      });
+      for (const student of [ana, bor]) await submit(left.examId, newer, student.me.id, { code });
+      expect((await queue(left.examId, '?filter=all')).items.map((i) => i.identical)).toEqual([
+        identical,
+        identical,
+      ]);
     }
-    expect((await queue(left.examId, '?filter=all')).items.map((i) => i.identical)).toEqual([0, 0]);
   });
 
   it('answers CONFLICT unless the exam is closed or released', async () => {

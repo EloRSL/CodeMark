@@ -249,6 +249,7 @@ function getExamState(db: Db, examId: string, now: number): Promise<ExamState>; 
 function getVersion(db: Db, examId: string, version: number):
   Promise<{ snapshot: ExamContent; studentView: StudentExamView; note: string; createdAt: number } | null>;
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
+function getStarterCodes(db: Db, examId: string): Promise<{ taskId: string; code: string }[]>;   // of every version (S49)
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
 function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
 function releaseQuery(db: Db, examId: string, now: number): BatchItem;
