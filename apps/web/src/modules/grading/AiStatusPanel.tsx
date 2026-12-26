@@ -40,9 +40,7 @@ export function AiStatusPanel({ examId }: { examId: string }) {
   return (
     <section
       aria-labelledby="ai-status-title"
-      className={
-        quiet ? 'text-[13px] text-muted-foreground' : 'grow basis-80 rounded-xl border bg-card p-4'
-      }
+      className={quiet ? 'text-[13px] text-muted-foreground' : 'rounded-xl border bg-card p-4'}
     >
       <h2 id="ai-status-title" className={quiet ? 'sr-only' : 'font-medium'}>
         {t('grading.title')}
