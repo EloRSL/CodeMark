@@ -277,6 +277,29 @@ describe('ResultsPage', () => {
     expect(await screen.findAllByText('results.points {"points":0.5,"max":1}')).toHaveLength(2);
   });
 
+  it.each([
+    ['removed without bonus and never confirmed', { points: null }, 1.5, 2],
+    ['removed without bonus after its confirm', { points: 3 }, 1.5, 2],
+    ['kept as a bonus', { points: 3, keepAsBonus: true }, 4.5, 2],
+  ])(
+    "counts a criterion %s as the grade does in the task's points (S50)",
+    async (_, fields, points, max) => {
+      const [task] = released.tasks;
+      const [loop, runs] = task!.criteria;
+      const criteria = [loop!, { ...runs!, removed: true, ...fields }];
+      apiMock.mockImplementation(async (key: string) =>
+        key === 'exams.get'
+          ? { exam: { title: 'Programming 1' } }
+          : { ...released, tasks: [{ ...task!, criteria }] },
+      );
+      renderPage(`/exams/${EXAM}/results/${id('a1')}`);
+      const heading = await screen.findByText(`results.points {"points":${points},"max":${max}}`, {
+        selector: 'p',
+      });
+      expect(heading).toBeTruthy();
+    },
+  );
+
   it('says a task in the address is unknown, and its links still open the right task', async () => {
     apiMock.mockResolvedValue(released);
     renderPage(`/exams/${EXAM}/results/${id('a9')}`);

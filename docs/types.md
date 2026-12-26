@@ -194,7 +194,7 @@ type Notice = {
 | `task_changed` | null: every student of the exam | exams, on a new version in state `open` |
 | `exam_closed` | the exam's professor | exams, from the cron, once |
 | `results_released` | null: every student of the exam | review, on release |
-| `grade_changed` | one student, or null after a task removal | review (a released score changed), exams (a task removed after release) |
+| `grade_changed` | one student, or null after a task or criterion removal | review (a released score changed), exams (a task or criterion removed after release) |
 | `late_decision` | the student who submitted | submissions |
 
 ## runner.ts
