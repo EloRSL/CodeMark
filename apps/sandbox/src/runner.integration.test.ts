@@ -31,4 +31,25 @@ describe.skipIf(!image)('Podman integration', () => {
     expect(result.stdout).toBe('CODEMARK_READY\n');
     expect(result.stderr).toContain('Missing sandbox start signal');
   });
+
+  it('rejects a missing container image as an infrastructure failure', async () => {
+    const missingImage = `docker.io/library/python@sha256:${'0'.repeat(64)}`;
+    const unavailableRunner = createRunner(missingImage);
+
+    await expect(
+      unavailableRunner.run('print("ok")', [''], LIMITS.timeLimitMs.max),
+    ).rejects.toThrow('Container creation failed');
+  });
+
+  it('rejects a command that exits before readiness', async () => {
+    await expect(
+      podman(['image', 'exists', image ?? ''], '', LIMITS.timeLimitMs.max, true),
+    ).rejects.toThrow('Sandbox exited before readiness');
+  });
+
+  it('rejects an invalid readiness signal', async () => {
+    await expect(podman(['--version'], '', LIMITS.timeLimitMs.max, true)).rejects.toThrow(
+      'Invalid sandbox readiness signal',
+    );
+  });
 });
