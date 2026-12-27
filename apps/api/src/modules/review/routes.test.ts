@@ -13,7 +13,7 @@ import {
   type LateDecision,
   type Task,
 } from '@codemark/contracts';
-import { buildStudentView, expectNoHiddenData } from '@codemark/core';
+import { buildStudentView, expectNoHiddenData, sha256Hex } from '@codemark/core';
 import { and, asc, eq, getTableColumns, type Table } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -153,7 +153,9 @@ async function submit(
     studentId,
     version: 1,
     code: options.code ?? 'n = int(input())\nprint(n)\n',
-    sha256: '0'.repeat(64),
+    // without a given code, a hash of its own, so that no two submissions are identical (S49)
+    sha256:
+      options.code === undefined ? id.replaceAll('-', '').repeat(2) : await sha256Hex(options.code),
     arrivedAt: options.arrivedAt ?? (late ? CLOSED + 1000 : T0 + 600000),
     late,
     lateDecision: options.lateDecision ?? null,
@@ -351,6 +353,8 @@ describe('review.queue', () => {
         rounds: 0,
         studentGraded: 0,
         studentTotal: 2,
+        identical: 0,
+        identicalTo: [],
       },
       expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({
@@ -540,6 +544,83 @@ describe('review.queue', () => {
     ]);
   });
 
+  it('flags identical solutions to the same task, and names the first of them (S49)', async () => {
+    const [first, second] = [
+      { ...makeTask('First'), starterCode: 'n = 0\n' },
+      { ...makeTask('Second'), starterCode: 'm = 0\n' }, // not empty, so empty code has its own check
+    ];
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    const others = Array.from({ length: LIMITS.identicalShown + 1 }, (_, i) => ({
+      id: crypto.randomUUID(),
+      enrolmentNo: String(70000000 + i),
+      name: `Student ${i}`,
+    }));
+    const rows = others.flatMap(({ id, enrolmentNo, name }) => [
+      db
+        .insert(users)
+        .values({ id, email: `${id}@example.com`, name, role: 'student', createdAt: T0 }),
+      db
+        .insert(examMembers)
+        .values({ examId, userId: id, role: 'student', enrolmentNo, joinedAt: T0 }),
+    ]);
+    await db.batch([rows[0]!, ...rows.slice(1)]);
+
+    const code = 'print(sum(map(int, input())))\n';
+    // Ana's earlier version isn't counted, and her counted one differs by a space.
+    await submit(examId, first, ana.me.id, { code, arrivedAt: T0 + 1000 });
+    const anaFirst = await submit(examId, first, ana.me.id, { code: `${code} ` });
+    const anaSecond = await submit(examId, second, ana.me.id, { code }); // another task
+    const borFirst = await submit(examId, first, bor.me.id, { code });
+    // Bor and one other left the second task empty.
+    const borSecond = await submit(examId, second, bor.me.id, { code: '' });
+    const same: string[] = [];
+    for (const { id } of others) same.push(await submit(examId, first, id, { code }));
+    const empty = await submit(examId, second, others[0]!.id, { code: '' });
+
+    const flags = async (query = '?filter=all') =>
+      new Map(
+        (await queue(examId, query)).items.map((i) => [
+          i.submissionId,
+          [i.identical, i.identicalTo.map((o) => o.submissionId)],
+        ]),
+      );
+    const all = await flags();
+    for (const id of [anaFirst, anaSecond, borSecond, empty]) expect(all.get(id)).toEqual([0, []]);
+    // Six others have Bor's code: all are counted, and the first five in queue order named.
+    expect(all.get(borFirst)).toEqual([6, same.slice(0, 5)]);
+    expect(all.get(same[0]!)).toEqual([6, [borFirst, ...same.slice(1, 5)]]);
+    const [bors] = (await queue(examId, '?filter=all')).items.filter(
+      (i) => i.submissionId === borFirst,
+    );
+    expect(bors!.identicalTo[0]).toEqual({ submissionId: same[0], studentName: 'Student 0' });
+
+    // The others count whatever the filter: here only Bor's submission is checked.
+    await check(borFirst, 1, 1);
+    await grade(borFirst, first, [1, 2, 3]);
+    expect([...(await flags('?filter=needs-review'))]).toEqual([[borFirst, [6, same.slice(0, 5)]]]);
+
+    // Unchanged starter code is nobody's own solution, also that of an older version, but
+    // another task's starter code is.
+    const newer = { ...first, starterCode: 'n = 1\n' };
+    for (const [code, identical] of [
+      [first.starterCode, 0],
+      [newer.starterCode, 0],
+      [second.starterCode, 1],
+    ] as const) {
+      const left = await makeExam({
+        versions: [
+          [first, second],
+          [newer, second],
+        ],
+      });
+      for (const student of [ana, bor]) await submit(left.examId, newer, student.me.id, { code });
+      expect((await queue(left.examId, '?filter=all')).items.map((i) => i.identical)).toEqual([
+        identical,
+        identical,
+      ]);
+    }
+  });
+
   it('answers CONFLICT unless the exam is closed or released', async () => {
     const { examId } = await makeExam({ state: 'open' });
     expect(await errorOf(await professor.request('GET', `/exams/${examId}/review`))).toMatchObject({
@@ -588,7 +669,7 @@ describe('review.submission', () => {
       submissionId: counted,
       taskId: task.id,
       version: 1,
-      sha256: '0'.repeat(64),
+      sha256: counted.replaceAll('-', '').repeat(2),
       arrivedAt: iso(T0 + 600000),
       late: false,
       code: 'n = int(input())\nprint(n)\n',
