@@ -329,7 +329,7 @@ Index:
 
 - **Response:** `AiStatus`.
 - **Rules:**
-  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). A job that used up its attempts and is queued only to try its `onFailed` again counts as failed. `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
+  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). A job that used up its attempts and is queued or running only to try its `onFailed` again counts as failed. `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.

@@ -135,9 +135,10 @@ export async function runDueJobs(
     } catch (error) {
       console.error(`onFailed of job ${job.id} threw`, error);
       // Left failed, its submission would never get score records, and nothing queues it again.
-      // The next claim is attempt 6 or later, which runs only onFailed.
+      // The next claim is attempt 6, which runs only onFailed; MAX_CLAIMS counts only stops in a row.
       await setJob(job.id, {
         status: 'queued',
+        attempts: LIMITS.jobMaxAttempts,
         runAfter: now + LIMITS.jobRetryDelaysMs[LIMITS.jobRetryDelaysMs.length - 1]!,
         lastError: `onFailed: ${errorText(error)}`.slice(0, 1000),
       });
