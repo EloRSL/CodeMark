@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { boundedText, Uuid } from './common';
 import { LIMITS } from './limits';
 
+/** What a student writes a task's solution in. A task without one is a Python task (S55). */
+export const Language = z.enum(['python', 'sql']);
+export type Language = z.infer<typeof Language>;
+
 export const CriterionKind = z.enum(['ai', 'runs']);
 export type CriterionKind = z.infer<typeof CriterionKind>;
 
@@ -33,6 +37,7 @@ export const Task = z
   .object({
     id: Uuid,
     title: z.string().min(1).max(200),
+    language: Language.optional(),
     instructions: z.string().max(10000), // Markdown
     tips: z.string().max(10000), // Markdown
     starterCode: boundedText(LIMITS.codeBytes),
@@ -93,6 +98,7 @@ export type StudentTestCase = z.infer<typeof StudentTestCase>;
 export const StudentTask = z.object({
   id: Uuid,
   title: z.string(),
+  language: Language.optional(),
   instructions: z.string(),
   tips: z.string(),
   starterCode: z.string(),

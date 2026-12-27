@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { boundedText, EnrolmentNo, IsoDateTime, Uuid } from '../common';
+import { Language } from '../examContent';
 import { LIMITS } from '../limits';
 import { RunResult } from '../runner';
 
@@ -72,6 +73,7 @@ export const RecheckItem = z.object({
   submissionId: Uuid,
   version: z.number(), // the final version
   code: z.string(),
+  language: Language.optional(),
   timeLimitMs: z.number(),
   // hidden tests of the task, in order; inputs only (SEC-2)
   tests: z.array(z.object({ testId: Uuid, input: z.string() })),
@@ -88,6 +90,15 @@ export const RecheckBatch = z.object({
   sandbox: z.boolean(),
 });
 export type RecheckBatch = z.infer<typeof RecheckBatch>;
+
+/** The languages the server sandbox can run, split by commas (S55). Unknown ones are left out. */
+export const SandboxNextQuery = z.object({
+  languages: z
+    .string()
+    .default('python')
+    .transform((names) => Language.options.filter((name) => names.split(',').includes(name))),
+});
+export type SandboxNextQuery = z.infer<typeof SandboxNextQuery>;
 
 /**
  * The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after

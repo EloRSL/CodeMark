@@ -2,6 +2,7 @@ export * from './demo/users';
 export * from './grading';
 export * from './hash';
 export * from './hiddenData';
+export * from './languages';
 export * from './lifecycle';
 export * from './grade';
 export * from './studentView';

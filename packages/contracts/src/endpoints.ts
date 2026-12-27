@@ -60,6 +60,7 @@ import {
   RecheckSubmitResponse,
   Receipt,
   SandboxBatch,
+  SandboxNextQuery,
   SandboxSubmitBody,
   SubmissionListResponse,
   SubmitBody,
@@ -451,6 +452,7 @@ export const endpoints = {
     access: 'sandbox',
     scope: 'none',
     summary: "The server sandbox's next batch of one exam for the hidden-test check (S44)",
+    query: SandboxNextQuery,
     response: SandboxBatch,
   },
   'sandbox.submit': {

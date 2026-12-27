@@ -94,6 +94,7 @@ type ExamTiming = {
 ## examContent.ts
 
 ```ts
+type Language = 'python' | 'sql';   // S55
 type CriterionKind = 'ai' | 'runs';
 
 type Criterion = {
@@ -116,6 +117,7 @@ type TestCase = {
 type Task = {
   id: Uuid;
   title: string;             // 1 to 200 characters
+  language?: Language;       // missing means Python, here and in every other shape; the app never stores 'python'. A published task keeps its language (api.md #17)
   instructions: string;      // Markdown, at most 10000 characters; a line "Primer: ..." or "Example: ..." outside a code block is shown as an example box (#194)
   tips: string;              // Markdown, at most 10000 characters
   starterCode: string;       // at most LIMITS.codeBytes
@@ -138,6 +140,7 @@ type StudentTestCase = { id: Uuid; input: string; expectedOutput: string };  // 
 type StudentTask = {
   id: Uuid;
   title: string;
+  language?: Language;
   instructions: string;
   tips: string;
   starterCode: string;
@@ -210,7 +213,7 @@ type RunResult = {
 
 interface Runner {
   /** Runs code once per input, in order, each with a fresh globals dict, an empty working folder and an empty /tmp. One RunResult per input. */
-  run(code: string, inputs: string[], timeLimitMs: number): Promise<RunResult[]>;
+  run(code: string, inputs: string[], timeLimitMs: number, language?: Language): Promise<RunResult[]>;
 }
 
 /** Page to runner iframe. */
@@ -218,6 +221,7 @@ type RunnerRequest = {
   type: 'run';
   requestId: string;         // 1 to 100 characters, unique per request
   code: string;              // at most LIMITS.codeBytes
+  language?: Language;
   inputs: string[];          // 0 to LIMITS.runnerInputsPerRequest
   timeLimitMs: number;       // integer, LIMITS.timeLimitMs.min to .max
 };
@@ -483,6 +487,7 @@ type RecheckItem = {
   submissionId: Uuid;
   version: number;                // the final version
   code: string;
+  language?: Language;
   timeLimitMs: number;
   tests: { testId: Uuid; input: string }[];   // hidden tests of the task, in order; inputs only (SEC-2)
 };
@@ -491,6 +496,7 @@ type RecheckBatch = {
   remaining: number;              // unchecked after this batch
   sandbox: boolean;               // the server sandbox checks this exam now: items is empty, ask again later (S44)
 };
+type SandboxNextQuery = { languages?: string };   // the languages the sandbox can run, split by commas; parsed to Language[], unknown ones left out, missing means only Python
 /** The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after LIMITS.sandboxPollMs; examId with no items: ask again at once. Send a result for every item the sandbox ran, also those the browser stored first; leave out a submission the sandbox itself failed on (api.md #36). */
 type SandboxBatch = { examId: Uuid | null; items: RecheckItem[] };
 

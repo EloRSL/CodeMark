@@ -19,6 +19,7 @@ import {
   Receipt,
   RunnerResponse,
   safeReturnTo,
+  SandboxNextQuery,
   SaveDraftResponse,
   type StoredTestResult,
   Task,
@@ -295,6 +296,14 @@ describe('contracts', () => {
     for (const field of Object.keys(value)) {
       expect(badFields(schema, { ...value, [field]: undefined })).toEqual([field]);
     }
+  });
+
+  it('reads the languages the sandbox names, leaves out unknown ones, and takes none as Python', () => {
+    expect(SandboxNextQuery.parse({})).toEqual({ languages: ['python'] });
+    expect(SandboxNextQuery.parse({ languages: 'python,sql,cobol' })).toEqual({
+      languages: ['python', 'sql'],
+    });
+    expect(SandboxNextQuery.parse({ languages: '' })).toEqual({ languages: [] });
   });
 
   it('knows the job statuses of data-model.md and both runner errors', () => {
