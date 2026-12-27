@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### A task's language (S55)
+- Where: `languageOf(task)` in `packages/core/src/languages.ts`; `LanguagePicker.tsx`, with an icon for each language; `newExamVersion` refuses a changed one.
+- What: ask `languageOf` instead of reading `task.language`, which is missing for Python. `languageLocked` disables the picker for a task of the current version; one added after publishing can still choose.
+- Added: 2026-12-27.
+
 ### A draft that is open twice
 - Where: `useDraftSaving.ts` (`rev`, `isConflict`), `ExamPage.tsx`.
 - What: every save sends the revision the page started from (`api.md` #14). When a newer draft is stored, the page keeps what was typed and says so; a page where nothing was changed takes the newer draft over. After saves whose answers were lost, the page compares the stored draft with what it sent, so its own save isn't a conflict. A refused page saves nothing more by itself, and leaving it asks whether to lose the changes.

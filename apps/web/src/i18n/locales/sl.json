@@ -18,12 +18,12 @@
   },
   "languages": {
     "python": "Python",
-    "sql": "SQL (SQLite)"
+    "sql": "SQL"
   },
   "accounts": {
     "signIn": {
       "title": "Prijava",
-      "intro": "Izpiti iz programiranja v Pythonu. Prijavite se z računom Google ali GitHub.",
+      "intro": "Izpiti iz programiranja v Pythonu in SQL. Prijavite se z računom Google ali GitHub.",
       "demoHeading": "Demo računi",
       "demoAs": "Prijava kot {{name}}",
       "privacy": "Politika zasebnosti",
@@ -115,8 +115,9 @@
     "joinCode": "Koda za pridružitev",
     "addTest": "Dodaj test",
     "testsHint": {
-      "sql": "Vhod so tabele (CREATE TABLE in INSERT). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. V navodilih povejte, kako naj bodo vrstice urejene."
+      "sql": "Vhod so tabele (CREATE TABLE in INSERT, SQLite). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. V navodilih povejte, kako naj bodo vrstice urejene."
     },
+    "languageNote": "Velja samo za to nalogo. Študent piše kodo v izbranem jeziku.",
     "languageLocked": "Naloga je že objavljena, zato jezika ni več mogoče spremeniti. Za drug jezik dodajte novo nalogo.",
     "addTask": "Dodaj nalogo",
     "settings": "Nastavitve",
@@ -168,7 +169,7 @@
       "closesAt": "Čas zapiranja",
       "practice": "Vadbeni izpit (se ne zapre, brez ocen)",
       "taskTitle": "Naslov naloge",
-      "language": "Jezik",
+      "language": "Programski jezik",
       "instructions": "Navodila",
       "tips": "Namigi",
       "starterCode": "Začetna koda",
@@ -274,7 +275,10 @@
     "instructions": "Navodila",
     "tips": "Namigi",
     "rubric": "Merila ocenjevanja",
-    "code": "Vaša Python koda",
+    "code": "Vaša koda",
+    "languageHint": {
+      "sql": "Napišite poizvedbe SQL (SQLite). Tabele so v vhodu javnih testov."
+    },
     "points": "Točke",
     "runPublicTests": "Zaženi javne teste",
     "runningPublicTests": "Izvajanje javnih testov...",

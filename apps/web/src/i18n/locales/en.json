@@ -18,12 +18,12 @@
   },
   "languages": {
     "python": "Python",
-    "sql": "SQL (SQLite)"
+    "sql": "SQL"
   },
   "accounts": {
     "signIn": {
       "title": "Sign in",
-      "intro": "Python programming exams. Sign in with your Google or GitHub account.",
+      "intro": "Programming exams in Python and SQL. Sign in with your Google or GitHub account.",
       "demoHeading": "Demo accounts",
       "demoAs": "Sign in as {{name}}",
       "privacy": "Privacy policy",
@@ -113,8 +113,9 @@
     "joinCode": "Join code",
     "addTest": "Add test",
     "testsHint": {
-      "sql": "The input is the tables (CREATE TABLE and INSERT). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. Say in the instructions how to sort the rows."
+      "sql": "The input is the tables (CREATE TABLE and INSERT, SQLite). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. Say in the instructions how to sort the rows."
     },
+    "languageNote": "Only for this task. The student writes code in the chosen language.",
     "languageLocked": "This task is published, so its language can't change. For another language, add a new task.",
     "addTask": "Add task",
     "settings": "Settings",
@@ -166,7 +167,7 @@
       "closesAt": "Closing time",
       "practice": "Practice exam (never closes, no grades)",
       "taskTitle": "Task title",
-      "language": "Language",
+      "language": "Programming language",
       "instructions": "Instructions",
       "tips": "Tips",
       "starterCode": "Starter code",
@@ -264,7 +265,10 @@
     "instructions": "Instructions",
     "tips": "Tips",
     "rubric": "Grading rubric",
-    "code": "Your Python code",
+    "code": "Your code",
+    "languageHint": {
+      "sql": "Write SQL queries (SQLite). The tables are in the input of the public tests."
+    },
     "points": "Points",
     "runPublicTests": "Run public tests",
     "runningPublicTests": "Running public tests...",

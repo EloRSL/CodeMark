@@ -4,7 +4,9 @@
 
 ## Decision
 
-**Runner contract.** `run(code, inputs, timeLimitMs)` runs the Python code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a server of the team implements the same contract for the hidden-test check (S44, SEC-14). The runner site stays: it runs the public tests, and the hidden tests while the sandbox is off or doesn't answer.
+**Runner contract.** `run(code, inputs, timeLimitMs, language)` runs the code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a server of the team implements the same contract for the hidden-test check (S44, SEC-14). The runner site stays: it runs the public tests, and the hidden tests while the sandbox is off, doesn't answer or can't run the task's language.
+
+**Languages (S55).** A task without a language is Python. SQL runs inside Python's own SQLite, so the browser and the sandbox need no database server. Each runner starts a language with a small program of ours and passes the student's code as a separate value, never as a part of that program's text. The sandbox names the languages it can run every time it asks for work (`api.md` #36), and the server gives it only those: an old sandbox costs no student points.
 
 **Isolation.** The runner site treats student code as if it were arbitrary JavaScript:
 
@@ -21,7 +23,7 @@
 - **ADR4-1.** All student code runs through a `Runner` (G13). The protocol is in `internal-interfaces.md` section 6.
 - **ADR4-2.** `RunnerRequest` has no field for expected outputs, and MUST NOT get one (SEC-2).
 - **ADR4-3.** Nothing a program does may affect the next runner request (SEC-8). Pyodide's Python-level restrictions are not a security boundary; the separate site, the fresh Web Worker and the CSP are.
-- **ADR4-4.** The shared cases in `packages/core/src/compare.cases.json` run in CI against `outputsMatch` in both the browser test setup and the Worker test setup. Every bug found becomes a new case.
+- **ADR4-4.** The shared cases in `packages/core/src/compare.cases.json` run in CI against `outputsMatch` in both the browser test setup and the Worker test setup. Every bug found becomes a new case. `languages.cases.json` next to it does the same for the languages: every runner gives the same answer to each case.
 - **ADR4-5.** `hidden_results` stores the version. The review screen marks submissions without a check result.
 
 ## Do not build
@@ -34,7 +36,8 @@
 ## Consequences
 
 - The Part 2 sandbox can take over the hidden-test check once it passes the same cases.
-- Tasks must state their output format exactly.
+- Tasks must state their output format exactly. An SQL task must also say how to sort the rows, because their order counts.
+- A published task keeps its language: submitted answers would run as another one (`api.md` #17).
 - A fresh interpreter adds about 1.8 seconds per submission (timursic2's median in M1, pull request #20).
 - A tolerance for decimal outputs and tasks with several correct outputs come after Part 2.
 

@@ -1,6 +1,6 @@
 # CodeMark
 
-CodeMark is a web platform for programming exams in Python. The professor builds the exam: each task's instructions, its rubric, and its public and hidden tests. Students write their code in a browser editor, run the public tests and submit. After the exam closes, the hidden tests run, an AI suggests points for each rubric criterion, and the professor checks and confirms every score before the results and grades are released.
+CodeMark is a web platform for programming exams in Python and SQL. The professor builds the exam: each task's instructions, its rubric, and its public and hidden tests. Students write their code in a browser editor, run the public tests and submit. After the exam closes, the hidden tests run, an AI suggests points for each rubric criterion, and the professor checks and confirms every score before the results and grades are released.
 
 **Live demo:** https://codemark.elorsl.workers.dev runs the current `main`. Sign in with one of the demo accounts on the sign-in page.
 
@@ -14,7 +14,7 @@ CodeMark is a web platform for programming exams in Python. The professor builds
 ## How an exam works
 
 1. The professor creates an exam and writes its tasks: instructions and tips in Markdown, rubric criteria with points, public and hidden tests, and a time limit per test. Then they publish it.
-2. Students join with the exam's join code. While the exam is open, they write Python in the browser editor, run the public tests in their own browser and submit. Each submission gets a receipt with its SHA-256.
+2. Students join with the exam's join code. While the exam is open, they write their code in the browser editor, run the public tests in their own browser and submit. Each submission gets a receipt with its SHA-256.
 3. When the exam closes, the professor opens the review screen. The hidden tests run in the professor's browser, and the server compares the outputs with the expected ones.
 4. For each submission, the AI suggests points and a reason for each rubric criterion. It never sees names, test inputs or expected outputs.
 5. The professor confirms or changes every score, then releases the results. Students see their points, the reasons and their grade, and the professor exports the grades as CSV.
@@ -41,7 +41,7 @@ flowchart TB
 | Database              | Cloudflare D1 (SQLite) with Drizzle                              |
 | App                   | React, Vite, React Router, TanStack Query, Tailwind, shadcn/ui   |
 | Code editor           | CodeMirror 6                                                     |
-| Python in the browser | Pyodide, one pinned version served from our own runner site      |
+| Python in the browser | Pyodide, one pinned version on our runner site; it runs SQL too  |
 | Shared types          | zod schemas in `packages/contracts`, used by the API and the app |
 | Translations          | i18next, in Slovenian and English                                |
 | Tests                 | Vitest (also in the Workers runtime) and Playwright              |

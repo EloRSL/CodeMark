@@ -92,18 +92,20 @@ describe('TaskEditor limits', () => {
 });
 
 describe("TaskEditor's language", () => {
-  const picker = () => screen.getByLabelText<HTMLSelectElement>(i18n.t('exams.fields.language'));
+  const card = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+  const note = () => i18n.t('exams.languageNote');
+  const group = () => screen.getByRole('group', { name: i18n.t('exams.fields.language') });
 
   it('starts as Python, and a Python task stores no language', () => {
     const onChange = vi.fn();
     renderTask({}, 'milliseconds', onChange);
-    expect(picker().value).toBe('python');
-    fireEvent.change(picker(), { target: { value: 'sql' } });
+    expect([card('Python').checked, card('SQL').checked]).toEqual([true, false]);
+    fireEvent.click(card('SQL'));
     expect(onChange).toHaveBeenLastCalledWith({ ...base, language: 'sql' });
     cleanup();
     renderTask({ language: 'sql' }, 'milliseconds', onChange);
-    expect(picker().value).toBe('sql');
-    fireEvent.change(picker(), { target: { value: 'python' } });
+    expect([card('Python').checked, card('SQL').checked]).toEqual([false, true]);
+    fireEvent.click(card('Python'));
     expect(onChange.mock.lastCall![0].language).toBeUndefined();
   });
 
@@ -116,14 +118,15 @@ describe("TaskEditor's language", () => {
   });
 
   it('is locked on a published task, and says why', () => {
+    const described = () =>
+      document.getElementById(group().getAttribute('aria-describedby')!)?.textContent;
     renderTask({}, 'milliseconds', nothing, { languageLocked: true });
-    expect(picker().disabled).toBe(true);
-    const note = document.getElementById(picker().getAttribute('aria-describedby')!);
-    expect(note?.textContent).toBe(i18n.t('exams.languageLocked'));
+    expect(group()).toHaveProperty('disabled', true);
+    expect(described()).toBe(i18n.t('exams.languageLocked'));
     cleanup();
     renderTask({});
-    expect(picker().disabled).toBe(false);
-    expect(screen.queryByText(i18n.t('exams.languageLocked'))).toBeNull();
+    expect(group()).toHaveProperty('disabled', false);
+    expect(described()).toBe(note());
   });
 });
 

@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### SQL in the runner and the editor (S55)
+- Where: `SQL_PROGRAM` and `languages.cases.json` in `packages/core/src/`, `apps/runner/src/worker.ts`, `CodeEditor`'s `language`.
+- What: the runner site runs SQL with `SQL_PROGRAM`; a new case goes into `languages.cases.json`, which runs in `e2e/runner.spec.ts`. In `CodeEditor.tsx` a language needs an entry in `languages`, or it doesn't compile.
+- Added: 2026-12-27.
+
 ### The editor indents as the code does, and a tab saves only its own code
 - Where: `apps/web/src/lib/editor/CodeEditor.tsx`, `useCodeAutosave.ts`.
 - What: `indentUnit` is the indentation of the code's first block, else four spaces; CodeMirror's fixed two broke pasted and uploaded Python. `useCodeAutosave` takes only the code typed in this tab, and saves each change once, so an idle tab doesn't put older code back.

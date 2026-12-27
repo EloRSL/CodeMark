@@ -556,7 +556,7 @@ describe('StudentExamPage', () => {
     const panel = screen.getAllByRole('article')[0]!;
 
     const editor = within(panel).getByRole('textbox', {
-      name: 'Your Python code',
+      name: 'Your code',
     });
 
     fireEvent.change(editor, {
@@ -577,7 +577,7 @@ describe('StudentExamPage', () => {
     expect(within(updatedPanel).getByText('New instructions.')).toBeTruthy();
 
     const updatedEditor = within(updatedPanel).getByRole('textbox', {
-      name: 'Your Python code',
+      name: 'Your code',
     }) as HTMLTextAreaElement;
 
     expect(updatedEditor.value).toBe('print(123)');
@@ -648,11 +648,11 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your code' }), {
       target: { value: 'print(111)' },
     });
     nextTask();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your code' }), {
       target: { value: 'print(222)' },
     });
 
@@ -668,7 +668,7 @@ describe('StudentExamPage', () => {
     // the student stays on task B, which is now the first
     const panelB = screen.getByRole('article');
     expect(within(panelB).getByText('Task B')).toBeTruthy();
-    expect(within(panelB).getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
+    expect(within(panelB).getByRole('textbox', { name: 'Your code' })).toHaveProperty(
       'value',
       'print(222)',
     );
@@ -676,7 +676,7 @@ describe('StudentExamPage', () => {
     nextTask();
     const panelA = screen.getByRole('article');
     expect(within(panelA).getByText('Task A')).toBeTruthy();
-    expect(within(panelA).getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
+    expect(within(panelA).getByRole('textbox', { name: 'Your code' })).toHaveProperty(
       'value',
       'print(111)',
     );
@@ -695,7 +695,7 @@ describe('StudentExamPage', () => {
     await screen.findByText(receiptA.submissionId);
 
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    const editor = screen.getAllByRole('textbox', { name: 'Your Python code' })[0]!;
+    const editor = screen.getAllByRole('textbox', { name: 'Your code' })[0]!;
 
     fireEvent.change(editor, {
       target: { value: 'print(123)' },
@@ -723,7 +723,7 @@ describe('StudentExamPage', () => {
     rerenderPage();
 
     const editors = await screen.findAllByRole('textbox', {
-      name: 'Your Python code',
+      name: 'Your code',
     });
 
     expect(screen.queryByRole('alert')).toBeNull();
@@ -743,7 +743,7 @@ describe('StudentExamPage', () => {
     await screen.findByText(receiptA.submissionId);
 
     const editor = screen.getAllByRole('textbox', {
-      name: 'Your Python code',
+      name: 'Your code',
     })[0]!;
 
     fireEvent.change(editor, {
@@ -764,7 +764,7 @@ describe('StudentExamPage', () => {
 
     expect(
       screen.getAllByRole('textbox', {
-        name: 'Your Python code',
+        name: 'Your code',
       })[0],
     ).toBe(editor);
 
@@ -778,13 +778,13 @@ describe('StudentExamPage', () => {
 
     rerenderPage();
     await screen.findAllByRole('textbox', {
-      name: 'Your Python code',
+      name: 'Your code',
     });
     expect(screen.queryByRole('alert')).toBeNull();
 
     expect(
       screen.getAllByRole('textbox', {
-        name: 'Your Python code',
+        name: 'Your code',
       })[0],
     ).toBe(editor);
 
@@ -1286,7 +1286,7 @@ describe('StudentExamPage', () => {
     vi.mocked(api<'submissions.create'>).mockResolvedValueOnce(receiptA);
     submissionsApi.mockResolvedValue({ receipts: [] });
     renderPage();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your code' }), {
       target: { value: 'print(7)' },
     });
     submitFrom(screen.getByRole('article'));
@@ -1634,7 +1634,7 @@ describe('StudentExamPage, finishing early (S53)', () => {
     vi.mocked(api).mockImplementation((() => Promise.resolve({ receipts: [sent] })) as typeof api);
     renderPage();
     await screen.findByText(sent.submissionId);
-    const editor = screen.getByRole('textbox', { name: 'Your Python code' });
+    const editor = screen.getByRole('textbox', { name: 'Your code' });
     const firstRow = async () => {
       fireEvent.click(finishButton()!);
       const rows = await within(screen.getByRole('dialog')).findAllByRole('listitem');
@@ -1655,7 +1655,7 @@ describe('StudentExamPage, finishing early (S53)', () => {
       Promise.resolve(key === 'exams.finish' ? { finishedAt } : { receipts: [] })) as typeof api);
     localStorage.setItem(savedCodeKey(examId, taskB.id, studentA.id), 'print("saved")');
     renderPage();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your code' }), {
       target: { value: 'print(1)' },
     });
     await vi.waitFor(() => expect(finishButton()).toHaveProperty('disabled', false));
@@ -1808,7 +1808,7 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     renderPage();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your code' }), {
       target: { value: 'print(1)' },
     });
     act(() => {
@@ -1825,7 +1825,7 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     renderPage();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your Python code' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your code' }), {
       target: { value: 'print(1)' },
     });
     act(() => {
@@ -1856,10 +1856,7 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
     fireEvent.change(article.querySelector('input[type=file]')!, { target: { files: [chosen] } });
     // it replaces the starter code
     fireEvent.click(await screen.findByRole('button', { name: 'Replace code' }));
-    expect(screen.getByRole('textbox', { name: 'Your Python code' })).toHaveProperty(
-      'value',
-      'print(9)',
-    );
+    expect(screen.getByRole('textbox', { name: 'Your code' })).toHaveProperty('value', 'print(9)');
 
     submitFrom(article);
     await screen.findByRole('dialog', { name: 'Submitted at 11:15' });
@@ -1867,5 +1864,30 @@ describe('StudentExamPage, saved code (S14) and practice (S11)', () => {
       'submissions.create',
       expect.objectContaining({ body: expect.objectContaining({ code: 'print(9)' }) }),
     );
+  });
+});
+
+describe('StudentExamPage, the language of a task (S55)', () => {
+  const open = (task: StudentTask) => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    return renderPage({ ...detail, view: { schemaVersion: 1, tasks: [task] } });
+  };
+  const hint = /Write SQL queries \(SQLite\)/;
+  const input = 'CREATE TABLE t(a TEXT DEFAULT "x\'y");';
+  const publicTests = [{ id: crypto.randomUUID(), input, expectedOutput: 'a|NULL' }];
+
+  it('names SQL, says where the tables are, and shows the tests without quotes', async () => {
+    open({ ...makeTask('Averages'), language: 'sql', publicTests });
+    expect(await screen.findByText('SQL')).toBeTruthy();
+    expect(screen.getByText(hint)).toBeTruthy();
+    expect(screen.getByText(input)).toBeTruthy();
+    expect(screen.getByText('a|NULL')).toBeTruthy();
+  });
+
+  it('says nothing about the language of a Python task', async () => {
+    open({ ...makeTask('Sum'), publicTests });
+    expect(await screen.findByText('"a|NULL"')).toBeTruthy();
+    expect(screen.queryByText('Python')).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
   });
 });

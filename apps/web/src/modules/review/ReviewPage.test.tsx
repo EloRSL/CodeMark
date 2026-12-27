@@ -1253,6 +1253,44 @@ describe('SubmissionReviewPage', () => {
     expect(screen.getByText('review.rounds {"rounds":2,"total":3}')).toBeTruthy();
   });
 
+  it('shows the tests of an SQL submission as they are, without quotes', async () => {
+    const base = apiMock.getMockImplementation()!;
+    const input = 'CREATE TABLE t(a TEXT DEFAULT "x\'y");';
+    apiMock.mockImplementation((key: string, args: object) =>
+      key === 'review.submission'
+        ? Promise.resolve({
+            ...review,
+            task: {
+              ...review.task,
+              language: 'sql',
+              tests: [{ id: id('72'), visibility: 'hidden', input, expectedOutput: 'a|1' }],
+            },
+            check: {
+              version: 1,
+              passed: 0,
+              total: 1,
+              tests: [
+                {
+                  testId: id('72'),
+                  passed: false,
+                  timedOut: false,
+                  exitCode: 0,
+                  stdout: 'a|2',
+                  stderr: '',
+                  durationMs: 1,
+                },
+              ],
+            },
+          })
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1));
+    const [test] = await screen.findAllByRole('article');
+    expect(test!.textContent).toContain(input);
+    expect(test!.textContent).toContain('student.actualOutput:a|2');
+    expect(test!.textContent).toContain('student.expectedOutput:a|1');
+  });
+
   it('accepts all and steps to the next submission of the queue page', async () => {
     renderAt(fromQueue(S1));
     fireEvent.click(await screen.findByRole('button', { name: 'review.confirmAndNext' }));

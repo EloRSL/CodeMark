@@ -1,4 +1,5 @@
 import { LIMITS, type Task } from '@codemark/contracts';
+import { languageOf } from '@codemark/core';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useTranslation } from 'react-i18next';
@@ -57,7 +58,8 @@ export function TaskList({
                 <span className="text-[13px] break-words">{task.title}</span>
                 <span className="text-xs text-muted-foreground">
                   {t('exams.pointCount', { count: pointsOf(task) })} ·{' '}
-                  {t('exams.testCount', { count: task.tests.length })}
+                  {t('exams.testCount', { count: task.tests.length })} ·{' '}
+                  {t(`languages.${languageOf(task)}`)}
                 </span>
               </button>
               <Button

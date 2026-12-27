@@ -507,10 +507,10 @@ describe('the task list', () => {
     twoTasks();
     server.finalVersionTasks = [{ id: server.draft.tasks[0]!.id, title: 'Old title' }];
     await openExam();
-    const picker = () => screen.getByLabelText<HTMLSelectElement>('exams.fields.language');
-    expect(picker().disabled).toBe(true);
+    const picker = () => screen.getByRole('group', { name: 'exams.fields.language' });
+    expect(picker()).toHaveProperty('disabled', true);
     fireEvent.click(screen.getByRole('button', { name: /exams\.task 2/ }));
-    expect(picker().disabled).toBe(false);
+    expect(picker()).toHaveProperty('disabled', false);
   });
 
   it('removes only the chosen task, and opens the one that is left', async () => {
