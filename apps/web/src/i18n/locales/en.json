@@ -113,9 +113,10 @@
     "keepAsBonus": "Keep as bonus",
     "joinCode": "Join code",
     "addTest": "Add test",
+    "js": "JS",
     "testsHint": {
       "sql": "The input is the tables (CREATE TABLE and INSERT, SQLite). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. A decimal has at most 12 digits in all: 8000.0 / 3 is 2666.66666667. Say in the instructions how to sort the rows.",
-      "javascript": "The program reads with readline() and prints with console.log(). An array prints as [1,2,3]. What is printed after a timer (setTimeout) doesn't count."
+      "javascript": "The program reads with readline() and prints with console.log(). An array prints as [1,2,3]. There is no setTimeout()."
     },
     "languageNote": "Only for this task. The student writes code in the chosen language.",
     "languageLocked": "This task is published, so its language can't change. For another language, add a new task.",
@@ -270,7 +271,7 @@
     "code": "Your code",
     "languageHint": {
       "sql": "Write SQL queries (SQLite). The tables are in the input of the public tests.",
-      "javascript": "readline() returns the next line of the input, and console.log() prints. There is no require()."
+      "javascript": "readline() returns the next line of the input, and console.log() prints. There is no require() and no setTimeout()."
     },
     "points": "Points",
     "runPublicTests": "Run public tests",

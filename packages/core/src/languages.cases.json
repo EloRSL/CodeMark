@@ -243,13 +243,13 @@
     "stderr": "debug\n"
   },
   {
-    "name": "a late timer",
+    "name": "no timers",
     "language": "javascript",
     "code": "setTimeout(() => console.log('late'), 50); console.log('now');",
     "input": "",
-    "exitCode": 0,
-    "stdout": "now\n",
-    "stderr": ""
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "TypeError: setTimeout is not a function (line 1)\n"
   },
   {
     "name": "endless recursion",
@@ -315,9 +315,9 @@
     "stderr": "w\ne\n"
   },
   {
-    "name": "an error in a timer",
+    "name": "an error in a microtask",
     "language": "javascript",
-    "code": "console.log(1);\nsetTimeout(() => {\n  throw new Error('late');\n}, 0);",
+    "code": "console.log(1);\nqueueMicrotask(() => {\n  throw new Error('late');\n});",
     "input": "",
     "exitCode": 1,
     "stdout": "1\n",
@@ -326,16 +326,70 @@
   {
     "name": "no runner has more than a browser",
     "language": "javascript",
-    "code": "console.log(typeof process, typeof require, typeof fs, typeof global, typeof Buffer, typeof crypto);",
+    "code": "console.log(typeof process, typeof require, typeof fs, typeof global, typeof Buffer, typeof module, typeof exports, typeof setImmediate, typeof setInterval, typeof crypto);",
     "input": "",
     "exitCode": 0,
-    "stdout": "undefined undefined undefined undefined undefined object\n",
+    "stdout": "undefined undefined undefined undefined undefined undefined undefined undefined undefined object\n",
     "stderr": ""
   },
   {
     "name": "code that starts with a minus",
     "language": "javascript",
     "code": "-1;\nconsole.log(1);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "name": "errors and large integers",
+    "language": "javascript",
+    "code": "const e = new RangeError('too big');\nconsole.log(e, [e], { e });\nconsole.log(2n ** 70n, [2n ** 70n]);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "RangeError: too big [\"RangeError: too big\"] {\"e\":\"RangeError: too big\"}\n1180591620717411303424 [\"1180591620717411303424\"]\n",
+    "stderr": ""
+  },
+  {
+    "name": "the rest of console",
+    "language": "javascript",
+    "code": "console.table([1]);\nconsole.group('g');\nconsole.log('ok');",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "ok\n",
+    "stderr": "[1]\ng\n"
+  },
+  {
+    "name": "throws a text",
+    "language": "javascript",
+    "code": "throw 'no';",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "no\n"
+  },
+  {
+    "name": "throws something without a text",
+    "language": "javascript",
+    "code": "throw Object.create(null);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "The program threw something that has no text\n"
+  },
+  {
+    "name": "an error inside eval has no line",
+    "language": "javascript",
+    "code": "\neval(\"throw new Error('x')\");",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Error: x\n"
+  },
+  {
+    "name": "replaces Promise",
+    "language": "javascript",
+    "code": "console.log(1);\nglobalThis.Promise = null;",
     "input": "",
     "exitCode": 0,
     "stdout": "1\n",

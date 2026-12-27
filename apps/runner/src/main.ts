@@ -116,7 +116,7 @@ async function createWorkerSession(language: Language | undefined) {
     }, workerLoadMs(language));
 
     if (ready === null) {
-      throw new Error('Pyodide loading timed out');
+      throw new Error('The runner worker did not start in time');
     }
 
     if (ready?.type !== 'ready') {
@@ -237,7 +237,7 @@ async function runRequest(request: RunnerRequest): Promise<void> {
           );
         }
       } catch (error: unknown) {
-        // Pyodide has loaded; handle execution failures as specified in section 6 step 9.
+        // The worker has started; handle execution failures as specified in section 6 step 9.
         console.error(error);
         session.close();
         session = undefined;

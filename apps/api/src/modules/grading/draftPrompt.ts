@@ -1,4 +1,4 @@
-import { LIMITS, type DraftPart, type DraftRequest } from '@codemark/contracts';
+import { LIMITS, type DraftPart, type DraftRequest, type Language } from '@codemark/contracts';
 import { defuse } from './prompt';
 
 // The AI draft prompts (internal-interfaces.md section 3, grading; S45). A change here raises the
@@ -30,7 +30,7 @@ ${
 ${COMMON}`;
 
 // an SQL task gets no test drafts (api.md #34)
-const PROGRAM = {
+const PROGRAM: Record<Exclude<Language, 'sql'>, { name: string; io: string }> = {
   python: { name: 'Python', io: 'The program reads input on standard input' },
   javascript: {
     name: 'JavaScript',
@@ -55,7 +55,7 @@ ${COMMON}`;
 
 export function buildDraftMessages(part: DraftPart, request: DraftRequest, previousError?: string) {
   const { task, hasHiddenTests, language } = request;
-  const program = PROGRAM[language === 'javascript' ? 'javascript' : 'python'];
+  const program = PROGRAM[language === undefined || language === 'sql' ? 'python' : language];
   let user = `BEGIN TASK
 Title: ${defuse(task.title)}
 

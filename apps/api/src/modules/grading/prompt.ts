@@ -32,7 +32,7 @@ export const defuse = (code: string) =>
   code.replace(OTHER_BREAKS, ' ').replaceAll('<|', '< |').replaceAll('|>', '| >');
 
 // the student chooses `errorType` (the last stderr line), so only a built-in name enters the prompt
-const PYTHON_EXCEPTIONS = new Set(
+const EXCEPTIONS = new Set(
   `ArithmeticError AssertionError AttributeError BaseException BaseExceptionGroup BlockingIOError
 BrokenPipeError BufferError ChildProcessError ConnectionAbortedError ConnectionError
 ConnectionRefusedError ConnectionResetError EOFError Exception ExceptionGroup FileExistsError
@@ -42,7 +42,8 @@ ModuleNotFoundError NameError NotADirectoryError NotImplementedError OSError Ove
 PermissionError ProcessLookupError PythonFinalizationError RecursionError ReferenceError
 RuntimeError StopAsyncIteration StopIteration SyntaxError SystemError SystemExit TabError
 TimeoutError TypeError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError
-UnicodeTranslateError ValueError ZeroDivisionError`.split(/\s+/),
+UnicodeTranslateError ValueError ZeroDivisionError
+AggregateError EvalError InternalError RangeError URIError`.split(/\s+/),
 );
 
 const FAILURES = {
@@ -56,8 +57,7 @@ function describeCheck(check: CheckSummary | null): string {
   const passed = `${check.passed} of ${check.total} hidden tests passed.`;
   if (!check.firstFailure) return passed;
   const { kind, errorType } = check.firstFailure;
-  const failure =
-    errorType && PYTHON_EXCEPTIONS.has(errorType) ? `raised ${errorType}` : FAILURES[kind];
+  const failure = errorType && EXCEPTIONS.has(errorType) ? `raised ${errorType}` : FAILURES[kind];
   return `${passed} The first failing test ${failure}.`;
 }
 
