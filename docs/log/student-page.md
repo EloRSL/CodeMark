@@ -5,6 +5,15 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+
+### Native sandbox process exit codes
+
+- Docs: `internal-interfaces.md` section 6, `types.md`, `api.md` #36.
+- Code: `apps/sandbox/src/runner.ts` and `runner.cases.ts`.
+- What: the sandbox preserves native exit codes and bounded output before a crash. Each remaining input runs in a fresh container.
+- Why: native OS exit codes differ from the browser runner's synthetic crash result. Rok approved keeping the native behaviour on 2026-12-27.
+- Added: 2026-12-27.
+
 ### The editor indents as the code does, and a tab saves only its own code
 - Where: `apps/web/src/lib/editor/CodeEditor.tsx`, `useCodeAutosave.ts`.
 - What: `indentUnit` is the indentation of the code's first block, else four spaces; CodeMirror's fixed two broke pasted and uploaded Python. `useCodeAutosave` takes only the code typed in this tab, and saves each change once, so an idle tab doesn't put older code back.

@@ -91,8 +91,19 @@ The Python bootstrap signals readiness before receiving the input and
 executing student code. The execution timer starts at readiness.
 
 Stdout and stderr are bounded by `LIMITS.storedOutputBytes`.
+The measured execution duration is also checked against the requested time
+limit, independently of the Node.js timer callback.
+
+An independent Podman watchdog limits container execution to 30 seconds,
+including the readiness allowance and maximum student execution time.
+
 Containers are removed after execution, including after a timeout or crash.
+A cleanup failure stops the service before another input or submission runs.
 The sandbox secret is not passed to Podman or student code.
+
+Python source is transferred in bounded Base64 arguments to preserve null
+bytes and support the maximum allowed source size without exceeding the
+Linux per-argument size limit.
 
 The sandbox preserves native process exit codes and output produced before
 a crash. These can differ from the browser runner's synthetic crash result.
@@ -108,7 +119,8 @@ a failed student test.
 Transient API failures are retried. Pending results remain in memory and
 are resubmitted without executing the batch again.
 
-Permanent API failures stop the process with a nonzero exit code.
+Permanent API failures and container cleanup failures stop the process
+with a nonzero exit code.
 Pending results are not persisted across process restarts.
 
 The API's queue and lease rules allow the professor's browser to take over
@@ -116,8 +128,16 @@ when the sandbox is unavailable.
 
 ## Operation
 
-Run the service as an unprivileged account under a service manager.
-Keep its environment file readable only by the service account.
+Run exactly one instance of the service as an unprivileged account under
+a service manager. Keep its environment file readable only by the service
+account.
+
+Before polling the API, the service verifies rootless Podman, cgroups v2
+and the availability of CPU, memory and PID controllers. It removes stale
+containers labelled `codemark.sandbox=true` and refuses to start if any
+of these checks fail.
+
+Unlabelled containers are not removed automatically.
 
 Monitor service failures and verify that no sandbox containers remain
 after execution. Before enabling automatic restart, verify rootless
