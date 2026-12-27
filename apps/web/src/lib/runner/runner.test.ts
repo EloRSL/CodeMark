@@ -779,3 +779,12 @@ it('rejects and cleans up when postMessage throws', async () => {
 
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('sends the language of the code to the runner page', async () => {
+  const { runner, answer, requests } = await startedRunner();
+  const pending = runner.run('SELECT 1', [''], 2000, 'sql');
+  await vi.waitFor(() => expect(requests()).toHaveLength(1));
+  expect(requests()[0]).toMatchObject({ code: 'SELECT 1', language: 'sql' });
+  answer({ type: 'result', requestId: requests()[0]!.requestId, results: [helloResult] });
+  await pending;
+});

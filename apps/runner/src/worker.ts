@@ -1,4 +1,5 @@
 import { LIMITS, RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
+import { SQL_PROGRAM } from '@codemark/core';
 import type { PyodideInterface } from 'pyodide';
 
 // kept from before the student's program runs: it can replace performance.now
@@ -25,6 +26,7 @@ for root in ("/home/pyodide", "/tmp"):
             else:
                 os.remove(path)
 
+sys.argv = ["-c", *argv]
 sys.stdin = open(0, encoding="utf-8", closefd=False)
 
 stdout = sys.stdout
@@ -78,7 +80,12 @@ function createOutputBuffer() {
   };
 }
 
-function runInput(pyodide: PyodideInterface, code: string, input: string): RunResult {
+function runInput(
+  pyodide: PyodideInterface,
+  source: string,
+  argv: string[],
+  input: string,
+): RunResult {
   const inputBytes = encoder.encode(input);
   let inputPosition = 0;
 
@@ -99,7 +106,7 @@ function runInput(pyodide: PyodideInterface, code: string, input: string): RunRe
   pyodide.setStdout({ write: stdout.write });
   pyodide.setStderr({ write: stderr.write });
 
-  const globals = pyodide.toPy({ source: code });
+  const globals = pyodide.toPy({ source, argv });
   const startedAt = now();
 
   try {
@@ -154,7 +161,9 @@ async function initialize(port: MessagePort): Promise<void> {
       const request = parsed.data;
 
       try {
-        const results = request.inputs.map((input) => runInput(pyodide, request.code, input));
+        const [source, argv] =
+          request.language === 'sql' ? [SQL_PROGRAM, [request.code]] : [request.code, []];
+        const results = request.inputs.map((input) => runInput(pyodide, source, argv, input));
 
         reply({
           type: 'result',

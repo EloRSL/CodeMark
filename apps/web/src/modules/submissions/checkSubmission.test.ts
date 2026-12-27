@@ -56,11 +56,17 @@ it('retries one input at a time when the runner stops replying', async () => {
 
   expect(run).toHaveBeenCalledTimes(3);
 
-  expect(run).toHaveBeenNthCalledWith(1, item.code, ['Hello\n', '42\n'], item.timeLimitMs);
+  expect(run).toHaveBeenNthCalledWith(
+    1,
+    item.code,
+    ['Hello\n', '42\n'],
+    item.timeLimitMs,
+    undefined,
+  );
 
-  expect(run).toHaveBeenNthCalledWith(2, item.code, ['Hello\n'], item.timeLimitMs);
+  expect(run).toHaveBeenNthCalledWith(2, item.code, ['Hello\n'], item.timeLimitMs, undefined);
 
-  expect(run).toHaveBeenNthCalledWith(3, item.code, ['42\n'], item.timeLimitMs);
+  expect(run).toHaveBeenNthCalledWith(3, item.code, ['42\n'], item.timeLimitMs, undefined);
 
   expect(results.map((result) => result.stdout)).toEqual(['Hello\n', '42\n']);
 });
@@ -268,4 +274,13 @@ it('preserves the UTF-8 BOM when truncating output', async () => {
   const results = await checkSubmission(runner, item);
 
   expect(results.map((result) => result.stdout)).toEqual([prefix, prefix]);
+});
+
+it("tells the runner the submission's language, also in the one-by-one retry", async () => {
+  const runner = createFakeRunner();
+  const run = vi.spyOn(runner, 'run').mockRejectedValueOnce(new RunnerNoReplyError('No reply'));
+
+  await checkSubmission(runner, { ...item, language: 'sql' });
+
+  expect(run.mock.calls.map(([, , , language]) => language)).toEqual(['sql', 'sql', 'sql']);
 });

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "join, average and NULL",
+    "language": "sql",
+    "code": "SELECT s.name, avg(e.points) FROM student s JOIN exam e ON e.student_id = s.id GROUP BY s.id ORDER BY s.name;",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 0,
+    "stdout": "Ana|9.25\nBor|4\nCvetka; Žiga|NULL\n",
+    "stderr": ""
+  },
+  {
+    "name": "letters outside ASCII and a semicolon in a text",
+    "language": "sql",
+    "code": "-- c; d\nSELECT name, 'č;š' FROM student WHERE city LIKE 'Č%';",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 0,
+    "stdout": "Cvetka; Žiga|č;š\n",
+    "stderr": ""
+  },
+  {
+    "name": "a change, then a query",
+    "language": "sql",
+    "code": "UPDATE exam SET points = 6 WHERE points < 5; SELECT points FROM exam ORDER BY 1;",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 0,
+    "stdout": "NULL\n6\n8.5\n10\n",
+    "stderr": ""
+  },
+  {
+    "name": "numbers",
+    "language": "sql",
+    "code": "SELECT 1.0, 0.1 + 0.2, 10 / 4, 10 / 4.0, 1e20, x'ff'",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 0,
+    "stdout": "1|0.3|2|2.5|1e+20|ff\n",
+    "stderr": ""
+  },
+  {
+    "name": "a sum that SQLite versions round differently",
+    "language": "sql",
+    "code": "SELECT sum(x), avg(x) FROM t",
+    "input": "CREATE TABLE t(x REAL);\nWITH RECURSIVE i(k) AS (SELECT 1 UNION ALL SELECT k+1 FROM i WHERE k<10) INSERT INTO t SELECT 0.1 FROM i;\n",
+    "exitCode": 0,
+    "stdout": "1|0.1\n",
+    "stderr": ""
+  },
+  {
+    "name": "a syntax error",
+    "language": "sql",
+    "code": "SELEC name FROM student",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "SQL error: near \"SELEC\": syntax error\n"
+  },
+  {
+    "name": "a missing table",
+    "language": "sql",
+    "code": "SELECT * FROM students",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "SQL error: no such table: students\n"
+  },
+  {
+    "name": "no query",
+    "language": "sql",
+    "code": "-- nothing yet",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "a mistake in the test's tables",
+    "language": "sql",
+    "code": "SELECT 1",
+    "input": "CREATE TABEL x(a INT);",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "The test's tables are wrong: near \"TABEL\": syntax error\n"
+  },
+  {
+    "name": "quotes and backslashes",
+    "language": "sql",
+    "code": "SELECT '\"\\n''\"', \"name\" FROM student WHERE id = 1",
+    "input": "CREATE TABLE student(id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE exam(student_id INT, points REAL);\nINSERT INTO student VALUES (1,'Ana','Ljubljana'),(2,'Bor','Maribor'),(3,'Cvetka; Žiga','Črnomelj');\nINSERT INTO exam VALUES (1,8.5),(2,4),(1,10),(3,NULL);\n",
+    "exitCode": 0,
+    "stdout": "\"\\n'\"|Ana\n",
+    "stderr": ""
+  }
+]

@@ -246,6 +246,9 @@ importers:
       '@codemark/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@codemark/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       pyodide:
         specifier: 'catalog:'
         version: 314.0.8

@@ -2,6 +2,7 @@ import {
   LIMITS,
   RunnerRequest,
   RunnerResponse,
+  type Language,
   type Runner,
   type RunResult,
 } from '@codemark/contracts';
@@ -94,6 +95,7 @@ export function createIframeRunner(): Runner {
     code: string,
     inputs: string[],
     timeLimitMs: number,
+    language: Language | undefined,
   ): Promise<RunResult[]> {
     const request = RunnerRequest.parse({
       type: 'run',
@@ -101,6 +103,7 @@ export function createIframeRunner(): Runner {
       code,
       inputs,
       timeLimitMs,
+      language,
     });
 
     const origin = getOrigin();
@@ -186,8 +189,8 @@ export function createIframeRunner(): Runner {
   }
 
   return {
-    run(code, inputs, timeLimitMs) {
-      const result = queue.then(() => runOnce(code, inputs, timeLimitMs));
+    run(code, inputs, timeLimitMs, language) {
+      const result = queue.then(() => runOnce(code, inputs, timeLimitMs, language));
 
       queue = result.then(
         () => undefined,
