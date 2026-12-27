@@ -7,6 +7,8 @@ export function containerArgs(name: string, image: string, code = 'pass'): strin
     '--name',
     name,
     '--pull=never',
+    '--timeout',
+    String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),
     '--interactive',
     '--network=none',
     '--ipc=none',

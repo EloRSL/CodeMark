@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, type SandboxBatch } from '@codemark/contracts';
 import { PermanentApiError } from './api';
 import { createPoller } from './poll';
+import { ContainerCleanupError } from './lifecycle';
 
 const batch: SandboxBatch = {
   examId: '00000000-0000-4000-8000-000000000001',
@@ -175,6 +176,18 @@ describe('Sandbox polling', () => {
     expect(runner.run).toHaveBeenCalledOnce();
     expect(api.submit).toHaveBeenCalledTimes(2);
     expect(api.submit.mock.calls[0]).toEqual(api.submit.mock.calls[1]);
+  });
+  it('propagates fatal container cleanup failures', async () => {
+    const { api, runner, poll } = setup();
+    const error = new ContainerCleanupError('Container cleanup failed');
+
+    runner.run.mockRejectedValueOnce(error);
+
+    await expect(poll()).rejects.toBe(error);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).not.toHaveBeenCalled();
   });
   it('does not submit results after an infrastructure failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunResult, SandboxBatch } from '@codemark/contracts';
 import { runBatch } from './batch';
+import { ContainerCleanupError } from './lifecycle';
 
 const output: RunResult = {
   stdout: 'ok\n',
@@ -131,7 +132,22 @@ describe('Sandbox batch', () => {
 
     expect(await runBatch(runner, batch)).toBeNull();
   });
+  it('stops the batch after a container cleanup failure', async () => {
+    const first = batch.items[0]!;
+    const second = {
+      ...first,
+      submissionId: '00000000-0000-4000-8000-000000000005',
+    };
 
+    const error = new ContainerCleanupError('Container cleanup failed');
+    const runner = {
+      run: vi.fn().mockRejectedValueOnce(error),
+    };
+
+    await expect(runBatch(runner, { ...batch, items: [first, second] })).rejects.toBe(error);
+
+    expect(runner.run).toHaveBeenCalledOnce();
+  });
   it('continues with the next submission after an infrastructure failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

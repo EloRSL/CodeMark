@@ -2,6 +2,7 @@
 import { LIMITS } from '@codemark/contracts';
 import { createRunner } from './runner';
 import { podman } from './podman';
+import { ContainerCleanupError } from './lifecycle';
 
 vi.mock('./podman');
 
@@ -135,7 +136,50 @@ describe('Podman runner', () => {
     expect(command.mock.calls[2]?.[0][0]).toBe('rm');
     expect(command.mock.calls[3]?.[0][0]).toBe('create');
   });
+  it('does not start another input after timeout cleanup fails', async () => {
+    command.mockResolvedValueOnce(success);
+    command.mockResolvedValueOnce({
+      ...success,
+      exitCode: null,
+      signal: 'SIGKILL',
+      timedOut: true,
+    });
+    command.mockResolvedValueOnce({
+      ...success,
+      exitCode: 125,
+    });
 
+    await expect(runner.run('pass', ['first', 'second'], timeLimitMs)).rejects.toBeInstanceOf(
+      ContainerCleanupError,
+    );
+
+    expect(command).toHaveBeenCalledTimes(3);
+    expect(command.mock.calls[2]?.[0][0]).toBe('rm');
+  });
+
+  it('rejects successful execution that exceeds the time limit', async () => {
+    command.mockResolvedValueOnce(success);
+    command.mockResolvedValueOnce({
+      ...success,
+      stdout: 'ok\n',
+      durationMs: timeLimitMs + 1,
+    });
+    command.mockResolvedValueOnce({
+      ...success,
+      stdout: 'exited 0',
+    });
+    command.mockResolvedValueOnce(success);
+
+    expect(await runner.run('print("ok")', [''], timeLimitMs)).toEqual([
+      {
+        stdout: '',
+        stderr: '',
+        exitCode: -1,
+        timedOut: true,
+        durationMs: timeLimitMs,
+      },
+    ]);
+  });
   it('rejects infrastructure failures during inspection', async () => {
     command.mockResolvedValueOnce(success);
     command.mockResolvedValueOnce(success);

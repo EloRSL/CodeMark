@@ -18,7 +18,10 @@ export function createRunner(image: string): Runner {
               true,
             );
 
-            if (execution.timedOut) {
+            if (
+              execution.timedOut ||
+              (execution.durationMs !== undefined && execution.durationMs > timeLimitMs)
+            ) {
               return {
                 stdout: '',
                 stderr: '',

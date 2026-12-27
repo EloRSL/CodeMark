@@ -1,6 +1,7 @@
 import { LIMITS, type Runner, type SandboxSubmitBody } from '@codemark/contracts';
 import { PermanentApiError, type createSandboxApi } from './api';
 import { runBatch } from './batch';
+import { ContainerCleanupError } from './lifecycle';
 
 type SandboxApi = ReturnType<typeof createSandboxApi>;
 
@@ -26,7 +27,7 @@ export function createPoller(api: SandboxApi, runner: Runner) {
 
       return 0;
     } catch (error) {
-      if (error instanceof PermanentApiError) {
+      if (error instanceof PermanentApiError || error instanceof ContainerCleanupError) {
         throw error;
       }
 

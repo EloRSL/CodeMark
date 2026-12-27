@@ -5,7 +5,11 @@ import { PYTHON_BOOTSTRAP } from './bootstrap';
 
 describe('Sandbox container configuration', () => {
   const args = containerArgs('codemark-test', 'test-image');
-
+  it('sets an independent container watchdog', () => {
+    expect(args[args.indexOf('--timeout') + 1]).toBe(
+      String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),
+    );
+  });
   it('disables networking', () => {
     expect(args).toContain('--network=none');
   });

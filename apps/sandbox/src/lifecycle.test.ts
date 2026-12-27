@@ -1,6 +1,6 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { podman } from './podman';
-import { withContainer } from './lifecycle';
+import { ContainerCleanupError, withContainer } from './lifecycle';
 
 vi.mock('./podman');
 
@@ -73,7 +73,7 @@ describe('Sandbox container lifecycle', () => {
       exitCode: 125,
     });
 
-    await expect(withContainer(image, async () => 0)).rejects.toThrow('Container cleanup failed');
+    await expect(withContainer(image, async () => 0)).rejects.toBeInstanceOf(ContainerCleanupError);
   });
 
   it('uses a different container for each execution', async () => {
@@ -98,8 +98,16 @@ it('preserves execution and cleanup errors', async () => {
       throw executionError;
     }),
   ).rejects.toMatchObject({
-    name: 'AggregateError',
-    errors: [executionError, cleanupError],
-    cause: cleanupError,
+    message: 'Container execution and cleanup failed',
+    cause: {
+      name: 'AggregateError',
+      errors: [
+        executionError,
+        expect.objectContaining({
+          message: 'Container cleanup failed',
+          cause: cleanupError,
+        }),
+      ],
+    },
   });
 });
