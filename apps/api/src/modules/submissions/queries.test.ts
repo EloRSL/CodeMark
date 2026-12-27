@@ -9,15 +9,10 @@ import {
 import { buildStudentView } from '@codemark/core';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { countRowsRead, seedLoadExam } from '../../../test/rows';
 import { createDb } from '../../db/client';
 import { examVersions, exams } from '../../db/schema';
-import {
-  getCheckResult,
-  getCountedSubmissions,
-  getSubmission,
-  isCounted,
-  submissionExamId,
-} from './index';
+import { getCheckResult, getCountedSubmissions, getSubmission, submissionExamId } from './index';
 import { hiddenResults, submissions } from './schema';
 
 const db = createDb(env.DB);
@@ -103,22 +98,16 @@ async function submit(
   return id;
 }
 
-/** Every submission of the exam must agree: isCounted is true exactly for the counted ones. */
 async function expectCounted(examId: string, ids: string[]) {
   const counted = await getCountedSubmissions(db, examId);
   expect(counted.map((c) => c.submissionId)).toEqual(ids);
-  const all = await db
-    .select({ id: submissions.id })
-    .from(submissions)
-    .where(eq(submissions.examId, examId));
-  for (const { id } of all) expect(await isCounted(db, id), id).toBe(ids.includes(id));
   return counted;
 }
 
 const ana = crypto.randomUUID();
 const bor = crypto.randomUUID();
 
-describe('getCountedSubmissions and isCounted (S19)', () => {
+describe('getCountedSubmissions (S19)', () => {
   it("count each student's latest on-time submission of each task, oldest first", async () => {
     const [sum, vowels] = [crypto.randomUUID(), crypto.randomUUID()];
     const examId = await makeExam([[sum, vowels]]);
@@ -200,6 +189,15 @@ describe('getCountedSubmissions and isCounted (S19)', () => {
     await expectCounted(examId, [later]);
   });
 
+  it('read each submission of the exam once, and the counted ones again to sort them (CAP-8)', async () => {
+    const exam = await seedLoadExam(db, { students: 50, perTask: 4, closed: true });
+    const counted = countRowsRead();
+    expect(await getCountedSubmissions(createDb(counted.env.DB), exam.examId)).toHaveLength(153);
+    const rows = counted.statements.reduce((sum, statement) => sum + statement.rows, 0);
+    // 50 students with four submissions of each of 3 tasks, and student1 with two
+    expect(rows).toBeLessThan(606 + 153 + 20);
+  });
+
   it("leave out other exams' submissions, even with the same task ID", async () => {
     const taskId = crypto.randomUUID();
     const examId = await makeExam([[taskId]]);
@@ -226,10 +224,6 @@ describe('getCountedSubmissions and isCounted (S19)', () => {
     expect(await ids(crypto.randomUUID())).toEqual([]);
   });
 
-  it('isCounted is false for an unknown submission', async () => {
-    expect(await isCounted(db, crypto.randomUUID())).toBe(false);
-  });
-
   it('getCountedSubmissions returns nothing for an unknown exam', async () => {
     expect(await getCountedSubmissions(db, crypto.randomUUID())).toEqual([]);
   });
@@ -239,20 +233,15 @@ describe('an exam whose current version has no row (G21)', () => {
   async function examWithoutVersionRow() {
     const taskId = crypto.randomUUID();
     const examId = await makeExam([[taskId]]);
-    const submissionId = await submit(examId, taskId, ana, T0 + 1000);
+    await submit(examId, taskId, ana, T0 + 1000);
     await db.delete(examVersions).where(eq(examVersions.examId, examId));
-    return { examId, submissionId, message: `Exam ${examId} has no row for its current version 1` };
+    return { examId, message: `Exam ${examId} has no row for its current version 1` };
   }
 
   it('getCountedSubmissions throws instead of counting nothing', async () => {
     const { examId, message } = await examWithoutVersionRow();
     await expect(getCountedSubmissions(db, examId)).rejects.toThrow(message);
     await expect(getCountedSubmissions(db, examId, ana)).rejects.toThrow(message);
-  });
-
-  it('isCounted throws instead of answering false', async () => {
-    const { submissionId, message } = await examWithoutVersionRow();
-    await expect(isCounted(db, submissionId)).rejects.toThrow(message);
   });
 });
 

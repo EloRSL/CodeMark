@@ -1,0 +1,1 @@
+ALTER TABLE `exams` ADD `draft_rev` integer DEFAULT 0 NOT NULL;

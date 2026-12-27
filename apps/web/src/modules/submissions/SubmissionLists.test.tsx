@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import { DEFAULT_SETTINGS, type SubmissionListMember } from '@codemark/contracts';
+import {
+  DEFAULT_SETTINGS,
+  LIMITS,
+  type ExamState,
+  type SubmissionListMember,
+} from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
@@ -63,6 +68,43 @@ function renderLists(
     </QueryClientProvider>,
   );
 }
+/** The exam's overview, with the list on it. */
+function renderOverview(state: ExamState) {
+  vi.mocked(api).mockImplementation(((key: string) =>
+    Promise.resolve(
+      key === 'submissions.list' ? { members: [ana, bor] } : { ok: true },
+    )) as typeof api);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ExamOverview
+        professor={{
+          role: 'professor',
+          joinCode: 'ABCD-1234',
+          exam: {
+            id: examId,
+            title: 'Exam',
+            state,
+            opensAt: '2026-12-15T08:30:00.000Z',
+            closesAt,
+            currentVersion: 1,
+            role: 'professor',
+            practice: false,
+          },
+          settings: DEFAULT_SETTINGS,
+          draft: { schemaVersion: 1, tasks: [] },
+          versions: [],
+          draftRev: 0,
+          finalVersionTasks: [],
+          adjustments: [],
+        }}
+        // no form: these tests change no setting
+        settings={{ form: null } as never}
+        versions={null}
+      />
+    </QueryClientProvider>,
+  );
+}
+
 const tables = () => screen.findAllByRole('table');
 const rows = (table: HTMLElement) =>
   within(table)
@@ -144,38 +186,7 @@ describe('SubmissionLists', () => {
   });
 
   it('decides late work on a released exam too', async () => {
-    vi.mocked(api).mockImplementation(((key: string) =>
-      Promise.resolve(
-        key === 'submissions.list' ? { members: [ana, bor] } : { ok: true },
-      )) as typeof api);
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <ExamOverview
-          professor={{
-            role: 'professor',
-            joinCode: 'ABCD-1234',
-            exam: {
-              id: examId,
-              title: 'Exam',
-              state: 'released',
-              opensAt: '2026-12-15T08:30:00.000Z',
-              closesAt,
-              currentVersion: 1,
-              role: 'professor',
-              practice: false,
-            },
-            settings: DEFAULT_SETTINGS,
-            draft: { schemaVersion: 1, tasks: [] },
-            versions: [],
-            finalVersionTasks: [],
-            adjustments: [],
-          }}
-          // a closed exam's overview has no settings to change
-          settings={{} as never}
-          versions={null}
-        />
-      </QueryClientProvider>,
-    );
+    renderOverview('released');
     fireEvent.click(await screen.findByRole('button', { name: acceptName }));
     expect(await screen.findByText(sl.submissions.late.accepted)).toBeTruthy();
     expect(api).toHaveBeenCalledWith('submissions.lateDecision', {
@@ -186,6 +197,28 @@ describe('SubmissionLists', () => {
     expect(screen.queryByText('ABCD-1234')).toBeNull();
     expect(screen.queryByLabelText(sl.exams.fields.closesAt)).toBeNull();
   });
+
+  // each read costs about 16,000 rows with 300 students, and D1's day has 5 million (CAP-8)
+  it.each([
+    ['open', 3],
+    ['closed', 1],
+    ['released', 1],
+  ] as const)(
+    'reads the list of an exam in state %s %i times in two minutes',
+    async (state, times) => {
+      vi.useFakeTimers();
+      try {
+        renderOverview(state);
+        for (const ms of [0, LIMITS.pollIntervalMs, LIMITS.pollIntervalMs])
+          await act(() => vi.advanceTimersByTimeAsync(ms + 10));
+        expect(
+          vi.mocked(api).mock.calls.filter(([key]) => key === 'submissions.list'),
+        ).toHaveLength(times);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('says that someone else already decided, and reloads the list', async () => {
     let decided = false;

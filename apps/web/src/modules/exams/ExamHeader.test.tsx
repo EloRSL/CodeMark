@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { DEFAULT_SETTINGS, type ExamForProfessor } from '@codemark/contracts';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
@@ -23,6 +23,7 @@ const exam: ExamForProfessor['exam'] = {
 function renderHeader(
   patch: Partial<ExamForProfessor['exam']> = {},
   saved = false,
+  serverNow: number | null = Date.parse(exam.opensAt),
   onStatistics: () => void = nothing,
 ) {
   render(
@@ -33,6 +34,7 @@ function renderHeader(
         joinCode: 'TEST-CODE',
         settings: DEFAULT_SETTINGS,
         draft: { schemaVersion: 1, tasks: [] },
+        draftRev: 0,
         finalVersionTasks: [],
         versions: [],
         adjustments: [],
@@ -41,6 +43,7 @@ function renderHeader(
       saving={false}
       saved={saved}
       publishing={false}
+      serverNow={serverNow}
       onPreview={nothing}
       overview={false}
       onStudents={nothing}
@@ -75,15 +78,28 @@ describe('the publish dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: i18n.t('exams.publish') }));
     expect(screen.getByRole('dialog').textContent).toContain(text);
   });
+
+  it.each([
+    ['refuses a closing time that has passed', Date.parse(exam.closesAt!), true],
+    ['lets the server decide while its time is unknown', null, false],
+  ])('%s', async (_, serverNow, refused) => {
+    await i18n.changeLanguage('en');
+    renderHeader({}, false, serverNow);
+    fireEvent.click(screen.getByRole('button', { name: 'Publish exam' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('alert') !== null).toBe(refused);
+    const publish = dialog.getByRole<HTMLButtonElement>('button', { name: 'Publish exam' });
+    expect(publish.disabled).toBe(refused);
+  });
 });
 
 it('offers the statistics only once the exam is closed', async () => {
   await i18n.changeLanguage('sl');
   const open = vi.fn();
-  renderHeader({ state: 'open' }, false, open);
+  renderHeader({ state: 'open' }, false, null, open);
   expect(screen.queryByRole('button', { name: i18n.t('statistics.open') })).toBeNull();
   cleanup();
-  renderHeader({ state: 'closed' }, false, open);
+  renderHeader({ state: 'closed' }, false, null, open);
   fireEvent.click(screen.getByRole('button', { name: i18n.t('statistics.open') }));
   expect(open).toHaveBeenCalledOnce();
 });

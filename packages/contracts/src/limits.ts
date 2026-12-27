@@ -14,6 +14,7 @@ export const LIMITS = {
   storedOutputBytes: 10240,
   graceMs: 60000,
   pollIntervalMs: 60000,
+  pollRetryMs: 10000,
   requestMs: 20000,
   noticesPerPoll: 50,
   recheckBatchSize: 10,
@@ -40,7 +41,7 @@ export const LIMITS = {
   examsClosedPerCronRun: 10,
   jobsPerTestRun: 100,
   jobLockMs: 600000,
-  sessionMs: 1209600000,
+  sessionMs: 1166400000,
   classListMax: 2000,
   reviewPageSize: 50,
 } as const;

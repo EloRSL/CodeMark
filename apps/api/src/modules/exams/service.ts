@@ -18,7 +18,7 @@ import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { addMemberQuery, type Membership } from '../accounts';
 import { examMembers } from '../../db/schema';
-import { notifyOnceQuery, notifyQuery } from '../platform';
+import { notifyIfQuery, notifyQuery } from '../platform';
 import { exams, examVersions, taskAdjustments } from './schema';
 
 export type ExamRecord = ExamTiming & {
@@ -66,8 +66,7 @@ export async function getExam(db: Db, examId: string): Promise<ExamRecord | null
     .from(exams)
     .where(eq(exams.id, examId))
     .get();
-  if (!row) return null;
-  return row;
+  return row ?? null;
 }
 
 export async function getExamState(db: Db, examId: string, now: number) {
@@ -101,13 +100,7 @@ export async function getVersion(
     .from(examVersions)
     .where(and(eq(examVersions.examId, examId), eq(examVersions.version, version)))
     .get();
-  if (!row) return null;
-  return {
-    snapshot: row.snapshot,
-    studentView: row.studentView,
-    note: row.note,
-    createdAt: row.createdAt,
-  };
+  return row ?? null;
 }
 
 export async function getFinalVersion(
@@ -125,14 +118,16 @@ export async function getFinalVersion(
   return { version: exam.currentVersion, snapshot: version.snapshot };
 }
 
+const toAdjustment = (row: typeof taskAdjustments.$inferSelect): TaskAdjustment => ({
+  taskId: row.taskId,
+  removed: row.removed,
+  keepAsBonus: row.keepAsBonus,
+  decidedAt: new Date(row.decidedAt).toISOString(),
+});
+
 export async function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]> {
   const rows = await db.select().from(taskAdjustments).where(eq(taskAdjustments.examId, examId));
-  return rows.map((row) => ({
-    taskId: row.taskId,
-    removed: row.removed,
-    keepAsBonus: row.keepAsBonus,
-    decidedAt: new Date(row.decidedAt).toISOString(),
-  }));
+  return rows.map(toAdjustment);
 }
 
 function summary(
@@ -271,17 +266,13 @@ export async function getExamDetail(
       joinCode: row.joinCode,
       settings: row.settings,
       draft: row.draft,
+      draftRev: row.draftRev,
       finalVersionTasks: finalVersionRows.map(({ id, title }) => ({
         id: id as string,
         title: title as string,
       })),
       versions: versionInfo,
-      adjustments: adjustments.map((rowAdjustment) => ({
-        taskId: rowAdjustment.taskId,
-        removed: rowAdjustment.removed,
-        keepAsBonus: rowAdjustment.keepAsBonus,
-        decidedAt: new Date(rowAdjustment.decidedAt).toISOString(),
-      })),
+      adjustments: adjustments.map(toAdjustment),
     };
   }
   const row = await db
@@ -323,13 +314,26 @@ export async function getExamDetail(
   };
 }
 
-export async function saveDraft(db: Db, examId: string, draft: ExamContent, now: number) {
+/** With `rev`, only while the stored draft is still the one this draft started from. */
+export async function saveDraft(
+  db: Db,
+  examId: string,
+  draft: ExamContent,
+  rev: number | undefined,
+  now: number,
+) {
   const state = await getExamState(db, examId, now);
   if (state === 'closed' || state === 'released') {
     throw new ApiError('EXAM_CLOSED', 'The exam is closed');
   }
-  await db.update(exams).set({ draft, updatedAt: now }).where(eq(exams.id, examId));
-  return { savedAt: new Date(now).toISOString() };
+  const saved = await db
+    .update(exams)
+    .set({ draft, draftRev: sql`${exams.draftRev} + 1`, updatedAt: now })
+    .where(and(eq(exams.id, examId), rev === undefined ? undefined : eq(exams.draftRev, rev)))
+    .returning({ rev: exams.draftRev })
+    .get();
+  if (!saved) throw new ApiError('CONFLICT', 'A newer draft was saved meanwhile');
+  return { savedAt: new Date(now).toISOString(), rev: saved.rev };
 }
 
 export async function updateExamSettings(
@@ -369,8 +373,16 @@ export async function updateExamSettings(
     throw new ApiError('BAD_REQUEST', 'closesAt must be later than opensAt');
   }
   fields.updatedAt = now;
-  const updated = await db.update(exams).set(fields).where(eq(exams.id, examId)).returning().get();
-  if (!updated) throw new ApiError('NOT_FOUND', 'No such exam');
+  // The cron may have closed the exam since the read: with a later closing time, a closed exam
+  // would count new work as on time (isOnTime).
+  const stillOpen = fields.closesAt === undefined ? undefined : isNull(exams.closedAt);
+  const updated = await db
+    .update(exams)
+    .set(fields)
+    .where(and(eq(exams.id, examId), stillOpen))
+    .returning()
+    .get();
+  if (!updated) throw new ApiError('EXAM_CLOSED', 'The exam closed meanwhile');
   return summary(updated, 'professor', now);
 }
 
@@ -380,6 +392,10 @@ export async function publishExam(db: Db, examId: string, now: number) {
   const state = stateOf(row, now);
   if (state !== 'draft') throw new ApiError('CONFLICT', 'Publish is allowed only in draft');
   if (row.draft.tasks.length === 0) throw new ApiError('BAD_REQUEST', 'The draft has no task');
+  if (row.closesAt !== null && row.closesAt <= now) {
+    // published, it would be closed for good: a closed exam never reopens (ADR-002)
+    throw new ApiError('BAD_REQUEST', 'The closing time has passed');
+  }
   const studentView = buildStudentView(row.draft);
   try {
     await db.batch([
@@ -441,8 +457,7 @@ export async function newExamVersion(db: Db, examId: string, note: string, now: 
     );
   }
   try {
-    if (statements.length === 2) await db.batch([statements[0]!, statements[1]!]);
-    else await db.batch([statements[0]!, statements[1]!, statements[2]!]);
+    await db.batch(statements as [BatchItem, ...BatchItem[]]);
   } catch (error) {
     if (isUniqueConstraintViolation(error, 'exam_versions.exam_id, exam_versions.version')) {
       throw new ApiError('CONFLICT', 'A new version was created by another request');
@@ -458,17 +473,17 @@ export async function closeDueExams(
   now: number,
   also: (examId: string) => BatchItem[] = () => [],
 ): Promise<number> {
+  // checked again in each close: the professor may move the closing time in between
+  const isDue = and(
+    eq(exams.phase, 'published'),
+    eq(exams.practice, false),
+    isNull(exams.closedAt),
+    lte(sql`${exams.closesAt} + ${LIMITS.graceMs}`, now),
+  );
   const due = await db
     .select({ id: exams.id, createdBy: exams.createdBy })
     .from(exams)
-    .where(
-      and(
-        eq(exams.phase, 'published'),
-        eq(exams.practice, false),
-        isNull(exams.closedAt),
-        lte(sql`${exams.closesAt} + ${LIMITS.graceMs}`, now),
-      ),
-    )
+    .where(isDue)
     .limit(LIMITS.examsClosedPerCronRun);
   let closed = 0;
   for (const exam of due) {
@@ -476,12 +491,15 @@ export async function closeDueExams(
       db
         .update(exams)
         .set({ closedAt: now, updatedAt: now })
-        .where(and(eq(exams.id, exam.id), isNull(exams.closedAt)))
+        .where(and(eq(exams.id, exam.id), isDue))
         .returning({ id: exams.id }),
-      notifyOnceQuery(
+      notifyIfQuery(
         db,
         { examId: exam.id, userId: exam.createdBy, kind: 'exam_closed', payload: {} },
         now,
+        // only from the run that closed it, and once
+        sql`EXISTS (SELECT 1 FROM ${exams} WHERE ${exams.id} = ${exam.id} AND ${exams.closedAt} = ${now})
+          AND NOT EXISTS (SELECT 1 FROM notices WHERE exam_id = ${exam.id} AND kind = 'exam_closed')`,
       ),
       ...also(exam.id),
     ]);
@@ -544,8 +562,7 @@ export async function adjustTask(
       notifyQuery(db, { examId, userId: null, kind: 'grade_changed', payload: { taskId } }, now),
     );
   }
-  if (statements.length === 1) await db.batch([statements[0]!]);
-  else await db.batch([statements[0]!, ...statements.slice(1)] as [BatchItem, ...BatchItem[]]);
+  await db.batch(statements as [BatchItem, ...BatchItem[]]);
   return {
     taskId,
     removed: body.removed,

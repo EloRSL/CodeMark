@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { NumberInput } from '@/components/ui/number-input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from 'cn';
 import { AiDraft, type RequestDraft } from './AiDraft';
@@ -234,20 +234,19 @@ export function TaskTestsSection({
       <Field data-invalid={timeError !== null} className="max-w-sm">
         <FieldLabel htmlFor="task-time-limit">{t('exams.fields.solvingTime')}</FieldLabel>
         <div className="flex gap-2">
-          <Input
+          <NumberInput
             id="task-time-limit"
             className="min-w-0 flex-1"
-            type="number"
             aria-invalid={timeError !== null}
             aria-describedby={timeError ? 'task-time-limit-error' : undefined}
             min={timeUnit === 'seconds' ? LIMITS.timeLimitMs.min / 1000 : LIMITS.timeLimitMs.min}
             max={timeUnit === 'seconds' ? LIMITS.timeLimitMs.max / 1000 : LIMITS.timeLimitMs.max}
             step={timeUnit === 'seconds' ? 0.001 : 1}
-            value={timeUnit === 'seconds' ? (task.timeLimitMs / 1000).toFixed(3) : task.timeLimitMs}
-            onChange={(e) => {
-              const value = Number(e.target.value);
-              update({ timeLimitMs: Math.round(timeUnit === 'seconds' ? value * 1000 : value) });
-            }}
+            value={timeUnit === 'seconds' ? task.timeLimitMs / 1000 : task.timeLimitMs}
+            format={timeUnit === 'seconds' ? (value) => value.toFixed(3) : undefined}
+            onChange={(value) =>
+              update({ timeLimitMs: Math.round(timeUnit === 'seconds' ? value * 1000 : value) })
+            }
           />
           <div className="w-44 shrink-0">
             <Select

@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### A draft that is open twice
+- Where: `useDraftSaving.ts` (`rev`, `isConflict`), `ExamPage.tsx`.
+- What: every save sends the revision the page started from (`api.md` #14). When a newer draft is stored, the page keeps what was typed and says so; a page where nothing was changed takes the newer draft over. After saves whose answers were lost, the page compares the stored draft with what it sent, so its own save isn't a conflict. A refused page saves nothing more by itself, and leaving it asks whether to lose the changes.
+- Added: 2026-12-24.
+
 ### AI drafts in the task editor (S45)
 - Where: `apps/web/src/modules/exams/AiDraft.tsx`; `TaskTestsSection` and `TaskScoringSection` take `requestDraft`.
 - What: the professor asks for tests or criteria, changes them, and accepts (they replace the current ones) or rejects. The draft is saved before the request (`api.md` #34 rule 1); a closed exam offers none.

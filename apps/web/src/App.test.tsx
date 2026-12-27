@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MutationObserver, onlineManager, QueryObserver } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/locales/en.json';
 import sl from '@/i18n/locales/sl.json';
@@ -101,6 +101,24 @@ describe('App', () => {
     expect(alert.textContent).toBe(sl.common.notFound.replace('{{path}}', '/ni-strani'));
     expect(screen.getByRole('link', { name: sl.common.home }).getAttribute('href')).toBe('/');
     expect(window.location.pathname).toBe('/ni-strani');
+  });
+
+  it('shows a page that crashes as an error, until the user goes to another page', async () => {
+    // an answer without its list makes the exam list throw while it renders
+    vi.stubGlobal('fetch', (url: string) =>
+      Promise.resolve(Response.json(url === '/api/me' ? professor : {})),
+    );
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
+    expect(screen.getByText(/undefined/)).toBeTruthy(); // what went wrong, for a report
+
+    act(() => {
+      window.history.pushState(null, '', '/ni-strani');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      sl.common.notFound.replace('{{path}}', '/ni-strani'),
+    );
   });
 
   it('sends a signed-out user to the sign-in page, and back to their page afterwards', async () => {

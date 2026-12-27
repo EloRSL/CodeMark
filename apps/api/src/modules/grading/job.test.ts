@@ -96,7 +96,7 @@ async function seedExam(
     examId: EXAM,
     version: 1,
     snapshot,
-    // isCounted reads the task IDs from the student view
+    // getCountedSubmissions reads the task IDs from the student view
     studentView: {
       schemaVersion: 1,
       tasks: (options.studentTaskIds ?? snapshot.tasks.map((t) => t.id)).map((id) => ({ id })),

@@ -12,7 +12,7 @@ export const RunResult = z.object({
 export type RunResult = z.infer<typeof RunResult>;
 
 export interface Runner {
-  /** Runs code once per input, in order, each with a fresh globals dict. One RunResult per input. */
+  /** Runs code once per input, in order, each with a fresh globals dict, an empty working folder and an empty /tmp. One RunResult per input. */
   run(code: string, inputs: string[], timeLimitMs: number): Promise<RunResult[]>;
 }
 

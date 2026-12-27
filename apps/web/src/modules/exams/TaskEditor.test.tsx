@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { LIMITS, type Task } from '@codemark/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
@@ -101,6 +102,32 @@ describe('TaskEditor run time limit', () => {
     expect(inMs.value).toBe('2000');
     fireEvent.change(inMs, { target: { value: '2500' } });
     expect(onChange).toHaveBeenLastCalledWith({ ...base, timeLimitMs: 2500 });
+  });
+});
+
+describe('TaskEditor number fields', () => {
+  /** The browser reports "" after "2.", so a page that made it 0 would turn "2.5" into 5. */
+  function typeHalf(label: string, unit: TimeUnit, before: string) {
+    function Page() {
+      const [task, setTask] = useState(base);
+      return (
+        <TaskEditor task={task} timeUnit={unit} onTimeUnitChange={nothing} onChange={setTask} />
+      );
+    }
+    render(<Page />);
+    const input = screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(input, { target: { value: before } });
+    expect(input.value).toBe(before);
+    fireEvent.change(input, { target: { value: '' } });
+    return input.value;
+  }
+
+  it('keep "2." while the points are half typed', () => {
+    expect(typeHalf(i18n.t('exams.fields.criterionPoints'), 'milliseconds', '2')).toBe('');
+  });
+
+  it('keep "3." while the run time limit is half typed in seconds', () => {
+    expect(typeHalf(i18n.t('exams.fields.solvingTime'), 'seconds', '3')).toBe('');
   });
 });
 

@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### The editor indents as the code does, and a tab saves only its own code
+- Where: `apps/web/src/lib/editor/CodeEditor.tsx`, `useCodeAutosave.ts`.
+- What: `indentUnit` is the indentation of the code's first block, else four spaces; CodeMirror's fixed two broke pasted and uploaded Python. `useCodeAutosave` takes only the code typed in this tab, and saves each change once, so an idle tab doesn't put older code back.
+- Added: 2026-12-24.
+
 ### `demoResetSql(r)` and `seed/generate-reset.ts` (bjaksic84)
 - Where: `apps/api/seed/demoReset.ts`, with `DEMO_EXAM_CLOSES_AT`; `generate-reset.ts` writes `seed/demo-reset.sql` (git-ignored).
 - What: the demo reset of `demo-data.md` (issue #183): a guard that stops the reset while a job of a demo submission runs, 14 `DELETE` statements for the exams of the demo professor, then `demoSeedSql(r)`, then the Demo exam's closing time. It replaces "a one-time initialization" in the entry of pull request #98. A new table with an `exam_id`, `submission_id` or `score_record_id` column fails `test/demoReset.test.ts` until it is in the list; one that finds its exam another way (as `jobs` does through its payload) needs its own line there and a row in that test's `used`.
@@ -47,7 +52,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ### `@types/node` in `e2e`
 - Where: `e2e/package.json` (dev dependency, G16), with `"types": ["node"]` in `e2e/tsconfig.json`.
-- What: Node's types for the e2e tests. `runner.spec.ts` reads `RUN_RUNNER_BENCHMARK` from `process.env` to switch on the startup benchmark.
+- What: Node's types for the e2e tests.
 - Added: 2026-11-28, pull request #20.
 
 ## Changed

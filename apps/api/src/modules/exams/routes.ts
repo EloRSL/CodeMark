@@ -20,11 +20,6 @@ import {
 } from './service';
 import { ApiError } from '../../http/errors';
 
-function requireExamId(examId: string | null): string {
-  if (!examId) throw new ApiError('NOT_FOUND', 'No such exam');
-  return examId;
-}
-
 export function buildGradesCsvRows(
   members: { userId: string; name: string; enrolmentNo: string | null }[],
   tasks: ExamContent['tasks'],
@@ -86,74 +81,53 @@ export function examRoutes(app: Hono<AppEnv>): void {
   }));
 
   implement(app, 'exams.get', async ({ db, examId, membership, now }) =>
-    getExamDetail(db, requireExamId(examId), membership, now),
+    getExamDetail(db, examId, membership, now),
   );
 
-  implement(app, 'exams.saveDraft', async ({ db, examId, body, now }) =>
-    saveDraft(db, requireExamId(examId), body, now),
+  implement(app, 'exams.saveDraft', async ({ db, examId, query, body, now }) =>
+    saveDraft(db, examId, body, query.rev, now),
   );
 
   implement(app, 'exams.updateSettings', async ({ db, examId, body, now }) =>
-    updateExamSettings(db, requireExamId(examId), body, now),
+    updateExamSettings(db, examId, body, now),
   );
 
-  implement(app, 'exams.publish', async ({ db, examId, now }) =>
-    publishExam(db, requireExamId(examId), now),
-  );
+  implement(app, 'exams.publish', async ({ db, examId, now }) => publishExam(db, examId, now));
 
   implement(app, 'exams.newVersion', async ({ db, examId, body, now }) =>
-    newExamVersion(db, requireExamId(examId), body.note, now),
+    newExamVersion(db, examId, body.note, now),
   );
 
   implement(app, 'exams.adjustTask', async ({ db, examId, params, body, now, user }) =>
-    adjustTask(db, requireExamId(examId), params.taskId, body, now, user.id),
+    adjustTask(db, examId, params.taskId, body, now, user.id),
   );
 
   implement(app, 'exams.gradesCsv', async ({ db, examId, now, user }) => {
-    const id = requireExamId(examId);
-    const exam = await getExam(db, id);
+    const exam = await getExam(db, examId);
     if (!exam) throw new ApiError('NOT_FOUND', 'No such exam');
     const state = stateOf(exam, now);
     if (state !== 'closed' && state !== 'released') {
       throw new ApiError('CONFLICT', 'CSV export is allowed only after closing');
     }
     const [finalVersion, adjustments, members, confirmedScores] = await Promise.all([
-      getVersion(db, id, exam.currentVersion),
-      getTaskAdjustments(db, id),
-      listStudentMembers(db, id),
-      getConfirmedScores(db, id),
+      getVersion(db, examId, exam.currentVersion),
+      getTaskAdjustments(db, examId),
+      listStudentMembers(db, examId),
+      getConfirmedScores(db, examId),
     ]);
     if (!finalVersion) throw new ApiError('NOT_FOUND', 'The exam has no final version');
     const adjustmentByTask = new Map(
       adjustments.map((adjustment) => [adjustment.taskId, adjustment]),
     );
     const tasks = finalVersion.snapshot.tasks;
-    const locale = user.locale;
-    const removedSuffix = locale === 'sl' ? ' (odstranjena)' : ' (removed)';
-    const headers =
-      locale === 'sl'
-        ? [
-            'Vpisna številka',
-            'Ime',
-            ...tasks.map((task) =>
-              adjustmentByTask.get(task.id)?.removed ? `${task.title}${removedSuffix}` : task.title,
-            ),
-            'Skupaj',
-            'Največ',
-            'Odstotek',
-            'Ocena',
-          ]
-        : [
-            'Enrolment number',
-            'Name',
-            ...tasks.map((task) =>
-              adjustmentByTask.get(task.id)?.removed ? `${task.title}${removedSuffix}` : task.title,
-            ),
-            'Total',
-            'Max',
-            'Percent',
-            'Grade',
-          ];
+    const [number, name, total, max, percent, mark, removed] =
+      user.locale === 'sl'
+        ? ['Vpisna številka', 'Ime', 'Skupaj', 'Največ', 'Odstotek', 'Ocena', 'odstranjena']
+        : ['Enrolment number', 'Name', 'Total', 'Max', 'Percent', 'Grade', 'removed'];
+    const titles = tasks.map((task) =>
+      adjustmentByTask.get(task.id)?.removed ? `${task.title} (${removed})` : task.title,
+    );
+    const headers = [number, name, ...titles, total, max, percent, mark];
 
     const rowValues = buildGradesCsvRows(
       members,
@@ -170,7 +144,7 @@ export function examRoutes(app: Hono<AppEnv>): void {
     return new Response(csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="grades-${id}.csv"`,
+        'Content-Disposition': `attachment; filename="grades-${examId}.csv"`,
       },
     });
   });

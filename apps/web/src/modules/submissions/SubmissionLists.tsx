@@ -27,19 +27,22 @@ type LateRow = {
 const submittedTasks = (member: SubmissionListMember) =>
   member.tasks.filter((task) => task.submissions > 0).length;
 
-/** Polled, so the list follows the exam and the late work after it. */
-function useSubmissionList(examId: string) {
+/**
+ * Polled until the exam closes; after that it loads with the page and when the tab is shown again.
+ * Each read grows with the exam, and D1's day has 5 million rows (CAP-8).
+ */
+function useSubmissionList(examId: string, closed: boolean) {
   return useQuery({
     queryKey: ['submissions.list', examId],
     queryFn: () => api('submissions.list', { params: { examId } }),
-    refetchInterval: LIMITS.pollIntervalMs,
+    refetchInterval: !closed && LIMITS.pollIntervalMs,
   });
 }
 
 /** How many joined and how much they submitted; nothing while there is nobody to count. */
 export function SubmissionCounts({ examId }: { examId: string }) {
   const { t } = useTranslation();
-  const members = useSubmissionList(examId).data?.members;
+  const members = useSubmissionList(examId, false).data?.members;
   if (!members?.length) return null;
   const done = members.reduce((sum, member) => sum + submittedTasks(member), 0);
   const total = members.reduce((sum, member) => sum + member.tasks.length, 0);
@@ -58,7 +61,7 @@ export function SubmissionCounts({ examId }: { examId: string }) {
 /** Who ran the hidden tests of a closed exam (S44); nothing while there is nothing to check. */
 export function HiddenTestsCard({ examId }: { examId: string }) {
   const { t } = useTranslation();
-  const data = useSubmissionList(examId).data;
+  const data = useSubmissionList(examId, true).data;
   const counted = data?.members
     .flatMap((member) => member.tasks)
     .filter((task) => task.countedSubmissionId !== null);
@@ -80,9 +83,17 @@ export function HiddenTestsCard({ examId }: { examId: string }) {
  * The live list of an exam (S31): who submitted what and who finished, and the late submissions
  * to accept or reject.
  */
-export function SubmissionLists({ examId, closesAt }: { examId: string; closesAt: string | null }) {
+export function SubmissionLists({
+  examId,
+  closesAt,
+  closed = false,
+}: {
+  examId: string;
+  closesAt: string | null;
+  closed?: boolean;
+}) {
   const { t } = useTranslation();
-  const list = useSubmissionList(examId);
+  const list = useSubmissionList(examId, closed);
   const members = list.data?.members;
 
   return (
