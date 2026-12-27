@@ -4,12 +4,13 @@ This file fixes these things for Part 1: the components, the stack, the decision
 
 ## 1. Components
 
-There are three deployed parts and three outside services.
+There are four deployed parts and three outside services.
 
 | Component | What it is | Serves | Talks to |
 | --- | --- | --- | --- |
 | App Worker | One Cloudflare Worker on the free plan (`apps/api`, with `apps/web` built into its static assets) | The React app as static assets, the JSON API under `/api/*`, and the cron handler, `LIMITS.cronRunsPerMinute` runs every minute | D1, Workers AI, Google, GitHub |
 | Runner site | A static site on Cloudflare Pages (`apps/runner`) | The runner page, its Web Worker script and the pinned Pyodide files | Nothing. Its CSP blocks every connection except to itself. |
+| Server sandbox | A Node.js service using rootless Podman (`apps/sandbox`) | Hidden-test execution after an exam closes | Only the App Worker's sandbox API over HTTPS |
 | Browser app | The React app running in a browser | Students and professors | Only `/api/*` on its own origin, and the runner iframe through `postMessage` |
 | D1 | Cloudflare D1 (SQLite), created in Western Europe | All data | |
 | Workers AI | Reached through the Worker's `AI` binding | Grading suggestions | Only the grading module calls it |
@@ -43,6 +44,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |
 | Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
 | Python in the browser | `pyodide`, one pinned version | files served from the runner site, never from a CDN |
+| Server sandbox | Node.js 22 or newer, rootless Podman, CPython 3.14.2 | Python slim image pinned by digest, no additional Python packages; TypeScript bundled with Vite (issue #174) |
 | Unit and Worker tests | `vitest`, `@cloudflare/vitest-plugin` | the renamed successor of `@cloudflare/vitest-pool-workers`, which is deprecated; use the `vitest` version it supports |
 | Browser tests | `@playwright/test` | Chromium |
 | Web unit tests | `@testing-library/react`, `jsdom` | dev only; for hooks and components in `apps/web` under Vitest. Screens and flows stay in Playwright |
@@ -102,7 +104,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `submissionsPerTask` | 50 | per student per task |
 | `submissionMaxRetries` | 3 | how often the browser resends a submission with the same `retryKey` after a `NetworkError` (`flows.md` section 3 step 7) |
 | `submissionRetryDelaysMs` | `[2000, 5000, 10000]` | wait before resends 1, 2 and 3 of a submission |
-| `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser before sending |
+| `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser runner or server sandbox before sending |
 | `graceMs` | 60000 | D12 |
 | `pollIntervalMs` | 60000 | D11 |
 | `pollRetryMs` | 10000 | how soon the browser asks for the status again after a failed poll, because Submit waits for a good one; not after a denial |
@@ -112,6 +114,10 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `sandboxPollMs` | 30000 | how long the server sandbox waits before it asks `sandbox.next` again after an answer with nothing to do (S44) |
 | `sandboxSeenMs` | 120000 | added to the time limits of a batch the server sandbox gets: until then, the professor's browser leaves the exam to the sandbox (`sandbox_status.seen_until`, S44) |
 | `sandboxTries` | 2 | how often `sandbox.next` hands out a batch of one exam that doesn't come back before the exam leaves `sandbox_queue` and the professor's browser checks it (S44) |
+| `sandboxMemoryBytes` | 134217728 | memory per container (128 MiB), with no additional swap |
+| `sandboxCpus` | 1 | CPU quota per container |
+| `sandboxPids` | 32 | maximum processes and threads per container |
+| `sandboxTmpBytes` | 16777216 | writable temporary filesystem per container (16 MiB) |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message, and the runner page for `clear.txt` before each request |
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
@@ -195,6 +201,19 @@ Build-time variables (Vite). The deploy workflow sets them from the same GitHub 
 
 Deployment names: Worker `codemark`, Pages project `codemark-runner`, D1 database `codemark-db`.
 
+### Server sandbox configuration
+
+The server sandbox runs separately from the Cloudflare deployment. Its TypeScript service is bundled with Vite and runs on Node.js with rootless Podman.
+
+| Name | Meaning |
+| --- | --- |
+| `SANDBOX_API_ORIGIN` | HTTPS origin of the App Worker |
+| `SANDBOX_SECRET` | The same secret as the Worker's sandbox API secret |
+| `SANDBOX_IMAGE` | The locally available Python image pinned by SHA-256 digest |
+| `SANDBOX_TEST_IMAGE` | Image used by the Podman integration tests; unset skips those tests |
+
+The service opens no listening port. It polls the API, executes one batch at a time and sends bounded results back. Configuration containing secrets stays outside the repository. See `apps/sandbox/README.md` for build, testing and operation.
+
 ### The deployment
 
 | What | Where |
@@ -254,7 +273,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | SEC-11 | The professor role comes only from `PROFESSOR_EMAILS` at each OAuth sign-in, or from the demo seed. No endpoint changes a user's role. |
 | SEC-12 | The Worker's secrets live only in Cloudflare secrets and in `.dev.vars` (git-ignored). The deploy workflow's Cloudflare API token and account ID live only in the GitHub environment `production`, which only `main` can use (section 5). Workers AI needs no key. |
 | SEC-13 | `DEMO_MODE` goes to `"false"` before any exam with real students. The project has no real students. |
-| SEC-14 | The server sandbox (S44) runs student code on a server of the team, only for the hidden-test check. Each runner request runs in its own new container, deleted afterwards: no network, not root, read-only files except one small temporary folder, nothing else of the server within reach, and limits on CPU, memory, processes, output and time. The sandbox gets the code, the inputs and the time limit, never an expected output (SEC-2) or whose code it is. It opens no port: it sends requests to the API and proves itself with a secret, which lives only in the Worker's Cloudflare secrets and on the server. The server's address and accounts never go in the repository, an issue or a pull request, because all of those are public. |
+| SEC-14 | The server sandbox (S44) runs student code on a server of the team, only for the hidden-test check. Each input of a runner request runs in its own new rootless container, deleted afterwards: no network, not root, read-only files except one small temporary folder, nothing else of the server within reach, and limits on CPU, memory, processes, output and time. The sandbox gets the code, the inputs and the time limit, never an expected output (SEC-2) or whose code it is. It opens no port: it sends requests to the API and proves itself with a secret, which lives only in the Worker's Cloudflare secrets and on the server. The server's address and accounts never go in the repository, an issue or a pull request, because all of those are public. |
 
 ## 7. Capacity rules
 
@@ -277,6 +296,9 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | The student's browser crashes | the code is back in the editor after reload | autosave to `localStorage` every 5 seconds (S14) |
 | A cron run is late or fails | nothing | `stateOf` uses the clock; the next run closes the exam and claims jobs |
 | Endless loops in the hidden-test check | a slower progress bar | each test stops at its time limit |
+| The server sandbox cannot execute a submission | hidden-test checking may take longer | omit the failed submission; the API eventually allows the professor's browser to check it |
+| A sandbox API response is lost | hidden-test checking may take longer | retry after `LIMITS.sandboxPollMs`, keeping pending results in memory |
+| A permanent sandbox API error occurs | hidden-test checking falls back to the professor's browser after the sandbox lease expires | stop the sandbox process with an error |
 | The professor closes the tab during the hidden-test check | the hidden-test check pauses | the next visit continues, because the server returns only unchecked submissions |
 | Workers AI is down or the daily grading budget is used up | "waiting for AI" | errors 3036 and 4006 cause a one-hour wait; a budget wait moves the job to 00:05 UTC the next day; neither wait spends an attempt; other failures retry with delays, with manual grading after 5 failed attempts |
 | The AI's answer fails the checks twice | "grade manually" | score records for the "ai" criteria get no suggestion |
