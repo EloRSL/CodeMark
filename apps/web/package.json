@@ -11,6 +11,7 @@
     "@codemark/contracts": "workspace:*",
     "@codemark/core": "workspace:*",
     "@codemirror/autocomplete": "catalog:",
+    "@codemirror/lang-javascript": "catalog:",
     "@codemirror/lang-python": "catalog:",
     "@codemirror/lang-sql": "catalog:",
     "@codemirror/language": "catalog:",

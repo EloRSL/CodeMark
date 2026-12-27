@@ -18,6 +18,14 @@ const ICONS: Record<Language, ReactNode> = {
       </text>
     </>
   ),
+  javascript: (
+    <>
+      <path d="M0 0h24v24H0z" />
+      <text x="22" y="21.5" textAnchor="end" className="fill-card text-[12px] font-bold">
+        JS
+      </text>
+    </>
+  ),
 };
 
 /** The language of a task's solution, one card for each (A2-urejanje, "Programski jezik"; S55). */

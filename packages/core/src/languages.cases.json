@@ -189,6 +189,33 @@
     "stderr": "Error: x (line 3)\n"
   },
   {
+    "name": "await outside a function",
+    "language": "javascript",
+    "code": "const read = async () => Number(readline());\nconst n = await read();\nconsole.log(n * 2);",
+    "input": "5\n",
+    "exitCode": 0,
+    "stdout": "10\n",
+    "stderr": ""
+  },
+  {
+    "name": "an error after an await",
+    "language": "javascript",
+    "code": "console.log(await 1);\nawait Promise.reject(new Error('x'));\nconsole.log(2);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "Error: x (line 2)\n"
+  },
+  {
+    "name": "a promise that never ends",
+    "language": "javascript",
+    "code": "console.log(1);\nawait new Promise(() => {});\nconsole.log(2);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
     "name": "no let, and its own readline",
     "language": "javascript",
     "code": "n = 2; const readline = 3; console.log(n * readline);",

@@ -62,7 +62,7 @@ async function runJavaScript(code, input) {
     if (exitCode) return;
     exitCode = 1;
     if (!(error instanceof Error)) return void (stderr += String(error) + '\n');
-    // the innermost line of the student's code; new Function puts two lines before it
+    // the innermost line of the student's code; the constructor puts two lines before it
     const frame = error.stack?.split('\n').find((f) => f.includes('<anonymous>:'));
     const at = frame && /.*<anonymous>:(\d+):\d+/.exec(frame);
     stderr += error.name + ': ' + error.message + (at ? ' (line ' + (at[1] - 2) + ')' : '') + '\n';
@@ -78,17 +78,14 @@ async function runJavaScript(code, input) {
     log: (...values) => void (stdout.length < max && (stdout += line(values))),
     error: (...values) => void (stderr.length < max && (stderr += line(values))),
   };
+  const AsyncFunction = (async () => {}).constructor; // so the code can use await anywhere
   let program;
   try {
-    program = new Function(code);
+    program = new AsyncFunction(code);
   } catch (error) {
     fail(error.name + ': ' + error.message); // the engine doesn't say which line
   }
-  try {
-    program?.();
-  } catch (error) {
-    fail(error);
-  }
+  program?.().catch(fail);
   // every waiting promise runs before a timer does; the second one lets a rejection be reported
   await new Promise((done) => later(() => later(done)));
   return { stdout: stdout.slice(0, max), stderr: stderr.slice(0, max), exitCode };

@@ -59,7 +59,7 @@ export function TaskList({
                 <span className="text-xs text-muted-foreground">
                   {t('exams.pointCount', { count: pointsOf(task) })} ·{' '}
                   {t('exams.testCount', { count: task.tests.length })} ·{' '}
-                  {t(`languages.${languageOf(task)}`)}
+                  {task.language === 'javascript' ? 'JS' : t(`languages.${languageOf(task)}`)}
                 </span>
               </button>
               <Button

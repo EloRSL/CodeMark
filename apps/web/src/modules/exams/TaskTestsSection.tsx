@@ -1,4 +1,5 @@
 import { LIMITS, type Task, type TestCase } from '@codemark/contracts';
+import { languageOf } from '@codemark/core';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useEffect, useLayoutEffect, useRef, type ComponentProps } from 'react';
@@ -153,6 +154,7 @@ export function TaskTestsSection({
   const { t } = useTranslation();
   const updateTest = (index: number, patch: Partial<TestCase>) =>
     update({ tests: task.tests.map((test, j) => (j === index ? { ...test, ...patch } : test)) });
+  const language = languageOf(task);
   const timeError = errorText('timeLimitMs');
   const testsError = errorText('tests');
   // from sm up the rows hide their own titles, so their tests and the AI's draft need these
@@ -170,8 +172,8 @@ export function TaskTestsSection({
 
   return (
     <SectionCard number={2} title={t('exams.tests')}>
-      {task.language === 'sql' && (
-        <p className="text-[13px] text-muted-foreground">{t('exams.testsHint.sql')}</p>
+      {language !== 'python' && (
+        <p className="text-[13px] text-muted-foreground">{t(`exams.testsHint.${language}`)}</p>
       )}
       {task.tests.length > 0 && columnTitles}
       {task.tests.map((test, index) => (
@@ -204,7 +206,7 @@ export function TaskTestsSection({
       )}
       {testsError && <FieldError>{testsError}</FieldError>}
       {/* the server drafts no SQL tests (api.md #34) */}
-      {requestDraft && task.language !== 'sql' && (
+      {requestDraft && language !== 'sql' && (
         <AiDraft<TestCase>
           askLabel={t('aiDraft.tests')}
           disabled={task.instructions.trim() === ''}

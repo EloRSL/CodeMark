@@ -3,7 +3,7 @@ import { defuse } from './prompt';
 
 // The AI draft prompts (internal-interfaces.md section 3, grading; S45). A change here raises the
 // version, which ai_requests records for each draft call.
-export const DRAFT_PROMPT_VERSION = 1;
+export const DRAFT_PROMPT_VERSION = 2;
 
 const { draftCriteria, draftPublicTests, draftHiddenTests, draftTextChars } = LIMITS;
 
@@ -29,20 +29,33 @@ ${
 }
 ${COMMON}`;
 
-const TESTS = `You draft the tests of one Python programming task for a professor, who checks and changes them before using them.
+// an SQL task gets no test drafts (api.md #34)
+const PROGRAM = {
+  python: { name: 'Python', io: 'The program reads input on standard input' },
+  javascript: {
+    name: 'JavaScript',
+    io: 'The program reads input line by line with readline() and prints with console.log(), where an array prints as [1,2,3]',
+  },
+};
+
+const TESTS = ({
+  name,
+  io,
+}: (typeof PROGRAM)['python']) => `You draft the tests of one ${name} programming task for a professor, who checks and changes them before using them.
 
 Answer with exactly one JSON object of this shape and no other text:
 {"tests":[{"visibility":"<public or hidden>","input":"<text>","expectedOutput":"<text>"}]}
 
 Rules:
 - Give ${draftPublicTests.min} to ${draftPublicTests.max} public tests and ${draftHiddenTests.min} to ${draftHiddenTests.max} hidden tests.
-- The program reads input on standard input; expectedOutput is exactly what a correct program prints, with a newline at the end of every line.
+- ${io}; expectedOutput is exactly what a correct program prints, with a newline at the end of every line.
 - Public tests show the students the input and output format. Hidden tests add edge cases.
 - Keep each input and expectedOutput short, a few lines, at most ${draftTextChars} characters.
 ${COMMON}`;
 
 export function buildDraftMessages(part: DraftPart, request: DraftRequest, previousError?: string) {
-  const { task, hasHiddenTests } = request;
+  const { task, hasHiddenTests, language } = request;
+  const program = PROGRAM[language === 'javascript' ? 'javascript' : 'python'];
   let user = `BEGIN TASK
 Title: ${defuse(task.title)}
 
@@ -53,7 +66,7 @@ END TASK`;
     user += `\n\nYour previous answer was rejected: ${previousError.slice(0, 1000)}\nAnswer again with only the JSON object.`;
   }
   return [
-    { role: 'system', content: part === 'rubric' ? RUBRIC(hasHiddenTests) : TESTS },
+    { role: 'system', content: part === 'rubric' ? RUBRIC(hasHiddenTests) : TESTS(program) },
     { role: 'user', content: user },
   ];
 }

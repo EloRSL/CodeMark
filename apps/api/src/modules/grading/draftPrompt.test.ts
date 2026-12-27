@@ -39,6 +39,22 @@ describe('buildDraftMessages', () => {
     expect(text('tests', without)).toContain(part);
   });
 
+  it('asks for the tests of a JavaScript task as its runner works, and changes nothing else', () => {
+    const python = text('tests', without);
+    const javascript = text('tests', { ...without, language: 'javascript' });
+    expect(python).toContain('one Python programming task');
+    expect(javascript).toContain('one JavaScript programming task');
+    expect(javascript).toContain('readline()');
+    expect(javascript).toContain('console.log()');
+    expect(javascript).toContain('[1,2,3]');
+    const lines = python.split('\n');
+    const changed = javascript.split('\n').filter((line, i) => line !== lines[i]);
+    expect(changed).toHaveLength(2);
+    expect(text('rubric', { ...withTests, language: 'javascript' })).toBe(
+      text('rubric', withTests),
+    );
+  });
+
   it('asks for a "runs" criterion only when the task has a hidden test', () => {
     expect(text('rubric', without)).toContain('give no criterion of kind "runs"');
     expect(text('rubric', without)).not.toContain('At most one criterion has kind "runs"');

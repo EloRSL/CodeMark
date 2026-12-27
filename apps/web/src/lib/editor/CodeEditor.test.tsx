@@ -43,6 +43,8 @@ describe('CodeEditor', () => {
     expect(coloured()).toBe('SELECT');
     rerender(<CodeEditor value="SELECT 1" autocomplete={false} />);
     expect(coloured()).toBe('1'); // in Python only the number has a colour
+    rerender(<CodeEditor value="const n = 1" autocomplete={false} language="javascript" />);
+    expect(coloured()).toBe('const');
   });
 
   it('drops the minimum height with fitContent, for a short read-only code', () => {

@@ -31,7 +31,10 @@ const task = (title: string, points: number, tests: number): Task => ({
     expectedOutput: '',
   })),
 });
-const tasks: Task[] = [task('First', 3, 1), { ...task('Second', 5, 4), language: 'sql' }];
+const tasks: Task[] = [
+  { ...task('First', 3, 1), language: 'javascript' },
+  { ...task('Second', 5, 4), language: 'sql' },
+];
 
 function renderList(overrides: Partial<Parameters<typeof TaskList>[0]> = {}) {
   const handlers = { onSelect: vi.fn(), onRemove: vi.fn(), onAdd: vi.fn() };
@@ -50,7 +53,7 @@ describe('TaskList', () => {
     expect(first!.textContent).toContain('exams.testCount:1');
     expect(second!.textContent).toContain('exams.pointCount:5');
     expect(second!.textContent).toContain('exams.testCount:4 · languages.sql');
-    expect(first!.textContent).toContain('exams.testCount:1 · languages.python');
+    expect(first!.textContent).toContain('exams.testCount:1 · JS');
   });
 
   it('marks only the open task, and picks, removes and adds', () => {
