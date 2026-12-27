@@ -59,16 +59,25 @@ async function runJavaScript(code, input) {
   const lines = input === '' ? [] : input.replace(/\r?\n$/, '').split(/\r?\n/);
   const later = setTimeout;
   let next = 0, stdout = '', stderr = '', exitCode = 0;
-  const show = (value) =>
-    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
+  const show = (value) => {
+    if (typeof value !== 'object' || value === null) return String(value);
+    try {
+      return JSON.stringify(value);
+    } catch (error) {
+      if (error instanceof Error) delete error.line; // in Safari a line of this program
+      throw error;
+    }
+  };
   const line = (values) => values.map(show).join(' ') + '\n';
   const fail = (error) => {
     if (exitCode) return;
     exitCode = 1;
     if (!(error instanceof Error)) return void (stderr += String(error) + '\n');
     // the innermost line of the student's code; the constructor puts two lines before it
-    const at = /(?:<anonymous>|> AsyncFunction):(\d+):\d+/.exec(error.stack); // Chromium and Node, or Firefox
-    stderr += error.name + ': ' + error.message + (at ? ' (line ' + (at[1] - 2) + ')' : '') + '\n';
+    const at =
+      /(?:<anonymous>|> AsyncFunction):(\d+):\d+/.exec(error.stack)?.[1] ?? // Chromium and Node, or Firefox
+      error.line; // Safari, whose stack has no lines
+    stderr += error.name + ': ' + error.message + (at ? ' (line ' + (at - 2) + ')' : '') + '\n';
   };
   if (typeof process === 'object') {
     process.on('unhandledRejection', fail);
