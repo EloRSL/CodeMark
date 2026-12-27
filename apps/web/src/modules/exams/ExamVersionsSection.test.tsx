@@ -31,6 +31,7 @@ const professor: ExamForProfessor = {
   draftRev: 0,
   finalVersionTasks: [],
   adjustments: [],
+  criterionAdjustments: [],
 };
 const nothing = () => undefined;
 
@@ -77,8 +78,8 @@ describe('ExamVersionsSection tasks in the grade', () => {
           ...professor,
           exam: { ...professor.exam, state: 'closed' },
           finalVersionTasks: [
-            { id: kept, title: 'Sum' },
-            { id: dropped, title: 'Max' },
+            { id: kept, title: 'Sum', criteria: [] },
+            { id: dropped, title: 'Max', criteria: [] },
           ],
           adjustments: [
             {

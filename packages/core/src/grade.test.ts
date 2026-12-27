@@ -6,6 +6,7 @@ const input = (overrides: Partial<GradeInput> = {}): GradeInput => ({
   tasks: [{ taskId: 'task-1', criteria: [{ criterionId: 'criterion-1', maxPoints: 10 }] }],
   confirmed: [{ taskId: 'task-1', criterionId: 'criterion-1', points: 8 }],
   adjustments: [],
+  criterionAdjustments: [],
   settings: DEFAULT_SETTINGS,
   ...overrides,
 });
@@ -25,6 +26,7 @@ describe('grade', () => {
       ],
       confirmed: [],
       adjustments: [],
+      criterionAdjustments: [],
       settings: DEFAULT_SETTINGS,
     };
     for (const [percent, gradeValue] of [
@@ -54,6 +56,7 @@ describe('grade', () => {
       tasks: [{ taskId: 'task-1', criteria: [{ criterionId: 'criterion-1', maxPoints: 100 }] }],
       confirmed: [{ taskId: 'task-1', criterionId: 'criterion-1', points: 57 }],
       adjustments: [],
+      criterionAdjustments: [],
       settings: {
         ...DEFAULT_SETTINGS,
         thresholds: { '6': 50, '7': 57, '8': 70, '9': 80, '10': 90 },
@@ -83,6 +86,48 @@ describe('grade', () => {
     ).toMatchObject({ total: 8, max: 0, percent: 0, grade: 5 });
   });
 
+  // S50. Both tasks have the same criterion IDs, which are unique only within a task.
+  it.each([
+    ['without bonus', { removed: true, keepAsBonus: false }, undefined, { total: 11, max: 16 }],
+    ['with bonus', { removed: true, keepAsBonus: true }, undefined, { total: 15, max: 16 }],
+    ['counted again', { removed: false, keepAsBonus: false }, undefined, { total: 15, max: 20 }],
+    [
+      'without bonus in a bonus task',
+      { removed: true, keepAsBonus: false },
+      { removed: true, keepAsBonus: true },
+      { total: 11, max: 10 },
+    ],
+    [
+      'with bonus in a task removed without bonus',
+      { removed: true, keepAsBonus: true },
+      { removed: true, keepAsBonus: false },
+      { total: 9, max: 10 },
+    ],
+  ])('handles a removed criterion %s', (_name, criterion, task, expected) => {
+    const criteria = [
+      { criterionId: 'a', maxPoints: 4 },
+      { criterionId: 'b', maxPoints: 6 },
+    ];
+    expect(
+      grade(
+        input({
+          tasks: [
+            { taskId: 'task-1', criteria },
+            { taskId: 'task-2', criteria },
+          ],
+          confirmed: [
+            { taskId: 'task-1', criterionId: 'a', points: 4 },
+            { taskId: 'task-1', criterionId: 'b', points: 2 },
+            { taskId: 'task-2', criterionId: 'a', points: 3 },
+            { taskId: 'task-2', criterionId: 'b', points: 6 },
+          ],
+          adjustments: task ? [{ taskId: 'task-1', ...task }] : [],
+          criterionAdjustments: [{ taskId: 'task-1', criterionId: 'a', ...criterion }],
+        }),
+      ),
+    ).toMatchObject(expected);
+  });
+
   it('applies a threshold exactly and never exceeds grade 10', () => {
     const settings: ExamSettings = {
       ...DEFAULT_SETTINGS,
@@ -94,6 +139,7 @@ describe('grade', () => {
         tasks: [{ taskId: 'task-1', criteria: [{ criterionId: 'a', maxPoints: 1 }] }],
         confirmed: [{ taskId: 'task-1', criterionId: 'a', points: 10 }],
         adjustments: [],
+        criterionAdjustments: [],
         settings,
       }),
     ).toMatchObject({ grade: 10, percent: 1000 });

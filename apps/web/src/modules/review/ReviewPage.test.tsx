@@ -110,11 +110,12 @@ function exam(state: ExamForProfessor['exam']['state']): ExamForProfessor {
     draft: { schemaVersion: 1, tasks: [] },
     draftRev: 0,
     finalVersionTasks: [
-      { id: TASK, title: 'Digits' },
-      { id: TASK2, title: 'Sums' },
+      { id: TASK, title: 'Digits', criteria: [] },
+      { id: TASK2, title: 'Sums', criteria: [] },
     ],
     versions: [],
     adjustments: [],
+    criterionAdjustments: [],
   };
 }
 
@@ -136,6 +137,8 @@ const item = (
   rounds: 0,
   studentGraded: 0,
   studentTotal: 1,
+  identical: 0,
+  identicalTo: [],
   ...fields,
 });
 // The two rows differ in every field, so a value shown in the wrong row fails a test.

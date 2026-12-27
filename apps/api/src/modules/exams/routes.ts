@@ -1,5 +1,10 @@
 import { grade, stateOf } from '@codemark/core';
-import type { ExamContent, ExamSettings, TaskAdjustment } from '@codemark/contracts';
+import type {
+  CriterionAdjustment,
+  ExamContent,
+  ExamSettings,
+  TaskAdjustment,
+} from '@codemark/contracts';
 import type { Hono } from 'hono';
 import type { AppEnv } from '../../http/context';
 import { implement } from '../../http/registry';
@@ -9,7 +14,9 @@ import {
   getExam,
   getExamDetail,
   getVersion,
+  getCriterionAdjustments,
   getTaskAdjustments,
+  adjustCriterion,
   adjustTask,
   createExam,
   listExams,
@@ -30,6 +37,7 @@ export function buildGradesCsvRows(
     points: number;
   }[],
   adjustments: TaskAdjustment[],
+  criterionAdjustments: CriterionAdjustment[],
   settings: ExamSettings,
 ): string[][] {
   const scoresByStudent = Map.groupBy(confirmedScores, (score) => score.studentId);
@@ -40,25 +48,28 @@ export function buildGradesCsvRows(
       maxPoints: criterion.maxPoints,
     })),
   }));
-  const gradeAdjustments = adjustments.map((adjustment) => ({
-    taskId: adjustment.taskId,
-    removed: adjustment.removed,
-    keepAsBonus: adjustment.keepAsBonus,
-  }));
+  // S50: the points of a criterion removed without bonus are left out of its task's column
+  const isLeftOut = (taskId: string, criterionId: string) =>
+    criterionAdjustments.some(
+      (a) => a.taskId === taskId && a.criterionId === criterionId && a.removed && !a.keepAsBonus,
+    );
   const decimal = (value: number) => value.toFixed(2).replace('.', ',');
   return members.map((member) => {
     const studentScores = scoresByStudent.get(member.userId) ?? [];
     const result = grade({
       tasks: gradeTasks,
       confirmed: studentScores,
-      adjustments: gradeAdjustments,
+      adjustments,
+      criterionAdjustments,
       settings,
     });
     return [
       member.enrolmentNo ?? '',
       member.name,
       ...tasks.map((task) => {
-        const taskScores = studentScores.filter((score) => score.taskId === task.id);
+        const taskScores = studentScores.filter(
+          (score) => score.taskId === task.id && !isLeftOut(task.id, score.criterionId),
+        );
         return taskScores.length
           ? decimal(taskScores.reduce((total, score) => total + score.points, 0))
           : '';
@@ -102,6 +113,10 @@ export function examRoutes(app: Hono<AppEnv>): void {
     adjustTask(db, examId, params.taskId, body, now, user.id),
   );
 
+  implement(app, 'exams.adjustCriterion', async ({ db, examId, params, body, now, user }) =>
+    adjustCriterion(db, examId, params, body, now, user.id),
+  );
+
   implement(app, 'exams.gradesCsv', async ({ db, examId, now, user }) => {
     const exam = await getExam(db, examId);
     if (!exam) throw new ApiError('NOT_FOUND', 'No such exam');
@@ -109,9 +124,10 @@ export function examRoutes(app: Hono<AppEnv>): void {
     if (state !== 'closed' && state !== 'released') {
       throw new ApiError('CONFLICT', 'CSV export is allowed only after closing');
     }
-    const [finalVersion, adjustments, members, confirmedScores] = await Promise.all([
+    const [finalVersion, adjustments, byCriterion, members, confirmedScores] = await Promise.all([
       getVersion(db, examId, exam.currentVersion),
       getTaskAdjustments(db, examId),
+      getCriterionAdjustments(db, examId),
       listStudentMembers(db, examId),
       getConfirmedScores(db, examId),
     ]);
@@ -134,6 +150,7 @@ export function examRoutes(app: Hono<AppEnv>): void {
       tasks,
       confirmedScores,
       adjustments,
+      byCriterion,
       exam.settings,
     );
     const csvEscape = (value: string) => {

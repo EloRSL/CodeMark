@@ -197,7 +197,7 @@ type Notice = {
 | `task_changed` | null: every student of the exam | exams, on a new version in state `open` |
 | `exam_closed` | the exam's professor | exams, from the cron, once |
 | `results_released` | null: every student of the exam | review, on release |
-| `grade_changed` | one student, or null after a task removal | review (a released score changed), exams (a task removed after release) |
+| `grade_changed` | one student, or null after a task or criterion removal | review (a released score changed), exams (a task or criterion removed after release) |
 | `late_decision` | the student who submitted | submissions |
 
 ## runner.ts
@@ -406,9 +406,10 @@ type ExamForProfessor = {
   settings: ExamSettings;
   draft: ExamContent;
   draftRev: number;               // one more with every saved draft; exams.saveDraft takes it back
-  finalVersionTasks: { id: Uuid; title: string }[]; // the current version's tasks for adjustments (the final version once closed); [] before publishing
+  finalVersionTasks: { id: Uuid; title: string; criteria: { id: Uuid; name: string; maxPoints: number }[] }[]; // the current version's tasks for adjustments (the final version once closed); [] before publishing
   versions: ExamVersionInfo[];    // oldest first
   adjustments: TaskAdjustment[];
+  criterionAdjustments: CriterionAdjustment[];
 };
 
 type ExamForStudent = {
@@ -436,6 +437,7 @@ type VersionResponse = { version: number };
 
 type TaskAdjustmentBody = { removed: boolean; keepAsBonus: boolean };
 type TaskAdjustment = { taskId: Uuid; removed: boolean; keepAsBonus: boolean; decidedAt: IsoDateTime };
+type CriterionAdjustment = TaskAdjustment & { criterionId: Uuid };   // one criterion of the task (S50)
 ```
 
 ## api/submissions.ts
@@ -565,6 +567,8 @@ type ReviewQueueItem = {
   rounds: number;                 // grading rounds stored so far, 0 to LIMITS.gradingRounds (S46)
   studentGraded: number;          // of all the student's counted submissions, those with every criterion confirmed
   studentTotal: number;           // all the student's counted submissions, whatever the filter
+  identical: number;              // other students' counted submissions of the same task with the same code (S49)
+  identicalTo: { submissionId: Uuid; studentName: string }[];   // the first of them in queue order, at most LIMITS.identicalShown
 };
 type ReviewQueue = {
   items: ReviewQueueItem[];       // at most LIMITS.reviewPageSize
@@ -633,6 +637,8 @@ type MyResults = {
       name: string;
       kind: CriterionKind;
       maxPoints: number;
+      removed: boolean;           // this criterion alone; the task has its own (S50)
+      keepAsBonus: boolean;
       points: number | null;      // released confirmed points; null if not released yet
       reason: string | null;
       comment: string | null;

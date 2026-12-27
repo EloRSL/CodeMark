@@ -7,6 +7,7 @@ import {
   costPerGrading,
   parseScores,
   qualityBars,
+  rejectedAnswers,
   resumeFrom,
   runSamples,
   type Report,
@@ -46,6 +47,7 @@ const perfect = (): SampleResult[] =>
     sample: s.name,
     points: Object.fromEntries(s.criteria.map((c) => [c.id, c.reference])),
     failedTwice: false,
+    rejected: [],
     inputTokens: 0,
     outputTokens: 0,
     neurons: 0,
@@ -185,6 +187,71 @@ describe('runSamples', () => {
     expect(request.criteria.map((c) => c.description)).toEqual(['', '', '']);
   });
 
+  it('sends new random criterion IDs and keeps the IDs of scores.csv in the results', async () => {
+    const spy = vi.fn(fake.suggestScores);
+    const { results } = await run({ name: 'fake', suggestScores: spy });
+    const sent = spy.mock.calls.flatMap(([request]) => request.criteria.map((c) => c.id));
+    expect(sent).toHaveLength(67); // the 97 criteria without the 30 "runs"
+    expect(new Set(sent).size).toBe(sent.length);
+    for (const id of sent) {
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(id).not.toMatch(/^0{8}/);
+    }
+    expect(results.map((r) => Object.keys(r.points))).toEqual(
+      samples.map((s) => s.criteria.map((c) => c.id)),
+    );
+  });
+
+  it('gives each criterion its own points when the answer has another order', async () => {
+    const { results } = await run(
+      {
+        name: 'workers-ai',
+        async suggestScores(request) {
+          const { usage } = await fake.suggestScores(request);
+          const criteria = request.criteria.map((c, i) => ({
+            criterionId: c.id,
+            points: i / 2,
+            quotes: [],
+            reason: '',
+          }));
+          const runs = { smallTypo: false, reason: '' };
+          return { raw: JSON.stringify({ criteria: criteria.reverse(), runs }), usage };
+        },
+      },
+      perfect().slice(1),
+    );
+    expect(Object.values(results.at(-1)!.points)).toEqual([0, 0.5, 1, 3]);
+  });
+
+  it('names the criterion of a bad answer by its ID in scores.csv, the first answer first', async () => {
+    const usage = { model: 'm', inputTokens: 1, outputTokens: 1, neurons: 0 };
+    const none = JSON.stringify({ criteria: [], runs: { smallTypo: false, reason: '' } });
+    const suggestScores = vi
+      .fn<Grader['suggestScores']>()
+      .mockResolvedValueOnce({ raw: none, usage })
+      .mockResolvedValueOnce({ raw: 'no', usage });
+    const { results } = await run({ name: 'workers-ai', suggestScores }, perfect().slice(1));
+    expect(results.at(-1)!.rejected).toEqual([
+      `Criterion ${samples[0]!.criteria[0]!.id} must appear exactly once, found 0.`,
+      'The answer is not valid JSON.',
+    ]);
+  });
+
+  it('counts the first answers and the retries that failed the checks', async () => {
+    const usage = { model: 'm', inputTokens: 1, outputTokens: 1, neurons: 0 };
+    const suggestScores = vi.fn<Grader['suggestScores']>(fake.suggestScores);
+    const bad = { raw: 'no', usage };
+    // the first sample fails twice, the second once
+    suggestScores.mockResolvedValueOnce(bad).mockResolvedValueOnce(bad).mockResolvedValueOnce(bad);
+    const { results } = await run({ name: 'workers-ai', suggestScores });
+    expect(results.slice(0, 3).map((r) => [r.failedTwice, r.rejected.length])).toEqual([
+      [true, 2],
+      [false, 1],
+      [false, 0],
+    ]);
+    expect(rejectedAnswers(results)).toEqual({ first: 2, retries: 1 });
+  });
+
   it('skips the samples of an earlier run', async () => {
     const done = perfect().slice(0, 28);
     const { results, save } = await run(fake, done);
@@ -203,6 +270,7 @@ describe('runSamples', () => {
       sample: samples[0]!.name,
       points: expect.anything(),
       failedTwice: true,
+      rejected: ['The answer is not valid JSON.', 'The answer is not valid JSON.'],
       inputTokens: 20,
       outputTokens: 10,
       neurons: 4,

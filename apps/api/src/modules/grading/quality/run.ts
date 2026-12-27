@@ -51,6 +51,7 @@ export type SampleResult = {
   sample: string;
   points: Record<string, number | null>; // by criterion ID; null after two bad answers
   failedTwice: boolean;
+  rejected: string[]; // why each bad answer failed the checks: the first one, then the retry
 } & Used;
 
 /** "2/3 error ValueError": passed, total, and how the first failing test failed. */
@@ -97,18 +98,33 @@ async function gradeSample(
   code: string,
   used: Used,
 ): Promise<SampleResult> {
+  // random IDs, as in real exams; the report keeps the IDs of scores.csv
+  const sentIds = new Map(sample.criteria.map((c) => [c.id, crypto.randomUUID()]));
   const request: GradingRequest = {
     task: sample.task,
     criteria: sample.criteria
       .filter((c) => c.kind === 'ai')
-      .map(({ id, name, maxPoints }) => ({ id, name, description: '', maxPoints })),
+      .map(({ id, name, maxPoints }) => ({
+        id: sentIds.get(id)!,
+        name,
+        description: '',
+        maxPoints,
+      })),
     numberedCode: numberLines(code),
     check: sample.check,
   };
+  const rejected: string[] = [];
   const graded = await askAi(provider, request, code, async (call) => {
     if (call.status === 'error') {
       used.neurons += call.neurons;
       return;
+    }
+    if (call.status === 'invalid') {
+      const known = [...sentIds].reduce(
+        (text, [id, sent]) => text.replaceAll(sent, id),
+        call.error!,
+      );
+      rejected.push(known);
     }
     used.inputTokens += call.usage.inputTokens;
     used.outputTokens += call.usage.outputTokens;
@@ -118,12 +134,13 @@ async function gradeSample(
     c.id,
     c.kind === 'runs'
       ? runsSuggestion({ maxPoints: c.maxPoints, code, ...sample.check, graded }).points
-      : (graded?.answer.criteria.find((a) => a.criterionId === c.id)?.points ?? null),
+      : (graded?.answer.criteria.find((a) => a.criterionId === sentIds.get(c.id))?.points ?? null),
   ]);
   return {
     sample: sample.name,
     points: Object.fromEntries(points),
     failedTwice: !graded,
+    rejected,
     ...used,
   };
 }
@@ -225,6 +242,17 @@ export function costPerGrading(results: SampleResult[], lost: Used): Used {
     inputTokens: Math.round(mean('inputTokens')),
     outputTokens: Math.round(mean('outputTokens')),
     neurons: mean('neurons'),
+  };
+}
+
+/**
+ * How many first answers and how many of their retries failed the checks. Only finished samples
+ * count: when the retry's call fails, the sample is graded again and its first bad answer isn't here.
+ */
+export function rejectedAnswers(results: SampleResult[]): { first: number; retries: number } {
+  return {
+    first: results.filter((r) => r.rejected.length > 0).length,
+    retries: results.filter((r) => r.failedTwice).length,
   };
 }
 

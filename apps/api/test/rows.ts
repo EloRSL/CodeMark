@@ -5,7 +5,14 @@ import { env } from 'cloudflare:workers';
 import { getTableColumns, type Table } from 'drizzle-orm';
 import { app } from '../src/app';
 import { createDb, type BatchItem, type Db } from '../src/db/client';
-import { examMembers, examVersions, exams, submissions, users } from '../src/db/schema';
+import {
+  criterionAdjustments,
+  examMembers,
+  examVersions,
+  exams,
+  submissions,
+  users,
+} from '../src/db/schema';
 import { signIn } from './client';
 
 /** The seeded exams open at T0 and close at T0 + 1 hour; set `clock` to the state you need. */
@@ -79,7 +86,8 @@ function content(taskIds: string[]): ExamContent {
       starterCode: '',
       timeLimitMs: LIMITS.timeLimitMs.default,
       criteria: [
-        { id: crypto.randomUUID(), name: 'Works', description: '', maxPoints: 1, kind: 'ai' },
+        // the task's own ID, so that a test can name the criterion in a path
+        { id, name: 'Works', description: '', maxPoints: 1, kind: 'ai' },
       ],
       tests: [
         {
@@ -190,6 +198,22 @@ export async function seedLoadExam(
       (rows) => db.insert(examMembers).values(rows.map((r) => ({ ...r, examId, joinedAt: T0 }))),
     ),
     ...chunked(submissions, submissionRows, (rows) => db.insert(submissions).values(rows)),
+    // `removed` is false, so these change no grade: only a query without its exam notices them.
+    ...chunked(
+      criterionAdjustments,
+      taskIds.flatMap((taskId) =>
+        Array.from({ length: 10 }, () => ({
+          examId,
+          taskId,
+          criterionId: crypto.randomUUID(),
+          removed: false,
+          keepAsBonus: false,
+          decidedBy: professor,
+          decidedAt: T0,
+        })),
+      ),
+      (rows) => db.insert(criterionAdjustments).values(rows),
+    ),
   ];
   if (!first) throw new Error('seedLoadExam built no statements');
   await db.batch([first, ...rest]);

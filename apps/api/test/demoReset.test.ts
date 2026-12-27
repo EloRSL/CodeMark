@@ -52,6 +52,7 @@ const usedRows = (exam: string, submission: string) => [
   `UPDATE exams SET released_at = ${R} WHERE id = '${exam}';`,
   `INSERT INTO class_list (exam_id, enrolment_no) VALUES ('${exam}', '63249999');`,
   `INSERT INTO task_adjustments (exam_id, task_id, removed, keep_as_bonus, decided_by, decided_at) VALUES ('${exam}', '${crypto.randomUUID()}', 1, 0, '${DEMO_USERS.professor.id}', ${R});`,
+  `INSERT INTO criterion_adjustments (exam_id, task_id, criterion_id, removed, keep_as_bonus, decided_by, decided_at) VALUES ('${exam}', '${crypto.randomUUID()}', '${crypto.randomUUID()}', 1, 0, '${DEMO_USERS.professor.id}', ${R});`,
   `INSERT INTO grading_rounds (id, submission_id, round, points, ai_request_id, created_at) VALUES ('${crypto.randomUUID()}', '${submission}', 2, NULL, NULL, ${R});`,
   `INSERT INTO notices (exam_id, user_id, kind, payload, created_at) VALUES ('${exam}', NULL, 'results_released', '{}', ${R});`,
   `INSERT INTO sandbox_queue (exam_id, queued_at, open_batches) VALUES ('${exam}', ${R}, 1);`,

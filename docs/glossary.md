@@ -41,6 +41,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Grace period | `LIMITS.graceMs` | 60 seconds after the closing time during which a submission still counts as on time. Students never see it. |
 | Finishing early | `exams.finish`, `finished_at` | A student ends their own exam before the closing time (S53). It is final: they can't submit in that exam any more. The exam stays open for the other students, and the hidden-test check and the grading still wait until it closes. |
 | Task adjustment | `task_adjustments` row | The professor's decision after the exam to remove a task from the grade, optionally keeping its points as a bonus. |
+| Criterion adjustment | `criterion_adjustments` row | The same decision for a single criterion of a task (S50). |
 
 ## Submissions and tests
 

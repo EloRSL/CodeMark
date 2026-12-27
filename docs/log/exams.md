@@ -9,6 +9,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 - What: ask `languageOf` instead of reading `task.language`, which is missing for Python. `languageLocked` disables the picker for a task of the current version; one added after publishing can still choose.
 - Added: 2026-12-27.
 
+### `exams.adjustCriterion` and `getCriterionAdjustments` (S50)
+- Where: `adjustCriterion` in `apps/api/src/modules/exams/service.ts`, the table `criterion_adjustments`, and `grade()` in `packages/core/src/grade.ts`.
+- What: removes one criterion of a task from the grade, as `exams.adjustTask` does for a task. Everything that calls `grade()` passes `criterionAdjustments` too. `neededCriteria` in `review/release.ts`, which replaces `skippedTasks`, says which criteria still need a confirmed score.
+- Added: 2026-12-26.
+
 ### A draft that is open twice
 - Where: `useDraftSaving.ts` (`rev`, `isConflict`), `ExamPage.tsx`.
 - What: every save sends the revision the page started from (`api.md` #14). When a newer draft is stored, the page keeps what was typed and says so; a page where nothing was changed takes the newer draft over. After saves whose answers were lost, the page compares the stored draft with what it sent, so its own save isn't a conflict. A refused page saves nothing more by itself, and leaving it asks whether to lose the changes.
