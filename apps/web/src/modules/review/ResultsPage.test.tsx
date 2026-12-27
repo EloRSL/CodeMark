@@ -40,6 +40,7 @@ const id = (n: string) => `00000000-0000-4000-8000-0000000000${n}`;
 
 const notReleased: MyResults = {
   released: false,
+  grading: [],
   tasks: [],
   total: 0,
   max: 0,
@@ -48,6 +49,7 @@ const notReleased: MyResults = {
 };
 const released: MyResults = {
   released: true,
+  grading: [],
   tasks: [
     {
       taskId: id('a1'),

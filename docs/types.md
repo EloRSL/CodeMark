@@ -619,6 +619,7 @@ type ReleaseResponse = { releasedAt: IsoDateTime };
 
 type MyResults = {
   released: boolean;
+  grading: { taskId: Uuid; title: string; graded: boolean }[];   // while the exam is closed and not released: the caller's counted submissions, never points (S47); [] otherwise
   tasks: {
     taskId: Uuid;
     title: string;
