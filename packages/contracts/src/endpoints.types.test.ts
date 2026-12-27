@@ -10,6 +10,11 @@ describe('endpoint type helpers', () => {
       examId: string;
       taskId: string;
     }>();
+    expectTypeOf<ParamsOf<'exams.adjustCriterion'>>().toEqualTypeOf<{
+      examId: string;
+      taskId: string;
+      criterionId: string;
+    }>();
     expectTypeOf<ParamsOf<'exams.get'>>().toEqualTypeOf<{ examId: string }>();
     expectTypeOf<ParamsOf<'me.get'>>().toEqualTypeOf<Record<never, string>>();
   });

@@ -136,6 +136,7 @@ function gradeOf(user: (typeof students)[number]) {
     ],
     confirmed: confirmedPoints[user].map((score) => ({ taskId: task.id, ...score })),
     adjustments: [],
+    criterionAdjustments: [],
     settings,
   });
   // MyResults rounds the percent to 2 decimals.

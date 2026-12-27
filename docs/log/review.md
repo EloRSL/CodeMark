@@ -17,7 +17,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### `review.statistics` and the class statistics screen
 - What: `GET /api/exams/{examId}/statistics` (`review/statistics.ts`, `ExamStatistics` in the contracts) and `StatisticsPage.tsx` at `/exams/:examId/statistics`, opened from the header of a closed exam.
-- Shared with release: `skippedTasks` and `isConfirmed` in `review/release.ts` say when a submission needs no more confirming.
+- Shared with release: `neededCriteria` and `isConfirmed` in `review/release.ts` say when a submission needs no more confirming.
 - Why: the design has the screen (A2-statistika). It is S54 in `scope.md`.
 - Added: 2026-12-24.
 

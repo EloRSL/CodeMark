@@ -143,6 +143,7 @@ type GradeInput = {
   tasks: { taskId: string; criteria: { criterionId: string; maxPoints: number }[] }[];   // final version
   confirmed: { taskId: string; criterionId: string; points: number }[];  // one student's counted submissions
   adjustments: { taskId: string; removed: boolean; keepAsBonus: boolean }[];
+  criterionAdjustments: { taskId: string; criterionId: string; removed: boolean; keepAsBonus: boolean }[];   // S50
   settings: ExamSettings;
 };
 type GradeResult = { total: number; max: number; percent: number; grade: 5 | 6 | 7 | 8 | 9 | 10 };
@@ -150,11 +151,11 @@ type GradeResult = { total: number; max: number; percent: number; grade: 5 | 6 |
 function grade(input: GradeInput): GradeResult;
 ```
 
-- `max` = sum of `maxPoints` of tasks that aren't removed.
-- `total` = confirmed points of tasks that aren't removed, plus confirmed points of removed tasks with `keepAsBonus`.
+- `max` = sum of `maxPoints` of the criteria that aren't removed, in tasks that aren't removed.
+- `total` = confirmed points of the criteria that count: neither the criterion nor its task is removed without `keepAsBonus`.
 - `percent` = `total / max * 100`, or 0 when `max` is 0. Not rounded here.
 - The value compared with the thresholds is `total` when `scale` is `points`, and `percent` when `scale` is `percent`. `grade` = the highest of 10, 9, 8, 7, 6 whose threshold is at most the value (with a tolerance of 1e-9), otherwise 5. It never exceeds 10, even when bonus points push `percent` past 100.
-- Required tests: both scales, a removed task with and without bonus, the cap at 10, a value exactly on a threshold, no confirmed points.
+- Required tests: both scales, a removed task and a removed criterion with and without bonus, a removed criterion in a removed task, the cap at 10, a value exactly on a threshold, no confirmed points.
 
 ### studentView.ts [bjaksic84]
 
@@ -251,6 +252,7 @@ function getVersion(db: Db, examId: string, version: number):
 function getStarterCodes(db: Db, examId: string): Promise<{ taskId: string; code: string }[]>;   // of every version (S49)
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
+function getCriterionAdjustments(db: Db, examId: string): Promise<CriterionAdjustment[]>;
 function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
 function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```

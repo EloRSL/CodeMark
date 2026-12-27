@@ -69,6 +69,18 @@ describe('rows read as the exam grows (CAP-8)', () => {
     });
   });
 
+  it("the professor's exams.adjustCriterion doesn't grow with the class (S50)", async () => {
+    clock.set(CLOSED);
+    await expectRowsGrowth({
+      user: 'professor',
+      growth: 'none',
+      closed: true,
+      method: 'PUT',
+      path: ({ examId, taskIds: [id] }) => `/exams/${examId}/tasks/${id}/criteria/${id}/adjustment`,
+      body: () => ({ removed: true, keepAsBonus: false }),
+    });
+  });
+
   it("student1's submissions.create doesn't grow with the class", async () => {
     clock.set(OPEN);
     await expectRowsGrowth({

@@ -110,11 +110,12 @@ function exam(state: ExamForProfessor['exam']['state']): ExamForProfessor {
     draft: { schemaVersion: 1, tasks: [] },
     draftRev: 0,
     finalVersionTasks: [
-      { id: TASK, title: 'Digits' },
-      { id: TASK2, title: 'Sums' },
+      { id: TASK, title: 'Digits', criteria: [] },
+      { id: TASK2, title: 'Sums', criteria: [] },
     ],
     versions: [],
     adjustments: [],
+    criterionAdjustments: [],
   };
 }
 

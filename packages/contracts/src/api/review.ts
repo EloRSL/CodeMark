@@ -180,6 +180,8 @@ export const MyResults = z
             name: z.string(),
             kind: CriterionKind,
             maxPoints: z.number(),
+            removed: z.boolean(), // this criterion alone; the task has its own (S50)
+            keepAsBonus: z.boolean(),
             points: z.number().nullable(), // released confirmed points; null if not released yet
             reason: z.string().nullable(),
             comment: z.string().nullable(),
