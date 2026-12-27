@@ -294,9 +294,50 @@ describe('runDueJobs', () => {
       lastError: 'run stopped before it finished',
     });
     expect(onFailed).toHaveBeenCalledOnce();
-    expect(onFailed.mock.calls[0]![1].attempt).toBe(LIMITS.jobMaxAttempts);
+    expect(onFailed.mock.calls[0]![1].attempt).toBe(LIMITS.jobMaxAttempts + 1);
     expect(run).not.toHaveBeenCalled(); // the failed job used up the limit of 1
     expect(await row('grade:2')).toMatchObject({ status: 'queued' });
+  });
+
+  it('finishes a job whose run was stopped in the middle of onFailed (#185)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await enqueue(db, job(1), T);
+    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts - 1 });
+    const { handlers, run, onFailed } = spyHandlers(async () => {
+      throw new Error('run broke');
+    });
+    onFailed.mockImplementationOnce(() => new Promise(() => {})); // stopped: it never comes back
+    void runDueJobs(db, env, T, 1, handlers);
+    await vi.waitFor(() => expect(onFailed).toHaveBeenCalledOnce());
+    expect(await row('grade:1')).toMatchObject({ status: 'running' });
+
+    const later = T + LIMITS.jobLockMs + 1;
+    expect(await runDueJobs(db, env, later, 1, handlers)).toBe(1);
+    expect(run).toHaveBeenCalledOnce();
+    expect(onFailed).toHaveBeenCalledTimes(2);
+    expect(await row('grade:1')).toMatchObject({ status: 'failed', lockedUntil: null });
+    log.mockRestore();
+  });
+
+  it('gives up on a job stopped on every try, and says so', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await enqueue(db, job(1), T);
+    await enqueue(db, job(2), T);
+    await lockExpired('grade:1', 2 * LIMITS.jobMaxAttempts);
+    await lockExpired('grade:2', 2 * LIMITS.jobMaxAttempts - 1);
+    const { handlers, onFailed } = spyHandlers();
+    expect(await runDueJobs(db, env, T, 2, handlers)).toBe(1);
+    expect(onFailed.mock.calls.map(([payload]) => payload)).toEqual([{ submissionId: sub(2) }]);
+    const { id, ...given } = await row('grade:1');
+    expect(given).toMatchObject({
+      status: 'failed',
+      lockedUntil: null,
+      lastError: 'run stopped before it finished',
+    });
+    expect(log.mock.calls).toEqual([
+      [`job ${id} was stopped on every try, so its onFailed never finished`],
+    ]);
+    log.mockRestore();
   });
 
   it('counts the jobs it failed toward the limit, and claims only the rest', async () => {
