@@ -9,6 +9,7 @@ export function containerArgs(name: string, image: string, code = 'pass'): strin
     'create',
     '--name',
     name,
+    '--label=codemark.sandbox=true',
     '--pull=never',
     '--timeout',
     String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),

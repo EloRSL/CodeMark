@@ -10,6 +10,9 @@ describe('Sandbox container configuration', () => {
       String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),
     );
   });
+  it('labels containers for sandbox startup cleanup', () => {
+    expect(args).toContain('--label=codemark.sandbox=true');
+  });
   it('disables networking', () => {
     expect(args).toContain('--network=none');
   });

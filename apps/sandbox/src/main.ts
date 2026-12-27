@@ -4,9 +4,12 @@ import { readConfig } from './config';
 import { createPoller } from './poll';
 import { createRunner } from './runner';
 import { ContainerCleanupError } from './lifecycle';
+import { prepareSandbox } from './startup';
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
+  await prepareSandbox();
+
   const api = createSandboxApi(config.origin, config.secret);
   const runner = createRunner(config.image);
   const poll = createPoller(api, runner);
