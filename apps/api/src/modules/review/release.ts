@@ -108,15 +108,17 @@ async function notReady(
 export async function releaseResults(
   db: Db,
   input: { examId: string; professorId: string; now: number },
+  again = false,
 ): Promise<ReleaseResponse> {
   const { examId, professorId, now } = input;
   const { exam, state } = await examAndState(db, examId, now);
   // Rule 1. A practice exam is never released, so it never gets here.
   if (state === 'released') return storedReleasedAt(exam);
 
-  const readAdjustments = () =>
-    Promise.all([getTaskAdjustments(db, examId), getCriterionAdjustments(db, examId)]);
-  const adjustments = await readAdjustments();
+  const adjustments = await Promise.all([
+    getTaskAdjustments(db, examId),
+    getCriterionAdjustments(db, examId),
+  ]);
   const details = await notReady(db, examId, ...adjustments);
   if (exam.practice) {
     throw new ApiError('RELEASE_NOT_READY', 'A practice exam is never released', details);
@@ -166,12 +168,8 @@ export async function releaseResults(
       notifyOnceQuery(db, { examId, userId: null, kind: 'results_released', payload: {} }, now),
     ]);
   } catch (error) {
-    if (!isStaleRelease(error)) throw error;
-    throw new ApiError(
-      'RELEASE_NOT_READY',
-      'A removed task or criterion was counted again during the release',
-      await notReady(db, examId, ...(await readAdjustments())),
-    );
+    if (again || !isStaleRelease(error)) throw error;
+    return releaseResults(db, input, true); // checks again, with the adjustments as they are now
   }
   return storedReleasedAt((await examAndState(db, examId, now)).exam);
 }

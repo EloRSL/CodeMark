@@ -15,7 +15,7 @@ import {
 } from '@codemark/contracts';
 import { buildStudentView, expectNoHiddenData, sha256Hex } from '@codemark/core';
 import { and, asc, eq, getTableColumns, type Table } from 'drizzle-orm';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { signIn } from '../../../test/client';
 import { expectRowsGrowth, type LoadExam } from '../../../test/rows';
 import { app } from '../../app';
@@ -1371,6 +1371,74 @@ describe('review.release and review.myResults', () => {
       });
     },
   );
+
+  it('releases when what was put back or removed meanwhile leaves no score missing (#218)', async () => {
+    const [task, other] = [makeTask('First'), makeTask('Second')];
+    const { examId } = await makeExam({ versions: [[task, other]] });
+    for (const each of [task, other]) {
+      const id = await submit(examId, each, ana.me.id);
+      await check(id, 1, 1);
+      await grade(id, each, [1, 2, 3]);
+      await professor.request('POST', `/submissions/${id}/confirm-all`);
+    }
+    const out = { removed: true, keepAsBonus: false };
+    const back = { removed: false, keepAsBonus: false };
+    const by = [NOW, professor.me.id] as const;
+    const adjust = (id: string, body: typeof out) => adjustTask(db, examId, id, body, ...by);
+    const criterion = { taskId: other.id, criterionId: other.criteria[0]!.id };
+    await adjust(other.id, out);
+    await adjust(other.id, back); // already counted again before the release
+    await adjust(task.id, out);
+
+    let first = true;
+    const meanwhile = async () => {
+      if (first) await adjust(task.id, back);
+      else await adjustCriterion(db, examId, criterion, out, ...by);
+      first = false;
+    };
+    const input = { examId, professorId: professor.me.id, now: NOW };
+    expect(await releaseResults(beforeBatch(meanwhile), input)).toEqual({
+      releasedAt: new Date(NOW).toISOString(),
+    });
+    expect(first).toBe(false);
+  });
+
+  it('checks a release again only once', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    const by = [NOW, professor.me.id] as const;
+    const adjust = (removed: boolean) =>
+      adjustTask(db, examId, task.id, { removed, keepAsBonus: false }, ...by);
+    await adjust(true);
+    let batches = 0;
+    // put back before every batch, and removed again before every check
+    const flipping = beforeBatch(async () => {
+      if (++batches < 4) await adjust(false); // ends, so a missing limit fails this test
+    });
+    const removedAgain = new Proxy(flipping, {
+      get: (target, key, receiver) =>
+        key === 'batch'
+          ? (queries: Parameters<typeof db.batch>[0]) =>
+              target.batch(queries).catch(async (error: unknown) => {
+                await adjust(true);
+                throw error;
+              })
+          : Reflect.get(target, key, receiver),
+    });
+    await expect(
+      releaseResults(removedAgain, { examId, professorId: professor.me.id, now: NOW }),
+    ).rejects.toThrow('exams.phase');
+    expect(batches).toBe(2);
+  });
+
+  it('passes on any other error of the release', async () => {
+    const { examId } = await makeExam({ versions: [[makeTask()]] });
+    const outage = vi.fn(() => Promise.reject(new Error('D1 is unreachable')));
+    await expect(
+      releaseResults(beforeBatch(outage), { examId, professorId: professor.me.id, now: NOW }),
+    ).rejects.toThrow('D1 is unreachable');
+    expect(outage).toHaveBeenCalledOnce();
+  });
 
   it('treats a task whose criteria are all removed without bonus as a removed task (S50)', async () => {
     const task = makeTask();
