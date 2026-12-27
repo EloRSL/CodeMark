@@ -12,7 +12,7 @@ export async function prepareSandbox(): Promise<void> {
   }
   const controllers = await podman(['info', '--format', '{{.Host.CgroupControllers}}']);
 
-    const available: string[] = controllers.stdout.match(/[a-z]+/g) ?? [];
+  const available: string[] = controllers.stdout.match(/[a-z]+/g) ?? [];
 
   if (
     controllers.timedOut ||

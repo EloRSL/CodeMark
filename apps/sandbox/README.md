@@ -56,11 +56,11 @@ Use only a dummy secret for integration tests.
 
 The service reads these environment variables:
 
-| Variable | Meaning |
-| --- | --- |
-| `SANDBOX_API_ORIGIN` | HTTPS origin of the App Worker |
-| `SANDBOX_SECRET` | Bearer secret shared with the Worker's sandbox API |
-| `SANDBOX_IMAGE` | Locally available Python image pinned by digest |
+| Variable             | Meaning                                            |
+| -------------------- | -------------------------------------------------- |
+| `SANDBOX_API_ORIGIN` | HTTPS origin of the App Worker                     |
+| `SANDBOX_SECRET`     | Bearer secret shared with the Worker's sandbox API |
+| `SANDBOX_IMAGE`      | Locally available Python image pinned by digest    |
 
 Keep the real secret outside the repository in a restricted environment file.
 Never include it in commands saved to shell history, logs or pull requests.
