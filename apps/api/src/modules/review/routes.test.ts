@@ -13,7 +13,7 @@ import {
   type LateDecision,
   type Task,
 } from '@codemark/contracts';
-import { buildStudentView, expectNoHiddenData } from '@codemark/core';
+import { buildStudentView, expectNoHiddenData, sha256Hex } from '@codemark/core';
 import { and, asc, eq, getTableColumns, type Table } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { signIn } from '../../../test/client';
@@ -28,11 +28,12 @@ import {
   hiddenResults,
   notices,
   submissions,
+  criterionAdjustments,
   taskAdjustments,
   users,
 } from '../../db/schema';
 import { clock } from '../../platform/clock';
-import { getFinalVersion } from '../exams';
+import { adjustCriterion, adjustTask, getFinalVersion } from '../exams';
 import { getCountedSubmissions } from '../submissions';
 import { confirmAll as confirmAllScores, confirmScore } from './confirm';
 import { getConfirmedScores, scoreRecordExamId, suggest } from './index';
@@ -153,7 +154,9 @@ async function submit(
     studentId,
     version: 1,
     code: options.code ?? 'n = int(input())\nprint(n)\n',
-    sha256: '0'.repeat(64),
+    // without a given code, a hash of its own, so that no two submissions are identical (S49)
+    sha256:
+      options.code === undefined ? id.replaceAll('-', '').repeat(2) : await sha256Hex(options.code),
     arrivedAt: options.arrivedAt ?? (late ? CLOSED + 1000 : T0 + 600000),
     late,
     lateDecision: options.lateDecision ?? null,
@@ -351,6 +354,8 @@ describe('review.queue', () => {
         rounds: 0,
         studentGraded: 0,
         studentTotal: 2,
+        identical: 0,
+        identicalTo: [],
       },
       expect.objectContaining({ submissionId: anaSecond, checked: true, ai: 'manual' }),
       expect.objectContaining({
@@ -540,6 +545,83 @@ describe('review.queue', () => {
     ]);
   });
 
+  it('flags identical solutions to the same task, and names the first of them (S49)', async () => {
+    const [first, second] = [
+      { ...makeTask('First'), starterCode: 'n = 0\n' },
+      { ...makeTask('Second'), starterCode: 'm = 0\n' }, // not empty, so empty code has its own check
+    ];
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    const others = Array.from({ length: LIMITS.identicalShown + 1 }, (_, i) => ({
+      id: crypto.randomUUID(),
+      enrolmentNo: String(70000000 + i),
+      name: `Student ${i}`,
+    }));
+    const rows = others.flatMap(({ id, enrolmentNo, name }) => [
+      db
+        .insert(users)
+        .values({ id, email: `${id}@example.com`, name, role: 'student', createdAt: T0 }),
+      db
+        .insert(examMembers)
+        .values({ examId, userId: id, role: 'student', enrolmentNo, joinedAt: T0 }),
+    ]);
+    await db.batch([rows[0]!, ...rows.slice(1)]);
+
+    const code = 'print(sum(map(int, input())))\n';
+    // Ana's earlier version isn't counted, and her counted one differs by a space.
+    await submit(examId, first, ana.me.id, { code, arrivedAt: T0 + 1000 });
+    const anaFirst = await submit(examId, first, ana.me.id, { code: `${code} ` });
+    const anaSecond = await submit(examId, second, ana.me.id, { code }); // another task
+    const borFirst = await submit(examId, first, bor.me.id, { code });
+    // Bor and one other left the second task empty.
+    const borSecond = await submit(examId, second, bor.me.id, { code: '' });
+    const same: string[] = [];
+    for (const { id } of others) same.push(await submit(examId, first, id, { code }));
+    const empty = await submit(examId, second, others[0]!.id, { code: '' });
+
+    const flags = async (query = '?filter=all') =>
+      new Map(
+        (await queue(examId, query)).items.map((i) => [
+          i.submissionId,
+          [i.identical, i.identicalTo.map((o) => o.submissionId)],
+        ]),
+      );
+    const all = await flags();
+    for (const id of [anaFirst, anaSecond, borSecond, empty]) expect(all.get(id)).toEqual([0, []]);
+    // Six others have Bor's code: all are counted, and the first five in queue order named.
+    expect(all.get(borFirst)).toEqual([6, same.slice(0, 5)]);
+    expect(all.get(same[0]!)).toEqual([6, [borFirst, ...same.slice(1, 5)]]);
+    const [bors] = (await queue(examId, '?filter=all')).items.filter(
+      (i) => i.submissionId === borFirst,
+    );
+    expect(bors!.identicalTo[0]).toEqual({ submissionId: same[0], studentName: 'Student 0' });
+
+    // The others count whatever the filter: here only Bor's submission is checked.
+    await check(borFirst, 1, 1);
+    await grade(borFirst, first, [1, 2, 3]);
+    expect([...(await flags('?filter=needs-review'))]).toEqual([[borFirst, [6, same.slice(0, 5)]]]);
+
+    // Unchanged starter code is nobody's own solution, also that of an older version, but
+    // another task's starter code is.
+    const newer = { ...first, starterCode: 'n = 1\n' };
+    for (const [code, identical] of [
+      [first.starterCode, 0],
+      [newer.starterCode, 0],
+      [second.starterCode, 1],
+    ] as const) {
+      const left = await makeExam({
+        versions: [
+          [first, second],
+          [newer, second],
+        ],
+      });
+      for (const student of [ana, bor]) await submit(left.examId, newer, student.me.id, { code });
+      expect((await queue(left.examId, '?filter=all')).items.map((i) => i.identical)).toEqual([
+        identical,
+        identical,
+      ]);
+    }
+  });
+
   it('answers CONFLICT unless the exam is closed or released', async () => {
     const { examId } = await makeExam({ state: 'open' });
     expect(await errorOf(await professor.request('GET', `/exams/${examId}/review`))).toMatchObject({
@@ -588,7 +670,7 @@ describe('review.submission', () => {
       submissionId: counted,
       taskId: task.id,
       version: 1,
-      sha256: '0'.repeat(64),
+      sha256: counted.replaceAll('-', '').repeat(2),
       arrivedAt: iso(T0 + 600000),
       late: false,
       code: 'n = int(input())\nprint(n)\n',
@@ -1157,6 +1239,112 @@ describe('review.release and review.myResults', () => {
     expect(results.tasks[1]).toMatchObject({ removed: false, keepAsBonus: false });
   });
 
+  it("doesn't wait for a criterion removed without bonus, but does with bonus (S50)", async () => {
+    // Both tasks have the same criterion IDs, as IDs are unique only within a task.
+    const first = makeTask('First');
+    const second = { ...makeTask('Second'), criteria: first.criteria };
+    const { examId } = await makeExam({ versions: [[first, second]] });
+    const [reads, loop, runs] = first.criteria;
+    for (const task of [first, second]) {
+      const id = await submit(examId, task, ana.me.id);
+      await check(id, 1, 1);
+      await grade(id, task, [1, 2, 3]);
+      // Reads of the first task stays unconfirmed.
+      for (const criterion of task === first ? [loop!, runs!] : first.criteria) {
+        const record = await recordOf(id, criterion.id);
+        await professor.request('POST', `/score-records/${record.id}/confirm`, {});
+      }
+    }
+    const adjust = async (
+      task: Task,
+      criterionId: string,
+      keepAsBonus: boolean,
+      removed = true,
+    ) => {
+      const path = `/exams/${examId}/tasks/${task.id}/criteria/${criterionId}/adjustment`;
+      const res = await professor.request('PUT', path, { removed, keepAsBonus });
+      expect(res.status).toBe(200);
+    };
+    const notReady = { details: { notChecked: 0, notConfirmed: 1 } };
+    await adjust(second, reads!.id, false); // the same criterion ID in the other task
+    expect(await errorOf(await release(examId))).toMatchObject(notReady);
+    await adjust(first, reads!.id, true);
+    expect(await errorOf(await release(examId))).toMatchObject(notReady);
+    await adjust(first, reads!.id, false, false); // counted again
+    expect(await errorOf(await release(examId))).toMatchObject(notReady);
+    await adjust(first, reads!.id, false);
+    await adjust(first, loop!.id, true);
+    expect((await release(examId)).status).toBe(200);
+
+    const { results } = await resultsOf(examId);
+    expect(
+      results.tasks.map((t) => t.criteria.map((c) => [c.removed, c.keepAsBonus, c.points])),
+    ).toEqual([
+      [
+        [true, false, null],
+        [true, true, 2],
+        [false, false, 3],
+      ],
+      [
+        [true, false, 1],
+        [false, false, 2],
+        [false, false, 3],
+      ],
+    ]);
+    // First: 3 of 3 and 2 as a bonus. Second: 5 of 5, without the point for Reads.
+    expect(results).toMatchObject({ total: 10, max: 8, percent: 125, grade: 10 });
+  });
+
+  it('tells the students when the release lands between the read and the write of a removal (S50)', async () => {
+    const task = makeTask();
+    const removal = { removed: true, keepAsBonus: false };
+    for (const adjust of [
+      (examId: string) =>
+        adjustTask(releasingFirst(examId), examId, task.id, removal, NOW, professor.me.id),
+      (examId: string) =>
+        adjustCriterion(
+          releasingFirst(examId),
+          examId,
+          { taskId: task.id, criterionId: task.criteria[0]!.id },
+          removal,
+          NOW,
+          professor.me.id,
+        ),
+    ]) {
+      const { examId } = await makeExam({ versions: [[task]] });
+      await adjust(examId);
+      const sent = await db.select().from(notices).where(eq(notices.examId, examId));
+      expect(sent.map((notice) => notice.kind)).toEqual(['results_released', 'grade_changed']);
+    }
+  });
+
+  it('treats a task whose criteria are all removed without bonus as a removed task (S50)', async () => {
+    const task = makeTask();
+    const { examId } = await makeExam({ versions: [[task]] });
+    await submit(examId, task, ana.me.id); // not even checked
+    expect(await errorOf(await release(examId))).toMatchObject({
+      details: { notChecked: 1, notConfirmed: 1 },
+    });
+    for (const { id } of task.criteria) {
+      await db.insert(criterionAdjustments).values({
+        examId,
+        taskId: task.id,
+        criterionId: id,
+        removed: true,
+        keepAsBonus: false,
+        decidedBy: professor.me.id,
+        decidedAt: NOW,
+      });
+    }
+    const statistics = await professor.request('GET', `/exams/${examId}/statistics`);
+    expect(ExamStatistics.parse(await statistics.json())).toMatchObject({
+      submitted: 0,
+      max: 0,
+      tasks: [],
+    });
+    expect((await release(examId)).status).toBe(200);
+  });
+
   it('answers RELEASE_NOT_READY for a practice exam and before the exam closes', async () => {
     for (const options of [{ practice: true }, { state: 'open' as const }]) {
       const task = makeTask();
@@ -1280,6 +1468,8 @@ describe('review.release and review.myResults', () => {
             criterionId: first.criteria[i]!.id,
             kind: first.criteria[i]!.kind,
             maxPoints: first.criteria[i]!.maxPoints,
+            removed: false,
+            keepAsBonus: false,
             ...c,
           })),
         },
@@ -1607,6 +1797,45 @@ describe('review.statistics', () => {
     const body = ExamStatistics.parse(await (await statisticsOf(examId)).json());
     expect(body.tasks.map((task) => task.title)).toEqual(['Bonus']);
     expect(body.ai.total).toBe(body.tasks[0]!.ai.total);
+  });
+
+  it('leaves out a criterion removed without bonus, and keeps a bonus one (S50)', async () => {
+    const task = makeTask('First');
+    const { examId } = await makeExam({ versions: [[task]] });
+    const anas = await submit(examId, task, ana.me.id);
+    await grade(anas, task, [1, 1, 3]);
+    const [reads, loop, runs] = task.criteria;
+    const setAside = (criterionId: string, keepAsBonus: boolean) =>
+      db.insert(criterionAdjustments).values({
+        examId,
+        taskId: task.id,
+        criterionId,
+        removed: true,
+        keepAsBonus,
+        decidedBy: professor.me.id,
+        decidedAt: NOW,
+      });
+    await setAside(runs!.id, false);
+    for (const { id } of [reads!, loop!]) {
+      const record = await recordOf(anas, id);
+      await professor.request('POST', `/score-records/${record.id}/confirm`, {});
+    }
+    // Graded without Runs, which nobody confirmed: 2 of 3 points.
+    const read = async () => ExamStatistics.parse(await (await statisticsOf(examId)).json());
+    const before = await read();
+    expect(before).toMatchObject({ graded: 1, max: 3, averagePoints: 2, ai: { total: 2 } });
+    expect(before.tasks[0]!.averagePercent).toBeCloseTo(200 / 3);
+
+    // Its points count nowhere once confirmed either.
+    const removed = await recordOf(anas, runs!.id);
+    await professor.request('POST', `/score-records/${removed.id}/confirm`, {});
+    expect(await read()).toEqual(before);
+
+    await setAside(loop!.id, true);
+    // The grade is 2 of 1; the task's average is still of all the points that count.
+    const after = await read();
+    expect(after).toMatchObject({ graded: 1, max: 1, averagePoints: 2, ai: { total: 2 } });
+    expect(after.tasks[0]!.averagePercent).toBeCloseTo(200 / 3);
   });
 
   it('counts no student who submitted only a task removed without bonus', async () => {

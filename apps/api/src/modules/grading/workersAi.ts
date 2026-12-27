@@ -1,7 +1,7 @@
 import { LIMITS, type AiProvider } from '@codemark/contracts';
 import { AiTimeLimitError, AiUnavailableError } from './answer';
 import { buildDraftMessages } from './draftPrompt';
-import { buildMessages } from './prompt';
+import { buildMessages, restoreIds } from './prompt';
 
 /** Neurons per million tokens, from Cloudflare's Workers AI pricing page on 2026-12-08. */
 export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
@@ -107,8 +107,14 @@ export function workersAiProvider(env: Env): AiProvider {
 
   return {
     name: 'workers-ai',
-    suggestScores: (request, previousError) =>
-      ask(buildMessages(request, previousError), gradingTokens(request.criteria.length)),
+    async suggestScores(request, previousError) {
+      const { criteria } = request;
+      const reply = await ask(
+        buildMessages(request, previousError),
+        gradingTokens(criteria.length),
+      );
+      return { ...reply, raw: restoreIds(reply.raw, criteria) };
+    },
     draftRubric: (request, previousError) =>
       ask(buildDraftMessages('rubric', request, previousError)),
     draftTests: (request, previousError) =>

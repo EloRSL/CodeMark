@@ -4,6 +4,12 @@ export type GradeInput = {
   tasks: { taskId: string; criteria: { criterionId: string; maxPoints: number }[] }[];
   confirmed: { taskId: string; criterionId: string; points: number }[];
   adjustments: { taskId: string; removed: boolean; keepAsBonus: boolean }[];
+  criterionAdjustments: {
+    taskId: string;
+    criterionId: string;
+    removed: boolean;
+    keepAsBonus: boolean;
+  }[];
   settings: ExamSettings;
 };
 
@@ -15,22 +21,25 @@ export type GradeResult = {
 };
 
 export function grade(input: GradeInput): GradeResult {
-  const adjustmentByTask = new Map(
-    input.adjustments.map((adjustment) => [adjustment.taskId, adjustment]),
-  );
-
   let max = 0;
   let total = 0;
-  for (const task of input.tasks) {
-    const adjustment = adjustmentByTask.get(task.taskId);
-    const removed = adjustment?.removed === true;
-    const taskMax = task.criteria.reduce((sum, criterion) => sum + criterion.maxPoints, 0);
-    if (!removed) max += taskMax;
-
-    const taskPoints = input.confirmed
-      .filter((score) => score.taskId === task.taskId)
-      .reduce((sum, score) => sum + score.points, 0);
-    if (!removed || adjustment?.keepAsBonus) total += taskPoints;
+  for (const { taskId, criteria } of input.tasks) {
+    // A criterion counts only when neither it nor its task is removed (S26, S50).
+    const removalsOf = (criterionId: string) =>
+      [
+        input.adjustments.find((a) => a.taskId === taskId),
+        // Criterion IDs are unique only within a task.
+        input.criterionAdjustments.find(
+          (a) => a.taskId === taskId && a.criterionId === criterionId,
+        ),
+      ].filter((adjustment) => adjustment?.removed);
+    for (const { criterionId, maxPoints } of criteria) {
+      if (removalsOf(criterionId).length === 0) max += maxPoints;
+    }
+    for (const score of input.confirmed) {
+      if (score.taskId !== taskId) continue;
+      if (removalsOf(score.criterionId).every((a) => a!.keepAsBonus)) total += score.points;
+    }
   }
 
   const percent = max === 0 ? 0 : (total / max) * 100;

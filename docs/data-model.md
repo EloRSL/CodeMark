@@ -18,7 +18,7 @@ Conventions:
 | --- | --- | --- |
 | bjaksic84 | accounts | `users`, `oauth_accounts`, `sessions`, `exam_members`, `class_list` |
 | timursic2 | platform | `jobs`, `notices` |
-| bjaksic84 | exams | `exams`, `exam_versions`, `task_adjustments` |
+| bjaksic84 | exams | `exams`, `exam_versions`, `task_adjustments`, `criterion_adjustments` |
 | timursic2 | submissions | `submissions`, `hidden_results`, `sandbox_queue`, `sandbox_status` |
 | bjaksic84 | grading | `ai_requests`, `grading_rounds` |
 | bjaksic84 | review | `score_records`, `score_history` |
@@ -171,6 +171,20 @@ Primary key `(exam_id, version)`. Rows are never updated or deleted, except by t
 | decided_at | integer | not null |
 
 Primary key `(exam_id, task_id)`. No row means the task counts normally.
+
+### criterion_adjustments
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| exam_id | text | not null |
+| task_id | text | not null |
+| criterion_id | text | not null |
+| removed | integer | not null |
+| keep_as_bonus | integer | not null; meaningful only when `removed` is 1 |
+| decided_by | text | not null |
+| decided_at | integer | not null |
+
+Primary key `(exam_id, task_id, criterion_id)`, because criterion IDs are unique only within a task. No row means the criterion counts normally (S50).
 
 ## submissions (timursic2)
 

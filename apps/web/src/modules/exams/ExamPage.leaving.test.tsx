@@ -90,6 +90,7 @@ beforeEach(() => {
     finalVersionTasks: [],
     versions: [],
     adjustments: [],
+    criterionAdjustments: [],
   };
   savedDrafts = [];
   apiMock.mockReset();
@@ -587,7 +588,7 @@ describe('Publish, New version and a change of a published task', () => {
     server = {
       ...server,
       exam: { ...server.exam, state: 'closed' },
-      finalVersionTasks: [{ id: taskId, title: 'Sum' }],
+      finalVersionTasks: [{ id: taskId, title: 'Sum', criteria: [] }],
     };
     await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
     const adjusted = hold('exams.adjustTask', () => ({}));
@@ -605,7 +606,7 @@ describe('Publish, New version and a change of a published task', () => {
     server = {
       ...server,
       exam: { ...server.exam, state: 'closed' },
-      finalVersionTasks: [{ id: taskId, title: 'Sum' }],
+      finalVersionTasks: [{ id: taskId, title: 'Sum', criteria: [] }],
     };
     const finish = hold('exams.adjustTask', () => ({}));
     renderExam();

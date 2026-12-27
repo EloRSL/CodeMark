@@ -21,6 +21,7 @@ import {
   NewVersionBody,
   SaveDraftQuery,
   SaveDraftResponse,
+  CriterionAdjustment,
   TaskAdjustment,
   TaskAdjustmentBody,
   UpdateSettingsBody,
@@ -97,7 +98,7 @@ export type EndpointDef = {
   response: ResponseKind;
 };
 
-/** The 38 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
+/** The 39 endpoints of docs/api.md, in its order. The Worker registers its routes from this. */
 export const endpoints = {
   'auth.start': {
     method: 'GET',
@@ -273,6 +274,16 @@ export const endpoints = {
     summary: 'Remove a task from the grade, or count it again',
     body: TaskAdjustmentBody,
     response: TaskAdjustment,
+  },
+  'exams.adjustCriterion': {
+    method: 'PUT',
+    path: '/exams/:examId/tasks/:taskId/criteria/:criterionId/adjustment',
+    module: 'exams',
+    access: 'professor',
+    scope: 'exam',
+    summary: 'Remove one criterion of a task from the grade, or count it again',
+    body: TaskAdjustmentBody,
+    response: CriterionAdjustment,
   },
   'exams.gradesCsv': {
     method: 'GET',
