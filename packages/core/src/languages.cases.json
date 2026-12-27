@@ -115,5 +115,14 @@
     "exitCode": 0,
     "stdout": "\"\\n'\"|Ana\n",
     "stderr": ""
+  },
+  {
+    "name": "a negative zero is 0",
+    "language": "sql",
+    "code": "SELECT -5.0 * 0, round(-0.0000001, 2)",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "0|0\n",
+    "stderr": ""
   }
 ]
