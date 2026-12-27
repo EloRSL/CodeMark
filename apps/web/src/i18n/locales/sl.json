@@ -115,7 +115,7 @@
     "joinCode": "Koda za pridružitev",
     "addTest": "Dodaj test",
     "testsHint": {
-      "sql": "Vhod so tabele (CREATE TABLE in INSERT, SQLite). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. V navodilih povejte, kako naj bodo vrstice urejene."
+      "sql": "Vhod so tabele (CREATE TABLE in INSERT, SQLite). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. Decimalno število ima skupaj največ 12 števk: 8000.0 / 3 je 2666.66666667. V navodilih povejte, kako naj bodo vrstice urejene."
     },
     "languageNote": "Velja samo za to nalogo. Študent piše kodo v izbranem jeziku.",
     "languageLocked": "Naloga je že objavljena, zato jezika ni več mogoče spremeniti. Za drug jezik dodajte novo nalogo.",
