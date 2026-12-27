@@ -19,13 +19,13 @@ describe('Sandbox API', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    expect(await api.next()).toEqual({
+    expect(await api.next(['python', 'sql'])).toEqual({
       examId: null,
       items: [],
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      new URL('/api/sandbox/recheck', origin),
+      new URL('/api/sandbox/recheck?languages=python,sql', origin),
       expect.objectContaining({
         method: 'GET',
         headers: {
@@ -91,19 +91,19 @@ describe('Sandbox API', () => {
   it('rejects unauthorized requests', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
 
-    await expect(api.next()).rejects.toThrow('HTTP 401');
+    await expect(api.next(['python'])).rejects.toThrow('HTTP 401');
   });
 
   it('rejects invalid API responses', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ invalid: true })));
 
-    await expect(api.next()).rejects.toThrow();
+    await expect(api.next(['python'])).rejects.toThrow();
   });
 
   it('rejects network failures', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')));
 
-    await expect(api.next()).rejects.toThrow('Network unavailable');
+    await expect(api.next(['python'])).rejects.toThrow('Network unavailable');
   });
 
   it('does not submit an empty result batch', async () => {

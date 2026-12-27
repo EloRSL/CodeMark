@@ -1,16 +1,16 @@
-import { LIMITS, type Runner, type SandboxSubmitBody } from '@codemark/contracts';
+import { LIMITS, type Language, type Runner, type SandboxSubmitBody } from '@codemark/contracts';
 import type { createSandboxApi } from './api';
 import { runBatch } from './batch';
 
 type SandboxApi = ReturnType<typeof createSandboxApi>;
 
-export function createPoller(api: SandboxApi, runner: Runner) {
+export function createPoller(api: SandboxApi, runner: Runner, languages: Language[]) {
   let pending: SandboxSubmitBody | null = null;
 
   return async function poll(): Promise<number> {
     try {
       if (pending === null) {
-        const batch = await api.next();
+        const batch = await api.next(languages);
 
         if (batch.examId === null) {
           return LIMITS.sandboxPollMs;

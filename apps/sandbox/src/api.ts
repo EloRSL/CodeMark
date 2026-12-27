@@ -1,5 +1,6 @@
 import {
   endpoints,
+  type Language,
   LIMITS,
   SandboxBatch,
   SandboxSubmitBody,
@@ -9,11 +10,11 @@ import {
 export function createSandboxApi(origin: string, secret: string) {
   async function request(
     key: 'sandbox.next' | 'sandbox.submit',
-    body?: SandboxSubmitBody,
+    { query = '', body }: { query?: string; body?: SandboxSubmitBody },
   ): Promise<unknown> {
     const { method, path } = endpoints[key];
 
-    const response = await fetch(new URL(`/api${path}`, origin), {
+    const response = await fetch(new URL(`/api${path}${query}`, origin), {
       method,
       headers: {
         Authorization: `Bearer ${secret}`,
@@ -32,13 +33,16 @@ export function createSandboxApi(origin: string, secret: string) {
   }
 
   return {
-    async next(): Promise<SandboxBatch> {
-      return SandboxBatch.parse(await request('sandbox.next'));
+    /** Asks only for submissions in these languages (S55). */
+    async next(languages: Language[]): Promise<SandboxBatch> {
+      const query = `?languages=${languages.join(',')}`;
+
+      return SandboxBatch.parse(await request('sandbox.next', { query }));
     },
 
     async submit(body: SandboxSubmitBody): Promise<RecheckSubmitResponse> {
       return RecheckSubmitResponse.parse(
-        await request('sandbox.submit', SandboxSubmitBody.parse(body)),
+        await request('sandbox.submit', { body: SandboxSubmitBody.parse(body) }),
       );
     },
   };

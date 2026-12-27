@@ -1,10 +1,12 @@
 ﻿import type { Runner, RunResult } from '@codemark/contracts';
+import { commandFor } from './languages';
 import { withContainer } from './lifecycle';
 import { podman } from './podman';
 
 export function createRunner(image: string): Runner {
   return {
-    async run(code, inputs, timeLimitMs) {
+    async run(code, inputs, timeLimitMs, language = 'python') {
+      const { program, args } = commandFor[language](code);
       const results: RunResult[] = [];
 
       for (const input of inputs) {
@@ -63,7 +65,8 @@ export function createRunner(image: string): Runner {
               durationMs: execution.durationMs,
             };
           },
-          code,
+          program,
+          args,
         );
 
         results.push(result);

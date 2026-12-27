@@ -271,6 +271,9 @@ importers:
       '@codemark/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@codemark/core':
+        specifier: workspace:*
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

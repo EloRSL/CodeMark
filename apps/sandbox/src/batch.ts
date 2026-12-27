@@ -16,6 +16,7 @@ export async function runBatch(
         item.code,
         item.tests.map((test) => test.input),
         item.timeLimitMs,
+        item.language,
       );
 
       if (outputs.length !== item.tests.length) {

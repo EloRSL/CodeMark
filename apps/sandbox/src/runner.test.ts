@@ -1,5 +1,6 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '@codemark/contracts';
+import { commandFor } from './languages';
 import { createRunner } from './runner';
 import { podman } from './podman';
 
@@ -162,5 +163,14 @@ describe('Podman runner', () => {
     await expect(runner.run('pass', [''], timeLimitMs)).rejects.toThrow(
       'Container execution status mismatch',
     );
+  });
+
+  it("starts the program of the code's language", async () => {
+    queueExecution('1\n');
+
+    await runner.run('SELECT 1', [''], timeLimitMs, 'sql');
+
+    const { program, args } = commandFor.sql('SELECT 1');
+    expect(command.mock.calls[0]?.[0].slice(-2)).toEqual([program, ...args]);
   });
 });

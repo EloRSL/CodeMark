@@ -8,7 +8,8 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@codemark/contracts": "workspace:*"
+    "@codemark/contracts": "workspace:*",
+    "@codemark/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

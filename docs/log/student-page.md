@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### The server sandbox runs SQL and JavaScript (S55, S56)
+- Where: `apps/sandbox/src/languages.ts`, `apps/sandbox/Containerfile`.
+- What: `commandFor` gives the Python program that starts each language, with the student's code as an argument; for JavaScript that program becomes Node. When the sandbox starts, `workingLanguages` runs a small program in each language and names only those that work, so an image without Node still checks Python and SQL. `SANDBOX_IMAGE` is the digest of the image built from the `Containerfile`. `SANDBOX_TEST_PYTHON` runs the shared language cases without a container, `SANDBOX_TEST_IMAGE` runs them in one.
+- Added: 2026-12-27.
+
 ### JavaScript in the runner (S56)
 - Where: `JS_PROGRAM` in `packages/core/src/languages.ts`, `apps/runner/src/jsWorker.ts`; `createOutputBuffer` moved to `outputBuffer.ts`.
 - What: `main.ts` starts `jsWorker.ts` for JavaScript, a new one for every input, and `worker.ts` for the others. The runner site's CSP has `'unsafe-eval'` for it (SEC-7); an escape test in `e2e/runner.spec.ts` tries to get out.

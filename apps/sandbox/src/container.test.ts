@@ -45,6 +45,12 @@ describe('Sandbox container configuration', () => {
   });
 });
 
+it('passes the arguments of a program after it', () => {
+  const args = containerArgs('codemark-test', 'test-image', 'program', ['SELECT "1"']);
+
+  expect(args.slice(-3)).toEqual([PYTHON_BOOTSTRAP, 'program', 'SELECT "1"']);
+});
+
 it('passes Python code as a single argument', () => {
   const code = 'print("Hello")\nprint("World")';
   const args = containerArgs('codemark-test', 'test-image', code);
