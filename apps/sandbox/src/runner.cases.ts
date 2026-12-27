@@ -155,6 +155,59 @@ export function runnerCases(runner: Runner): void {
       ]);
     });
 
+    it('recovers from a program crash and runs the next input', async () => {
+      const results = await runner.run(
+        [
+          'import os',
+          'import sys',
+          'value = input()',
+          'if value == "crash":',
+          '    print("before crash")',
+          '    print("error before crash", file=sys.stderr)',
+          '    os.abort()',
+          'else:',
+          '    print(value)',
+        ].join('\n'),
+        ['crash\n', 'ok\n'],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'before crash\n',
+          stderr: 'error before crash\n',
+          exitCode: 139,
+          timedOut: false,
+        },
+        {
+          stdout: 'ok\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it.each(['os._exit(0)', 'sys.exit(256)'])(
+      'preserves the native process exit code for %s',
+      async (statement) => {
+        const results = await runner.run(
+          ['import os', 'import sys', 'print("ok")', statement].join('\n'),
+          [''],
+          LIMITS.timeLimitMs.max,
+        );
+
+        expect(results).toMatchObject([
+          {
+            stdout: 'ok\n',
+            stderr: '',
+            exitCode: 0,
+            timedOut: false,
+          },
+        ]);
+      },
+    );
+
     it('allows a program to use almost its entire time limit', async () => {
       const timeLimitMs = LIMITS.timeLimitMs.min;
 
