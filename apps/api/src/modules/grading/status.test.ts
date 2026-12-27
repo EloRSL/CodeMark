@@ -128,6 +128,17 @@ describe('grading.aiStatus', () => {
     });
   });
 
+  it('counts a job as failed while only its onFailed is tried again', async () => {
+    const exam = await setup();
+    await addJobs(db, exam, ['queued', 'running', 'done']);
+    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts });
+    // the running one is on its fifth attempt, which can still succeed
+    expect(await (await status(professor, exam.examId)).json()).toMatchObject({
+      jobsQueued: 1,
+      jobsFailed: 1,
+    });
+  });
+
   it('averages only the last 20 successful gradings', async () => {
     const exam = await setup();
     await addJobs(db, exam, ['queued']);

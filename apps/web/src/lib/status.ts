@@ -1,7 +1,7 @@
 import { LIMITS, type ExamStatus, type Notice } from '@codemark/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
-import { api } from './api';
+import { api, ApiClientError } from './api';
 
 type StatusData = { status: ExamStatus; serverOffsetMs: number; cursor: number };
 
@@ -21,9 +21,13 @@ export function nextCursor(cursor: number | null, status: ExamStatus): number {
   return Math.max(cursor, status.notices.at(-1)?.id ?? cursor);
 }
 
+/** A denial, or an exam that is gone: asking again soon changes nothing. */
+const isRefused = (error: Error) => error instanceof ApiClientError && error.status < 500;
+
 /**
- * Polls exams.status every LIMITS.pollIntervalMs while the tab is visible, at once when it
- * becomes visible again (react-query's refetchOnWindowFocus), and on refresh().
+ * Polls exams.status every LIMITS.pollIntervalMs while the tab is visible (LIMITS.pollRetryMs
+ * after a failed poll), at once when it becomes visible again (react-query's
+ * refetchOnWindowFocus), and on refresh().
  */
 export function useExamStatus(
   examId: string,
@@ -31,7 +35,13 @@ export function useExamStatus(
 ): { status: ExamStatus | null; serverOffsetMs: number; error: Error | null; refresh(): void } {
   const client = useQueryClient();
   const queryKey = ['exams.status', examId];
-  const { data, error, refetch } = useQuery({
+  // The last poll's error, also while the next one runs: react-query forgets it then without data.
+  const failed = useRef<{ examId: string; error: Error } | null>(null);
+  const {
+    data,
+    error: current,
+    refetch,
+  } = useQuery({
     queryKey,
     queryFn: async (): Promise<StatusData> => {
       const cursor = client.getQueryData<StatusData>(queryKey)?.cursor ?? null;
@@ -44,8 +54,15 @@ export function useExamStatus(
       return { status, serverOffsetMs, cursor: nextCursor(cursor, status) };
     },
     enabled: options?.enabled,
-    refetchInterval: LIMITS.pollIntervalMs, // react-query skips it while the tab is hidden
+    // the next poll is the retry once one has failed: many open pages must not flood a server in trouble
+    retry: (failures) => failures < 3 && failed.current === null,
+    // react-query skips it while the tab is hidden; soon after a failed poll, as Submit waits for it
+    refetchInterval: ({ state: { error } }) =>
+      error && !isRefused(error) ? LIMITS.pollRetryMs : LIMITS.pollIntervalMs,
   });
+  if (current) failed.current = { examId, error: current };
+  else if (data || failed.current?.examId !== examId) failed.current = null;
+  const error = failed.current?.error ?? null;
 
   const onNotice = useRef(options?.onNotice);
   useEffect(() => {

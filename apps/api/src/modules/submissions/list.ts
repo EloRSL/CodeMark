@@ -49,7 +49,7 @@ export async function listSubmissions(db: Db, examId: string): Promise<Submissio
       .orderBy(asc(submissions.arrivedAt)),
     getCountedSubmissions(db, examId),
     db
-      .select({ submissionId: hiddenResults.submissionId })
+      .select({ submissionId: hiddenResults.submissionId, checkedBy: hiddenResults.checkedBy })
       .from(hiddenResults)
       .innerJoin(submissions, eq(submissions.id, hiddenResults.submissionId))
       .where(ofExam),
@@ -58,8 +58,16 @@ export async function listSubmissions(db: Db, examId: string): Promise<Submissio
   const waitingOf = Map.groupBy(waiting, (row) => keyOf(row.studentId, row.taskId));
   const countedOf = new Map(counted.map((row) => [keyOf(row.studentId, row.taskId), row]));
   const checkedIds = new Set(checked.map((row) => row.submissionId));
+  const countedIds = new Set(counted.map((row) => row.submissionId));
+  // checked_by is the professor whose browser ran the tests, null for the server sandbox
+  const checkers = new Set(
+    checked
+      .filter((row) => countedIds.has(row.submissionId))
+      .map((row) => (row.checkedBy === null ? 'sandbox' : 'browser')),
+  );
 
   return {
+    checkedBy: (['sandbox', 'browser'] as const).filter((checker) => checkers.has(checker)),
     members: students.map(({ userId, name, enrolmentNo, finishedAt }) => ({
       userId,
       name,

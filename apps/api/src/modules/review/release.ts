@@ -25,6 +25,24 @@ function storedReleasedAt(exam: ExamRecord): ReleaseResponse {
  */
 const randomUuid = sql<string>`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89AB', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
 
+/** The tasks whose submissions need no confirmed score: removed without bonus. */
+export function skippedTasks(
+  adjustments: { taskId: string; removed: boolean; keepAsBonus: boolean }[],
+): Set<string> {
+  return new Set(adjustments.filter((a) => a.removed && !a.keepAsBonus).map((a) => a.taskId));
+}
+
+/** Whether there is a confirmed record for every one of the task's criteria. */
+export function isConfirmed(
+  records: { criterionId: string; state: string }[] | undefined,
+  criterionIds: string[],
+): boolean {
+  const confirmed = new Set(
+    records?.filter((r) => r.state === 'confirmed').map((r) => r.criterionId),
+  );
+  return criterionIds.every((id) => confirmed.has(id));
+}
+
 /**
  * Rule 2: counted submissions, except those of tasks removed without bonus, without a check
  * result, and without a confirmed record for every criterion of their task.
@@ -34,9 +52,7 @@ async function notReady(db: Db, examId: string) {
     getCountedSubmissions(db, examId),
     getTaskAdjustments(db, examId),
   ]);
-  const skipped = new Set(
-    adjustments.filter((a) => a.removed && !a.keepAsBonus).map((a) => a.taskId),
-  );
+  const skipped = skippedTasks(adjustments);
   const needed = counted.filter((c) => !skipped.has(c.taskId));
   if (needed.length === 0) return { notChecked: 0, notConfirmed: 0 };
   const [{ snapshot }, checked, recordsOf] = await Promise.all([
@@ -49,13 +65,8 @@ async function notReady(db: Db, examId: string) {
   let notConfirmed = 0;
   for (const { submissionId, taskId } of needed) {
     if (!checked.has(submissionId)) notChecked++;
-    const confirmed = new Set(
-      (recordsOf.get(submissionId) ?? [])
-        .filter((r) => r.state === 'confirmed')
-        .map((r) => r.criterionId),
-    );
     // Counted submissions are of final-version tasks only, so the task is there.
-    if (!criteriaOf.get(taskId)!.every((id) => confirmed.has(id))) notConfirmed++;
+    if (!isConfirmed(recordsOf.get(submissionId), criteriaOf.get(taskId)!)) notConfirmed++;
   }
   return { notChecked, notConfirmed };
 }

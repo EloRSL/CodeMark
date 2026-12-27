@@ -56,16 +56,21 @@ export const ReviewQueueItem = z.object({
   criteria: z.number(), // criteria of the task in the final version
   disagrees: z.boolean(), // the AI's grading rounds disagree on an "ai" criterion (S46)
   rounds: z.int().min(0).max(LIMITS.gradingRounds), // grading rounds stored so far (S46)
+  // of all the student's counted submissions, whatever the filter; graded: every criterion confirmed
+  studentGraded: z.number(),
+  studentTotal: z.number(),
 });
 export type ReviewQueueItem = z.infer<typeof ReviewQueueItem>;
 
 export const ReviewQueue = z.object({
   items: z.array(ReviewQueueItem).max(LIMITS.reviewPageSize),
   nextCursor: Cursor.nullable(),
-  notChecked: z.number(), // counted submissions without a check result, whole exam
-  needsReview: z.number(), // in the needs-review filter, whole exam
-  confirmed: z.number(), // in the confirmed filter, whole exam
-  total: z.number(), // counted submissions, whole exam
+  // counted submissions of the whole exam, whatever the filter
+  notChecked: z.number(), // without a check result
+  needsReview: z.number(), // in the needs-review filter
+  confirmed: z.number(), // in the confirmed filter: graded, and without a new suggestion
+  graded: z.number(), // with every criterion confirmed
+  total: z.number(),
 });
 export type ReviewQueue = z.infer<typeof ReviewQueue>;
 
@@ -125,6 +130,33 @@ export type ConfirmAllResponse = z.infer<typeof ConfirmAllResponse>;
 
 export const ReleaseResponse = z.object({ releasedAt: IsoDateTime });
 export type ReleaseResponse = z.infer<typeof ReleaseResponse>;
+
+const Share = z.object({ count: z.int().min(0), total: z.int().min(0) });
+
+/** The class statistics of a closed exam. Only confirmed points count. */
+export const ExamStatistics = z.object({
+  students: z.int().min(0), // joined the exam
+  submitted: z.int().min(0), // students with a counted submission of a task not removed without bonus
+  graded: z.int().min(0), // of those, the ones whose submissions of such tasks are all confirmed
+  max: z.number().min(0),
+  averageGrade: z.number().nullable(), // null when graded is 0, as the three below
+  medianGrade: z.number().nullable(),
+  averagePoints: z.number().nullable(),
+  averagePercent: z.number().nullable(),
+  passed: z.int().min(0), // graded students with 6 or more
+  grades: z.array(z.int().min(0)).length(6), // how many got 5, 6, 7, 8, 9 and 10
+  ai: Share.extend({ higher: z.int().min(0), lower: z.int().min(0) }), // AI suggestions kept
+  tasks: z.array(
+    z.object({
+      taskId: Uuid,
+      title: z.string(),
+      averagePercent: z.number().nullable(), // over the graded students
+      tests: Share, // hidden tests passed
+      ai: Share,
+    }),
+  ),
+});
+export type ExamStatistics = z.infer<typeof ExamStatistics>;
 
 export const MyResults = z
   .object({

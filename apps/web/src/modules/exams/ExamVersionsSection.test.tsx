@@ -28,6 +28,7 @@ const professor: ExamForProfessor = {
   settings: DEFAULT_SETTINGS,
   draft: { schemaVersion: 1, tasks: [] },
   versions: [],
+  draftRev: 0,
   finalVersionTasks: [],
   adjustments: [],
 };

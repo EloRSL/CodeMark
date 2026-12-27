@@ -67,7 +67,7 @@ describe('auth.demo', () => {
     expect(cookie.name).toBe('__Host-session');
     expect(cookie.value).toMatch(/^[A-Za-z0-9_-]{43}$/); // 32 bytes in base64url
     expect(cookie.attributes).toEqual(
-      ['HttpOnly', 'Max-Age=1209600', 'Path=/', 'SameSite=Lax', 'Secure'].sort(),
+      ['HttpOnly', 'Max-Age=1166400', 'Path=/', 'SameSite=Lax', 'Secure'].sort(),
     );
 
     const row = await db
@@ -110,7 +110,9 @@ describe('auth.demo', () => {
 });
 
 describe('sessions', () => {
-  it('last 14 days to the millisecond', async () => {
+  it('last 13.5 days to the millisecond, so none ends at the hour it began', async () => {
+    const day = 24 * 3_600_000;
+    expect(LIMITS.sessionMs).toBe(13.5 * day);
     clock.set(T0);
     const ana = await signIn('student1');
     clock.set(T0 + LIMITS.sessionMs - 1);

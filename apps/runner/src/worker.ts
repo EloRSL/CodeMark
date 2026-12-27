@@ -1,12 +1,29 @@
 import { LIMITS, RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
 import type { PyodideInterface } from 'pyodide';
 
+// kept from before the student's program runs: it can replace performance.now
+const now = performance.now.bind(performance);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 const pythonWrapper = `
+import os
 import sys
 import traceback
+
+# the program's files from the input before this one: every input starts without them
+os.chdir("/home/pyodide")
+for root in ("/home/pyodide", "/tmp"):
+    for folder, folders, files in os.walk(root):
+        for path in (os.path.join(folder, name) for name in folders):
+            if not os.path.islink(path):
+                os.chmod(path, 0o700)  # it may have locked them
+    for folder, folders, files in os.walk(root, topdown=False):
+        for path in (os.path.join(folder, name) for name in folders + files):
+            if os.path.isdir(path) and not os.path.islink(path):
+                os.rmdir(path)
+            else:
+                os.remove(path)
 
 sys.stdin = open(0, encoding="utf-8", closefd=False)
 
@@ -83,7 +100,7 @@ function runInput(pyodide: PyodideInterface, code: string, input: string): RunRe
   pyodide.setStderr({ write: stderr.write });
 
   const globals = pyodide.toPy({ source: code });
-  const startedAt = performance.now();
+  const startedAt = now();
 
   try {
     const result: unknown = pyodide.runPython(pythonWrapper, { globals });
@@ -95,7 +112,7 @@ function runInput(pyodide: PyodideInterface, code: string, input: string): RunRe
       stderr: stderr.text(),
       exitCode: Number.isFinite(exitCode) ? exitCode : 1,
       timedOut: false,
-      durationMs: performance.now() - startedAt,
+      durationMs: now() - startedAt,
     };
   } finally {
     globals.destroy();

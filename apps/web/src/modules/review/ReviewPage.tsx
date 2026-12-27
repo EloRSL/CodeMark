@@ -1,4 +1,4 @@
-import type { ExamForProfessor } from '@codemark/contracts';
+import { LIMITS, type ExamForProfessor, type ReviewQueue } from '@codemark/contracts';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 import { MegaphoneIcon } from '@phosphor-icons/react/dist/csr/Megaphone';
@@ -23,7 +23,14 @@ import { isClosed } from '@/lib/examState';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { AiStatusPanel } from '@/modules/grading';
 import { HiddenTestCheck } from '@/modules/submissions/HiddenTestCheck';
-import { isGraded, ReviewQueueList, useAllSubmissions } from './ReviewQueueList';
+import { ReviewQueueList, useReviewQueue } from './ReviewQueueList';
+
+/**
+ * How old the queue of a big exam gets before new AI suggestions load it again. Up to SMALL_EXAM
+ * submissions (100 students with 3 tasks) it loads for each: about 1.2 million rows in all.
+ */
+const QUEUE_AGE_MS = 5 * LIMITS.pollIntervalMs;
+const SMALL_EXAM = 300;
 
 /** The counts api.md #32 puts in RELEASE_NOT_READY's details, or null for any other error. */
 function notReadyCounts(error: unknown): { notChecked: number; notConfirmed: number } | null {
@@ -57,6 +64,21 @@ export function ReviewLayout() {
   const state = exam.exam.state;
   const closed = isClosed(state);
 
+  // The AI's suggestions come every minute, for long after the check, and each read of the queue
+  // reads the whole exam (CAP-8): in a big one every five minutes, and once more after the last.
+  // shortcut: the AI status doesn't count the repeats (S46), so a disagreement they find shows with
+  // the next read of the queue; an open submission always shows its own.
+  const showSuggestions = (last: boolean) => {
+    void client.invalidateQueries({ queryKey: ['review.submission'] });
+    void client.invalidateQueries({
+      queryKey: ['review.queue', examId],
+      predicate: ({ state: { data, dataUpdatedAt } }) =>
+        last ||
+        ((data as ReviewQueue | undefined)?.total ?? 0) <= SMALL_EXAM ||
+        Date.now() - dataUpdatedAt >= QUEUE_AGE_MS,
+    });
+  };
+
   return (
     <div className="-m-4 grid bg-background sm:-m-6 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[340px_minmax(0,1fr)]">
       <aside className="max-h-96 min-w-0 overflow-y-auto border-b bg-card lg:max-h-none lg:overflow-visible lg:border-r lg:border-b-0">
@@ -78,13 +100,12 @@ export function ReviewLayout() {
               // check and the AI status change.
               onDone={() => {
                 void client.invalidateQueries({ queryKey: ['review.queue', examId] });
-                void client.invalidateQueries({ queryKey: ['review.all', examId] });
                 void client.invalidateQueries({ queryKey: ['review.submission'] });
                 void client.invalidateQueries({ queryKey: ['grading.aiStatus', examId] });
               }}
             />
           )}
-          <AiStatusPanel examId={examId} />
+          <AiStatusPanel examId={examId} onProgress={showSuggestions} />
         </div>
         <Outlet context={exam} />
       </div>
@@ -123,8 +144,9 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
   });
   const state = exam.exam.state;
   const notReady = notReadyCounts(release.error);
-  const all = useAllSubmissions(examId, isClosed(state));
-  const count = all.data && { graded: all.data.filter(isGraded).length, total: all.data.length };
+  // the list's first page: the counts are of the whole exam
+  const queue = useReviewQueue(examId, undefined, undefined, isClosed(state));
+  const count = queue.data && { graded: queue.data.graded, total: queue.data.total };
 
   return (
     <>
@@ -214,10 +236,10 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
         <Alert variant="success">{t('review.released')}</Alert>
       )}
       {release.isError && !notReady && <Alert>{t(errorKey(release.error))}</Alert>}
-      {all.isError && (
+      {queue.isError && (
         <Alert>
           <p>{t('review.countsFailed')}</p>
-          <p>{t(errorKey(all.error))}</p>
+          <p>{t(errorKey(queue.error))}</p>
         </Alert>
       )}
     </>

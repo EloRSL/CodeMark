@@ -84,9 +84,9 @@
   },
   "exams": {
     "title": "Exams",
-    "back": "Back",
     "unsavedChangesConfirm": "You have unsaved changes. Leave this page? Exercise changes will be saved; unsaved settings will be discarded.",
     "unsavedChangesClosedConfirm": "You have unsaved changes. Leave this page? The exam is closed, so exercise changes can't be saved; unsaved settings will be discarded.",
+    "unsavedChangesConflictConfirm": "You have unsaved changes. Leave this page? A newer draft was saved in another tab or by someone else, so exercise changes can't be saved; unsaved settings will be discarded.",
     "addExam": "New exam",
     "createNote": "The exam is saved as a draft. You add the tasks in the next step.",
     "edit": "Edit",
@@ -214,6 +214,9 @@
     "publishTitle": "Publish exam",
     "publishNote": "Opens {{opens}}, closes {{closes}}. The join code shows after publishing.",
     "publishNotePractice": "Opens {{opens}} and never closes. The join code shows after publishing.",
+    "draftConflict": "A newer draft of this exam was saved in another tab or by someone else. Reload the page to go on from it. What you changed here since then isn't saved.",
+    "draftTakenOver": "A newer draft of this exam was saved in another tab or by someone else. This page now shows it. Check it, then try again.",
+    "publishTooLate": "The closing time has passed, so the exam would be closed as soon as you publish it. Change the closing time in the settings first.",
     "signOutUnsavedConfirm": "The changes couldn't be saved. Sign out anyway and lose them?",
     "closedNotice": "The exam is closed. Task changes can't be saved.",
     "closingNow_one": "The exam is closing. Students can still submit for {{count}} more minute.",
@@ -407,6 +410,15 @@
       "acceptFor": "Accept: {{name}}, task {{number}}, {{time}}",
       "rejectFor": "Reject: {{name}}, task {{number}}, {{time}}",
       "alreadyDecided": "This submission has already been decided."
+    },
+    "hiddenTests": {
+      "title": "Hidden tests",
+      "sandbox": "Checked by: the server sandbox",
+      "browser": "Checked by: your browser",
+      "both": "Checked by: the server sandbox and your browser",
+      "none": "Not checked yet. The server sandbox checks them, or else your browser when you open “Review and grade”.",
+      "waiting": "Some submissions still wait for the check.",
+      "fallback": "If the sandbox does not answer, your browser runs the tests."
     }
   },
   "errors": {
@@ -488,10 +500,32 @@
     "actorTests": "Tests",
     "confirmedState": "confirmed",
     "gradedTotal": "Graded: {{graded}} of {{total}}",
-    "countsFailed": "The graded submissions couldn't be counted.",
+    "countsFailed": "The number of graded submissions couldn't be updated.",
     "confirmNew": "Confirm",
     "actorAi": "AI",
     "testCrashed": "The program stopped with an error."
+  },
+  "statistics": {
+    "open": "Statistics",
+    "title": "Class statistics",
+    "submitted": "{{submitted}} of {{students}} students submitted.",
+    "confirmedOnly": "Only confirmed points count.",
+    "notGraded": "Grades are calculated for {{graded}} of {{submitted}} students. The points of the others aren’t confirmed yet.",
+    "averageGrade": "Average grade",
+    "median": "Median {{median}}",
+    "averagePoints": "Average points",
+    "pointsOf": "{{points}} of {{max}} points",
+    "passed": "Passed",
+    "passedOf": "{{passed}} of {{graded}}",
+    "ofGraded": "{{percent}} of those graded",
+    "aiKept": "AI suggestions kept",
+    "aiKeptNote": "{{count}} of {{total}} · {{higher}} higher, {{lower}} lower",
+    "distribution": "Grade distribution",
+    "grade": "Grade {{grade}}",
+    "tasks": "Tasks",
+    "tasksNote": "From hardest to easiest by average points.",
+    "task": "Task",
+    "testsPassed": "Hidden tests passed"
   },
   "trial": {
     "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",

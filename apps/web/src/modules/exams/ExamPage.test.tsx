@@ -71,6 +71,7 @@ const examDetail = {
   joinCode: 'TEST-CODE',
   settings: DEFAULT_SETTINGS,
   draft: { schemaVersion: 1, tasks: [] },
+  draftRev: 3,
   finalVersionTasks: [],
   versions: [],
   adjustments: [],
@@ -455,10 +456,14 @@ describe('a saved draft', () => {
       await screen.findByRole('button', { name: 'review.open' }, { timeout: 3000 }); // the page knows it is closed
 
       // The router may still hold the first, stopped navigation for a moment: click again until it asks.
-      await waitFor(() => {
-        click('exams.back');
-        expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
-      });
+      // vi's waitFor, as testing-library's runs again on every change of the page, so on every click.
+      await vi.waitFor(
+        () => {
+          click('exams.back');
+          expect(confirm).toHaveBeenLastCalledWith('exams.unsavedChangesClosedConfirm');
+        },
+        { timeout: 5000 },
+      );
       expect(await screen.findByText('Open the exam', {}, { timeout: 3000 })).toBeTruthy();
       expect(saves()).toHaveLength(1);
     }, 10_000);
@@ -504,7 +509,7 @@ describe('ExamPage', () => {
     window.dispatchEvent(new Event('pagehide'));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/exams/00000000-0000-4000-8000-000000000057/draft',
+      '/api/exams/00000000-0000-4000-8000-000000000057/draft?rev=3',
       expect.objectContaining({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -613,6 +618,7 @@ describe('ExamPage', () => {
     );
 
     await screen.findByRole('heading', { name: 'exams.preview' });
+    expect(apiMock.mock.calls.filter(([key]) => key === 'exams.get')).toHaveLength(1);
 
     apiMock.mockRejectedValueOnce(new NetworkError('Connection lost'));
     await client.invalidateQueries({

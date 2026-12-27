@@ -3,7 +3,7 @@ import type { ExamContent } from '@codemark/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useOutletContext, useParams } from 'react-router';
-import { api, errorKey } from '@/lib/api';
+import { api } from '@/lib/api';
 import { isClosed } from '@/lib/examState';
 import { TrialGrade } from '@/modules/grading';
 import { TaskTextContent } from './TaskTextContent';
@@ -12,25 +12,15 @@ import { TaskTextContent } from './TaskTextContent';
 const TEST_ROW = 'grid gap-3 sm:grid-cols-[minmax(0,560px)_minmax(0,300px)]';
 
 export function ExamPreviewPage() {
-  const { examId = '' } = useParams();
   const { t } = useTranslation();
-  const draft = useOutletContext<ExamContent | null>();
-  // the editor's own read; here also the state, for the trial grading
+  const { examId = '' } = useParams();
+  const content = useOutletContext<ExamContent>();
+  // the exam page's own read, never a second one: here only for the state, for the trial grading
   const detail = useQuery({
     queryKey: ['exam', examId],
     queryFn: () => api('exams.get', { params: { examId } }),
+    refetchOnMount: false,
   });
-  const content = draft ?? (detail.data?.role === 'professor' ? detail.data.draft : null);
-
-  if (draft === null && detail.isLoading) return <p>{t('common.loading')}</p>;
-  if (draft === null && detail.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(detail.error))}
-      </p>
-    );
-  if (!content) return null;
-
   const view = buildStudentView(content);
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-5">

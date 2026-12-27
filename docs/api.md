@@ -1,6 +1,6 @@
 # API
 
-All 37 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 38 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -60,6 +60,7 @@ Index:
 | 35 | `exams.finish` | POST `/api/exams/{examId}/finish` | student, exam | accounts | butarca |
 | 36 | `sandbox.next` | GET `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
 | 37 | `sandbox.submit` | POST `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
+| 38 | `review.statistics` | GET `/api/exams/{examId}/statistics` | professor, exam | review | bjaksic84 |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
@@ -181,9 +182,12 @@ Index:
 
 ### 14. `exams.saveDraft`: PUT `/api/exams/{examId}/draft`
 
-- **Body:** `ExamContent`. **Response:** `SaveDraftResponse`.
-- **Errors:** `409 EXAM_CLOSED` in state `closed` or `released`.
-- **Rules:** replaces `exams.draft`. It never changes a version; publishing or a new version does.
+- **Query:** `SaveDraftQuery`. **Body:** `ExamContent`. **Response:** `SaveDraftResponse`.
+- **Errors:** `409 EXAM_CLOSED` in state `closed` or `released`; `409 CONFLICT` when `rev` isn't the stored `draft_rev`.
+- **Rules:**
+  1. Replaces `exams.draft` and adds 1 to `draft_rev`. It never changes a version; publishing or a new version does.
+  2. `rev` is the `draftRev` the caller's draft started from. The update itself requires it, so of two tabs that start from the same draft, the second to save gets `CONFLICT` instead of overwriting the first. Without `rev`, the draft replaces whatever is stored: the editor leaves it out only when the page closes while another save of its own still runs.
+  3. The editor also saves before it publishes or makes a new version, even with nothing changed, so it never publishes a draft that the page doesn't show.
 
 ### 15. `exams.updateSettings`: PATCH `/api/exams/{examId}/settings`
 
@@ -196,11 +200,12 @@ Index:
   4. `closesAt` (D26): allowed only in `draft`, `scheduled` and `open`, otherwise `EXAM_CLOSED`. A practice exam gets `BAD_REQUEST`. A time earlier than `now` is stored as `now`, so "close now" works even when the professor's clock is slightly behind.
   5. After the change, `closesAt` MUST be later than `opensAt`, otherwise `BAD_REQUEST`.
   6. Students see a new closing time at their next poll. No notice is sent.
+  7. The update of `closesAt` also requires `closed_at IS NULL`: when the cron closes the exam between the read and the update, the answer is `EXAM_CLOSED`.
 
 ### 16. `exams.publish`: POST `/api/exams/{examId}/publish`
 
 - **Response:** `VersionResponse` (`{ "version": 1 }`).
-- **Errors:** `409 CONFLICT` when the state isn't `draft`; `400 BAD_REQUEST` when the draft has no task.
+- **Errors:** `409 CONFLICT` when the state isn't `draft`; `400 BAD_REQUEST` when the draft has no task, or `closes_at` isn't later than `now`: the exam would be closed at once, and a closed exam never reopens.
 - **Rules:** in one batch: insert `exam_versions` version 1 (`snapshot` = draft, `student_view` = `buildStudentView(draft)`, `note` = ""), set `phase` `published` and `current_version` 1.
 
 ### 17. `exams.newVersion`: POST `/api/exams/{examId}/versions`
@@ -251,7 +256,7 @@ Index:
 ### 22. `submissions.list`: GET `/api/exams/{examId}/submissions`
 
 - **Response:** `SubmissionListResponse`: every student member, sorted by enrolment number, with one entry per task of the current version.
-- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#35), so the live list shows who has finished (S31).
+- **Rules:** `countedSubmissionId` and `checked` follow the counted-submission rule (`data-model.md`). Before the exam closes, `countedSubmissionId` is the latest on-time submission. `finishedAt` is the student's `exam_members.finished_at` (#35), so the live list shows who has finished (S31). `checkedBy` names who stored the `hidden_results` rows of the counted submissions: `sandbox` for a row without `checked_by`, `browser` for one with it (S44).
 
 ### 23. `submissions.lateDecision`: POST `/api/submissions/{submissionId}/late-decision`
 
@@ -317,7 +322,7 @@ Index:
 
 - **Response:** `AiStatus`.
 - **Rules:**
-  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
+  1. `jobsQueued`, `jobsFailed`: `grade.submission` jobs whose submission belongs to this exam (a read-only join of `jobs` and `submissions`). A job that used up its attempts and is queued only to try its `onFailed` again counts as failed. `grade.repeat` jobs don't count: the suggestions come with round 1 (S46).
   2. `estimatedFinish`: null when `jobsQueued` is 0 or there is no `ai_requests` row of kind `grade` with status `ok` yet. Otherwise, with `avg` = mean `neurons` of the last 20 such rows (at least 1), `budget` = `LIMITS.aiDailyGradingBudget`, `left` = max(0, `budget` - `neuronsUsedToday`):
      - `today` = floor(`left` / `avg`). If `jobsQueued` ≤ `today`: `now` + ceil(`jobsQueued` / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
      - Otherwise `rest` = `jobsQueued` - `today`, `perDay` = max(1, floor(`budget` / `avg`)), `days` = ceil(`rest` / `perDay`): 00:05 UTC tomorrow + (`days` - 1) days + ceil((`rest` - (`days` - 1) × `perDay`) / (`LIMITS.jobsPerCronRun` × `LIMITS.cronRunsPerMinute`)) minutes.
@@ -348,7 +353,7 @@ Index:
   2. `checked`: a `hidden_results` row exists. `ai`: `waiting` when the submission has no score records; `manual` when a record of an "ai" criterion has no suggestion; `done` otherwise.
   3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything.
   4. Order: enrolment number, then task position in the final version, then `submissionId` (Figma A4, #200). `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
-  5. `notChecked`, `needsReview`, `confirmed` and `total` count the whole exam, whatever the filter: the counted submissions of the `not-checked`, `needs-review` and `confirmed` filters, and all of them. The screen shows them on the filter tabs.
+  5. `notChecked`, `needsReview`, `confirmed`, `graded` and `total` count the whole exam, whatever the filter: the counted submissions of the `not-checked`, `needs-review` and `confirmed` filters, those with every criterion confirmed (also with a `newSuggestion`), and all of them. The screen shows the filters' counts on the tabs, and `graded` of `total` in its header. `studentGraded` and `studentTotal` count `graded` and `total` for all of the item's student's work. Each read reads the whole exam, so the screen puts a saved score into the pages it has instead of reading them again (CAP-8).
   6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds an "ai" criterion of the final version in the item's `grading_rounds`, and `rounds` counts them (S46). It reads only the rounds of the page's items. The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning, so a warning still to come doesn't look like rounds that agree.
 
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`
@@ -391,11 +396,21 @@ Index:
   3. `total`, `max`, `percent`, `grade` come from `grade()` with released confirmed points only.
   4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1). The caller's own `code` is not a quote.
 
+### 38. `review.statistics`: GET `/api/exams/{examId}/statistics`
+
+- **Response:** `ExamStatistics`.
+- **Errors:** `409 CONFLICT` when the state isn't `closed` or `released`.
+- **Rules:**
+  1. Submissions of tasks removed without bonus don't count. A student counts as submitted with at least one counted submission, and as graded when each of them has a confirmed record for every criterion of its task. The averages, the median, `passed` and `grades` are those of the graded students, from `grade()`.
+  2. `ai` counts the confirmed records with `source` `ai` and a suggestion: kept (`count`), raised and lowered. A record with `newSuggestion` doesn't count: its suggestion is no longer the one the professor decided on.
+  3. `tasks` lists the final version's tasks that aren't removed without bonus, and `ai` leaves the same ones out. `averagePercent` is over the graded students, with 0 for one who didn't submit the task; `tests` counts the hidden tests of the counted submissions.
+  4. No student's name, number, code or score on its own.
+
 ---
 
 ## Test-only endpoints (timursic2)
 
-The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 37 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
+The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 38 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
 
 ### T1. `test.clock`: POST `/api/test/clock`
 

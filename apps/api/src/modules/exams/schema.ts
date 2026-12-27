@@ -13,6 +13,7 @@ export const exams = sqliteTable(
     practice: integer('practice', { mode: 'boolean' }).notNull().default(false),
     settings: text('settings', { mode: 'json' }).$type<ExamSettings>().notNull(),
     draft: text('draft', { mode: 'json' }).$type<ExamContent>().notNull(),
+    draftRev: integer('draft_rev').notNull().default(0), // one more with every saved draft
     currentVersion: integer('current_version').notNull().default(0),
     closedAt: integer('closed_at'),
     releasedAt: integer('released_at'),

@@ -7,7 +7,11 @@ import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { PANEL } from '@/components/ui/card';
 import { isClosed } from '@/lib/examState';
-import { SubmissionCounts, SubmissionLists } from '@/modules/submissions/SubmissionLists';
+import {
+  HiddenTestsCard,
+  SubmissionCounts,
+  SubmissionLists,
+} from '@/modules/submissions/SubmissionLists';
 import { CloseNowButton, closingTimeIssue, ClosingTimeField, SettingsMessages } from './closing';
 import { formatExamDateTime, formatLjubljanaDateTime } from './dateTime';
 import type { useExamSettings } from './useExamSettings';
@@ -34,7 +38,8 @@ export function ExamOverview({
     return (
       <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5">
         {versions}
-        <SubmissionLists examId={exam.id} closesAt={exam.closesAt} />
+        <HiddenTestsCard examId={exam.id} />
+        <SubmissionLists examId={exam.id} closesAt={exam.closesAt} closed />
       </div>
     );
 

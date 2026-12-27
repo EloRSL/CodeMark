@@ -86,9 +86,9 @@
   },
   "exams": {
     "title": "Izpiti",
-    "back": "Nazaj",
     "unsavedChangesConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Spremembe nalog bodo shranjene; neshranjene nastavitve bodo zavržene.",
     "unsavedChangesClosedConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Izpit je zaprt, zato sprememb nalog ni mogoče shraniti; neshranjene nastavitve bodo zavržene.",
+    "unsavedChangesConflictConfirm": "Imate neshranjene spremembe. Želite zapustiti stran? Novejši osnutek je bil shranjen v drugem zavihku ali ga je shranil nekdo drug, zato sprememb nalog ni mogoče shraniti; neshranjene nastavitve bodo zavržene.",
     "addExam": "Nov izpit",
     "createNote": "Izpit se shrani kot osnutek. Naloge dodate v naslednjem koraku.",
     "edit": "Uredi",
@@ -216,6 +216,9 @@
     "publishTitle": "Objavi izpit",
     "publishNote": "Odpre se {{opens}}, zapre se {{closes}}. Koda za pridružitev se pokaže po objavi.",
     "publishNotePractice": "Odpre se {{opens}} in se ne zapre. Koda za pridružitev se pokaže po objavi.",
+    "draftConflict": "Novejši osnutek tega izpita je bil shranjen v drugem zavihku ali ga je shranil nekdo drug. Osvežite stran, da nadaljujete z njim. Kar ste odtlej spremenili tukaj, ni shranjeno.",
+    "draftTakenOver": "Novejši osnutek tega izpita je bil shranjen v drugem zavihku ali ga je shranil nekdo drug. Ta stran ga zdaj prikazuje. Preglejte ga in poskusite znova.",
+    "publishTooLate": "Čas zapiranja je že mimo, zato bi bil izpit takoj po objavi zaprt. Najprej v nastavitvah spremenite čas zapiranja.",
     "signOutUnsavedConfirm": "Sprememb ni bilo mogoče shraniti. Se želite vseeno odjaviti in jih izgubiti?",
     "closedNotice": "Izpit je zaprt. Sprememb nalog ni mogoče shraniti.",
     "closingNow_one": "Izpit se zapira. Študenti lahko oddajajo še {{count}} minuto.",
@@ -417,6 +420,15 @@
       "acceptFor": "Sprejmi: {{name}}, {{number}}. naloga, {{time}}",
       "rejectFor": "Zavrni: {{name}}, {{number}}. naloga, {{time}}",
       "alreadyDecided": "O tej oddaji je že bilo odločeno."
+    },
+    "hiddenTests": {
+      "title": "Skriti testi",
+      "sandbox": "Preveril: strežniški peskovnik",
+      "browser": "Preveril: vaš brskalnik",
+      "both": "Preverila: strežniški peskovnik in vaš brskalnik",
+      "none": "Še niso preverjeni. Preveri jih strežniški peskovnik, sicer vaš brskalnik, ko odprete »Preglej in oceni«.",
+      "waiting": "Nekatere oddaje še čakajo na preverjanje.",
+      "fallback": "Če peskovnik ne odgovori, teste požene vaš brskalnik."
     }
   },
   "errors": {
@@ -498,10 +510,32 @@
     "actorTests": "Testi",
     "confirmedState": "potrjeno",
     "gradedTotal": "Ocenjeno: {{graded}} od {{total}}",
-    "countsFailed": "Ocenjenih oddaj ni bilo mogoče prešteti.",
+    "countsFailed": "Števila ocenjenih oddaj ni bilo mogoče posodobiti.",
     "confirmNew": "Potrdi",
     "actorAi": "UI",
     "testCrashed": "Program se je končal z napako."
+  },
+  "statistics": {
+    "open": "Statistika",
+    "title": "Statistika razreda",
+    "submitted": "Oddalo je {{submitted}} od {{students}} študentov.",
+    "confirmedOnly": "Upoštevane so potrjene točke.",
+    "notGraded": "Ocene so izračunane za {{graded}} od {{submitted}} študentov. Ostalim točke še niso potrjene.",
+    "averageGrade": "Povprečna ocena",
+    "median": "Mediana {{median}}",
+    "averagePoints": "Povprečje točk",
+    "pointsOf": "{{points}} od {{max}} točk",
+    "passed": "Pozitivnih",
+    "passedOf": "{{passed}} od {{graded}}",
+    "ofGraded": "{{percent}} ocenjenih",
+    "aiKept": "Obdržani predlogi UI",
+    "aiKeptNote": "{{count}} od {{total}} · {{higher}} višje, {{lower}} nižje",
+    "distribution": "Porazdelitev ocen",
+    "grade": "Ocena {{grade}}",
+    "tasks": "Naloge",
+    "tasksNote": "Od najtežje do najlažje po povprečju točk.",
+    "task": "Naloga",
+    "testsPassed": "Skriti testi uspešni"
   },
   "trial": {
     "hint": "Preizkus ocenjevanja: vzorec študentove kode, ki ga umetna inteligenca oceni po lestvici zgoraj. Ocena se ne shrani.",
