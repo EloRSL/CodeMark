@@ -34,6 +34,7 @@ const draft: ExamContent = {
     {
       id: crypto.randomUUID(),
       title: 'Count',
+      language: 'sql',
       instructions: '',
       tips: '',
       starterCode: '',
@@ -67,6 +68,14 @@ async function open(state: ExamState) {
   );
   await waitFor(() => expect(client.getQueryState(['exam', 'exam'])?.status).toBe('success'));
 }
+
+it('shows the language and its hint, as the student sees them (S55)', async () => {
+  await open('draft');
+  const [python, sql] = screen.getAllByRole('article');
+  expect(sql!.textContent).toMatch(/Countlanguages\.sql.*student\.languageHint\.sql/);
+  expect(python!.textContent).not.toContain('languages.');
+  expect(python!.textContent).not.toContain('languageHint');
+});
 
 describe('ExamPreviewPage, trial grading (S10)', () => {
   it('offers it while the draft can still be saved', async () => {

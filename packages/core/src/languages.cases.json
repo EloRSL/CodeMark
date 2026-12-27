@@ -45,6 +45,24 @@
     "stderr": ""
   },
   {
+    "name": "a long sum that SQLite versions round differently",
+    "language": "sql",
+    "code": "SELECT sum(x), avg(x) FROM t",
+    "input": "CREATE TABLE t(x REAL);\nWITH RECURSIVE i(k) AS (SELECT 1 UNION ALL SELECT k+1 FROM i WHERE k<1000) INSERT INTO t SELECT 0.1 FROM i;\n",
+    "exitCode": 0,
+    "stdout": "100|0.1\n",
+    "stderr": ""
+  },
+  {
+    "name": "large and small numbers",
+    "language": "sql",
+    "code": "SELECT 1234567890123456.0 / 8, 2.0 / 3, -1e-7, 1e300 * 10, 9007199254740993",
+    "input": "CREATE TABLE t(x REAL);\nWITH RECURSIVE i(k) AS (SELECT 1 UNION ALL SELECT k+1 FROM i WHERE k<10) INSERT INTO t SELECT 0.1 FROM i;\n",
+    "exitCode": 0,
+    "stdout": "154320986265432|0.666666666667|-1e-07|1e+301|9007199254740993\n",
+    "stderr": ""
+  },
+  {
     "name": "a syntax error",
     "language": "sql",
     "code": "SELEC name FROM student",
