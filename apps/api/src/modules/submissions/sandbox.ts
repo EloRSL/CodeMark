@@ -1,14 +1,15 @@
 import {
   LIMITS,
+  type Language,
   type RecheckSubmitResponse,
   type SandboxBatch,
   type SandboxSubmitBody,
 } from '@codemark/contracts';
-import { stateOf } from '@codemark/core';
+import { languageOf, stateOf } from '@codemark/core';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { exams } from '../../db/schema';
-import { getExam } from '../exams';
+import { getExam, getFinalVersion } from '../exams';
 import { submitRecheck } from './recheck';
 import { itemsOf, uncheckedOf } from './recheck-next';
 import { sandboxQueue, sandboxStatus } from './schema';
@@ -53,7 +54,11 @@ const seenUntil = (db: Db, until: number) =>
     .onConflictDoUpdate({ target: sandboxStatus.id, set: { seenUntil: until } });
 
 /** sandbox.next (api.md #36). */
-export async function nextSandbox(db: Db, now: number): Promise<SandboxBatch> {
+export async function nextSandbox(
+  db: Db,
+  now: number,
+  languages: Language[],
+): Promise<SandboxBatch> {
   const head = await db
     .select()
     .from(sandboxQueue)
@@ -80,8 +85,13 @@ export async function nextSandbox(db: Db, now: number): Promise<SandboxBatch> {
   if (state !== 'closed' && state !== 'released') {
     throw new Error(`Exam ${examId} is on the sandbox's queue in state ${state ?? 'missing'}`);
   }
-  const unchecked = await uncheckedOf(db, examId);
-  const items = await itemsOf(db, examId, unchecked.slice(0, LIMITS.recheckBatchSize));
+  const final = await getFinalVersion(db, examId);
+  // the browser checks the languages the sandbox didn't name, once the exam is off the queue (rule 4)
+  const left = new Set(
+    final.snapshot.tasks.filter((t) => !languages.includes(languageOf(t))).map((t) => t.id),
+  );
+  const unchecked = (await uncheckedOf(db, examId)).filter((row) => !left.has(row.taskId));
+  const items = await itemsOf(db, final, unchecked.slice(0, LIMITS.recheckBatchSize));
   if (items.length === 0) {
     await db.batch([dropHead, seenUntil(db, now + LIMITS.sandboxSeenMs)]);
     return { examId, items: [] };
