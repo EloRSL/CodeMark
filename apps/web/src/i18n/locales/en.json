@@ -114,7 +114,7 @@
     "joinCode": "Join code",
     "addTest": "Add test",
     "testsHint": {
-      "sql": "The input is the tables (CREATE TABLE and INSERT, SQLite). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. Say in the instructions how to sort the rows.",
+      "sql": "The input is the tables (CREATE TABLE and INSERT, SQLite). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. A decimal has at most 12 digits in all: 8000.0 / 3 is 2666.66666667. Say in the instructions how to sort the rows.",
       "javascript": "The program reads with readline() and prints with console.log(). An array prints as [1,2,3]. What is printed after a timer (setTimeout) doesn't count."
     },
     "languageNote": "Only for this task. The student writes code in the chosen language.",

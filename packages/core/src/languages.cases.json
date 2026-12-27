@@ -99,6 +99,15 @@
     "stderr": "The test's tables are wrong: near \"TABEL\": syntax error\n"
   },
   {
+    "name": "a query in the test's tables prints nothing",
+    "language": "sql",
+    "code": "SELECT 2",
+    "input": "CREATE TABLE t(x);\nINSERT INTO t VALUES (1);\nSELECT x FROM t;\n",
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  },
+  {
     "name": "quotes and backslashes",
     "language": "sql",
     "code": "SELECT '\"\\n''\"', \"name\" FROM student WHERE id = 1",

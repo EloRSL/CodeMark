@@ -1202,6 +1202,10 @@ describe('what each exam state allows', () => {
     expect((await save([python, added])).status).toBe(200);
     expect((await publish()).status).toBe(200);
     expect((await getExam(db, id))?.currentVersion).toBe(2);
+
+    // back to Python, which a task without a language is
+    expect((await save([python, { ...added, language: undefined }])).status).toBe(200);
+    expect(await errorCode(await publish())).toEqual({ status: 400, code: 'BAD_REQUEST' });
   });
 
   it('publishes version 1 without a note', async () => {

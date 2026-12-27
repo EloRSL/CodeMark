@@ -61,12 +61,19 @@ vi.mock('@/lib/editor/CodeEditor', () => ({
     value,
     onChange,
     label,
+    language,
   }: {
     value: string;
     onChange: (value: string) => void;
     label?: string;
+    language?: string;
   }) => (
-    <textarea aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+    <textarea
+      aria-label={label}
+      data-language={language}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   ),
 }));
 
@@ -1882,6 +1889,7 @@ describe('StudentExamPage, the language of a task (S55)', () => {
     expect(screen.getByText(hint)).toBeTruthy();
     expect(screen.getByText(input)).toBeTruthy();
     expect(screen.getByText('a|NULL')).toBeTruthy();
+    expect(screen.getByRole('textbox').dataset.language).toBe('sql');
   });
 
   it('says nothing about the language of a Python task', async () => {
