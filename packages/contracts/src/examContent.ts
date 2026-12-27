@@ -3,7 +3,7 @@ import { boundedText, Uuid } from './common';
 import { LIMITS } from './limits';
 
 /** What a student writes a task's solution in. A task without one is a Python task (S55). */
-export const Language = z.enum(['python', 'sql']);
+export const Language = z.enum(['python', 'sql', 'javascript']);
 export type Language = z.infer<typeof Language>;
 
 export const CriterionKind = z.enum(['ai', 'runs']);

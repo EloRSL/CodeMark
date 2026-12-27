@@ -5,6 +5,11 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ## Added
 
+### JavaScript in the runner (S56)
+- Where: `JS_PROGRAM` in `packages/core/src/languages.ts`, `apps/runner/src/jsWorker.ts`; `createOutputBuffer` moved to `outputBuffer.ts`.
+- What: `main.ts` starts `jsWorker.ts` for JavaScript, a new one for every input, and `worker.ts` for the others. The runner site's CSP has `'unsafe-eval'` for it (SEC-7); an escape test in `e2e/runner.spec.ts` tries to get out.
+- Added: 2026-12-27.
+
 ### SQL in the runner and the editor (S55)
 - Where: `SQL_PROGRAM` and `languages.cases.json` in `packages/core/src/`, `apps/runner/src/worker.ts`, `CodeEditor`'s `language`.
 - What: the runner site runs SQL with `SQL_PROGRAM`; a new case goes into `languages.cases.json`, which runs in `e2e/runner.spec.ts`. In `CodeEditor.tsx` a language needs an entry in `languages`, or it doesn't compile.

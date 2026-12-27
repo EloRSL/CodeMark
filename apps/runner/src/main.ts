@@ -1,6 +1,12 @@
 /// <reference types="vite/client" />
 
-import { LIMITS, RunnerRequest, RunnerResponse, type RunResult } from '@codemark/contracts';
+import {
+  LIMITS,
+  RunnerRequest,
+  RunnerResponse,
+  type Language,
+  type RunResult,
+} from '@codemark/contracts';
 
 const appOrigin: string = import.meta.env.VITE_APP_ORIGIN;
 const pyodideVersion: string = import.meta.env.VITE_PYODIDE_VERSION;
@@ -11,8 +17,11 @@ function reply(response: RunnerResponse): void {
   window.parent.postMessage(response, appOrigin);
 }
 
-async function createWorkerSession() {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+async function createWorkerSession(language: Language | undefined) {
+  const worker =
+    language === 'javascript'
+      ? new Worker(new URL('./jsWorker.ts', import.meta.url), { type: 'module' })
+      : new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 
   const channel = new MessageChannel();
   const port = channel.port1;
@@ -205,10 +214,10 @@ async function runRequest(request: RunnerRequest): Promise<void> {
       clearTimeout(clearTimer);
     }
 
-    session = await createWorkerSession();
+    session = await createWorkerSession(request.language);
 
     for (const input of request.inputs) {
-      session ??= await createWorkerSession();
+      session ??= await createWorkerSession(request.language);
 
       const startedAt = performance.now();
       let response: RunnerResponse | null;
@@ -258,6 +267,12 @@ async function runRequest(request: RunnerRequest): Promise<void> {
           result.durationMs > request.timeLimitMs ? timedOut(request.timeLimitMs) : result,
         ),
       );
+
+      // a JavaScript program can change its worker for the next input; a Python one starts clean
+      if (request.language === 'javascript') {
+        session.close();
+        session = undefined;
+      }
     }
 
     reply({

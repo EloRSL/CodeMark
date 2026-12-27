@@ -106,5 +106,140 @@
     "exitCode": 0,
     "stdout": "\"\\n'\"|Ana\n",
     "stderr": ""
+  },
+  {
+    "name": "sum of digits",
+    "language": "javascript",
+    "code": "const n = readline();\nlet s = 0;\nfor (const d of n) s += Number(d);\nconsole.log(s);",
+    "input": "123\n",
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "name": "two lines and letters outside ASCII",
+    "language": "javascript",
+    "code": "const a = readline(), b = readline(); console.log(a.toUpperCase(), Number(b) + 1);",
+    "input": "češnja\n41\n",
+    "exitCode": 0,
+    "stdout": "ČEŠNJA 42\n",
+    "stderr": ""
+  },
+  {
+    "name": "reads to the end",
+    "language": "javascript",
+    "code": "let line, n = 0; while ((line = readline()) !== null) n += line.length; console.log(n);",
+    "input": "ab\ncde\n\nf\n",
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "name": "arrays, objects and odd values",
+    "language": "javascript",
+    "code": "console.log([1, 'a', { b: 2 }], new Set([1]), undefined, null, 0.1 + 0.2, 2n ** 70n);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "[1,\"a\",{\"b\":2}] {} undefined null 0.30000000000000004 1180591620717411303424\n",
+    "stderr": ""
+  },
+  {
+    "name": "an error names the student's line",
+    "language": "javascript",
+    "code": "const x = null;\n\nconsole.log('before');\nx.name;",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "before\n",
+    "stderr": "TypeError: Cannot read properties of null (reading 'name') (line 4)\n"
+  },
+  {
+    "name": "an error inside a function",
+    "language": "javascript",
+    "code": "function f(a) {\n  return a.b.c;\n}\nf({});",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "TypeError: Cannot read properties of undefined (reading 'c') (line 2)\n"
+  },
+  {
+    "name": "a syntax error",
+    "language": "javascript",
+    "code": "let = ;",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "SyntaxError: Unexpected token ';'\n"
+  },
+  {
+    "name": "async and await",
+    "language": "javascript",
+    "code": "async function main() {\n  const n = await Promise.resolve(Number(readline()));\n  console.log(n * 2);\n}\nmain();",
+    "input": "5\n",
+    "exitCode": 0,
+    "stdout": "10\n",
+    "stderr": ""
+  },
+  {
+    "name": "an async function that fails",
+    "language": "javascript",
+    "code": "async function main() {\n  await null;\n  throw new Error('x');\n}\nmain();",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Error: x (line 3)\n"
+  },
+  {
+    "name": "no let, and its own readline",
+    "language": "javascript",
+    "code": "n = 2; const readline = 3; console.log(n * readline);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "name": "console.error",
+    "language": "javascript",
+    "code": "console.error('debug'); console.log(1);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": "debug\n"
+  },
+  {
+    "name": "a late timer",
+    "language": "javascript",
+    "code": "setTimeout(() => console.log('late'), 50); console.log('now');",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "now\n",
+    "stderr": ""
+  },
+  {
+    "name": "endless recursion",
+    "language": "javascript",
+    "code": "const f = () => f();\nf();",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "RangeError: Maximum call stack size exceeded (line 1)\n"
+  },
+  {
+    "name": "quotes and backslashes",
+    "language": "javascript",
+    "code": "console.log('\"\\\\n\\'\"', `a\nb`);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "\"\\n'\" a\nb\n",
+    "stderr": ""
+  },
+  {
+    "name": "an object that contains itself",
+    "language": "javascript",
+    "code": "const a = {};\na.a = a;\nconsole.log(a);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'a' closes the circle (line 3)\n"
   }
 ]

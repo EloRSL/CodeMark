@@ -43,3 +43,54 @@ def run(sql, name, out):
 run(sys.stdin.read(), "The test's tables are wrong", False)
 run(sys.argv[1], "SQL error", True)
 `;
+
+/**
+ * The source of `async function runJavaScript(code, input)`, which runs a JavaScript solution in a
+ * browser's worker and in Node alike and gives `{ stdout, stderr, exitCode }`. It waits for `await`,
+ * but for no timer. A program can change its worker, so every input needs a new one.
+ */
+export const JS_PROGRAM = String.raw`
+async function runJavaScript(code, input) {
+  const max = 10240; // LIMITS.storedOutputBytes; the caller cuts by bytes
+  const lines = input.replace(/\n$/, '').split('\n');
+  const later = setTimeout;
+  let next = 0, stdout = '', stderr = '', exitCode = 0;
+  const show = (value) =>
+    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
+  const line = (values) => values.map(show).join(' ') + '\n';
+  const fail = (error) => {
+    if (exitCode) return;
+    exitCode = 1;
+    if (!(error instanceof Error)) return void (stderr += String(error) + '\n');
+    // the innermost line of the student's code; new Function puts two lines before it
+    const frame = error.stack?.split('\n').find((f) => f.includes('<anonymous>:'));
+    const at = frame && /.*<anonymous>:(\d+):\d+/.exec(frame);
+    stderr += error.name + ': ' + error.message + (at ? ' (line ' + (at[1] - 2) + ')' : '') + '\n';
+  };
+  if (typeof process === 'object') process.on('unhandledRejection', fail);
+  else
+    self.addEventListener('unhandledrejection', (event) => {
+      event.preventDefault();
+      fail(event.reason);
+    });
+  globalThis.readline = () => (next < lines.length ? lines[next++] : null);
+  globalThis.console = {
+    log: (...values) => void (stdout.length < max && (stdout += line(values))),
+    error: (...values) => void (stderr.length < max && (stderr += line(values))),
+  };
+  let program;
+  try {
+    program = new Function(code);
+  } catch (error) {
+    fail(error.name + ': ' + error.message); // the engine doesn't say which line
+  }
+  try {
+    program?.();
+  } catch (error) {
+    fail(error);
+  }
+  // every waiting promise runs before a timer does; the second one lets a rejection be reported
+  await new Promise((done) => later(() => later(done)));
+  return { stdout: stdout.slice(0, max), stderr: stderr.slice(0, max), exitCode };
+}
+`;
