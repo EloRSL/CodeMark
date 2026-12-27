@@ -61,6 +61,7 @@ export function TaskTextSection({
           value={task.starterCode}
           onChange={(starterCode) => update({ starterCode })}
           autocomplete={false}
+          language={task.language}
           label={t('exams.fields.starterCode')}
         />
         {starterError && <FieldError>{starterError}</FieldError>}

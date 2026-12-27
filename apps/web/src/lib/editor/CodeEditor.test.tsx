@@ -35,6 +35,16 @@ describe('CodeEditor', () => {
     expect(content().getAttribute('aria-label')).toBe('Starter code');
   });
 
+  it('colours the language it is given, also when that changes', () => {
+    const { container, rerender } = render(
+      <CodeEditor value="SELECT 1" autocomplete={false} language="sql" />,
+    );
+    const coloured = () => container.querySelector('.cm-line span')?.textContent;
+    expect(coloured()).toBe('SELECT');
+    rerender(<CodeEditor value="SELECT 1" autocomplete={false} />);
+    expect(coloured()).toBe('1'); // in Python only the number has a colour
+  });
+
   it('drops the minimum height with fitContent, for a short read-only code', () => {
     const { container } = render(<CodeEditor value="x = 1" autocomplete={false} fitContent />);
     expect(container.firstElementChild!.className).toContain('min-h-0!');

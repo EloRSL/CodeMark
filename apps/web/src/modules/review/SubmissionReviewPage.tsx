@@ -239,6 +239,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
             fitContent
             autocomplete={false}
             highlightLines={quotedLines}
+            language={task.language}
           />
         </div>
 

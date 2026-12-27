@@ -197,6 +197,7 @@ export function StudentTaskPanel({
               value={code}
               onChange={onCodeChange}
               autocomplete={autocomplete}
+              language={task.language}
               label={t('student.code')}
             />
           </div>

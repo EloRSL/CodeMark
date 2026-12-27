@@ -116,6 +116,9 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
     queryKey: ['exam', examId],
     queryFn: () => api('exams.get', { params: { examId } }),
   });
+  // and not the language of the code
+  const view = exam.data?.role === 'student' ? exam.data.view : undefined;
+  const language = view?.tasks.find(({ id }) => id === task.taskId)?.language;
   const released = task.criteria.every((criterion) => criterion.points !== null);
   return (
     <>
@@ -139,7 +142,13 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
       {task.code !== null && (
         <Card className="p-6">
           <h2 className="text-lg font-bold">{t('results.submittedCode')}</h2>
-          <CodeEditor value={task.code} readOnly fitContent autocomplete={false} />
+          <CodeEditor
+            value={task.code}
+            readOnly
+            fitContent
+            autocomplete={false}
+            language={language}
+          />
         </Card>
       )}
 
