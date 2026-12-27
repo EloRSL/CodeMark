@@ -2,6 +2,9 @@
 import { PYTHON_BOOTSTRAP } from './bootstrap';
 
 export function containerArgs(name: string, image: string, code = 'pass'): string[] {
+  const encoded = Buffer.from(code, 'utf8').toString('base64');
+  const chunks = encoded.match(/.{1,65536}/g) ?? [];
+
   return [
     'create',
     '--name',
@@ -38,6 +41,6 @@ export function containerArgs(name: string, image: string, code = 'pass'): strin
     '-u',
     '-c',
     PYTHON_BOOTSTRAP,
-    code,
+    ...chunks,
   ];
 }

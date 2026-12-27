@@ -131,7 +131,36 @@ export function runnerCases(runner: Runner): void {
         expect(RunResult.safeParse(result).success).toBe(true);
       }
     });
+    it('reports a null byte in Python source as a student error', async () => {
+      const results = await runner.run('print("a\u0000b")', [''], LIMITS.timeLimitMs.max);
 
+      expect(results).toMatchObject([
+        {
+          stdout: '',
+          stderr: expect.stringContaining('SyntaxError'),
+          exitCode: 1,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('executes source at the maximum allowed code size', async () => {
+      const program = 'print("ok")\n#';
+      const code = program + 'a'.repeat(LIMITS.codeBytes - program.length);
+
+      expect(Buffer.byteLength(code, 'utf8')).toBe(LIMITS.codeBytes);
+
+      const results = await runner.run(code, [''], LIMITS.timeLimitMs.max);
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'ok\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
     it('reports Python exceptions', async () => {
       const results = await runner.run('print(1 / 0)', [''], LIMITS.timeLimitMs.max);
 

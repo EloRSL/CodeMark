@@ -49,11 +49,24 @@ describe('Sandbox container configuration', () => {
   });
 });
 
-it('passes Python code as a single argument', () => {
-  const code = 'print("Hello")\nprint("World")';
+it.each([
+  '',
+  'print("Hello")\nprint("World")',
+  'print("čšž")',
+  'print("a\u0000b")',
+  '#'.repeat(LIMITS.codeBytes),
+])('preserves encoded Python source %#', (code) => {
   const args = containerArgs('codemark-test', 'test-image', code);
+  const bootstrapIndex = args.indexOf(PYTHON_BOOTSTRAP);
+  const chunks = args.slice(bootstrapIndex + 1);
 
-  expect(args.slice(-3)).toEqual(['-c', PYTHON_BOOTSTRAP, code]);
+  expect(bootstrapIndex).toBeGreaterThan(0);
+  expect(Buffer.from(chunks.join(''), 'base64').toString('utf8')).toBe(code);
+
+  for (const chunk of chunks) {
+    expect(chunk.length).toBeLessThanOrEqual(65536);
+    expect(chunk).not.toContain('\u0000');
+  }
 });
 
 it('disables IPC and image volumes', () => {
