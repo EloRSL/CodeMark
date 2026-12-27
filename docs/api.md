@@ -393,7 +393,7 @@ Index:
 - **Rules:**
   1. State `released`: return the stored `releasedAt` and change nothing.
   2. Ready means: every counted submission of every task, except tasks removed without bonus, has a check result and a confirmed record for every criterion of its task, except criteria removed without bonus (S50). A task whose criteria are all removed without bonus counts as removed without bonus. Of those counted submissions, `notChecked` counts the ones without a check result, and `notConfirmed` the ones missing a confirmed record for at least one criterion. An unchecked submission has no confirmed records yet, so it counts in both.
-  3. In one batch: `exams.releaseQuery(db, examId, now)` (sets `phase` `released` and `released_at`); a `score_history` row for every confirmed record of the exam's submissions, with points and state unchanged, the caller as the actor and `note` null (ADR3-1), inserted with one `INSERT ... SELECT` before the next statement so it picks the same records; set `released_at` = `now` on those records; and add a `results_released` notice for all students.
+  3. In one batch: `exams.releaseQuery` (sets `phase` `released` and `released_at`, and refuses the whole batch when a task or criterion removed without bonus was counted again since rule 2 was checked: `409 RELEASE_NOT_READY` with the new `details`); a `score_history` row for every confirmed record of the exam's submissions, with points and state unchanged, the caller as the actor and `note` null (ADR3-1), inserted with one `INSERT ... SELECT` before the next statement so it picks the same records; set `released_at` = `now` on those records; and add a `results_released` notice for all students.
 
 ### 33. `review.myResults`: GET `/api/exams/{examId}/my-results`
 

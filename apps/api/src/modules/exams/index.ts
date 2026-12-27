@@ -10,5 +10,6 @@ export {
   getStarterCodes,
   getTaskAdjustments,
   getVersion,
+  isStaleRelease,
   releaseQuery,
 } from './service';

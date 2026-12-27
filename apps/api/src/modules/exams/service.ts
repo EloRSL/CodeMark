@@ -549,12 +549,43 @@ export async function closeDueExams(
   return closed;
 }
 
-export function releaseQuery(db: Db, examId: string, now: number): BatchItem {
+type Removal = { removed: boolean; keepAsBonus: boolean };
+
+/**
+ * `tasks` and `criteria` are the adjustments the release was checked with. When one that removed
+ * something without bonus no longer does, its scores may be missing, so phase becomes NULL, which
+ * the column refuses, and the caller's whole batch rolls back (`isStaleRelease`, issue #218).
+ */
+export function releaseQuery(
+  db: Db,
+  examId: string,
+  now: number,
+  tasks: TaskAdjustment[],
+  criteria: CriterionAdjustment[],
+): BatchItem {
+  const isOut = (a: Removal) => a.removed && !a.keepAsBonus;
+  const outTasks = tasks.filter(isOut).map((a) => a.taskId);
+  const outCriteria = criteria.filter(isOut).map((a) => a.taskId + a.criterionId);
+  const stillOut = sql`
+    (SELECT count(*) FROM task_adjustments
+      WHERE exam_id = ${examId} AND removed AND NOT keep_as_bonus
+      AND task_id IN (SELECT value FROM json_each(${JSON.stringify(outTasks)}))) = ${outTasks.length}
+    AND (SELECT count(*) FROM criterion_adjustments
+      WHERE exam_id = ${examId} AND removed AND NOT keep_as_bonus
+      AND task_id || criterion_id IN (SELECT value FROM json_each(${JSON.stringify(outCriteria)}))) = ${outCriteria.length}`;
   return db
     .update(exams)
-    .set({ phase: 'released', releasedAt: now, updatedAt: now })
+    .set({
+      phase: sql`CASE WHEN ${stillOut} THEN 'released' END`,
+      releasedAt: now,
+      updatedAt: now,
+    })
     .where(and(eq(exams.id, examId), eq(exams.phase, 'published')));
 }
+
+/** Whether a batch failed because `releaseQuery` found an adjustment taken back. */
+export const isStaleRelease = (error: unknown) =>
+  error instanceof Error && error.message.includes('NOT NULL constraint failed: exams.phase');
 
 /** The final version's task, for an adjustment; only in Closed and Released. */
 async function adjustableTask(db: Db, examId: string, taskId: string, now: number) {

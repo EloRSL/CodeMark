@@ -1318,6 +1318,60 @@ describe('review.release and review.myResults', () => {
     }
   });
 
+  it.each([
+    ['task', { removed: false, keepAsBonus: false }],
+    ['task', { removed: true, keepAsBonus: true }],
+    ['criterion', { removed: false, keepAsBonus: false }],
+    ['criterion', { removed: true, keepAsBonus: true }],
+  ])(
+    'refuses when a removed %s gets %o between the check and the release (#218)',
+    async (what, back) => {
+      const [task, other] = [makeTask('First'), makeTask('Second')];
+      const { examId } = await makeExam({ versions: [[task, other]] });
+      const open = await submit(examId, task, ana.me.id);
+      await check(open, 1, 1);
+      await grade(open, task, [1, 2, 3]);
+      const ready = await submit(examId, other, ana.me.id);
+      await check(ready, 1, 1);
+      await grade(ready, other, [1, 2, 3]);
+      await professor.request('POST', `/submissions/${ready}/confirm-all`);
+      const by = [NOW, professor.me.id] as const;
+      const adjust = async (body: { removed: boolean; keepAsBonus: boolean }) => {
+        if (what === 'task') return void (await adjustTask(db, examId, task.id, body, ...by));
+        for (const { id } of task.criteria) {
+          await adjustCriterion(db, examId, { taskId: task.id, criterionId: id }, body, ...by);
+        }
+      };
+      await adjust({ removed: true, keepAsBonus: false });
+      const input = { examId, professorId: professor.me.id, now: NOW };
+
+      await expect(
+        releaseResults(
+          beforeBatch(() => adjust(back)),
+          input,
+        ),
+      ).rejects.toMatchObject({
+        code: 'RELEASE_NOT_READY',
+        details: { notChecked: 0, notConfirmed: 1 },
+      });
+      // the whole batch rolled back
+      const exam = await db.select().from(exams).where(eq(exams.id, examId)).get();
+      expect(exam).toMatchObject({ phase: 'published', releasedAt: null });
+      const { id, releasedAt } = await recordOf(ready, other.criteria[0]!.id);
+      expect(releasedAt).toBeNull();
+      expect(await historyOf(id)).toHaveLength(2); // the suggestion and the confirmation
+      expect(await noticesOf(examId)).toEqual([]);
+
+      // removing something more meanwhile leaves nothing missing, so that doesn't stop it
+      await adjust({ removed: true, keepAsBonus: false });
+      const more = () =>
+        adjustTask(db, examId, other.id, { removed: true, keepAsBonus: false }, ...by);
+      expect(await releaseResults(beforeBatch(more), input)).toEqual({
+        releasedAt: new Date(NOW).toISOString(),
+      });
+    },
+  );
+
   it('treats a task whose criteria are all removed without bonus as a removed task (S50)', async () => {
     const task = makeTask();
     const { examId } = await makeExam({ versions: [[task]] });

@@ -254,12 +254,13 @@ function getFinalVersion(db: Db, examId: string): Promise<{ version: number; sna
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
 function getCriterionAdjustments(db: Db, examId: string): Promise<CriterionAdjustment[]>;
 function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
-function releaseQuery(db: Db, examId: string, now: number): BatchItem;
+function releaseQuery(db: Db, examId: string, now: number, tasks: TaskAdjustment[], criteria: CriterionAdjustment[]): BatchItem;
+function isStaleRelease(error: unknown): boolean;
 ```
 
 - `getFinalVersion` returns the current version. Callers use it only in state `closed` or `released`, when it can no longer change.
 - `closeDueExams`: select up to `LIMITS.examsClosedPerCronRun` exams with `phase = 'published' AND practice = 0 AND closed_at IS NULL AND closes_at + graceMs <= now`. For each, one `db.batch()` with the conditional update (`closed_at = now` only while the exam is still due, because the professor may move the closing time in between), `platform.notifyIfQuery` with `exam_closed {}`, once and only from the run that closed it, for the professor who created the exam (`created_by`), and the caller's `also(examId)` statements. The cron passes `submissions.sandboxQueueQuery` with the condition `closed_at = now` on that exam, so only the run that closed it queues it for the server sandbox (S44); `exams` doesn't import `submissions` (II-4). Returns the number of exams whose update changed a row. A second or overlapping run adds no duplicate notice (ADR-002, G11).
-- `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`.
+- `releaseQuery`: `UPDATE exams SET phase = 'released', released_at = now WHERE id = ? AND phase = 'published'`. `tasks` and `criteria` are the adjustments the caller checked the release with. When one of them that was removed without bonus isn't any more, the update breaks a `NOT NULL` constraint, so the caller's whole batch rolls back, and `isStaleRelease` recognises that error (issue #218).
 
 ### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
 
