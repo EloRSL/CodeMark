@@ -6,6 +6,7 @@ import {
   type Runner,
   type RunResult,
 } from '@codemark/contracts';
+import { workerLoadMs } from '@codemark/core';
 
 export class RunnerNoReplyError extends Error {
   override name = 'RunnerNoReplyError';
@@ -117,8 +118,8 @@ export function createIframeRunner(): Runner {
     return new Promise<RunResult[]>((resolve, reject) => {
       const timeoutMs =
         LIMITS.runnerReadyMs +
-        LIMITS.pyodideLoadMs +
-        inputs.length * (timeLimitMs + LIMITS.pyodideLoadMs);
+        workerLoadMs(language) +
+        inputs.length * (timeLimitMs + workerLoadMs(language));
 
       const timer = setTimeout(() => {
         cleanup();

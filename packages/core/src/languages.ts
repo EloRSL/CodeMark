@@ -1,8 +1,12 @@
-import type { Language } from '@codemark/contracts';
+import { LIMITS, type Language } from '@codemark/contracts';
 
 /** A task without a language is a Python task. */
 export const languageOf = (task: { language?: Language | undefined }): Language =>
   task.language ?? 'python';
+
+/** How long a new worker of the runner page may take to start: JavaScript loads no Pyodide. */
+export const workerLoadMs = (language: Language | undefined): number =>
+  language === 'javascript' ? LIMITS.runnerReadyMs : LIMITS.pyodideLoadMs;
 
 /**
  * Runs an SQL solution in Python's SQLite, in the browser and in the server sandbox alike. The
@@ -52,7 +56,7 @@ run(sys.argv[1], "SQL error", True)
 export const JS_PROGRAM = String.raw`
 async function runJavaScript(code, input) {
   const max = 10240; // LIMITS.storedOutputBytes; the caller cuts by bytes
-  const lines = input.replace(/\n$/, '').split('\n');
+  const lines = input === '' ? [] : input.replace(/\r?\n$/, '').split(/\r?\n/);
   const later = setTimeout;
   let next = 0, stdout = '', stderr = '', exitCode = 0;
   const show = (value) =>
@@ -63,21 +67,28 @@ async function runJavaScript(code, input) {
     exitCode = 1;
     if (!(error instanceof Error)) return void (stderr += String(error) + '\n');
     // the innermost line of the student's code; the constructor puts two lines before it
-    const frame = error.stack?.split('\n').find((f) => f.includes('<anonymous>:'));
-    const at = frame && /.*<anonymous>:(\d+):\d+/.exec(frame);
+    const at = /(?:<anonymous>|> AsyncFunction):(\d+):\d+/.exec(error.stack); // Chromium and Node, or Firefox
     stderr += error.name + ': ' + error.message + (at ? ' (line ' + (at[1] - 2) + ')' : '') + '\n';
   };
-  if (typeof process === 'object') process.on('unhandledRejection', fail);
-  else
-    self.addEventListener('unhandledrejection', (event) => {
+  if (typeof process === 'object') {
+    process.on('unhandledRejection', fail);
+    process.on('uncaughtException', fail); // thrown in a timer
+    // what a browser doesn't have either: no solution may pass in one runner and fail in the other
+    const own = ['require', 'module', 'exports', 'global', 'Buffer', 'setImmediate'];
+    const modules = require('node:module').builtinModules.filter((name) => name !== 'crypto');
+    for (const name of [...own, ...modules]) delete globalThis[name];
+  } else {
+    const failWith = (event) => {
       event.preventDefault();
-      fail(event.reason);
-    });
+      fail(event.type === 'error' ? event.error : event.reason);
+    };
+    self.addEventListener('unhandledrejection', failWith);
+    self.addEventListener('error', failWith);
+  }
   globalThis.readline = () => (next < lines.length ? lines[next++] : null);
-  globalThis.console = {
-    log: (...values) => void (stdout.length < max && (stdout += line(values))),
-    error: (...values) => void (stderr.length < max && (stderr += line(values))),
-  };
+  const log = (...values) => void (stdout.length < max && (stdout += line(values)));
+  const error = (...values) => void (stderr.length < max && (stderr += line(values)));
+  globalThis.console = { log, info: log, debug: log, error, warn: error };
   const AsyncFunction = (async () => {}).constructor; // so the code can use await anywhere
   let program;
   try {

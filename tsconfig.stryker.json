@@ -8,6 +8,7 @@
     "resolveJsonModule": true,
     "paths": { "@/*": ["./apps/web/src/*"] }
   },
-  "files": ["apps/web/node_modules/vite/client.d.ts"],
+  // vite.config.ts brings Node's types, as in the web app's own check: a test starts Node
+  "files": ["apps/web/node_modules/vite/client.d.ts", "apps/web/vite.config.ts"],
   "include": ["packages/*/src", "apps/web/src"]
 }

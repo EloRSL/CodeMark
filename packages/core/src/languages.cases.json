@@ -268,5 +268,68 @@
     "exitCode": 1,
     "stdout": "",
     "stderr": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'a' closes the circle (line 3)\n"
+  },
+  {
+    "name": "an empty input has no lines",
+    "language": "javascript",
+    "code": "let n = 0;\nwhile (readline() !== null) n++;\nconsole.log(n);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  },
+  {
+    "name": "an empty line is a line",
+    "language": "javascript",
+    "code": "let n = 0;\nwhile (readline() !== null) n++;\nconsole.log(n);",
+    "input": "\n",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "name": "lines that end as on Windows",
+    "language": "javascript",
+    "code": "console.log([readline(), readline(), readline()]);",
+    "input": "a\r\nb\r\n",
+    "exitCode": 0,
+    "stdout": "[\"a\",\"b\",null]\n",
+    "stderr": ""
+  },
+  {
+    "name": "the other ways to print",
+    "language": "javascript",
+    "code": "console.info('i'); console.debug('d'); console.warn('w'); console.error('e');",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "i\nd\n",
+    "stderr": "w\ne\n"
+  },
+  {
+    "name": "an error in a timer",
+    "language": "javascript",
+    "code": "console.log(1);\nsetTimeout(() => {\n  throw new Error('late');\n}, 0);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "Error: late (line 3)\n"
+  },
+  {
+    "name": "no runner has more than a browser",
+    "language": "javascript",
+    "code": "console.log(typeof process, typeof require, typeof fs, typeof global, typeof Buffer, typeof crypto);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "undefined undefined undefined undefined undefined object\n",
+    "stderr": ""
+  },
+  {
+    "name": "code that starts with a minus",
+    "language": "javascript",
+    "code": "-1;\nconsole.log(1);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
   }
 ]

@@ -7,6 +7,7 @@ import {
   type Language,
   type RunResult,
 } from '@codemark/contracts';
+import { workerLoadMs } from '@codemark/core';
 
 const appOrigin: string = import.meta.env.VITE_APP_ORIGIN;
 const pyodideVersion: string = import.meta.env.VITE_PYODIDE_VERSION;
@@ -112,7 +113,7 @@ async function createWorkerSession(language: Language | undefined) {
   try {
     const ready = await exchange(() => {
       worker.postMessage(null, [channel.port2]);
-    }, LIMITS.pyodideLoadMs);
+    }, workerLoadMs(language));
 
     if (ready === null) {
       throw new Error('Pyodide loading timed out');
