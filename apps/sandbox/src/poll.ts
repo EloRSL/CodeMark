@@ -1,5 +1,5 @@
 import { LIMITS, type Runner, type SandboxSubmitBody } from '@codemark/contracts';
-import type { createSandboxApi } from './api';
+import { PermanentApiError, type createSandboxApi } from './api';
 import { runBatch } from './batch';
 
 type SandboxApi = ReturnType<typeof createSandboxApi>;
@@ -25,7 +25,11 @@ export function createPoller(api: SandboxApi, runner: Runner) {
       }
 
       return 0;
-    } catch {
+    } catch (error) {
+      if (error instanceof PermanentApiError) {
+        throw error;
+      }
+
       console.error('Sandbox API request failed; retrying');
       return LIMITS.sandboxPollMs;
     }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSandboxApi } from './api';
+import { createSandboxApi, PermanentApiError } from './api';
 
 const origin = 'https://example.test';
 const secret = 'test-secret';
@@ -88,16 +88,45 @@ describe('Sandbox API', () => {
     expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body)).toEqual(body);
   });
 
-  it('rejects unauthorized requests', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+  it.each([400, 401, 403, 404, 409, 422])(
+    'treats HTTP %i as a permanent API error',
+    async (status) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
 
-    await expect(api.next()).rejects.toThrow('HTTP 401');
+      await expect(api.next()).rejects.toBeInstanceOf(PermanentApiError);
+    },
+  );
+
+  it.each([408, 429, 500, 502, 503, 504])('allows retrying HTTP %i', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
+
+    await expect(api.next()).rejects.toThrow(`HTTP ${status}`);
+    await expect(api.next()).rejects.not.toBeInstanceOf(PermanentApiError);
   });
 
-  it('rejects invalid API responses', async () => {
+  it('treats invalid API responses as permanent errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ invalid: true })));
 
-    await expect(api.next()).rejects.toThrow();
+    await expect(api.next()).rejects.toBeInstanceOf(PermanentApiError);
+  });
+
+  it('treats malformed JSON as a permanent error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not JSON')));
+
+    await expect(api.next()).rejects.toBeInstanceOf(PermanentApiError);
+  });
+
+  it('allows retrying an interrupted response body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockRejectedValue(new TypeError('Connection lost')),
+      }),
+    );
+
+    await expect(api.next()).rejects.toThrow('Connection lost');
+    await expect(api.next()).rejects.not.toBeInstanceOf(PermanentApiError);
   });
 
   it('rejects network failures', async () => {
@@ -111,7 +140,7 @@ describe('Sandbox API', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(api.submit({ examId, results: [] })).rejects.toThrow();
+    await expect(api.submit({ examId, results: [] })).rejects.toBeInstanceOf(PermanentApiError);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });

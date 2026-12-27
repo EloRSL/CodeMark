@@ -6,6 +6,8 @@ import {
   RecheckSubmitResponse,
 } from '@codemark/contracts';
 
+export class PermanentApiError extends Error {}
+
 export function createSandboxApi(origin: string, secret: string) {
   async function request(
     key: 'sandbox.next' | 'sandbox.submit',
@@ -25,21 +27,52 @@ export function createSandboxApi(origin: string, secret: string) {
     });
 
     if (!response.ok) {
-      throw new Error(`${key}: HTTP ${response.status}`);
+      const status = response.status;
+      const message = `${key}: HTTP ${status}`;
+
+      if (status === 408 || status === 429 || status >= 500) {
+        throw new Error(message);
+      }
+
+      throw new PermanentApiError(message);
     }
 
-    return response.json();
+    try {
+      return await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        throw new PermanentApiError(`${key}: Invalid JSON response`);
+      }
+
+      throw error;
+    }
   }
 
   return {
     async next(): Promise<SandboxBatch> {
-      return SandboxBatch.parse(await request('sandbox.next'));
+      const result = SandboxBatch.safeParse(await request('sandbox.next'));
+
+      if (!result.success) {
+        throw new PermanentApiError('sandbox.next: Invalid response');
+      }
+
+      return result.data;
     },
 
     async submit(body: SandboxSubmitBody): Promise<RecheckSubmitResponse> {
-      return RecheckSubmitResponse.parse(
-        await request('sandbox.submit', SandboxSubmitBody.parse(body)),
-      );
+      const payload = SandboxSubmitBody.safeParse(body);
+
+      if (!payload.success) {
+        throw new PermanentApiError('sandbox.submit: Invalid request body');
+      }
+
+      const result = RecheckSubmitResponse.safeParse(await request('sandbox.submit', payload.data));
+
+      if (!result.success) {
+        throw new PermanentApiError('sandbox.submit: Invalid response');
+      }
+
+      return result.data;
     },
   };
 }

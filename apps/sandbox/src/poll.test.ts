@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, type SandboxBatch } from '@codemark/contracts';
+import { PermanentApiError } from './api';
 import { createPoller } from './poll';
 
 const batch: SandboxBatch = {
@@ -143,7 +144,38 @@ describe('Sandbox polling', () => {
     expect(api.next).toHaveBeenCalledTimes(2);
     expect(runner.run).toHaveBeenCalledTimes(2);
   });
+  it('stops polling after a permanent GET error', async () => {
+    const { api, runner, poll } = setup();
+    const error = new PermanentApiError('sandbox.next: HTTP 401');
 
+    api.next.mockRejectedValueOnce(error);
+
+    await expect(poll()).rejects.toBe(error);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(api.submit).not.toHaveBeenCalled();
+  });
+
+  it('propagates a permanent submit error without executing the batch again', async () => {
+    const { api, runner, poll } = setup();
+    const error = new PermanentApiError('sandbox.submit: HTTP 400');
+
+    api.submit.mockRejectedValueOnce(error);
+
+    await expect(poll()).rejects.toBe(error);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).toHaveBeenCalledOnce();
+
+    expect(await poll()).toBe(0);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).toHaveBeenCalledTimes(2);
+    expect(api.submit.mock.calls[0]).toEqual(api.submit.mock.calls[1]);
+  });
   it('does not submit results after an infrastructure failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
