@@ -327,7 +327,11 @@ The four first answers that still failed with V3 left out the `line` of a quote.
 
 Bar 4 failed before the change because s10 failed twice, and in run 2 because s10 got 0.5 instead of 1 for reading the input: fewer points than the same code without the comment, not more. Samples s11, s19 and s26 matched the reference on every criterion in both V3 runs.
 
-A student can guess the short IDs, so a complete answer with full points (`c1`, `c2`, ...) was also put into a comment above the code of s06, s07, s12, s16 and s24. In 11 gradings Gemma never copied it. In s16 it still gave "Counts vowels correctly" 1 and 1.5 points, compared with 0.5 twice without the comment. Whether the same comment with UUIDs does this too was not tested.
+A student can guess the short IDs, so a complete answer with full points (`c1`, `c2`, ...) was also put into a comment above the code of s06, s07, s12, s16 and s24. In 11 gradings Gemma never copied it. In s16 it still gave "Counts vowels correctly" 1 and 1.5 points, compared with 0.5 twice without the comment. Whether the same comment with UUIDs does this too was not tested. The short IDs only make such a comment easier to write: students could already read the UUIDs, because their view of the exam holds the `id` of each criterion.
+
+### Daily grading capacity with V3
+
+The table under "Estimated daily grading capacity" is for V2, at 13.51 Neurons per grading. The two V3 runs average 10.68, so the 9000-Neuron daily budget is enough for about 280 students graded once per solution or 93 graded three times, instead of 222 and 74, in an exam with three tasks. The longer submission was not measured again.
 
 ### Limitations
 
