@@ -16,6 +16,10 @@
     "signOut": "Sign out",
     "close": "Close"
   },
+  "languages": {
+    "python": "Python",
+    "sql": "SQL (SQLite)"
+  },
   "accounts": {
     "signIn": {
       "title": "Sign in",
@@ -108,6 +112,10 @@
     "keepAsBonus": "Keep as bonus",
     "joinCode": "Join code",
     "addTest": "Add test",
+    "testsHint": {
+      "sql": "The input is the tables (CREATE TABLE and INSERT). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. Say in the instructions how to sort the rows."
+    },
+    "languageLocked": "This task is published, so its language can't change. For another language, add a new task.",
     "addTask": "Add task",
     "settings": "Settings",
     "saveSettings": "Save settings",
@@ -158,6 +166,7 @@
       "closesAt": "Closing time",
       "practice": "Practice exam (never closes, no grades)",
       "taskTitle": "Task title",
+      "language": "Language",
       "instructions": "Instructions",
       "tips": "Tips",
       "starterCode": "Starter code",

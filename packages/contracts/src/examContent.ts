@@ -37,13 +37,13 @@ export const Task = z
   .object({
     id: Uuid,
     title: z.string().min(1).max(200),
-    language: Language.optional(),
     instructions: z.string().max(10000), // Markdown
     tips: z.string().max(10000), // Markdown
     starterCode: boundedText(LIMITS.codeBytes),
     timeLimitMs: z.number().int().min(LIMITS.timeLimitMs.min).max(LIMITS.timeLimitMs.max),
     criteria: z.array(Criterion).min(1).max(LIMITS.criteriaPerTask),
     tests: z.array(TestCase),
+    language: Language.optional(), // last, where the editor adds it: a draft is compared by its JSON
   })
   .refine((t) => countTests(t.tests, 'public') <= LIMITS.publicTestsPerTask, {
     error: `At most ${LIMITS.publicTestsPerTask} public tests`,

@@ -1,25 +1,29 @@
-import { Task as TaskSchema, type Task } from '@codemark/contracts';
+import { Language, Task as TaskSchema, type Task } from '@codemark/contracts';
+import { languageOf } from '@codemark/core';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field, FieldError, FieldTitle } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
-import { RequiredLabel } from './formParts';
+import { RequiredLabel, Select } from './formParts';
 import { MarkdownField } from './MarkdownField';
 import { SectionCard } from './SectionCard';
 
-/** Section 1 of a task: its title, instructions, tips and starter code (A2-urejanje). */
+/** Section 1 of a task: its title, language, instructions, tips and starter code (A2-urejanje). */
 export function TaskTextSection({
   task,
   update,
   errorText,
+  languageLocked,
 }: {
   task: Task;
   update: (patch: Partial<Task>) => void;
   errorText: (...path: (string | number)[]) => string | null;
+  languageLocked: boolean;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
+  const languageId = useId();
   const titleError = errorText('title');
   const starterError = errorText('starterCode');
   return (
@@ -36,6 +40,30 @@ export function TaskTextSection({
           onChange={(e) => update({ title: e.target.value })}
         />
         {titleError && <FieldError id={`${titleId}-error`}>{titleError}</FieldError>}
+      </Field>
+      <Field className="max-w-sm">
+        <FieldLabel htmlFor={languageId}>{t('exams.fields.language')}</FieldLabel>
+        <Select
+          id={languageId}
+          disabled={languageLocked}
+          aria-describedby={languageLocked ? `${languageId}-locked` : undefined}
+          value={languageOf(task)}
+          onChange={(e) => {
+            const language = Language.parse(e.target.value);
+            update({ language: language === 'python' ? undefined : language });
+          }}
+        >
+          {Language.options.map((language) => (
+            <option key={language} value={language}>
+              {t(`languages.${language}`)}
+            </option>
+          ))}
+        </Select>
+        {languageLocked && (
+          <p id={`${languageId}-locked`} className="text-[13px] text-muted-foreground">
+            {t('exams.languageLocked')}
+          </p>
+        )}
       </Field>
       <MarkdownField
         label={t('exams.fields.instructions')}

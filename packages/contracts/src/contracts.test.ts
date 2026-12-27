@@ -148,6 +148,11 @@ describe('contracts', () => {
     expect(ok(Task, { ...valid, instructions: 'x'.repeat(10001) })).toBe(false);
   });
 
+  it("keeps a task's language where the editor adds it, as drafts are compared by their JSON", () => {
+    const edited = { ...validTask, language: 'sql' };
+    expect(JSON.stringify(Task.parse(edited))).toBe(JSON.stringify(edited));
+  });
+
   it.each([
     ['public', LIMITS.publicTestsPerTask],
     ['hidden', LIMITS.hiddenTestsPerTask],

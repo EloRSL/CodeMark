@@ -117,13 +117,13 @@ type TestCase = {
 type Task = {
   id: Uuid;
   title: string;             // 1 to 200 characters
-  language?: Language;       // missing means Python, here and in every other shape; the app never stores 'python'. A published task keeps its language (api.md #17)
   instructions: string;      // Markdown, at most 10000 characters; a line "Primer: ..." or "Example: ..." outside a code block is shown as an example box (#194)
   tips: string;              // Markdown, at most 10000 characters
   starterCode: string;       // at most LIMITS.codeBytes
   timeLimitMs: number;       // integer, LIMITS.timeLimitMs.min to .max
   criteria: Criterion[];     // 1 to LIMITS.criteriaPerTask
   tests: TestCase[];
+  language?: Language;       // missing means Python, here and in every other shape; the app never stores 'python'. A published task keeps its language (api.md #17)
 };
 // refine Task: at most LIMITS.publicTestsPerTask public and LIMITS.hiddenTestsPerTask hidden tests;
 // at most one criterion of kind 'runs'; a 'runs' criterion needs at least one hidden test;

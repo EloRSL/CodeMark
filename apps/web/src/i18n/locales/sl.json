@@ -16,6 +16,10 @@
     "signOut": "Odjava",
     "close": "Zapri"
   },
+  "languages": {
+    "python": "Python",
+    "sql": "SQL (SQLite)"
+  },
   "accounts": {
     "signIn": {
       "title": "Prijava",
@@ -110,6 +114,10 @@
     "keepAsBonus": "Obdrži kot bonus",
     "joinCode": "Koda za pridružitev",
     "addTest": "Dodaj test",
+    "testsHint": {
+      "sql": "Vhod so tabele (CREATE TABLE in INSERT). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. V navodilih povejte, kako naj bodo vrstice urejene."
+    },
+    "languageLocked": "Naloga je že objavljena, zato jezika ni več mogoče spremeniti. Za drug jezik dodajte novo nalogo.",
     "addTask": "Dodaj nalogo",
     "settings": "Nastavitve",
     "saveSettings": "Shrani nastavitve",
@@ -160,6 +168,7 @@
       "closesAt": "Čas zapiranja",
       "practice": "Vadbeni izpit (se ne zapre, brez ocen)",
       "taskTitle": "Naslov naloge",
+      "language": "Jezik",
       "instructions": "Navodila",
       "tips": "Namigi",
       "starterCode": "Začetna koda",
