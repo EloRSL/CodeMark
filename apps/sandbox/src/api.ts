@@ -35,6 +35,7 @@ export function createSandboxApi(origin: string, secret: string) {
           ? 'Request timed out'
           : 'Network request failed';
 
+      // eslint-disable-next-line preserve-caught-error -- Do not expose sensitive request details.
       throw new Error(`${key}: ${reason}`);
     }
 
@@ -60,6 +61,7 @@ export function createSandboxApi(origin: string, secret: string) {
         throw new PermanentApiError(`${key}: Invalid JSON response`);
       }
 
+      // eslint-disable-next-line preserve-caught-error -- Do not expose response contents.
       throw new Error(`${key}: Response body could not be read`);
     }
   }
