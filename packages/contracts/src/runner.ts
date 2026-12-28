@@ -6,7 +6,9 @@ import { LIMITS } from './limits';
 export const RunResult = z.object({
   stdout: boundedText(LIMITS.storedOutputBytes),
   stderr: boundedText(LIMITS.storedOutputBytes),
-  exitCode: z.number(), // 0 finished; 1 uncaught exception; n for SystemExit(n); -1 timed out
+  // -1 timed out; browser: 0 finished, 1 uncaught exception or crash, n for SystemExit(n).
+  // Sandbox: actual process exit code, including crashes and OS exit-code truncation.
+  exitCode: z.number(),
   timedOut: z.boolean(),
   durationMs: z.number().min(0), // from the start of this input, without interpreter startup
 });

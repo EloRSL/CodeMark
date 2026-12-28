@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import type { Language, RunResult } from '@codemark/contracts';
+import { Language, LIMITS, type RunResult } from '@codemark/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cases from '../../../packages/core/src/languages.cases.json' with { type: 'json' };
+import { READY_MARKER, START_SIGNAL } from './bootstrap';
 import { commandFor, workingLanguages } from './languages';
+import { ContainerCleanupError } from './lifecycle';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -11,12 +13,9 @@ const result = (stdout: string, exitCode = 0): RunResult[] => [
 ];
 
 describe('commandFor', () => {
-  it('runs Python as it is, and passes other code next to our program, never inside it', () => {
-    expect(commandFor.python('print(1)')).toEqual({ program: 'print(1)', args: [] });
-    for (const language of ['sql', 'javascript'] as const) {
-      const command = commandFor[language]('STUDENT CODE');
-      expect(command.args).toEqual(['STUDENT CODE']);
-      expect(command.program).not.toContain('STUDENT CODE');
+  it("never puts the student's code inside our program", () => {
+    for (const language of Language.options) {
+      expect(commandFor[language]('STUDENT CODE').join(' ')).not.toContain('STUDENT CODE');
     }
   });
 });
@@ -60,20 +59,64 @@ describe('workingLanguages', () => {
     };
     expect(await workingLanguages(only({ python: broken }))).toEqual(['sql', 'javascript']);
     expect(error).toHaveBeenCalledTimes(6); // each was tried twice
+    expect(error.mock.calls[0]).toEqual([
+      'Sandbox does not run javascript: exit code 1, output "1\\n", error output ""',
+    ]);
+    expect(error.mock.calls[4]).toEqual(['Sandbox does not run python: no container']);
+  });
+
+  it('stops when a container may still be running', async () => {
+    const error = new ContainerCleanupError('Container cleanup failed');
+    const run = vi.fn().mockRejectedValue(error);
+
+    await expect(workingLanguages({ run })).rejects.toBe(error);
+    expect(run).toHaveBeenCalledOnce();
   });
 });
 
 // CI sets it (ci.yml). The container runs the same cases in runner.integration.test.ts.
 const python = process.env.SANDBOX_TEST_PYTHON;
 
-describe.skipIf(!python)('the shared language cases with plain Python and Node', () => {
-  it.each(cases)('runs $language: $name', ({ language, code, input, exitCode, stdout, stderr }) => {
-    const { program, args } = commandFor[language as Language](code);
-    const ran = spawnSync(python!, ['-I', '-B', '-c', program, ...args], {
-      input,
-      encoding: 'utf8',
-      timeout: 5000,
-    });
-    expect([ran.status, ran.stdout, ran.stderr]).toEqual([exitCode, stdout, stderr]);
+/** Starts the container's command on this computer; without a start signal nothing runs. */
+function start(language: Language, code: string, stdin: string) {
+  const [name, ...args] = commandFor[language](code);
+  const options = { input: stdin, encoding: 'utf8', timeout: 5000 } as const;
+  return spawnSync(name === 'python' ? python! : name!, args, options);
+}
+
+function run(language: Language, code: string, input: string) {
+  const { status, stdout, stderr } = start(language, code, START_SIGNAL + input);
+  expect(stdout.startsWith(READY_MARKER)).toBe(true);
+  return { exitCode: status, stdout: stdout.slice(READY_MARKER.length), stderr };
+}
+
+describe('JavaScript with plain Node', () => {
+  it.each(cases.filter((c) => c.language === 'javascript'))('$name', (c) => {
+    const { exitCode, stdout, stderr } = c;
+    expect(run('javascript', c.code, c.input)).toEqual({ exitCode, stdout, stderr });
+  });
+
+  it('never lets a program that breaks JavaScript itself end as if it finished', () => {
+    const result = run('javascript', 'Promise.prototype.then = undefined;', '');
+    expect(result.exitCode).toBe(1);
+  });
+
+  it.each(['', '\x02'])('runs nothing without the start signal %j', (stdin) => {
+    const { status, stdout, stderr } = start('javascript', 'console.log("ran")', stdin);
+    expect([status, stdout]).toEqual([1, READY_MARKER]);
+    expect(stderr).toContain('Missing sandbox start signal');
+  });
+
+  it('runs the longest code there can be', () => {
+    const code = `console.log(1);//${'"'.repeat(LIMITS.codeBytes - 17)}`;
+    if (process.platform === 'win32') return; // its command line is shorter
+    expect(run('javascript', code, '')).toEqual({ exitCode: 0, stdout: '1\n', stderr: '' });
+  });
+});
+
+describe.skipIf(!python)('Python and SQL with plain Python', () => {
+  it.each(cases.filter((c) => c.language !== 'javascript'))('$language: $name', (c) => {
+    const { exitCode, stdout, stderr } = c;
+    expect(run(c.language as Language, c.code, c.input)).toEqual({ exitCode, stdout, stderr });
   });
 });

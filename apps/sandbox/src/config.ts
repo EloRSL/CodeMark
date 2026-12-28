@@ -15,7 +15,13 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     throw new Error('Missing SANDBOX_IMAGE');
   }
 
-  const url = new URL(origin);
+  let url: URL;
+
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error('SANDBOX_API_ORIGIN must be an HTTPS origin');
+  }
 
   if (
     url.protocol !== 'https:' ||

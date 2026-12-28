@@ -1,4 +1,4 @@
-﻿import { spawn } from 'node:child_process';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { LIMITS } from '@codemark/contracts';
 import { START_SIGNAL } from './bootstrap';
@@ -27,11 +27,19 @@ export function podman(
     const env = { ...process.env };
     delete env.SANDBOX_SECRET;
 
-    const child = spawn('podman', args, {
-      env,
-      shell: false,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    let child: ChildProcessWithoutNullStreams;
+
+    try {
+      child = spawn('podman', args, {
+        env,
+        shell: false,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      reject(new Error(`Podman process could not be started (${code})`));
+      return;
+    }
 
     let timedOut = false;
     let started: number | undefined;
@@ -78,7 +86,12 @@ export function podman(
           stdout.write(bytes);
         }
       } catch (error) {
-        fail(error instanceof Error ? error : new Error(String(error)));
+        const message =
+          error instanceof Error && error.message === 'Invalid sandbox readiness signal'
+            ? 'Invalid sandbox readiness signal'
+            : 'Sandbox output processing failed';
+
+        fail(new Error(message));
       }
     });
 
@@ -86,14 +99,22 @@ export function podman(
       stderr.write(bytes);
     });
 
-    child.on('error', (error) => {
+    child.on('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(error);
+
+      const reason =
+        error.code === 'ENOENT'
+          ? 'Podman executable not found'
+          : error.code === 'EACCES'
+            ? 'Permission denied'
+            : `Process error (${error.code})`;
+
+      reject(new Error(`Podman failed: ${reason}`));
     });
 
     child.stdin.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code !== 'EPIPE') {
-        fail(error);
+        fail(new Error('Sandbox input stream failed'));
       }
     });
 

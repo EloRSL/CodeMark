@@ -4,17 +4,19 @@ import { readConfig } from './config';
 import { workingLanguages } from './languages';
 import { createPoller } from './poll';
 import { createRunner } from './runner';
+import { prepareSandbox } from './startup';
+import { describeError } from './errors';
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
+  await prepareSandbox();
+
   const api = createSandboxApi(config.origin, config.secret);
   const runner = createRunner(config.image);
   const languages = await workingLanguages(runner);
 
   if (!languages.includes('python')) {
-    console.error('The sandbox image does not run Python');
-    process.exitCode = 1;
-    return;
+    throw new Error('The image does not run Python');
   }
 
   const poll = createPoller(api, runner, languages);
@@ -42,7 +44,7 @@ async function main(): Promise<void> {
   console.info('Sandbox service stopped');
 }
 
-main().catch(() => {
-  console.error('Sandbox service failed');
+main().catch((error: unknown) => {
+  console.error(`Sandbox service failed: ${describeError(error)}`);
   process.exitCode = 1;
 });

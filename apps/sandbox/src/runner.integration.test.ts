@@ -1,6 +1,7 @@
-﻿import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Language, LIMITS } from '@codemark/contracts';
 import cases from '../../../packages/core/src/languages.cases.json' with { type: 'json' };
+import { nodeCommand, pythonCommand } from './bootstrap';
 import { workingLanguages } from './languages';
 import { createRunner } from './runner';
 import { runnerCases } from './runner.cases';
@@ -26,6 +27,13 @@ describe.skipIf(!image)('Podman integration', () => {
     expect(result).toMatchObject({ exitCode: c.exitCode, stdout: c.stdout, stderr: c.stderr });
   });
 
+  it('gives a program that breaks JavaScript itself an error', async () => {
+    const code = 'Promise.prototype.then = undefined;';
+    const [result] = await runner.run(code, [''], 5000, 'javascript');
+
+    expect(result).toMatchObject({ exitCode: 1, timedOut: false });
+  });
+
   it('starts the longest code there can be', async () => {
     const quotes = '"'.repeat(LIMITS.codeBytes);
     const [result] = await runner.run(quotes, [''], 5000, 'sql');
@@ -37,17 +45,41 @@ describe.skipIf(!image)('Podman integration', () => {
     expect(await workingLanguages(runner)).toEqual(Language.options);
   });
 
-  it('does not execute student code without a valid start signal', async () => {
+  it.each([
+    ['Python', pythonCommand('print("STUDENT_EXECUTED")')],
+    ['JavaScript', nodeCommand('console.log("STUDENT_EXECUTED")')],
+  ])('does not execute %s without a valid start signal', async (_, command) => {
     const result = await withContainer(
       image ?? '',
       (name) =>
         podman(['start', '--attach', '--interactive', name], '\x02', LIMITS.timeLimitMs.max),
-      'print("STUDENT_EXECUTED")',
+      command,
     );
 
     expect(result.timedOut).toBe(false);
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe('CODEMARK_READY\n');
     expect(result.stderr).toContain('Missing sandbox start signal');
+  });
+
+  it('rejects a missing container image as an infrastructure failure', async () => {
+    const missingImage = `docker.io/library/python@sha256:${'0'.repeat(64)}`;
+    const unavailableRunner = createRunner(missingImage);
+
+    await expect(
+      unavailableRunner.run('print("ok")', [''], LIMITS.timeLimitMs.max),
+    ).rejects.toThrow('Container creation failed');
+  });
+
+  it('rejects a command that exits before readiness', async () => {
+    await expect(
+      podman(['image', 'exists', image ?? ''], '', LIMITS.timeLimitMs.max, true),
+    ).rejects.toThrow('Sandbox exited before readiness');
+  });
+
+  it('rejects an invalid readiness signal', async () => {
+    await expect(podman(['--version'], '', LIMITS.timeLimitMs.max, true)).rejects.toThrow(
+      'Invalid sandbox readiness signal',
+    );
   });
 });

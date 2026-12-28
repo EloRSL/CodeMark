@@ -88,12 +88,14 @@ export function securityCases(runner: Runner): void {
     it('blocks external network access', async () => {
       const results = await runner.run(
         [
+          'import errno',
           'import socket',
+          'print(sorted(name for _, name in socket.if_nameindex()))',
           'try:',
           '    with socket.create_connection(("192.0.2.1", 443), timeout=1):',
           '        print(False)',
-          'except OSError:',
-          '    print(True)',
+          'except OSError as error:',
+          '    print(error.errno == errno.ENETUNREACH)',
         ].join('\n'),
         [''],
         LIMITS.timeLimitMs.max,
@@ -101,7 +103,8 @@ export function securityCases(runner: Runner): void {
 
       expect(results).toMatchObject([
         {
-          stdout: 'True\n',
+          stdout: "['lo']\nTrue\n",
+          stderr: '',
           exitCode: 0,
           timedOut: false,
         },
@@ -200,6 +203,23 @@ export function securityCases(runner: Runner): void {
       expect(results).toMatchObject([
         {
           stdout: 'True\nTrue\n',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('allows a list of five million integers', async () => {
+      const results = await runner.run(
+        'a = list(range(5_000_000))\nprint(len(a))',
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '5000000\n',
+          stderr: '',
           exitCode: 0,
           timedOut: false,
         },

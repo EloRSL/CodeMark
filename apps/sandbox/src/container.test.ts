@@ -1,11 +1,18 @@
-﻿import { LIMITS } from '@codemark/contracts';
+import { LIMITS } from '@codemark/contracts';
 import { describe, expect, it } from 'vitest';
 import { containerArgs } from './container';
-import { PYTHON_BOOTSTRAP } from './bootstrap';
+import { nodeCommand, pythonCommand } from './bootstrap';
 
 describe('Sandbox container configuration', () => {
-  const args = containerArgs('codemark-test', 'test-image');
-
+  const args = containerArgs('codemark-test', 'test-image', []);
+  it('sets an independent container watchdog', () => {
+    expect(args[args.indexOf('--timeout') + 1]).toBe(
+      String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),
+    );
+  });
+  it('labels containers for sandbox startup cleanup', () => {
+    expect(args).toContain('--label=codemark.sandbox=true');
+  });
   it('disables networking', () => {
     expect(args).toContain('--network=none');
   });
@@ -45,21 +52,45 @@ describe('Sandbox container configuration', () => {
   });
 });
 
-it('passes the arguments of a program after it', () => {
-  const args = containerArgs('codemark-test', 'test-image', 'program', ['SELECT "1"']);
+it('ends with the image and its command', () => {
+  const command = pythonCommand('pass');
 
-  expect(args.slice(-3)).toEqual([PYTHON_BOOTSTRAP, 'program', 'SELECT "1"']);
+  expect(containerArgs('codemark-test', 'test-image', command).slice(-8)).toEqual([
+    'test-image',
+    ...command,
+  ]);
 });
 
-it('passes Python code as a single argument', () => {
-  const code = 'print("Hello")\nprint("World")';
-  const args = containerArgs('codemark-test', 'test-image', code);
+it('passes the arguments of a program after it', () => {
+  const parts = pythonCommand('program', 'SELECT "č"', '').at(-1)?.split('.');
 
-  expect(args.slice(-3)).toEqual(['-c', PYTHON_BOOTSTRAP, code]);
+  expect(parts?.map((part) => Buffer.from(part, 'base64').toString('utf8'))).toEqual([
+    'program',
+    'SELECT "č"',
+    '',
+  ]);
+});
+
+it.each([
+  '',
+  'print("Hello")\nprint("World")',
+  'print("čšž")',
+  'print("a\u0000b")',
+  '#'.repeat(LIMITS.codeBytes),
+])('preserves encoded source %#', (code) => {
+  const chunks = pythonCommand(code).slice(6); // after python, its four options and the bootstrap
+
+  expect(nodeCommand(code).slice(4)).toEqual(chunks);
+  expect(Buffer.from(chunks.join(''), 'base64').toString('utf8')).toBe(code);
+
+  for (const chunk of chunks) {
+    expect(chunk.length).toBeLessThanOrEqual(65536);
+    expect(chunk).not.toContain('\u0000');
+  }
 });
 
 it('disables IPC and image volumes', () => {
-  const args = containerArgs('codemark-test', 'test-image');
+  const args = containerArgs('codemark-test', 'test-image', []);
 
   expect(args).toContain('--ipc=none');
   expect(args).toContain('--image-volume=ignore');

@@ -131,7 +131,36 @@ export function runnerCases(runner: Runner): void {
         expect(RunResult.safeParse(result).success).toBe(true);
       }
     });
+    it('reports a null byte in Python source as a student error', async () => {
+      const results = await runner.run('print("a\u0000b")', [''], LIMITS.timeLimitMs.max);
 
+      expect(results).toMatchObject([
+        {
+          stdout: '',
+          stderr: expect.stringContaining('SyntaxError'),
+          exitCode: 1,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it('executes source at the maximum allowed code size', async () => {
+      const program = 'print("ok")\n#';
+      const code = program + 'a'.repeat(LIMITS.codeBytes - program.length);
+
+      expect(Buffer.byteLength(code, 'utf8')).toBe(LIMITS.codeBytes);
+
+      const results = await runner.run(code, [''], LIMITS.timeLimitMs.max);
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'ok\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
     it('reports Python exceptions', async () => {
       const results = await runner.run('print(1 / 0)', [''], LIMITS.timeLimitMs.max);
 
@@ -144,6 +173,25 @@ export function runnerCases(runner: Runner): void {
       ]);
     });
 
+    it('reports the correct student source location in a traceback', async () => {
+      const results = await runner.run(
+        'value = 1\nvalue += 1\nvalue += 1\nvalue += 1\nprint(value / 0)',
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '',
+          exitCode: 1,
+          timedOut: false,
+          stderr: expect.stringContaining('File "<student>", line 5'),
+        },
+      ]);
+
+      expect(results[0]?.stderr).not.toContain('sys.argv');
+    });
+
     it('preserves Python exit codes', async () => {
       const results = await runner.run('import sys\nsys.exit(3)', [''], LIMITS.timeLimitMs.max);
 
@@ -154,6 +202,59 @@ export function runnerCases(runner: Runner): void {
         },
       ]);
     });
+
+    it('recovers from a program crash and runs the next input', async () => {
+      const results = await runner.run(
+        [
+          'import os',
+          'import sys',
+          'value = input()',
+          'if value == "crash":',
+          '    print("before crash")',
+          '    print("error before crash", file=sys.stderr)',
+          '    os.abort()',
+          'else:',
+          '    print(value)',
+        ].join('\n'),
+        ['crash\n', 'ok\n'],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: 'before crash\n',
+          stderr: 'error before crash\n',
+          exitCode: 139,
+          timedOut: false,
+        },
+        {
+          stdout: 'ok\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
+    it.each(['os._exit(0)', 'sys.exit(256)'])(
+      'preserves the native process exit code for %s',
+      async (statement) => {
+        const results = await runner.run(
+          ['import os', 'import sys', 'print("ok")', statement].join('\n'),
+          [''],
+          LIMITS.timeLimitMs.max,
+        );
+
+        expect(results).toMatchObject([
+          {
+            stdout: 'ok\n',
+            stderr: '',
+            exitCode: 0,
+            timedOut: false,
+          },
+        ]);
+      },
+    );
 
     it('allows a program to use almost its entire time limit', async () => {
       const timeLimitMs = LIMITS.timeLimitMs.min;

@@ -1,17 +1,14 @@
-﻿import { LIMITS } from '@codemark/contracts';
-import { PYTHON_BOOTSTRAP } from './bootstrap';
+import { LIMITS } from '@codemark/contracts';
 
-export function containerArgs(
-  name: string,
-  image: string,
-  program = 'pass',
-  args: string[] = [],
-): string[] {
+export function containerArgs(name: string, image: string, command: string[]): string[] {
   return [
     'create',
     '--name',
     name,
+    '--label=codemark.sandbox=true',
     '--pull=never',
+    '--timeout',
+    String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),
     '--interactive',
     '--network=none',
     '--ipc=none',
@@ -35,13 +32,6 @@ export function containerArgs(
     '--log-driver=none',
     '--workdir=/tmp',
     image,
-    'python',
-    '-I',
-    '-B',
-    '-u',
-    '-c',
-    PYTHON_BOOTSTRAP,
-    program,
-    ...args,
+    ...command,
   ];
 }

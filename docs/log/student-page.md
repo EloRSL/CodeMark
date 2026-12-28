@@ -6,8 +6,8 @@ What this code adds to the docs, and where it differs from them. Read it before 
 ## Added
 
 ### The server sandbox runs SQL and JavaScript (S55, S56)
-- Where: `apps/sandbox/src/languages.ts`, `apps/sandbox/Containerfile`.
-- What: `commandFor` gives the Python program that starts each language, with the student's code as an argument; for JavaScript that program becomes Node. When the sandbox starts, `workingLanguages` runs a small program in each language and names only those that work, so an image without Node still checks Python and SQL. `SANDBOX_IMAGE` is the digest of the image built from the `Containerfile`. `SANDBOX_TEST_PYTHON` runs the shared language cases without a container, `SANDBOX_TEST_IMAGE` runs them in one.
+- Where: `apps/sandbox/src/languages.ts`, `bootstrap.ts`, `apps/sandbox/Containerfile`.
+- What: `commandFor` gives the container's command for each language, with the student's code as an argument: Python for Python and SQL, Node for JavaScript. When the sandbox starts, `workingLanguages` runs a small program in each language and names only those that work, so an image without Node still checks Python and SQL. `SANDBOX_IMAGE` is the digest of the image built from the `Containerfile`. `SANDBOX_TEST_PYTHON` runs the shared Python and SQL cases without a container, `SANDBOX_TEST_IMAGE` runs all of them in one.
 - Added: 2026-12-27.
 
 ### JavaScript in the runner (S56)
@@ -18,6 +18,26 @@ What this code adds to the docs, and where it differs from them. Read it before 
 ### SQL in the runner and the editor (S55)
 - Where: `SQL_PROGRAM` and `languages.cases.json` in `packages/core/src/`, `apps/runner/src/worker.ts`, `CodeEditor`'s `language`.
 - What: the runner site runs SQL with `SQL_PROGRAM`; a new case goes into `languages.cases.json`, which runs in `e2e/runner.spec.ts`. In `CodeEditor.tsx` a language needs an entry in `languages`, or it doesn't compile.
+- Added: 2026-12-27.
+
+### Server sandbox (S44, timursic2)
+
+- Where: `apps/sandbox/`.
+- What: a TypeScript service running on Node.js and rootless Podman, using a digest-pinned CPython 3.14.2 slim image. It executes hidden tests in fresh containers and connects to the sandbox API.
+- Why: S44, SEC-14 and the implementation approved in issue #174.
+- Added: 2026-12-27.
+
+### Sandbox resource limits and isolation
+
+- Where: `packages/contracts/src/limits.ts`, `apps/sandbox/src/container.ts`, `runner.ts`, `bootstrap.ts`.
+- What: 256 MiB memory, one CPU, 32 processes and threads, a 16 MiB temporary filesystem, bounded output, an independent container watchdog and execution deadline enforcement. Python source is transferred in bounded Base64 arguments.
+- Why: bounded and isolated execution of untrusted code, including source at the maximum allowed size.
+- Added: 2026-12-27.
+
+### Sandbox polling and failure handling
+
+- Where: `apps/sandbox/src/api.ts`, `batch.ts`, `poll.ts`, `main.ts`, `lifecycle.ts`, `startup.ts`.
+- What: authenticated polling, sequential batch execution, omission of infrastructure failures, retry of pending results, dropping a batch that `sandbox.submit` refuses (400, 404 or 409), and process termination on other permanent API failures and container cleanup failures. Startup verifies rootless Podman and required cgroup controllers and removes stale labelled containers.
 - Added: 2026-12-27.
 
 ### The editor indents as the code does, and a tab saves only its own code
@@ -71,6 +91,14 @@ What this code adds to the docs, and where it differs from them. Read it before 
 - Added: 2026-11-28, pull request #20.
 
 ## Changed
+
+### Native sandbox process exit codes
+
+- Docs: `internal-interfaces.md` section 6, `types.md`, `api.md` #36.
+- Code: `apps/sandbox/src/runner.ts` and `runner.cases.ts`.
+- What: the sandbox preserves native exit codes and bounded output before a crash. Each remaining input runs in a fresh container.
+- Why: native OS exit codes differ from the browser runner's synthetic crash result. Rok approved keeping the native behaviour on 2026-12-27.
+- Added: 2026-12-27.
 
 ### Gate 1 step 10
 - Docs: gate1.md, step 10.

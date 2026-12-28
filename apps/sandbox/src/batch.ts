@@ -1,4 +1,6 @@
 import type { Runner, SandboxBatch, SandboxSubmitBody } from '@codemark/contracts';
+import { ContainerCleanupError } from './lifecycle';
+import { describeError } from './errors';
 
 export async function runBatch(
   runner: Runner,
@@ -39,8 +41,14 @@ export async function runBatch(
           };
         }),
       });
-    } catch {
-      console.error('Sandbox failed to execute a submission');
+    } catch (error) {
+      if (error instanceof ContainerCleanupError) {
+        throw error;
+      }
+
+      console.error(
+        `Sandbox failed to execute submission ${item.submissionId}: ${describeError(error)}`,
+      );
     }
   }
 

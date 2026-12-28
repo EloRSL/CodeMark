@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, type SandboxBatch } from '@codemark/contracts';
+import { PermanentApiError, RejectedBatchError } from './api';
 import { createPoller } from './poll';
+import { ContainerCleanupError } from './lifecycle';
 
 const batch: SandboxBatch = {
   examId: '00000000-0000-4000-8000-000000000001',
@@ -109,13 +111,16 @@ describe('Sandbox polling', () => {
   });
 
   it('waits after a failed GET request', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const { api, runner, poll } = setup();
 
     api.next.mockRejectedValueOnce(new Error('Network error'));
 
     expect(await poll()).toBe(LIMITS.sandboxPollMs);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'Sandbox API request failed; retrying: Network error',
+    );
     expect(runner.run).not.toHaveBeenCalled();
     expect(api.submit).not.toHaveBeenCalled();
 
@@ -143,7 +148,70 @@ describe('Sandbox polling', () => {
     expect(api.next).toHaveBeenCalledTimes(2);
     expect(runner.run).toHaveBeenCalledTimes(2);
   });
+  it.each([401, 404])('stops polling after GET HTTP %i', async (status) => {
+    const { api, runner, poll } = setup();
+    const error = new PermanentApiError(`sandbox.next: HTTP ${status}`);
 
+    api.next.mockRejectedValueOnce(error);
+
+    await expect(poll()).rejects.toBe(error);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(api.submit).not.toHaveBeenCalled();
+  });
+
+  it('propagates a permanent submit error without executing the batch again', async () => {
+    const { api, runner, poll } = setup();
+    const error = new PermanentApiError('sandbox.submit: HTTP 401');
+
+    api.submit.mockRejectedValueOnce(error);
+
+    await expect(poll()).rejects.toBe(error);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).toHaveBeenCalledOnce();
+
+    expect(await poll()).toBe(0);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).toHaveBeenCalledTimes(2);
+    expect(api.submit.mock.calls[0]).toEqual(api.submit.mock.calls[1]);
+  });
+  it.each([400, 404, 409])('discards a batch after submit HTTP %i', async (status) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { api, runner, poll } = setup();
+
+    api.submit.mockRejectedValueOnce(new RejectedBatchError(`sandbox.submit: HTTP ${status}`));
+
+    expect(await poll()).toBe(0);
+    expect(api.submit).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      `Sandbox batch of exam ${batch.examId} rejected; discarding: sandbox.submit: HTTP ${status}`,
+    );
+
+    api.next.mockResolvedValueOnce({ examId: null, items: [] });
+
+    expect(await poll()).toBe(LIMITS.sandboxPollMs);
+    expect(api.next).toHaveBeenCalledTimes(2);
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).toHaveBeenCalledOnce();
+  });
+
+  it('propagates fatal container cleanup failures', async () => {
+    const { api, runner, poll } = setup();
+    const error = new ContainerCleanupError('Container cleanup failed');
+
+    runner.run.mockRejectedValueOnce(error);
+
+    await expect(poll()).rejects.toBe(error);
+
+    expect(api.next).toHaveBeenCalledOnce();
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).not.toHaveBeenCalled();
+  });
   it('does not submit results after an infrastructure failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
