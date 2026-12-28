@@ -14,12 +14,15 @@ export function TaskEditor({
   timeUnit,
   onTimeUnitChange,
   onChange,
+  languageLocked,
   requestDraft,
 }: {
   task: Task;
   timeUnit: TimeUnit;
   onTimeUnitChange: (unit: TimeUnit) => void;
   onChange: (task: Task) => void;
+  /** The task is published: answers already submitted would run as another language. */
+  languageLocked: boolean;
   requestDraft?: RequestDraft;
 }) {
   const { t } = useTranslation();
@@ -34,7 +37,12 @@ export function TaskEditor({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <TaskTextSection task={task} update={update} errorText={errorText} />
+      <TaskTextSection
+        task={task}
+        update={update}
+        errorText={errorText}
+        languageLocked={languageLocked}
+      />
       <TaskTestsSection
         task={task}
         update={update}

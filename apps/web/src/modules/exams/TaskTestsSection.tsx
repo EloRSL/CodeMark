@@ -170,6 +170,9 @@ export function TaskTestsSection({
 
   return (
     <SectionCard number={2} title={t('exams.tests')}>
+      {task.language === 'sql' && (
+        <p className="text-[13px] text-muted-foreground">{t('exams.testsHint.sql')}</p>
+      )}
       {task.tests.length > 0 && columnTitles}
       {task.tests.map((test, index) => (
         <TestRow
@@ -200,7 +203,8 @@ export function TaskTestsSection({
         </Button>
       )}
       {testsError && <FieldError>{testsError}</FieldError>}
-      {requestDraft && (
+      {/* the server drafts no SQL tests (api.md #34) */}
+      {requestDraft && task.language !== 'sql' && (
         <AiDraft<TestCase>
           askLabel={t('aiDraft.tests')}
           disabled={task.instructions.trim() === ''}

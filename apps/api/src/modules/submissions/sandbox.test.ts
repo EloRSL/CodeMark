@@ -6,6 +6,7 @@ import {
   RecheckSubmitResponse,
   SandboxBatch,
   type ExamContent,
+  type Language,
 } from '@codemark/contracts';
 import { buildStudentView } from '@codemark/core';
 import { env } from 'cloudflare:workers';
@@ -51,9 +52,9 @@ beforeEach(async () => {
 });
 afterEach(() => clock.set(null));
 
-const sandbox = (method: string, body?: unknown, base: Env = sandboxEnv) =>
+const sandbox = (method: string, body?: unknown, base: Env = sandboxEnv, query = '') =>
   app.request(
-    '/api/sandbox/recheck',
+    `/api/sandbox/recheck${query}`,
     {
       method,
       headers: { Authorization: `Bearer ${SECRET}` },
@@ -61,8 +62,8 @@ const sandbox = (method: string, body?: unknown, base: Env = sandboxEnv) =>
     },
     base,
   );
-const next = async () => {
-  const res = await sandbox('GET');
+const next = async (query = '') => {
+  const res = await sandbox('GET', undefined, sandboxEnv, query);
   expect(res.status).toBe(200);
   return SandboxBatch.parse(await res.json());
 };
@@ -110,9 +111,11 @@ function content(): ExamContent {
 }
 
 /** A closed exam (released with `released`) whose student1 submitted each task once. */
-async function makeExam(options: { released?: boolean; open?: boolean } = {}) {
+async function makeExam(options: { released?: boolean; open?: boolean; language?: Language } = {}) {
   const examId = crypto.randomUUID();
   const snapshot = content();
+  // the first task, whose submission is the older one
+  if (options.language) snapshot.tasks[0]!.language = options.language;
   await db.batch([
     db.insert(exams).values({
       id: examId,
@@ -293,7 +296,7 @@ describe('sandbox.next', () => {
         return Reflect.get(target, key, receiver) as unknown;
       },
     });
-    expect(await nextSandbox(raced, CLOSED)).toEqual({ examId, items: [] });
+    expect(await nextSandbox(raced, CLOSED, ['python'])).toEqual({ examId, items: [] });
     expect(await queueRows()).toEqual([{ examId, queuedAt: CLOSED, openBatches: 0 }]);
   });
 
@@ -308,11 +311,63 @@ describe('sandbox.next', () => {
     expect(await queueRows()).toEqual([]);
   });
 
+  it('leaves submissions in a language the sandbox did not name to the browser', async () => {
+    const { examId, submissionIds } = await makeExam({ language: 'sql' });
+    await queue(examId, CLOSED - 1000);
+    clock.set(CLOSED);
+
+    const batch = await next(); // an older sandbox names no language: only Python
+    expect(batch.items.map((i) => i.submissionId)).toEqual([submissionIds[1]]);
+    expect((await sandbox('POST', { examId, results: resultsOf(batch) })).status).toBe(200);
+
+    expect(await next()).toEqual({ examId, items: [] });
+    expect(await queueRows()).toEqual([]);
+    const res = await professor.request('GET', `/exams/${examId}/recheck`);
+    const browser = RecheckBatch.parse(await res.json());
+    expect(browser.sandbox).toBe(false);
+    expect(browser.items).toMatchObject([{ submissionId: submissionIds[0], language: 'sql' }]);
+  });
+
+  it('gives SQL to a sandbox that names it', async () => {
+    const { examId, submissionIds } = await makeExam({ language: 'sql' });
+    await queue(examId, CLOSED - 1000);
+    clock.set(CLOSED);
+    const { items } = await next('?languages=python,sql');
+    expect(items.map((i) => i.submissionId)).toEqual(submissionIds);
+    expect(items[0]!.language).toBe('sql');
+    expect(items[1]).not.toHaveProperty('language');
+  });
+
+  it('fills the batch from the languages the sandbox named', async () => {
+    clock.set(CLOSED);
+    const load = await seedLoadExam(db, { students: 4, perTask: 1, closed: true });
+    const version = eq(examVersions.examId, load.examId);
+    const row = await db.select().from(examVersions).where(version).get();
+    const { tasks } = row!.snapshot;
+    // every task but one is SQL, so a batch cut first would lose Python submissions
+    const snapshot = {
+      ...row!.snapshot,
+      tasks: tasks.map((task, i) => ({
+        ...task,
+        language: i === 0 ? undefined : ('sql' as const),
+      })),
+    };
+    await db.update(examVersions).set({ snapshot }).where(version);
+    await queue(load.examId, CLOSED - 1000);
+    const python = (await next()).items;
+    await db.update(sandboxQueue).set({ openBatches: 0 });
+    const sql = (await next('?languages=sql')).items;
+    const languages = (items: SandboxBatch['items']) => new Set(items.map((i) => i.language));
+    expect(languages(python)).toEqual(new Set([undefined]));
+    expect(languages(sql)).toEqual(new Set(['sql']));
+    expect([python.length, sql.length]).toEqual([5, LIMITS.recheckBatchSize]);
+  });
+
   it('throws for a queued exam that is not closed, which only broken data makes (G21)', async () => {
     const { examId } = await makeExam({ open: true });
     await queue(examId, CLOSED - 1000);
     clock.set(CLOSED);
-    await expect(nextSandbox(db, CLOSED)).rejects.toThrow(
+    await expect(nextSandbox(db, CLOSED, ['python'])).rejects.toThrow(
       `Exam ${examId} is on the sandbox's queue in state open`,
     );
   });

@@ -19,6 +19,7 @@ import {
   Receipt,
   RunnerResponse,
   safeReturnTo,
+  SandboxNextQuery,
   SaveDraftResponse,
   type StoredTestResult,
   Task,
@@ -146,6 +147,11 @@ describe('contracts', () => {
     expect(ok(Task, { ...valid, timeLimitMs: 999 })).toBe(false);
     expect(ok(Task, { ...valid, instructions: 'x'.repeat(10000) })).toBe(true);
     expect(ok(Task, { ...valid, instructions: 'x'.repeat(10001) })).toBe(false);
+  });
+
+  it("keeps a task's language where the editor adds it, as drafts are compared by their JSON", () => {
+    const edited = { ...validTask, language: 'sql' };
+    expect(JSON.stringify(Task.parse(edited))).toBe(JSON.stringify(edited));
   });
 
   it.each([
@@ -307,6 +313,14 @@ describe('contracts', () => {
     for (const field of Object.keys(value)) {
       expect(badFields(schema, { ...value, [field]: undefined })).toEqual([field]);
     }
+  });
+
+  it('reads the languages the sandbox names, leaves out unknown ones, and takes none as Python', () => {
+    expect(SandboxNextQuery.parse({})).toEqual({ languages: ['python'] });
+    expect(SandboxNextQuery.parse({ languages: 'python,sql,cobol' })).toEqual({
+      languages: ['python', 'sql'],
+    });
+    expect(SandboxNextQuery.parse({ languages: '' })).toEqual({ languages: [] });
   });
 
   it('knows the job statuses of data-model.md and both runner errors', () => {

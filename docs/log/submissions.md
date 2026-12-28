@@ -4,6 +4,11 @@ What the submissions code adds to the docs, and where it differs from them. Read
 
 ## Added
 
+### Submissions go out by language (S55)
+- Where: `nextSandbox` in `sandbox.ts`, `itemsOf` in `recheck-next.ts`.
+- What: the sandbox gets only submissions in the languages it names, Python when it names none. Once those are checked, the exam leaves the queue, and the professor's browser checks the rest. An item has `language` only when it isn't Python.
+- Added: 2026-12-27.
+
 ### `submissions.list` says who checked the hidden tests (S44)
 - Where: `SubmissionListResponse.checkedBy`, `list.ts`, and `HiddenTestsCard` in `SubmissionLists.tsx` on the overview of a closed exam.
 - Why: the design has the card (A2, "Skriti testi"); no response said who ran the check. A new contract field, so Rok approves it.

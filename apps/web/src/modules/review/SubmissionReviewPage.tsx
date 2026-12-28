@@ -218,6 +218,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
                     input={test?.input}
                     expectedOutput={test?.expectedOutput}
                     result={result}
+                    language={task.language}
                   >
                     {result.stderr && (
                       <pre className="font-mono break-words whitespace-pre-wrap">
@@ -239,6 +240,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
             fitContent
             autocomplete={false}
             highlightLines={quotedLines}
+            language={task.language}
           />
         </div>
 

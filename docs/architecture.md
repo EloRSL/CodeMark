@@ -20,7 +20,7 @@ Facts every agent MUST respect:
 
 - **A-1.** Only requests to `/api/*` run the Worker (`run_worker_first = ["/api/*"]` in `wrangler.toml`). Every other path is a static asset. The app is a single-page app: unknown paths return `index.html` (`not_found_handling = "single-page-application"`).
 - **A-2.** The runner site is a different site from the app. In the deployment the app is on `*.workers.dev` and the runner site on `*.pages.dev`, which are separate entries in the Public Suffix List. Never move the runner site onto `workers.dev` or under the app's origin.
-- **A-3.** Student code runs only in the runner iframe and in the server sandbox (S44, SEC-14): in the student's browser for public tests, and for the hidden-test check in the server sandbox, or in the professor's browser while the sandbox is off or doesn't answer.
+- **A-3.** Student code runs only in the runner iframe and in the server sandbox (S44, SEC-14): in the student's browser for public tests, and for the hidden-test check in the server sandbox, or in the professor's browser while the sandbox is off, doesn't answer or can't run the task's language. The server passes a submission's code and language on unchanged (S55); each runner knows how to start it.
 - **A-4.** The API has six modules: `platform`, `accounts`, `exams`, `submissions`, `review`, `grading`. A module's service code may call only modules earlier in that list, always through their `index.ts`. Route handlers may call any module's `index.ts`. The cron and the job handlers are wired in `apps/api/src/app.ts`, the only file that imports every module.
 
 ## 2. Stack
@@ -42,7 +42,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `@phosphor-icons/react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
 | Markdown | `react-markdown` | raw HTML stays disabled (SEC-9) |
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |
-| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
+| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/lang-sql` (S55), `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
 | Python in the browser | `pyodide`, one pinned version | files served from the runner site, never from a CDN |
 | Server sandbox | Node.js 22 or newer, rootless Podman, CPython 3.14.2 | Python slim image pinned by digest, no additional Python packages; TypeScript bundled with Vite (issue #174) |
 | Unit and Worker tests | `vitest`, `@cloudflare/vitest-plugin` | the renamed successor of `@cloudflare/vitest-pool-workers`, which is deprecated; use the `vitest` version it supports |
@@ -64,7 +64,7 @@ Rok made these decisions. Build on them. MUST NOT work around any of them.
 | D4 | D1 through Drizzle with SQL migrations, created in Western Europe. One Drizzle schema file per module. |
 | D5 | Sign-in only with Google or GitHub (OAuth). No passwords, because the free plan's 10 ms CPU limit is too little to hash them safely. Demo sign-in only while `DEMO_MODE` is `"true"`, and the app then shows a Demo banner. |
 | D6 | React with Vite, React Router, TanStack Query, Tailwind CSS with shadcn/ui. |
-| D7 | CodeMirror 6 with Python mode. Autocomplete follows the exam's `autocomplete` setting. |
+| D7 | CodeMirror 6 with a mode for each language of a task (S55). Autocomplete follows the exam's `autocomplete` setting. |
 | D8 | The runner: an iframe from the runner site, Pyodide at one pinned version in a Web Worker, a new Web Worker with a fresh interpreter for every runner request, each test stopped at its time limit, and a CSP that allows connections only to the runner site. |
 | D9 | i18next with `sl.json` and `en.json`. The API returns error codes and the app translates them. CI fails on a missing key. Exam content stays in the professor's language. |
 | D10 | Workers AI through the `AI` binding. The quality test picks the model (ADR-006). The prompt asks for JSON; JSON mode is used only on models that support it. |

@@ -21,6 +21,10 @@ export async function aiDraft(
   if (task.instructions.trim() === '') {
     throw new ApiError('BAD_REQUEST', 'The task has no instructions to draft from');
   }
+  // two small tables already need more than LIMITS.draftTextChars
+  if (part === 'tests' && task.language === 'sql') {
+    throw new ApiError('BAD_REQUEST', 'No test drafts for an SQL task');
+  }
   await checkTrialDraftBudget(db, ctx.now);
 
   // only the task's own text, and whether a "runs" criterion can have hidden tests (rule 1, G7)

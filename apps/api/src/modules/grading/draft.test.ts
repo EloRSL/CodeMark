@@ -33,6 +33,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const TASK = id(201); // has a hidden test
 const NO_HIDDEN = id(202);
 const EMPTY = id(203);
+const SQL = id(204);
 
 const draft: ExamContent = {
   schemaVersion: 1,
@@ -68,6 +69,17 @@ const draft: ExamContent = {
       starterCode: '',
       timeLimitMs: 2000,
       criteria: [{ id: id(303), name: 'Any', description: '', maxPoints: 1, kind: 'ai' }],
+      tests: [],
+    },
+    {
+      id: SQL,
+      title: 'Average',
+      language: 'sql',
+      instructions: 'Select the average.',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria: [{ id: id(304), name: 'Any', description: '', maxPoints: 1, kind: 'ai' }],
       tests: [],
     },
   ],
@@ -156,6 +168,13 @@ afterEach(() => {
 });
 
 describe('grading.draft', () => {
+  it('refuses test drafts for an SQL task and calls no AI', async () => {
+    const examId = await addExam();
+    expect(await errorOf(await ask(examId, 'tests', SQL))).toEqual([400, 'BAD_REQUEST']);
+    expect(await aiRows()).toEqual([]);
+    expect((await ask(examId, 'rubric', SQL)).status).toBe(200);
+  });
+
   it('drafts a rubric and tests with the AI fake, each item with a new ID', async () => {
     const examId = await addExam();
 

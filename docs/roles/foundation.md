@@ -2,7 +2,7 @@
 
 **Goal:** both teams always know what to build next, nobody waits for you longer than a day, and the project is handed in on 2027-01-05.
 
-You do no development. You plan, write the docs, approve the contracts and the other files `.github/CODEOWNERS` gives you, run Gate 1 and Gate 2, and hand the project in. Until 2026-12-09 you built the foundation; its modules now belong to the two teams (`conventions.md` section 6).
+You do no development except S55 and S56 (`scope.md`). You plan, write the docs, approve the contracts and the other files `.github/CODEOWNERS` gives you, run Gate 1 and Gate 2, and hand the project in. Until 2026-12-09 you built the foundation; its modules now belong to the two teams (`conventions.md` section 6).
 
 **Read before your first task, and later only what a task needs:** `conventions.md`, `glossary.md`, `scope.md`, `architecture.md`, `gate1.md`, every ADR.
 
@@ -31,7 +31,7 @@ Project management (A0) runs alongside every task: the risk register, a short pr
 ### By 2026-12-30
 
 5. By 2026-12-23, set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
-6. After the trial run on 2026-12-28 (issue #137), look for `exceededCpu` in the live site's logs in the Cloudflare dashboard. If Cloudflare stopped a run, decide about the limits again (#173). In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The same day, send the recording and the live address to the course professor and the assistant, and ask for their remarks by 2027-01-03. Send them the live address before the holidays already, so that they can look whenever they have time. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
+6. After the trial run on 2026-12-28 (issue #137), look for `exceededCpu` in the live site's logs in the Cloudflare dashboard. If Cloudflare stopped a run, decide about the limits again (#173). In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The recording and the live address go to the course professor and the assistant with the hand-in, not before. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
 
 ### By 2027-01-05
 

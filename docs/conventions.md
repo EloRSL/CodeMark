@@ -162,7 +162,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 | File | Answers |
 | --- | --- |
 | `docs/glossary.md` | what each term means |
-| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S54) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, who finishes what by when, what we hand in, what can go wrong, and Gate 2 |
+| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S56) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, who finishes what by when, what we hand in, what can go wrong, and Gate 2 |
 | `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
 | `docs/data-model.md` | every table, column, constraint and owner |
 | `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |

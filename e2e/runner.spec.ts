@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LIMITS, RunnerResponse, type RunnerRequest } from '@codemark/contracts';
+import { LIMITS, RunnerResponse, type Language, type RunnerRequest } from '@codemark/contracts';
+import cases from '../packages/core/src/languages.cases.json' with { type: 'json' };
 
 const appOrigin = 'http://localhost:5173';
 const runnerOrigin = 'http://localhost:5174';
@@ -11,6 +12,7 @@ async function run(
   code: string,
   inputs: string[],
   timeLimitMs: number = LIMITS.timeLimitMs.default,
+  language?: Language,
 ): Promise<RunnerResponse> {
   const request: RunnerRequest = {
     type: 'run',
@@ -18,6 +20,7 @@ async function run(
     code,
     inputs,
     timeLimitMs,
+    language,
   };
 
   const response = await page.evaluate(
@@ -814,5 +817,27 @@ test('times out when clear.txt never responds', async ({ page }) => {
     type: 'error',
     code: 'RUNNER_CRASHED',
     message: expect.stringContaining('clear.txt timed out'),
+  });
+});
+
+for (const c of cases) {
+  test(`runs ${c.language}: ${c.name}`, async ({ page }) => {
+    const response = await run(page, c.code, [c.input], 5000, c.language as Language);
+
+    expect(response).toMatchObject({
+      type: 'result',
+      results: [{ exitCode: c.exitCode, stdout: c.stdout, stderr: c.stderr, timedOut: false }],
+    });
+  });
+}
+
+test('stops an endless SQL query and runs the next input', async ({ page }) => {
+  const endless =
+    'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n, x';
+  const inputs = ['CREATE TABLE x(a); INSERT INTO x VALUES (1);', 'CREATE TABLE y(a);'];
+  const response = await run(page, endless, inputs, 1000, 'sql');
+
+  expect(response).toMatchObject({
+    results: [{ timedOut: true }, { exitCode: 1, stderr: 'SQL error: no such table: x\n' }],
   });
 });

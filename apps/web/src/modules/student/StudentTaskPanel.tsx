@@ -1,4 +1,5 @@
 import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
+import { languageOf } from '@codemark/core';
 import { cn } from 'cn';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -86,6 +87,7 @@ export function StudentTaskPanel({
   const [results, setResults] = useState<HTMLDivElement | null>(null);
   const code = editedCode ?? task.starterCode;
   const points = pointsOf(task);
+  const language = languageOf(task);
 
   return (
     <article className={cn('grid lg:grid-cols-[540px_minmax(0,1fr)]', FILL_WINDOW)}>
@@ -96,6 +98,7 @@ export function StudentTaskPanel({
             <p className="text-base text-muted-foreground">
               ({t('student.taskPoints', { count: points })})
             </p>
+            {language !== 'python' && <Badge variant="closed">{t(`languages.${language}`)}</Badge>}
             {practice && <Badge variant="open">{t('student.practice')}</Badge>}
           </div>
           {timeLeft}
@@ -104,6 +107,11 @@ export function StudentTaskPanel({
         <section className="text-[15px]">
           <h3 className="sr-only">{t('student.instructions')}</h3>
           <Instructions source={task.instructions} />
+          {language !== 'python' && (
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              {t(`student.languageHint.${language}`)}
+            </p>
+          )}
         </section>
 
         {task.tips && (
@@ -197,6 +205,7 @@ export function StudentTaskPanel({
               value={code}
               onChange={onCodeChange}
               autocomplete={autocomplete}
+              language={task.language}
               label={t('student.code')}
             />
           </div>

@@ -6,6 +6,7 @@ export function buildStudentView(content: ExamContent): StudentExamView {
     tasks: content.tasks.map((task) => ({
       id: task.id,
       title: task.title,
+      language: task.language,
       instructions: task.instructions,
       tips: task.tips,
       starterCode: task.starterCode,

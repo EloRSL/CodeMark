@@ -33,6 +33,7 @@ function renderEditor(requestDraft: RequestDraft, patch: Partial<Task> = {}) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TaskEditor
+        languageLocked={false}
         task={{ ...task, ...patch }}
         timeUnit="milliseconds"
         onTimeUnitChange={() => undefined}
@@ -58,6 +59,12 @@ describe('AI draft', () => {
       ...task,
       tests: [{ ...drafted[0], input: '2' }],
     });
+  });
+
+  it('drafts only the rubric of an SQL task: the server drafts no SQL tests', () => {
+    renderEditor(() => Promise.resolve(answer), { language: 'sql' });
+    expect(screen.queryByRole('button', { name: i18n.t('aiDraft.tests') })).toBeNull();
+    expect(screen.getByRole('button', { name: i18n.t('aiDraft.rubric') })).toBeTruthy();
   });
 
   it('changes nothing when rejected', async () => {
