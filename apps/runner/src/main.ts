@@ -155,7 +155,19 @@ async function clearRunnerStorage(): Promise<void> {
     await caches.delete(name);
   }
 
-  const root = await navigator.storage.getDirectory();
+  let root: FileSystemDirectoryHandle;
+
+  try {
+    root = await navigator.storage.getDirectory();
+  } catch (error: unknown) {
+    // private windows of Safari and Firefox give no program this storage, so there is nothing to clear
+    if (error instanceof DOMException && ['UnknownError', 'SecurityError'].includes(error.name)) {
+      console.warn('No file storage to clear', error);
+      return;
+    }
+
+    throw error;
+  }
 
   for await (const name of root.keys()) {
     await root.removeEntry(name, { recursive: true });
