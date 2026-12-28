@@ -43,7 +43,8 @@ pnpm exec vitest run --project sandbox
 
 Without `SANDBOX_TEST_IMAGE`, the Podman integration tests are skipped.
 `SANDBOX_TEST_PYTHON=python3` runs the shared Python and SQL cases without a
-container, as CI does. The JavaScript ones always run, with the computer's Node.
+container, as CI does, only on Linux. The JavaScript ones always run, with the
+computer's Node.
 
 To run the full suite on Linux:
 
@@ -108,7 +109,8 @@ Containers are removed after execution, including after a timeout or crash.
 A cleanup failure stops the service before another input or submission runs.
 The sandbox secret is not passed to Podman or student code.
 
-SQL and JavaScript run through our own programs (`src/languages.ts`), which get
+SQL and JavaScript run through our own programs (`SQL_PROGRAM` and `JS_PROGRAM`
+in `packages/core/src/languages.ts`), as in the browser runner. They get
 the student's code as an argument, never inside their text. For JavaScript the
 container starts Node, which waits for the same signal.
 

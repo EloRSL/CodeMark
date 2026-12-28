@@ -101,6 +101,11 @@ describe('JavaScript with plain Node', () => {
     expect(result.exitCode).toBe(1);
   });
 
+  it.each(['signal', 'handle', 'objectMode'])('prints although every object has %s', (name) => {
+    const result = run('javascript', `Object.prototype.${name} = 1; console.log(1);`, '');
+    expect(result).toEqual({ exitCode: 0, stdout: '1\n', stderr: '' });
+  });
+
   it.each(['', '\x02'])('runs nothing without the start signal %j', (stdin) => {
     const { status, stdout, stderr } = start('javascript', 'console.log("ran")', stdin);
     expect([status, stdout]).toEqual([1, READY_MARKER]);

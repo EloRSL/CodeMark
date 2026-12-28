@@ -23,6 +23,8 @@ const NODE_BOOTSTRAP = `(() => {
 ${JS_PROGRAM}
 const node = process; // the program deletes the global one
 const fs = require('node:fs');
+// Node only makes these when they are first read: now, before the program can change what they need
+const { stdout: out, stderr: err } = node;
 node.exitCode = 1; // when the program breaks what the last lines need
 const code = Buffer.from(node.argv.slice(1).join(''), 'base64').toString();
 fs.writeSync(1, ${JSON.stringify(READY_MARKER)});
@@ -31,7 +33,7 @@ if (!fs.readSync(0, signal) || signal[0] !== ${START_SIGNAL.charCodeAt(0)}) {
   throw new Error('Missing sandbox start signal');
 }
 runJavaScript(code, fs.readFileSync(0, 'utf8')).then(({ stdout, stderr, exitCode }) =>
-  node.stdout.write(stdout, () => node.stderr.write(stderr, () => node.exit(exitCode))));
+  out.write(stdout, () => err.write(stderr, () => node.exit(exitCode))));
 })()`;
 
 /** In Base64, because an argument can't hold a null byte, and in parts, because Linux limits each. */
