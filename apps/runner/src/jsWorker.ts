@@ -31,11 +31,17 @@ self.addEventListener(
 
     port.onmessage = async ({ data }: MessageEvent<unknown>) => {
       const { requestId, code, inputs } = RunnerRequest.parse(data);
-      const startedAt = now();
-      const { stdout, stderr, exitCode } = await runJavaScript(code, inputs[0]!);
-      const result = { exitCode, timedOut: false, durationMs: now() - startedAt };
-      const outputs = { stdout: cut(stdout), stderr: cut(stderr) };
-      reply({ type: 'result', requestId, results: [{ ...outputs, ...result }] });
+      try {
+        const startedAt = now();
+        const { stdout, stderr, exitCode } = await runJavaScript(code, inputs[0]!);
+        const result = { exitCode, timedOut: false, durationMs: now() - startedAt };
+        const outputs = { stdout: cut(stdout), stderr: cut(stderr) };
+        reply({ type: 'result', requestId, results: [{ ...outputs, ...result }] });
+      } catch {
+        // the program broke what the lines above need; main.ts logs this as the input's crash
+        const message = 'The program broke its worker';
+        reply({ type: 'error', requestId, code: 'RUNNER_CRASHED', message });
+      }
     };
 
     reply({ type: 'ready', pyodideVersion: '' });

@@ -53,7 +53,7 @@ describe('TaskList', () => {
     expect(first!.textContent).toContain('exams.testCount:1');
     expect(second!.textContent).toContain('exams.pointCount:5');
     expect(second!.textContent).toContain('exams.testCount:4 · languages.sql');
-    expect(first!.textContent).toContain('exams.testCount:1 · JS');
+    expect(first!.textContent).toContain('exams.testCount:1 · exams.js');
   });
 
   it('marks only the open task, and picks, removes and adds', () => {

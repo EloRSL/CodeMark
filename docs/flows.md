@@ -23,7 +23,7 @@ What each state allows:
 | Draft | can't join; the exam isn't visible | edit the draft and settings, publish, trial grading, AI drafts |
 | Scheduled | join; see the title and the opening time | edit the draft and settings, make a new version (no notice), change opening and closing times |
 | Open | write, run public tests, submit (on time until `closes_at + 60 s`) | new version (with `task_changed` notice), change the closing time, watch submissions |
-| Closed | submit (stored as late), see receipts | hidden-test check, late decisions, review and confirm, task adjustments, settings except times, CSV, release |
+| Closed | submit (stored as late), see receipts | hidden-test check, late decisions, review and confirm, task and criterion adjustments, settings except times, CSV, release |
 | Released | see results | everything Closed allows except release and settings; changes to released scores notify the student |
 
 ## 2. Professor creates and publishes an exam
@@ -90,12 +90,13 @@ What each state allows:
 5. If the exam is already Released: when the professor confirms the accepted submission's scores, `review.confirm` sets `released_at` and sends the student a `grade_changed` notice. Until then, `review.myResults` shows null points for that task.
 6. **Rejected**: nothing else happens. The earlier counted submission, if any, stays counted.
 
-## 9. Task removal after the exam (S26, S27)
+## 9. Task or criterion removal after the exam (S26, S27, S50)
 
 1. In Closed or Released, the professor calls `exams.adjustTask` with `removed` and `keepAsBonus`.
 2. `grade()` leaves the task out of `max`, and adds its confirmed points to `total` only with `keepAsBonus`.
 3. A task removed without bonus doesn't need confirmed scores for release.
 4. If the exam is Released, all students get a `grade_changed { taskId }` notice.
+5. `exams.adjustCriterion` does the same for one criterion of a task: its maximum leaves `max`, its confirmed points stay only with `keepAsBonus`, and without bonus it needs no confirmed score for release (S50).
 
 ## 10. Practice exam (S11, D25)
 

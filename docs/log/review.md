@@ -4,6 +4,12 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### `identical` and `identicalTo` in `review.queue` (S49)
+- Where: `reviewQueue` in `apps/api/src/modules/review/queue.ts`; `getCountedSubmissions` returns `sha256` for it.
+- What: how many other students' counted submissions of the same task have the same code, and the first `LIMITS.identicalShown` of them. It compares the stored hashes, so a changed space or name hides a copy. Empty code, and unchanged starter code from any version of the exam (`getStarterCodes` in `exams`), aren't flagged.
+- Why: only the queue has them, because it reads the whole exam anyway; `review.submission` must not (CAP-8).
+- Added: 2026-12-26.
+
 ### `useReviewQueue` and `storeInQueue` (`ReviewQueueList.tsx`)
 - Where: `apps/web/src/modules/review/ReviewQueueList.tsx`; the header, the list and an open submission use them.
 - What: one page of `review.queue` with the exam's graded counts. After a save, `storeInQueue` puts the new score into the loaded pages, because each read of the queue reads the whole exam (3,229 rows with 50 students and 3 tasks); only a page that was being read while the score was sent, or whose last read failed, is read again, and all of them after the saved submission itself couldn't be read again. The queue is read again when the last item of a page is done, and while the AI grades: after each grading that ended since the last minute, or in an exam with more than 300 submissions every five minutes and after the last one (`showSuggestions` in `ReviewPage.tsx`).
@@ -11,7 +17,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### `review.statistics` and the class statistics screen
 - What: `GET /api/exams/{examId}/statistics` (`review/statistics.ts`, `ExamStatistics` in the contracts) and `StatisticsPage.tsx` at `/exams/:examId/statistics`, opened from the header of a closed exam.
-- Shared with release: `skippedTasks` and `isConfirmed` in `review/release.ts` say when a submission needs no more confirming.
+- Shared with release: `neededCriteria` and `isConfirmed` in `review/release.ts` say when a submission needs no more confirming.
 - Why: the design has the screen (A2-statistika). It is S54 in `scope.md`.
 - Added: 2026-12-24.
 

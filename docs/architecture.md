@@ -135,6 +135,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `sessionMs` | 1166400000 | 13.5 days: a session that began at one exam ends at night, not during an exam at the same hour two weeks later |
 | `classListMax` | 2000 | enrolment numbers in one class list |
 | `reviewPageSize` | 50 | review queue items per page |
+| `identicalShown` | 5 | identical solutions that `review.queue` names for one submission (S49) |
 
 The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, and `cronRunsPerMinute` starts four runs a minute (issue #185). On 2026-12-22 four triggers started exactly four runs a minute with no job due: 4 to 13 ms of CPU, and Cloudflare stopped none. Runs with real grading jobs aren't measured separately: Rok looks for `exceededCpu` in the live site's logs after the trial run on 2026-12-28 (#185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
 
@@ -210,11 +211,11 @@ The deploy workflow runs these steps. When one fails, the ones after it don't ru
 1. Stop if a deploy credential or a variable in the table below, other than `PROFESSOR_EMAILS`, is empty.
 2. Build the app with `VITE_DEMO_MODE` and `VITE_RUNNER_ORIGIN`, and the runner site with `VITE_APP_ORIGIN`.
 3. Apply new migrations to `codemark-db` (`wrangler d1 migrations apply codemark-db --remote`).
-4. Deploy the Worker, passing every Worker variable as `--var`. `APP_ENV` is always `production`, so the test endpoints never exist there.
-5. Deploy the runner site (`wrangler pages deploy`).
+4. Deploy the runner site (`wrangler pages deploy`), before the app: an old runner would run a task's new language as Python (S55, S56).
+5. Deploy the Worker, passing every Worker variable as `--var`. `APP_ENV` is always `production`, so the test endpoints never exist there.
 6. Check the deployment: the app's page loads, `GET /api/me` answers `401 UNAUTHENTICATED`, `POST /api/test/clock` answers `404`, the runner site sends its CSP (SEC-7) and `clear.txt` its `Clear-Site-Data` header and exactly the text `ok`. When a check fails, the run turns red and names it; the new version stays live, because the migrations can't be undone, so Rok fixes it with a new pull request.
 
-The job stops after 15 minutes; a deploy takes about a minute. Migrations go live before the new Worker does, so for a few seconds the old Worker runs against the new schema. If step 4 fails, the old Worker keeps running against the new schema until the next deploy. So a migration that the old Worker's code can't work with breaks the demo.
+The job stops after 15 minutes; a deploy takes about a minute. Migrations go live before the new Worker does, so for a few seconds the old Worker runs against the new schema. If step 4 or 5 fails, the old Worker keeps running against the new schema until the next deploy. So a migration that the old Worker's code can't work with breaks the demo.
 
 | Name | Kind | Set in GitHub | Value now |
 | --- | --- | --- | --- |

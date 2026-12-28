@@ -68,6 +68,7 @@ beforeEach(() => {
     finalVersionTasks: [],
     versions: [],
     adjustments: [],
+    criterionAdjustments: [],
   };
   sent = [];
   saveDone = Promise.resolve();

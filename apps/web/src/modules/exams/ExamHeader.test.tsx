@@ -38,6 +38,7 @@ function renderHeader(
         finalVersionTasks: [],
         versions: [],
         adjustments: [],
+        criterionAdjustments: [],
       }}
       hasDraft
       saving={false}

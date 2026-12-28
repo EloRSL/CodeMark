@@ -54,6 +54,10 @@ export const TaskAdjustment = z.object({
 });
 export type TaskAdjustment = z.infer<typeof TaskAdjustment>;
 
+// one criterion of a task (S50); criterion IDs are unique only within a task
+export const CriterionAdjustment = TaskAdjustment.extend({ criterionId: Uuid });
+export type CriterionAdjustment = z.infer<typeof CriterionAdjustment>;
+
 export const ExamForProfessor = z.object({
   role: z.literal('professor'),
   exam: ExamSummary,
@@ -61,9 +65,16 @@ export const ExamForProfessor = z.object({
   settings: ExamSettings,
   draft: ExamContent,
   draftRev: z.number(), // one more with every saved draft; exams.saveDraft takes it back
-  finalVersionTasks: z.array(z.object({ id: Uuid, title: z.string() })),
+  finalVersionTasks: z.array(
+    z.object({
+      id: Uuid,
+      title: z.string(),
+      criteria: z.array(z.object({ id: Uuid, name: z.string(), maxPoints: z.number() })),
+    }),
+  ),
   versions: z.array(ExamVersionInfo), // oldest first
   adjustments: z.array(TaskAdjustment),
+  criterionAdjustments: z.array(CriterionAdjustment),
 });
 export type ExamForProfessor = z.infer<typeof ExamForProfessor>;
 

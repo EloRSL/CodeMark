@@ -116,7 +116,7 @@ async function createWorkerSession(language: Language | undefined) {
     }, workerLoadMs(language));
 
     if (ready === null) {
-      throw new Error('Pyodide loading timed out');
+      throw new Error('The runner worker did not start in time');
     }
 
     if (ready?.type !== 'ready') {
@@ -165,7 +165,19 @@ async function clearRunnerStorage(): Promise<void> {
     await caches.delete(name);
   }
 
-  const root = await navigator.storage.getDirectory();
+  let root: FileSystemDirectoryHandle;
+
+  try {
+    root = await navigator.storage.getDirectory();
+  } catch (error: unknown) {
+    // private windows of Safari and Firefox give no program this storage, so there is nothing to clear
+    if (error instanceof DOMException && ['UnknownError', 'SecurityError'].includes(error.name)) {
+      console.warn('No file storage to clear', error);
+      return;
+    }
+
+    throw error;
+  }
 
   for await (const name of root.keys()) {
     await root.removeEntry(name, { recursive: true });
@@ -237,7 +249,7 @@ async function runRequest(request: RunnerRequest): Promise<void> {
           );
         }
       } catch (error: unknown) {
-        // Pyodide has loaded; handle execution failures as specified in section 6 step 9.
+        // The worker has started; handle execution failures as specified in section 6 step 9.
         console.error(error);
         session.close();
         session = undefined;

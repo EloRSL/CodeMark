@@ -51,3 +51,18 @@ export const taskAdjustments = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.examId, t.taskId] })],
 );
+
+export const criterionAdjustments = sqliteTable(
+  'criterion_adjustments',
+  {
+    examId: text('exam_id').notNull(),
+    taskId: text('task_id').notNull(),
+    criterionId: text('criterion_id').notNull(),
+    removed: integer('removed', { mode: 'boolean' }).notNull(),
+    keepAsBonus: integer('keep_as_bonus', { mode: 'boolean' }).notNull(),
+    decidedBy: text('decided_by').notNull(),
+    decidedAt: integer('decided_at').notNull(),
+  },
+  // criterion IDs are unique only within a task
+  (t) => [primaryKey({ columns: [t.examId, t.taskId, t.criterionId] })],
+);

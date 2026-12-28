@@ -115,9 +115,10 @@
     "keepAsBonus": "Obdrži kot bonus",
     "joinCode": "Koda za pridružitev",
     "addTest": "Dodaj test",
+    "js": "JS",
     "testsHint": {
-      "sql": "Vhod so tabele (CREATE TABLE in INSERT, SQLite). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. V navodilih povejte, kako naj bodo vrstice urejene.",
-      "javascript": "Program bere z readline() in izpisuje s console.log(). Seznam se izpiše kot [1,2,3]. Kar se izpiše po časovniku (setTimeout), se ne šteje."
+      "sql": "Vhod so tabele (CREATE TABLE in INSERT, SQLite). Izhod je po ena vrstica za vsak zadetek, stolpci so ločeni z |, brez imen stolpcev. Prazna vrednost je NULL, cela števila so brez .0. Decimalno število ima skupaj največ 12 števk: 8000.0 / 3 je 2666.66666667. V navodilih povejte, kako naj bodo vrstice urejene.",
+      "javascript": "Program bere z readline() in izpisuje s console.log(). Seznam se izpiše kot [1,2,3]. Ukaza setTimeout() ni."
     },
     "languageNote": "Velja samo za to nalogo. Študent piše kodo v izbranem jeziku.",
     "languageLocked": "Naloga je že objavljena, zato jezika ni več mogoče spremeniti. Za drug jezik dodajte novo nalogo.",
@@ -280,7 +281,7 @@
     "code": "Vaša koda",
     "languageHint": {
       "sql": "Napišite poizvedbe SQL (SQLite). Tabele so v vhodu javnih testov.",
-      "javascript": "Naslednjo vrstico vhoda vrne readline(), izpisujete pa s console.log(). Ukaza require() ni."
+      "javascript": "Naslednjo vrstico vhoda vrne readline(), izpisujete pa s console.log(). Ukazov require() in setTimeout() ni."
     },
     "points": "Točke",
     "runPublicTests": "Zaženi javne teste",

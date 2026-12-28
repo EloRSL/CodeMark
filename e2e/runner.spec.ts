@@ -549,7 +549,7 @@ test('times out when Pyodide never loads', async ({ page }) => {
   expect(response).toMatchObject({
     type: 'error',
     code: 'RUNNER_CRASHED',
-    message: expect.stringContaining('Pyodide loading timed out'),
+    message: expect.stringContaining('The runner worker did not start in time'),
   });
 });
 
@@ -711,6 +711,22 @@ test('clears persistent storage between requests', async ({ page }) => {
   });
 });
 
+const ranOk = { type: 'result', results: [{ stdout: 'ok\n', exitCode: 0 }] };
+
+for (const { name, answer } of [
+  { name: 'UnknownError', answer: ranOk }, // a private Safari window
+  { name: 'SecurityError', answer: ranOk }, // a private Firefox window
+  { name: 'InvalidStateError', answer: { type: 'error', code: 'RUNNER_CRASHED' } },
+]) {
+  test(`answers ${answer.type} when the file storage gives ${name}`, async ({ page }) => {
+    await page.frame({ url: `${runnerOrigin}/` })?.evaluate((name) => {
+      navigator.storage.getDirectory = () => Promise.reject(new DOMException('refused', name));
+    }, name);
+
+    expect(await run(page, 'print("ok")', [''])).toMatchObject(answer);
+  });
+}
+
 test('rejects a run when clear.txt returns unexpected content', async ({ page }) => {
   await page.context().route('**/clear.txt', (route) =>
     route.fulfill({
@@ -850,10 +866,24 @@ test('stops an endless JavaScript loop and runs the next input', async ({ page }
 });
 
 test('cuts long JavaScript output by bytes', async ({ page }) => {
-  const response = await run(page, "console.log('č'.repeat(9000));", [''], 1000, 'javascript');
+  const code = "console.log('č'.repeat(9000)); console.error('ž'.repeat(9000));";
+  const response = await run(page, code, [''], 1000, 'javascript');
+  const kept = LIMITS.storedOutputBytes / 2;
 
   expect(response).toMatchObject({
-    results: [{ exitCode: 0, stdout: 'č'.repeat(LIMITS.storedOutputBytes / 2) }],
+    results: [{ exitCode: 0, stdout: 'č'.repeat(kept), stderr: 'ž'.repeat(kept) }],
+  });
+});
+
+test('a JavaScript program that breaks the runner has crashed, not timed out', async ({ page }) => {
+  const code = 'if (readline() === "break") String.prototype.slice = null; console.log(1);';
+  const response = await run(page, code, ['break\n', 'ok\n'], 1000, 'javascript');
+
+  expect(response).toMatchObject({
+    results: [
+      { stderr: 'The program crashed the runner.', exitCode: 1, timedOut: false },
+      { stdout: '1\n', exitCode: 0 },
+    ],
   });
 });
 

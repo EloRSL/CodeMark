@@ -143,6 +143,7 @@ type GradeInput = {
   tasks: { taskId: string; criteria: { criterionId: string; maxPoints: number }[] }[];   // final version
   confirmed: { taskId: string; criterionId: string; points: number }[];  // one student's counted submissions
   adjustments: { taskId: string; removed: boolean; keepAsBonus: boolean }[];
+  criterionAdjustments: { taskId: string; criterionId: string; removed: boolean; keepAsBonus: boolean }[];   // S50
   settings: ExamSettings;
 };
 type GradeResult = { total: number; max: number; percent: number; grade: 5 | 6 | 7 | 8 | 9 | 10 };
@@ -150,11 +151,11 @@ type GradeResult = { total: number; max: number; percent: number; grade: 5 | 6 |
 function grade(input: GradeInput): GradeResult;
 ```
 
-- `max` = sum of `maxPoints` of tasks that aren't removed.
-- `total` = confirmed points of tasks that aren't removed, plus confirmed points of removed tasks with `keepAsBonus`.
+- `max` = sum of `maxPoints` of the criteria that aren't removed, in tasks that aren't removed.
+- `total` = confirmed points of the criteria that count: neither the criterion nor its task is removed without `keepAsBonus`.
 - `percent` = `total / max * 100`, or 0 when `max` is 0. Not rounded here.
 - The value compared with the thresholds is `total` when `scale` is `points`, and `percent` when `scale` is `percent`. `grade` = the highest of 10, 9, 8, 7, 6 whose threshold is at most the value (with a tolerance of 1e-9), otherwise 5. It never exceeds 10, even when bonus points push `percent` past 100.
-- Required tests: both scales, a removed task with and without bonus, the cap at 10, a value exactly on a threshold, no confirmed points.
+- Required tests: both scales, a removed task and a removed criterion with and without bonus, a removed criterion in a removed task, the cap at 10, a value exactly on a threshold, no confirmed points.
 
 ### studentView.ts [bjaksic84]
 
@@ -248,8 +249,10 @@ function getExam(db: Db, examId: string): Promise<ExamRecord | null>;
 function getExamState(db: Db, examId: string, now: number): Promise<ExamState>;   // throws ApiError NOT_FOUND
 function getVersion(db: Db, examId: string, version: number):
   Promise<{ snapshot: ExamContent; studentView: StudentExamView; note: string; createdAt: number } | null>;
+function getStarterCodes(db: Db, examId: string): Promise<{ taskId: string; code: string }[]>;   // of every version (S49)
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
+function getCriterionAdjustments(db: Db, examId: string): Promise<CriterionAdjustment[]>;
 function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
 function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ```
@@ -261,7 +264,7 @@ function releaseQuery(db: Db, examId: string, now: number): BatchItem;
 ### submissions [timursic2]: `apps/api/src/modules/submissions/index.ts`
 
 ```ts
-type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean };
+type CountedSubmission = { submissionId: string; studentId: string; taskId: string; arrivedAt: number; late: boolean; sha256: string };
 type SubmissionRecord = {
   id: string; examId: string; taskId: string; studentId: string; version: number; code: string;
   sha256: string; arrivedAt: number; late: boolean; lateDecision: LateDecision | null;
@@ -443,7 +446,7 @@ The runner page is `{VITE_RUNNER_ORIGIN}/` in the hidden iframe (SEC-6, SEC-7).
 4. For each request, the runner page first fetches `/clear.txt` from the runner site, which answers `200` with exactly the text `ok` and clears the site's stored data with `Clear-Site-Data: "storage"` (SEC-8). It waits at most `LIMITS.runnerReadyMs` for that answer. Then it starts a **new** Web Worker, which loads Pyodide from the runner site. Every Web Worker the runner page starts, here and in steps 6 and 9, gets at most `LIMITS.pyodideLoadMs` to load Pyodide (`LIMITS.runnerReadyMs` to start, for JavaScript). If it takes longer, the runner page terminates it, and Pyodide has failed to load (step 9).
 5. For each input, in order: the runner page starts a timer of `timeLimitMs`, and the Web Worker empties the folder a program starts in (`/home/pyodide`) and `/tmp`, then runs the code with a fresh globals dictionary and the input on standard input (EOF after the input). Interpreter start-up isn't timed.
    - **SQL** (`language: 'sql'`, S55): the Web Worker runs `SQL_PROGRAM` (`packages/core/src/languages.ts`) instead, with the student's SQL in `sys.argv[1]`, never inside the program's text. It creates the test's tables from standard input in an empty in-memory SQLite database, then runs the student's statements and prints each row as one line. Decimals are rounded to 12 digits, because SQLite versions add them up differently: 100 times 0.1 is 9.99999999999998 in one and 10 in another. The server sandbox runs the same program, and `languages.cases.json` has the cases every runner must pass.
-   - **JavaScript** (`language: 'javascript'`, S56): every input gets a new Web Worker (`jsWorker.ts`), which loads no Pyodide and evaluates `JS_PROGRAM` (`packages/core/src/languages.ts`, the same text as in the server sandbox), then calls its `runJavaScript(code, input)`. The program reads lines with `readline()`, `null` at the end, and prints with `console.log()` (`warn` and `error` go to stderr), where arrays and objects print as JSON. The Web Worker waits for `await`, but not for a timer.
+   - **JavaScript** (`language: 'javascript'`, S56): every input gets a new Web Worker (`jsWorker.ts`), which loads no Pyodide and evaluates `JS_PROGRAM` (`packages/core/src/languages.ts`, the same text as in the server sandbox), then calls its `runJavaScript(code, input)`. The program reads lines with `readline()`, `null` at the end, and prints with `console.log()` (`warn`, `error` and every other method of `console`, such as `table`, go to stderr), where arrays and objects print as JSON and an error as its name and message. A program that breaks its Web Worker, for example by replacing `String.prototype.slice`, has crashed (step 9). The Web Worker waits for `await`. There is no `setTimeout()` or `setInterval()`: whether a timer runs in time depends on how busy the computer is, and no result may.
 6. On timeout: terminate the Web Worker, return `{ stdout: '', stderr: '', exitCode: -1, timedOut: true, durationMs: timeLimitMs }` for that input, and start a new Web Worker for the remaining inputs. The page's timer can fire up to a second late in a hidden tab, so a result whose own `durationMs` is over `timeLimitMs` is returned as timed out too, and its Web Worker goes on.
 7. An uncaught exception gives `exitCode: 1` and the traceback in `stderr`. `SystemExit(n)` gives `exitCode: n`.
 8. After the last input, terminate the Web Worker and post `{ type: 'result', requestId, results }`.

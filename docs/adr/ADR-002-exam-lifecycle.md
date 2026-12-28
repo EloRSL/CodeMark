@@ -16,7 +16,7 @@ Every exam is in one of five states: `draft`, `scheduled`, `open`, `closed`, `re
   - release (`exams.releaseQuery`, called by `review.release`): an update conditional on `phase = 'published'`.
 - **ADR2-4.** The professor can change the closing time while the state is Draft, Scheduled or Open (D26). A closed exam can't be reopened.
 - **ADR2-5.** A practice exam opens at its opening time and stays Open. It is never checked, graded or released (D25).
-- **ADR2-6.** Closed moves to Released only when every counted submission has a check result and confirmed scores for every criterion. Counted submissions of tasks removed without bonus are the exception.
+- **ADR2-6.** Closed moves to Released only when every counted submission has a check result and confirmed scores for every criterion. A criterion removed without bonus needs no score. Counted submissions of a task that is removed without bonus, or whose criteria are all removed without bonus, need neither.
 - **ADR2-7.** An accepted late submission joins the next hidden-test check batch and is graded. This holds both before and after the release. If the exam is already released, its scores reach the student when the professor confirms them.
 - **ADR2-8.** Check results and scores stay hidden from students in every state before Released.
 

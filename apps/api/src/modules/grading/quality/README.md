@@ -30,7 +30,7 @@ The budget is checked before each sample, so the final sample
 may exceed the remaining budget. Leave sufficient headroom
 and do not continue a run across UTC midnight.
 
-`run.ts` grades every sample as a grading job does (same prompt, same checks, one retry) and evaluates the quality bars. `cli.mjs` runs it from the repository root:
+`run.ts` grades every sample as a grading job does (same prompt, same checks, one retry, random UUIDs as criterion IDs) and evaluates the quality bars. `cli.mjs` runs it from the repository root:
 
 ```powershell
 pnpm --filter @codemark/api exec tsx src/modules/grading/quality/cli.mjs fake quality-fake.json
@@ -54,7 +54,7 @@ The script saves the report after each sample. It stops before the next sample w
 
 Run the same command again to resume, on the next UTC day after a budget stop. Update `AI_OTHER_NEURONS` before each real run. The report keeps its own daily Neurons (`neurons`), completed samples and cumulative failed-sample usage (`lost`). On a later UTC day, only the daily counter resets. A report made with another model, prompt version, `scores.csv` or sample files is refused: use a new file.
 
-"Per grading" includes the recorded Neurons of failed samples (`lost`). The report files and printed lines are the basis for `docs/ai-quality.md`.
+"Per grading" includes the recorded Neurons of failed samples (`lost`). The script also prints how many first answers and how many retries of the finished samples failed the checks; `rejected` in the report says why each one did. The report files and printed lines are the basis for `docs/ai-quality.md`.
 
 ## The bars
 

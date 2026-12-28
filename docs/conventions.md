@@ -166,7 +166,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 | `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
 | `docs/data-model.md` | every table, column, constraint and owner |
 | `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |
-| `docs/api.md` | all 38 endpoints: access, body, response, errors and rules |
+| `docs/api.md` | all 39 endpoints: access, body, response, errors and rules |
 | `docs/internal-interfaces.md` | the functions modules call on each other, job and notice rules, the runner protocol, the AI interface, the cron |
 | `docs/flows.md` | the exam lifecycle and every main flow as numbered steps |
 | `docs/adr/` | the six architecture decisions and the rules that follow from them |
@@ -292,7 +292,7 @@ Waiting costs us more than a conflict or a second look. So waiting is the except
 
 ### What a merge does
 
-Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md` section 5). About a minute later the change is live at `https://codemark.elorsl.workers.dev`, which is also the demo (D24). One deploy runs at a time; the deploy of a second merge waits until the first one finishes. A failed deploy shows red in the Actions tab and names the step that failed. When a step before the Worker's deploy fails, the version before it stays live; when a later one fails (the runner site's deploy or the check of the deployment), the new version is already live and Rok fixes it with a new pull request.
+Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md` section 5). About a minute later the change is live at `https://codemark.elorsl.workers.dev`, which is also the demo (D24). One deploy runs at a time; the deploy of a second merge waits until the first one finishes. A failed deploy shows red in the Actions tab and names the step that failed. When the Worker's deploy or a step before it fails, the app before it stays live, also with a new runner site; when the check of the deployment fails, the new version is already live and Rok fixes it with a new pull request.
 
 ### When not to merge, and how to undo a merge
 
