@@ -1,6 +1,6 @@
 # API
 
-All 38 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
+All 39 endpoints, plus 2 test-only endpoints. Types are in `types.md`. The endpoint registry in `packages/contracts/src/endpoints.ts` holds the same information, and the Worker registers its routes from it.
 
 ## Conventions
 
@@ -61,6 +61,7 @@ Index:
 | 36 | `sandbox.next` | GET `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
 | 37 | `sandbox.submit` | POST `/api/sandbox/recheck` | sandbox | submissions | bjaksic84 |
 | 38 | `review.statistics` | GET `/api/exams/{examId}/statistics` | professor, exam | review | bjaksic84 |
+| 39 | `exams.adjustCriterion` | PUT `/api/exams/{examId}/tasks/{taskId}/criteria/{criterionId}/adjustment` | professor, exam | exams | bjaksic84 |
 | T1 | `test.clock` | POST `/api/test/clock` | test only | platform | timursic2 |
 | T2 | `test.runJobs` | POST `/api/test/run-jobs` | test only | platform | timursic2 |
 
@@ -223,14 +224,20 @@ Index:
 - **Errors:** `409 CONFLICT` unless the state is `closed` or `released`; `404 NOT_FOUND` when `taskId` isn't in the final version.
 - **Rules:** upsert the `task_adjustments` row. `removed: false` means the task counts normally. In state `released`, add a `grade_changed` notice `{ taskId }` for all students in the same batch (S27).
 
+### 39. `exams.adjustCriterion`: PUT `/api/exams/{examId}/tasks/{taskId}/criteria/{criterionId}/adjustment`
+
+- **Body:** `TaskAdjustmentBody`. **Response:** `CriterionAdjustment`.
+- **Errors:** `409 CONFLICT` unless the state is `closed` or `released`; `404 NOT_FOUND` when `taskId` isn't in the final version, or `criterionId` isn't a criterion of that task there.
+- **Rules (S50):** as #18, for one criterion: upsert the `criterion_adjustments` row. `removed: false` means the criterion counts normally. In state `released`, add a `grade_changed` notice `{ taskId }` for all students in the same batch. The task's own adjustment stays as it is, and a criterion counts only when both let it: points of a criterion removed without bonus don't count in a task kept as a bonus, and the other way round. A criterion or task counted again after the release adds its maximum at once, also where its score was never confirmed, which lowers those grades until it is; so confirm those scores first.
+
 ### 19. `exams.gradesCsv`: GET `/api/exams/{examId}/grades.csv`
 
 - **Response:** `200`, `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="grades-{examId}.csv"`.
 - **Errors:** `409 CONFLICT` unless the state is `closed` or `released`.
 - **Rules (D18):**
   1. The file starts with the UTF-8 byte order mark. Separator `;`, line ending `\r\n`, decimal comma (`3,5`), no thousands separator. A value containing `;`, `"` or a line break is quoted with `"` and inner quotes doubled. A name or task title starting with `=`, `+`, `-`, `@`, a tab or a carriage return first gets a `'` in front, so a spreadsheet shows it as text instead of running it as a formula.
-  2. Header, in the caller's locale. `sl`: `Vpisna številka;Ime;<task titles>;Skupaj;Največ;Odstotek;Ocena`. `en`: `Enrolment number;Name;<task titles>;Total;Max;Percent;Grade`. Task titles are in final-version order; a removed task's title ends with ` (removed)` in `en` or ` (odstranjena)` in `sl`.
-  3. One row per student member, sorted by enrolment number. Each task column holds the sum of the confirmed points of the student's counted submission for that task (empty when there is none). Total, max, percent (2 decimals) and grade come from `grade()` with confirmed points only.
+  2. Header, in the caller's locale. `sl`: `Vpisna številka;Ime;<task titles>;Skupaj;Največ;Odstotek;Ocena`. `en`: `Enrolment number;Name;<task titles>;Total;Max;Percent;Grade`. Task titles are in final-version order; a removed task's title ends with ` (removed)` in `en` or ` (odstranjena)` in `sl`. A task whose criteria were removed one by one keeps its title.
+  3. One row per student member, sorted by enrolment number. Each task column holds the sum of the confirmed points of the student's counted submission for that task, without the criteria removed without bonus (empty when no confirmed points are left). Total, max, percent (2 decimals) and grade come from `grade()` with confirmed points only.
   4. The route handler reads confirmed scores through `review.getConfirmedScores` (route handlers may call any module, A-4).
 
 ---
@@ -351,10 +358,11 @@ Index:
 - **Rules:**
   1. Items are counted submissions only.
   2. `checked`: a `hidden_results` row exists. `ai`: `waiting` when the submission has no score records; `manual` when a record of an "ai" criterion has no suggestion; `done` otherwise.
-  3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything.
+  3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything. Removing a task or a criterion changes neither these filters nor the counts: the professor may put it back, and then its scores have to be confirmed.
   4. Order: enrolment number, then task position in the final version, then `submissionId` (Figma A4, #200). `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
   5. `notChecked`, `needsReview`, `confirmed`, `graded` and `total` count the whole exam, whatever the filter: the counted submissions of the `not-checked`, `needs-review` and `confirmed` filters, those with every criterion confirmed (also with a `newSuggestion`), and all of them. The screen shows the filters' counts on the tabs, and `graded` of `total` in its header. `studentGraded` and `studentTotal` count `graded` and `total` for all of the item's student's work. Each read reads the whole exam, so the screen puts a saved score into the pages it has instead of reading them again (CAP-8).
   6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds an "ai" criterion of the final version in the item's `grading_rounds`, and `rounds` counts them (S46). It reads only the rounds of the page's items. The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning, so a warning still to come doesn't look like rounds that agree.
+  7. `identical` counts the other students' counted submissions of the same task with the same code, whatever the filter, and `identicalTo` names the first `LIMITS.identicalShown` of them in the order of rule 4 (S49). The same code means the same stored `sha256`, so a changed space or variable name already makes it different. Empty code, and the task's unchanged starter code from any version of the exam, are never flagged. The screen says that the code is the same, not that someone copied it. It is a hint for the professor: it changes no score, and no student sees it.
 
 ### 29. `review.submission`: GET `/api/submissions/{submissionId}/review`
 
@@ -384,7 +392,7 @@ Index:
 - **Errors:** `409 RELEASE_NOT_READY` when the exam is a practice exam, the state is neither `closed` nor `released`, or the exam isn't ready. `details`: `{ notChecked: number, notConfirmed: number }`.
 - **Rules:**
   1. State `released`: return the stored `releasedAt` and change nothing.
-  2. Ready means: every counted submission of every task, except tasks removed without bonus, has a check result and a confirmed record for every criterion of its task. Of those counted submissions, `notChecked` counts the ones without a check result, and `notConfirmed` the ones missing a confirmed record for at least one criterion. An unchecked submission has no confirmed records yet, so it counts in both.
+  2. Ready means: every counted submission of every task, except tasks removed without bonus, has a check result and a confirmed record for every criterion of its task, except criteria removed without bonus (S50). A task whose criteria are all removed without bonus counts as removed without bonus. Of those counted submissions, `notChecked` counts the ones without a check result, and `notConfirmed` the ones missing a confirmed record for at least one criterion. An unchecked submission has no confirmed records yet, so it counts in both.
   3. In one batch: `exams.releaseQuery(db, examId, now)` (sets `phase` `released` and `released_at`); a `score_history` row for every confirmed record of the exam's submissions, with points and state unchanged, the caller as the actor and `note` null (ADR3-1), inserted with one `INSERT ... SELECT` before the next statement so it picks the same records; set `released_at` = `now` on those records; and add a `results_released` notice for all students.
 
 ### 33. `review.myResults`: GET `/api/exams/{examId}/my-results`
@@ -392,7 +400,7 @@ Index:
 - **Response:** `MyResults`.
 - **Rules:**
   1. State not `released`: `{ released: false, tasks: [], total: 0, max: 0, percent: 0, grade: null }`.
-  2. Otherwise one entry per task of the final version, using the caller's counted submission. `code` is that submission's code, the caller's own, and null with `check` when the caller didn't submit the task. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null.
+  2. Otherwise one entry per task of the final version, using the caller's counted submission. `code` is that submission's code, the caller's own, and null with `check` when the caller didn't submit the task. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null. `removed` and `keepAsBonus` of a criterion are its own, not its task's (S50).
   3. `total`, `max`, `percent`, `grade` come from `grade()` with released confirmed points only.
   4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1). The caller's own `code` is not a quote.
 
@@ -401,16 +409,16 @@ Index:
 - **Response:** `ExamStatistics`.
 - **Errors:** `409 CONFLICT` when the state isn't `closed` or `released`.
 - **Rules:**
-  1. Submissions of tasks removed without bonus don't count. A student counts as submitted with at least one counted submission, and as graded when each of them has a confirmed record for every criterion of its task. The averages, the median, `passed` and `grades` are those of the graded students, from `grade()`.
+  1. Submissions of tasks removed without bonus don't count. A task whose criteria are all removed without bonus counts as removed without bonus (#32 rule 2). A student counts as submitted with at least one counted submission, and as graded when each of them has a confirmed record for every criterion of its task that isn't removed without bonus. The averages, the median, `passed` and `grades` are those of the graded students, from `grade()`.
   2. `ai` counts the confirmed records with `source` `ai` and a suggestion: kept (`count`), raised and lowered. A record with `newSuggestion` doesn't count: its suggestion is no longer the one the professor decided on.
-  3. `tasks` lists the final version's tasks that aren't removed without bonus, and `ai` leaves the same ones out. `averagePercent` is over the graded students, with 0 for one who didn't submit the task; `tests` counts the hidden tests of the counted submissions.
+  3. `tasks` lists the final version's tasks that aren't removed without bonus, and `ai` leaves the same ones out. `averagePercent` is over the graded students, with 0 for one who didn't submit the task, and both the points and their maximum leave out criteria removed without bonus, as does `ai` (S50); `tests` counts the hidden tests of the counted submissions.
   4. No student's name, number, code or score on its own.
 
 ---
 
 ## Test-only endpoints (timursic2)
 
-The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 38 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
+The Worker registers these only when `APP_ENV` is `test`; otherwise every path under `/api/test/` gives `404 NOT_FOUND`. They are not among the 39 but in a separate registry, `testEndpoints`, with `access: 'public'` and `scope: 'none'`, and they skip the Origin and session checks.
 
 ### T1. `test.clock`: POST `/api/test/clock`
 

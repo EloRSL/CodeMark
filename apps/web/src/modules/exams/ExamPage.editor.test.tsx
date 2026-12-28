@@ -84,6 +84,7 @@ const detail = (exam: Partial<ExamForProfessor['exam']> = {}): ExamForProfessor 
   finalVersionTasks: [],
   versions: [],
   adjustments: [],
+  criterionAdjustments: [],
 });
 
 /** What the API does by default; a test replaces a key to make it fail or wait. */
@@ -505,7 +506,9 @@ describe('the task list', () => {
 
   it('locks the language of a published task, and not of one added later', async () => {
     twoTasks();
-    server.finalVersionTasks = [{ id: server.draft.tasks[0]!.id, title: 'Old title' }];
+    server.finalVersionTasks = [
+      { id: server.draft.tasks[0]!.id, title: 'Old title', criteria: [] },
+    ];
     await openExam();
     const picker = () => screen.getByRole('group', { name: 'exams.fields.language' });
     expect(picker()).toHaveProperty('disabled', true);

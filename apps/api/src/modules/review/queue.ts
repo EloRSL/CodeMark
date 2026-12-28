@@ -7,12 +7,12 @@ import {
   type SubmissionReview,
   type Task,
 } from '@codemark/contracts';
-import { disagreeing } from '@codemark/core';
+import { disagreeing, sha256Hex } from '@codemark/core';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { getMembership, getUserNames, listStudentMembers } from '../accounts';
-import { getFinalVersion } from '../exams';
+import { getFinalVersion, getStarterCodes } from '../exams';
 import { getGradingRounds } from '../grading';
 import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { checkedIds, closedExam, recordStates, toScoreRecord } from './records';
@@ -24,11 +24,15 @@ import { scoreHistory, scoreRecords } from './schema';
 type QueueKey = { t: number; e: string | null; s: string };
 
 type Entry = {
-  item: Omit<ReviewQueueItem, 'disagrees' | 'rounds' | 'studentGraded' | 'studentTotal'>;
+  item: Omit<
+    ReviewQueueItem,
+    'disagrees' | 'rounds' | 'studentGraded' | 'studentTotal' | 'identical' | 'identicalTo'
+  >;
   studentId: string;
   key: QueueKey;
   needsReview: boolean;
   confirmed: boolean;
+  solution: string | null; // the same for identical solutions; null: nothing of the student's own
   aiCriteria: Task['criteria']; // disagreeing compares only these (ADR-006, bar 1)
 };
 
@@ -79,16 +83,24 @@ const matches: Record<ReviewFilter, (entry: Entry) => boolean> = {
 
 /** Every counted submission of the exam with its queue fields, in queue order. */
 async function loadQueue(db: Db, examId: string) {
-  const [{ snapshot }, counted, members, checked, recordsOf] = await Promise.all([
+  const [{ snapshot }, counted, members, checked, recordsOf, starterCodes] = await Promise.all([
     getFinalVersion(db, examId),
     getCountedSubmissions(db, examId),
     listStudentMembers(db, examId),
     checkedIds(db, examId),
     recordStates(db, examId),
+    getStarterCodes(db, examId),
   ]);
   const memberById = new Map(members.map((member) => [member.userId, member]));
+  // Everyone who hands in the starter code or nothing has the same code without copying it (S49).
+  const empty = await sha256Hex('');
+  const starters = new Set(
+    await Promise.all(
+      starterCodes.map(async ({ taskId, code }) => `${taskId} ${await sha256Hex(code)}`),
+    ),
+  );
 
-  const entries = counted.map(({ submissionId, studentId, taskId, late }): Entry => {
+  const entries = counted.map(({ submissionId, studentId, taskId, late, sha256 }): Entry => {
     const position = snapshot.tasks.findIndex((task) => task.id === taskId);
     const task = snapshot.tasks[position];
     const member = memberById.get(studentId);
@@ -102,6 +114,7 @@ async function loadQueue(db: Db, examId: string) {
     const confirmedIds = new Set(
       own.filter((r) => r.state === 'confirmed').map((r) => r.criterionId),
     );
+    const solution = `${taskId} ${sha256}`;
     const anyNew = own.some((r) => r.newSuggestion);
     const isChecked = checked.has(submissionId);
     return {
@@ -126,6 +139,7 @@ async function loadQueue(db: Db, examId: string) {
       key: { t: position, e: member.enrolmentNo, s: submissionId },
       needsReview: isChecked && own.some((r) => r.state !== 'confirmed' || r.newSuggestion),
       confirmed: task.criteria.every((c) => confirmedIds.has(c.id)) && !anyNew,
+      solution: sha256 === empty || starters.has(solution) ? null : solution,
       aiCriteria: task.criteria.filter((c) => c.kind === 'ai'),
     };
   });
@@ -154,18 +168,28 @@ export async function reviewQueue(
     page.map((entry) => entry.item.submissionId),
   );
   const byStudent = Map.groupBy(entries, (entry) => entry.studentId);
+  const bySolution = Map.groupBy(entries, (entry) => entry.solution);
   const pointsOf = (submissionId: string) =>
     rounds.filter((r) => r.submissionId === submissionId).map((r) => r.points);
   return {
     items: page.map((entry) => {
       const points = pointsOf(entry.item.submissionId);
       const work = byStudent.get(entry.studentId)!;
+      // one student has one counted submission of a task, so the others are other students'
+      const identical =
+        entry.solution === null
+          ? []
+          : bySolution.get(entry.solution)!.filter((other) => other !== entry);
       return {
         ...entry.item,
         disagrees: disagreeing(points, entry.aiCriteria).length > 0,
         rounds: points.length,
         studentGraded: gradedIn(work),
         studentTotal: work.length,
+        identical: identical.length,
+        identicalTo: identical
+          .slice(0, LIMITS.identicalShown)
+          .map(({ item }) => ({ submissionId: item.submissionId, studentName: item.studentName })),
       };
     }),
     nextCursor: last && listed.length > page.length ? encodeCursor(last.key) : null,

@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### The quality test sends random criterion IDs and counts bad answers
+- Where: `apps/api/src/modules/grading/quality/`.
+- What: every grading gets new random UUIDs as criterion IDs, like a real exam; the report keeps the IDs of `scores.csv`. It prints how many first answers and how many retries failed the checks, and `rejected` in the report says why. Reports made before this are refused.
+- Added: 2026-12-27.
+
 ### `AiStatusPanel`'s `onProgress`
 - Where: `apps/web/src/modules/grading/AiStatusPanel.tsx`; the review screen uses it.
 - What: called when the number of queued or failed gradings changed since the last answer, so the page can show the new suggestions; with `true` when no grading is left.
@@ -55,6 +60,12 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 - Added: 2026-12-08, pull request #86.
 
 ## Changed
+
+### `internal-interfaces.md` section 3, the prompt, and `types.md`, `suggestScores`
+- Docs: the prompt gives each criterion's ID, and `suggestScores` returns the model's raw text.
+- Code: the prompt (`PROMPT_VERSION` 3) lists the criteria as plain text with the short IDs `c1`, `c2`, ..., also in the error of the retry, and shows `quotes` before `reason` and `text` before `line`. The Workers AI provider turns the short IDs back into the real ones in the text it returns (`restoreIds` in `prompt.ts`), so the request and the checked answer keep the UUIDs.
+- Why: Gemma copied the JSON of a criterion into its answer and left out the points, or broke the JSON where it ends (#91, `docs/ai-quality.md`).
+- Added: 2026-12-27.
 
 ### `internal-interfaces.md` section 3, the Workers AI call
 - Docs: `{ messages, max_tokens }`, plus `response_format` for JSON-mode models.

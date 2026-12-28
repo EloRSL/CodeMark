@@ -71,6 +71,13 @@
       "when": 1798137688929,
       "tag": "0009_absent_angel",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798318391932,
+      "tag": "0010_great_otto_octavius",
+      "breakpoints": true
     }
   ]
 }

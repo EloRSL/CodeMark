@@ -22,7 +22,8 @@ def show(value):
         return "NULL"
     if isinstance(value, float):
         # SQLite versions add decimals up differently, and a long sum shows it from the 14th digit on
-        return format(value if value.is_integer() else float(format(value, ".12g")), ".15g")
+        # + 0.0 turns -0.0 into 0.0
+        return format(value + 0.0 if value.is_integer() else float(format(value, ".12g")), ".15g")
     return value.hex() if isinstance(value, bytes) else str(value)
 
 def statements(sql):

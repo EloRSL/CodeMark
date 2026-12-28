@@ -12,6 +12,7 @@ export type CountedSubmission = {
   taskId: string;
   arrivedAt: number;
   late: boolean;
+  sha256: string; // of the code, for finding identical solutions (S49)
 };
 
 export type SubmissionRecord = {
@@ -87,6 +88,7 @@ export async function getCountedSubmissions(
       taskId: submissions.taskId,
       arrivedAt: submissions.arrivedAt,
       late: submissions.late,
+      sha256: submissions.sha256,
       // Of one student's submissions of a task, the counted one (data-model.md): a late one is
       // accepted, so it comes before the others, then the later arrival, and two arrivals in the
       // same millisecond go by insert order (rowid), as in submissions.mine. SQLite takes the other
@@ -106,12 +108,13 @@ export async function getCountedSubmissions(
     .groupBy(submissions.taskId, submissions.studentId)
     .orderBy(asc(submissions.arrivedAt), asc(submissions.id));
   if (rows.length === 0) await expectVersionRow(db, examId);
-  return rows.map(({ submissionId, studentId, taskId, arrivedAt, late }) => ({
+  return rows.map(({ submissionId, studentId, taskId, arrivedAt, late, sha256 }) => ({
     submissionId,
     studentId,
     taskId,
     arrivedAt,
     late,
+    sha256,
   }));
 }
 

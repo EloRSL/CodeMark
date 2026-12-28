@@ -119,7 +119,9 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
   // and not the language of the code
   const view = exam.data?.role === 'student' ? exam.data.view : undefined;
   const language = view?.tasks.find(({ id }) => id === task.taskId)?.language;
-  const released = task.criteria.every((criterion) => criterion.points !== null);
+  // as in the grade: a criterion removed without bonus counts nowhere, a bonus only in the points (S50)
+  const counted = task.criteria.filter((criterion) => !criterion.removed || criterion.keepAsBonus);
+  const released = counted.every((criterion) => criterion.points !== null);
   return (
     <>
       {exam.isError && <Alert>{t(errorKey(exam.error))}</Alert>}
@@ -131,8 +133,8 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
         <p className="text-2xl font-bold">
           {released
             ? t('results.points', {
-                points: task.criteria.reduce((sum, criterion) => sum + criterion.points!, 0),
-                max: pointsOf(task),
+                points: counted.reduce((sum, criterion) => sum + criterion.points!, 0),
+                max: pointsOf({ criteria: counted.filter((criterion) => !criterion.removed) }),
               })
             : t('results.noPoints')}
         </p>

@@ -117,6 +117,15 @@
     "stderr": ""
   },
   {
+    "name": "a negative zero is 0",
+    "language": "sql",
+    "code": "SELECT -5.0 * 0, round(-0.0000001, 2)",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "0|0\n",
+    "stderr": ""
+  },
+  {
     "name": "sum of digits",
     "language": "javascript",
     "code": "const n = readline();\nlet s = 0;\nfor (const d of n) s += Number(d);\nconsole.log(s);",

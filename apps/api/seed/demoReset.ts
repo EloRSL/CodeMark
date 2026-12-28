@@ -37,6 +37,7 @@ export function demoResetSql(r: number): string[] {
     `DELETE FROM notices WHERE exam_id IN (${EXAMS});`,
     `DELETE FROM sandbox_queue WHERE exam_id IN (${EXAMS});`,
     `DELETE FROM task_adjustments WHERE exam_id IN (${EXAMS});`,
+    `DELETE FROM criterion_adjustments WHERE exam_id IN (${EXAMS});`,
     `DELETE FROM class_list WHERE exam_id IN (${EXAMS});`,
     `DELETE FROM exam_members WHERE exam_id IN (${EXAMS});`,
     `DELETE FROM exam_versions WHERE exam_id IN (${EXAMS});`,
