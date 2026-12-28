@@ -29,7 +29,9 @@ export function createPoller(api: SandboxApi, runner: Runner) {
       return 0;
     } catch (error) {
       if (error instanceof RejectedBatchError) {
-        console.error(`Sandbox batch rejected; discarding: ${error.message}`);
+        console.error(
+          `Sandbox batch of exam ${pending?.examId} rejected; discarding: ${error.message}`,
+        );
         pending = null;
         return 0;
       }

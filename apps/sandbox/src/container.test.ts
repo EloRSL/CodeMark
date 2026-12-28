@@ -1,4 +1,4 @@
-﻿import { LIMITS } from '@codemark/contracts';
+import { LIMITS } from '@codemark/contracts';
 import { describe, expect, it } from 'vitest';
 import { containerArgs } from './container';
 import { PYTHON_BOOTSTRAP } from './bootstrap';

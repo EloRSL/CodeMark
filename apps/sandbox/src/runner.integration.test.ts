@@ -1,4 +1,4 @@
-﻿import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '@codemark/contracts';
 import { createRunner } from './runner';
 import { runnerCases } from './runner.cases';

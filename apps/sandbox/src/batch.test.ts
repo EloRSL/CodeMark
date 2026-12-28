@@ -120,7 +120,9 @@ describe('Sandbox batch', () => {
     };
 
     expect(await runBatch(runner, batch)).toBeNull();
-    expect(console.error).toHaveBeenCalledOnce();
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      `Sandbox failed to execute submission ${batch.items[0]!.submissionId}: Podman unavailable`,
+    );
   });
 
   it('rejects incomplete execution results', async () => {

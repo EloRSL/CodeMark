@@ -35,8 +35,9 @@ export function podman(
         shell: false,
         stdio: ['pipe', 'pipe', 'pipe'],
       });
-    } catch {
-      reject(new Error('Podman process could not be started'));
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      reject(new Error(`Podman process could not be started (${code})`));
       return;
     }
 
@@ -106,7 +107,7 @@ export function podman(
           ? 'Podman executable not found'
           : error.code === 'EACCES'
             ? 'Permission denied'
-            : 'Process error';
+            : `Process error (${error.code})`;
 
       reject(new Error(`Podman failed: ${reason}`));
     });

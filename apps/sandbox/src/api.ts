@@ -34,9 +34,11 @@ export function createSandboxApi(origin: string, secret: string) {
         error instanceof Error && error.name === 'TimeoutError'
           ? 'Request timed out'
           : 'Network request failed';
+      const cause = error instanceof Error ? error.cause : undefined;
+      const code = cause instanceof Error && 'code' in cause ? ` (${String(cause.code)})` : '';
 
       // eslint-disable-next-line preserve-caught-error -- Do not expose sensitive request details.
-      throw new Error(`${key}: ${reason}`);
+      throw new Error(`${key}: ${reason}${code}`);
     }
 
     if (!response.ok) {

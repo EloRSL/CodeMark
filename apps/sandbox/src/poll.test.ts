@@ -111,13 +111,16 @@ describe('Sandbox polling', () => {
   });
 
   it('waits after a failed GET request', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const { api, runner, poll } = setup();
 
     api.next.mockRejectedValueOnce(new Error('Network error'));
 
     expect(await poll()).toBe(LIMITS.sandboxPollMs);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'Sandbox API request failed; retrying: Network error',
+    );
     expect(runner.run).not.toHaveBeenCalled();
     expect(api.submit).not.toHaveBeenCalled();
 
@@ -185,7 +188,9 @@ describe('Sandbox polling', () => {
 
     expect(await poll()).toBe(0);
     expect(api.submit).toHaveBeenCalledOnce();
-    expect(log).toHaveBeenCalledWith(expect.stringContaining(`HTTP ${status}`));
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      `Sandbox batch of exam ${batch.examId} rejected; discarding: sandbox.submit: HTTP ${status}`,
+    );
 
     api.next.mockResolvedValueOnce({ examId: null, items: [] });
 

@@ -1,4 +1,4 @@
-﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { podman } from './podman';
 import { ContainerCleanupError, withContainer } from './lifecycle';
 
@@ -60,10 +60,24 @@ describe('Sandbox container lifecycle', () => {
 
     const run = vi.fn(async () => 0);
 
-    await expect(withContainer(image, run)).rejects.toThrow('Container creation failed');
+    await expect(withContainer(image, run)).rejects.toThrow(
+      'Container creation failed: exit code 125',
+    );
 
     expect(run).not.toHaveBeenCalled();
     expect(command.mock.calls[1]?.[0][0]).toBe('rm');
+  });
+
+  it('says when the image is missing', async () => {
+    command.mockResolvedValueOnce({
+      ...success,
+      exitCode: 125,
+      stderr: `Error: ${image}: image not known\n`,
+    });
+
+    await expect(withContainer(image, async () => 0)).rejects.toThrow(
+      'Container creation failed: image not known',
+    );
   });
 
   it('reports cleanup failures', async () => {

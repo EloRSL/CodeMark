@@ -22,7 +22,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 ### Sandbox polling and failure handling
 
 - Where: `apps/sandbox/src/api.ts`, `batch.ts`, `poll.ts`, `main.ts`, `lifecycle.ts`, `startup.ts`.
-- What: authenticated polling, sequential batch execution, omission of infrastructure failures, retry of pending results and process termination on permanent API or container cleanup failures. Startup verifies rootless Podman and required cgroup controllers and removes stale labelled containers.
+- What: authenticated polling, sequential batch execution, omission of infrastructure failures, retry of pending results, dropping a batch that `sandbox.submit` refuses (400, 404 or 409), and process termination on other permanent API failures and container cleanup failures. Startup verifies rootless Podman and required cgroup controllers and removes stale labelled containers.
 - Added: 2026-12-27.
 
 ### The editor indents as the code does, and a tab saves only its own code

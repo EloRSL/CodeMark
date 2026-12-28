@@ -135,6 +135,14 @@ describe('Sandbox API', () => {
     await expect(api.next()).rejects.toThrow('Network request failed');
   });
 
+  it('names the code of a network failure', async () => {
+    const cause = Object.assign(new Error('getaddrinfo'), { code: 'ENOTFOUND' });
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause })));
+
+    await expect(api.next()).rejects.toThrow('sandbox.next: Network request failed (ENOTFOUND)');
+  });
+
   it.each([400, 404, 409, 401])('classifies submit HTTP %i correctly', async (status) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
 
@@ -175,7 +183,7 @@ describe('Sandbox API', () => {
 
     const request = api.next();
 
-    await expect(request).rejects.toThrow('sandbox.next: Network request failed');
+    await expect(request).rejects.toThrow(/^sandbox\.next: Network request failed$/);
     await expect(request).rejects.not.toHaveProperty('cause');
   });
 
