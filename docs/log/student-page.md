@@ -15,7 +15,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 ### Sandbox resource limits and isolation
 
 - Where: `packages/contracts/src/limits.ts`, `apps/sandbox/src/container.ts`, `runner.ts`, `bootstrap.ts`.
-- What: 128 MiB memory, one CPU, 32 processes and threads, a 16 MiB temporary filesystem, bounded output, an independent container watchdog and execution deadline enforcement. Python source is transferred in bounded Base64 arguments.
+- What: 256 MiB memory, one CPU, 32 processes and threads, a 16 MiB temporary filesystem, bounded output, an independent container watchdog and execution deadline enforcement. Python source is transferred in bounded Base64 arguments.
 - Why: bounded and isolated execution of untrusted code, including source at the maximum allowed size.
 - Added: 2026-12-27.
 

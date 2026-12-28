@@ -11,5 +11,5 @@ export const PYTHON_BOOTSTRAP = [
   'sys.stdout.flush()',
   `if os.read(0, 1) != bytes([${START_SIGNAL.charCodeAt(0)}]):`,
   '    raise RuntimeError("Missing sandbox start signal")',
-  'exec(compile(source, "<string>", "exec"), {"__name__": "__main__"})',
+  'exec(compile(source, "<student>", "exec"), {"__name__": "__main__"})',
 ].join('\n');

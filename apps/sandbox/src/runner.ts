@@ -1,4 +1,4 @@
-﻿import type { Runner, RunResult } from '@codemark/contracts';
+import type { Runner, RunResult } from '@codemark/contracts';
 import { withContainer } from './lifecycle';
 import { podman } from './podman';
 

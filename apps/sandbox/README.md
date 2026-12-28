@@ -82,7 +82,7 @@ Each input runs in a fresh container. Containers have:
 - An unprivileged user.
 - A read-only root filesystem.
 - A 16 MiB writable temporary filesystem.
-- A 128 MiB memory limit without additional swap.
+- A 256 MiB memory limit without additional swap.
 - A quota of one CPU.
 - A limit of 32 processes and threads.
 - No added Linux capabilities or privilege escalation.
@@ -119,7 +119,9 @@ a failed student test.
 Transient API failures are retried. Pending results remain in memory and
 are resubmitted without executing the batch again.
 
-Permanent API failures and container cleanup failures stop the process
+HTTP 400, 404 and 409 responses to result submissions cause the sandbox
+to discard pending results, log the rejection and request the next batch.
+Other permanent API failures and container cleanup failures stop the process
 with a nonzero exit code.
 Pending results are not persisted across process restarts.
 

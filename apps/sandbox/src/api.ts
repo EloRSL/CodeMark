@@ -7,6 +7,7 @@ import {
 } from '@codemark/contracts';
 
 export class PermanentApiError extends Error {}
+export class RejectedBatchError extends Error {}
 
 export function createSandboxApi(origin: string, secret: string) {
   async function request(
@@ -15,16 +16,27 @@ export function createSandboxApi(origin: string, secret: string) {
   ): Promise<unknown> {
     const { method, path } = endpoints[key];
 
-    const response = await fetch(new URL(`/api${path}`, origin), {
-      method,
-      headers: {
-        Authorization: `Bearer ${secret}`,
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(LIMITS.requestMs),
-      redirect: 'error',
-    });
+    let response: Response;
+
+    try {
+      response = await fetch(new URL(`/api${path}`, origin), {
+        method,
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(LIMITS.requestMs),
+        redirect: 'error',
+      });
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'Request timed out'
+          : 'Network request failed';
+
+      throw new Error(`${key}: ${reason}`);
+    }
 
     if (!response.ok) {
       const status = response.status;
@@ -32,6 +44,10 @@ export function createSandboxApi(origin: string, secret: string) {
 
       if (status === 408 || status === 429 || status >= 500) {
         throw new Error(message);
+      }
+
+      if (key === 'sandbox.submit' && [400, 404, 409].includes(status)) {
+        throw new RejectedBatchError(message);
       }
 
       throw new PermanentApiError(message);
@@ -44,7 +60,7 @@ export function createSandboxApi(origin: string, secret: string) {
         throw new PermanentApiError(`${key}: Invalid JSON response`);
       }
 
-      throw error;
+      throw new Error(`${key}: Response body could not be read`);
     }
   }
 

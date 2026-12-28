@@ -114,7 +114,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `sandboxPollMs` | 30000 | how long the server sandbox waits before it asks `sandbox.next` again after an answer with nothing to do (S44) |
 | `sandboxSeenMs` | 120000 | added to the time limits of a batch the server sandbox gets: until then, the professor's browser leaves the exam to the sandbox (`sandbox_status.seen_until`, S44) |
 | `sandboxTries` | 2 | how often `sandbox.next` hands out a batch of one exam that doesn't come back before the exam leaves `sandbox_queue` and the professor's browser checks it (S44) |
-| `sandboxMemoryBytes` | 134217728 | memory per container (128 MiB), with no additional swap |
+| `sandboxMemoryBytes` | 268435456 | memory per container (256 MiB), with no additional swap |
 | `sandboxCpus` | 1 | CPU quota per container |
 | `sandboxPids` | 32 | maximum processes and threads per container |
 | `sandboxTmpBytes` | 16777216 | writable temporary filesystem per container (16 MiB) |
@@ -299,6 +299,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | Endless loops in the hidden-test check | a slower progress bar | each test stops at its time limit |
 | The server sandbox cannot execute a submission | hidden-test checking may take longer | omit the failed submission; the API eventually allows the professor's browser to check it |
 | A sandbox API response is lost | hidden-test checking may take longer | retry after `LIMITS.sandboxPollMs`, keeping pending results in memory |
+| The sandbox API rejects submitted results with HTTP 400, 404 or 409 | hidden-test checking may take longer | discard pending results, log the rejection and request the next batch |
 | A permanent sandbox API error occurs | hidden-test checking falls back to the professor's browser after the sandbox lease expires | stop the sandbox process with an error |
 | The professor closes the tab during the hidden-test check | the hidden-test check pauses | the next visit continues, because the server returns only unchecked submissions |
 | Workers AI is down or the daily grading budget is used up | "waiting for AI" | errors 3036 and 4006 cause a one-hour wait; a budget wait moves the job to 00:05 UTC the next day; neither wait spends an attempt; other failures retry with delays, with manual grading after 5 failed attempts |

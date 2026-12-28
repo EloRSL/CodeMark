@@ -173,6 +173,25 @@ export function runnerCases(runner: Runner): void {
       ]);
     });
 
+    it('reports the correct student source location in a traceback', async () => {
+      const results = await runner.run(
+        'value = 1\nvalue += 1\nvalue += 1\nvalue += 1\nprint(value / 0)',
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '',
+          exitCode: 1,
+          timedOut: false,
+          stderr: expect.stringContaining('File "<student>", line 5'),
+        },
+      ]);
+
+      expect(results[0]?.stderr).not.toContain('sys.argv');
+    });
+
     it('preserves Python exit codes', async () => {
       const results = await runner.run('import sys\nsys.exit(3)', [''], LIMITS.timeLimitMs.max);
 

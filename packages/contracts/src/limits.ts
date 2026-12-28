@@ -22,7 +22,7 @@ export const LIMITS = {
   sandboxSeenMs: 120000,
   sandboxTries: 2,
   runnerInputsPerRequest: 20,
-  sandboxMemoryBytes: 134217728,
+  sandboxMemoryBytes: 268435456,
   sandboxCpus: 1,
   sandboxPids: 32,
   sandboxTmpBytes: 16777216,

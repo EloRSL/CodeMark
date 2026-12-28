@@ -1,7 +1,8 @@
 import { LIMITS, type Runner, type SandboxSubmitBody } from '@codemark/contracts';
-import { PermanentApiError, type createSandboxApi } from './api';
+import { PermanentApiError, RejectedBatchError, type createSandboxApi } from './api';
 import { runBatch } from './batch';
 import { ContainerCleanupError } from './lifecycle';
+import { describeError } from './errors';
 
 type SandboxApi = ReturnType<typeof createSandboxApi>;
 
@@ -27,11 +28,17 @@ export function createPoller(api: SandboxApi, runner: Runner) {
 
       return 0;
     } catch (error) {
+      if (error instanceof RejectedBatchError) {
+        console.error(`Sandbox batch rejected; discarding: ${error.message}`);
+        pending = null;
+        return 0;
+      }
+
       if (error instanceof PermanentApiError || error instanceof ContainerCleanupError) {
         throw error;
       }
 
-      console.error('Sandbox API request failed; retrying');
+      console.error(`Sandbox API request failed; retrying: ${describeError(error)}`);
       return LIMITS.sandboxPollMs;
     }
   };

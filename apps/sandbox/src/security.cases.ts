@@ -209,6 +209,23 @@ export function securityCases(runner: Runner): void {
       ]);
     });
 
+    it('allows a list of five million integers', async () => {
+      const results = await runner.run(
+        'a = list(range(5_000_000))\nprint(len(a))',
+        [''],
+        LIMITS.timeLimitMs.max,
+      );
+
+      expect(results).toMatchObject([
+        {
+          stdout: '5000000\n',
+          stderr: '',
+          exitCode: 0,
+          timedOut: false,
+        },
+      ]);
+    });
+
     it('rejects allocations exceeding the memory limit', async () => {
       const results = await runner.run(
         [

@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createSandboxApi, PermanentApiError } from './api';
+import { createSandboxApi } from './api';
 import { readConfig } from './config';
 import { createPoller } from './poll';
 import { createRunner } from './runner';
-import { ContainerCleanupError } from './lifecycle';
 import { prepareSandbox } from './startup';
+import { describeError } from './errors';
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
@@ -37,10 +37,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(
-    error instanceof PermanentApiError || error instanceof ContainerCleanupError
-      ? `Sandbox service failed: ${error.message}`
-      : 'Sandbox service failed',
-  );
+  console.error(`Sandbox service failed: ${describeError(error)}`);
   process.exitCode = 1;
 });

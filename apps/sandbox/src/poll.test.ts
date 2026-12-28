@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS, type SandboxBatch } from '@codemark/contracts';
-import { PermanentApiError } from './api';
+import { PermanentApiError, RejectedBatchError } from './api';
 import { createPoller } from './poll';
 import { ContainerCleanupError } from './lifecycle';
 
@@ -145,9 +145,9 @@ describe('Sandbox polling', () => {
     expect(api.next).toHaveBeenCalledTimes(2);
     expect(runner.run).toHaveBeenCalledTimes(2);
   });
-  it('stops polling after a permanent GET error', async () => {
+  it.each([401, 404])('stops polling after GET HTTP %i', async (status) => {
     const { api, runner, poll } = setup();
-    const error = new PermanentApiError('sandbox.next: HTTP 401');
+    const error = new PermanentApiError(`sandbox.next: HTTP ${status}`);
 
     api.next.mockRejectedValueOnce(error);
 
@@ -160,7 +160,7 @@ describe('Sandbox polling', () => {
 
   it('propagates a permanent submit error without executing the batch again', async () => {
     const { api, runner, poll } = setup();
-    const error = new PermanentApiError('sandbox.submit: HTTP 400');
+    const error = new PermanentApiError('sandbox.submit: HTTP 401');
 
     api.submit.mockRejectedValueOnce(error);
 
@@ -177,6 +177,24 @@ describe('Sandbox polling', () => {
     expect(api.submit).toHaveBeenCalledTimes(2);
     expect(api.submit.mock.calls[0]).toEqual(api.submit.mock.calls[1]);
   });
+  it.each([400, 404, 409])('discards a batch after submit HTTP %i', async (status) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { api, runner, poll } = setup();
+
+    api.submit.mockRejectedValueOnce(new RejectedBatchError(`sandbox.submit: HTTP ${status}`));
+
+    expect(await poll()).toBe(0);
+    expect(api.submit).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(`HTTP ${status}`));
+
+    api.next.mockResolvedValueOnce({ examId: null, items: [] });
+
+    expect(await poll()).toBe(LIMITS.sandboxPollMs);
+    expect(api.next).toHaveBeenCalledTimes(2);
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(api.submit).toHaveBeenCalledOnce();
+  });
+
   it('propagates fatal container cleanup failures', async () => {
     const { api, runner, poll } = setup();
     const error = new ContainerCleanupError('Container cleanup failed');

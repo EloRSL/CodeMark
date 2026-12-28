@@ -1,4 +1,4 @@
-﻿import { randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { containerArgs } from './container';
 import { podman } from './podman';
 
@@ -33,8 +33,16 @@ export async function withContainer<T>(
   try {
     const created = await podman(containerArgs(name, image, code));
 
-    if (created.timedOut || created.exitCode !== 0) {
-      throw new Error(`Container creation failed: ${created.stderr}`);
+    if (created.timedOut) {
+      throw new Error('Container creation timed out');
+    }
+
+    if (created.exitCode !== 0) {
+      const reason = created.stderr.includes('image not known')
+        ? 'image not known'
+        : `exit code ${created.exitCode}`;
+
+      throw new Error(`Container creation failed: ${reason}`);
     }
 
     result = await run(name);

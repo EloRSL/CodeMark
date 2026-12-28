@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSandboxApi, PermanentApiError } from './api';
+import { createSandboxApi, PermanentApiError, RejectedBatchError } from './api';
 
 const origin = 'https://example.test';
 const secret = 'test-secret';
@@ -125,14 +125,73 @@ describe('Sandbox API', () => {
       }),
     );
 
-    await expect(api.next()).rejects.toThrow('Connection lost');
+    await expect(api.next()).rejects.toThrow('Response body could not be read');
     await expect(api.next()).rejects.not.toBeInstanceOf(PermanentApiError);
   });
 
   it('rejects network failures', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')));
 
-    await expect(api.next()).rejects.toThrow('Network unavailable');
+    await expect(api.next()).rejects.toThrow('Network request failed');
+  });
+
+  it.each([400, 404, 409, 401])('classifies submit HTTP %i correctly', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
+
+    const body = {
+      examId,
+      results: [
+        {
+          submissionId,
+          version: 1,
+          outputs: [
+            {
+              testId,
+              stdout: 'ok\n',
+              stderr: '',
+              exitCode: 0,
+              timedOut: false,
+              durationMs: 10,
+            },
+          ],
+        },
+      ],
+    };
+
+    await expect(api.submit(body)).rejects.toBeInstanceOf(
+      status === 401 ? PermanentApiError : RejectedBatchError,
+    );
+  });
+
+  it('does not expose sensitive details from network errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(
+        new Error(`Authorization: Bearer ${secret}`, {
+          cause: new Error('Sensitive request data'),
+        }),
+      ),
+    );
+
+    const request = api.next();
+
+    await expect(request).rejects.toThrow('sandbox.next: Network request failed');
+    await expect(request).rejects.not.toHaveProperty('cause');
+  });
+
+  it('does not expose sensitive details from response errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockRejectedValue(new TypeError('Sensitive student data')),
+      }),
+    );
+
+    const request = api.next();
+
+    await expect(request).rejects.toThrow('sandbox.next: Response body could not be read');
+    await expect(request).rejects.not.toHaveProperty('cause');
   });
 
   it('does not submit an empty result batch', async () => {
