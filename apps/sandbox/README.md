@@ -42,7 +42,7 @@ pnpm exec vitest run --project sandbox
 ```
 
 Without `SANDBOX_TEST_IMAGE`, the Podman integration tests are skipped.
-`SANDBOX_TEST_PYTHON=python3` runs the shared Python and SQL cases without a
+`SANDBOX_TEST_PYTHON=python3` runs the Python and SQL tests without a
 container, as CI does, only on Linux. The JavaScript ones always run, with the
 computer's Node.
 

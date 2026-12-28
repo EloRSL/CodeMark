@@ -26,10 +26,11 @@ async function runs(runner: Runner, language: Language): Promise<boolean> {
       return true;
     }
 
-    const { exitCode, stdout, stderr } = result ?? {};
-    console.error(
-      `Sandbox does not run ${language}: exit code ${exitCode}, output ${JSON.stringify(stdout)}, error output ${JSON.stringify(stderr)}`,
-    );
+    const { exitCode, stdout, stderr, timedOut } = result ?? {};
+    const reason = timedOut
+      ? 'timed out'
+      : `exit code ${exitCode}, output ${JSON.stringify(stdout)}, error output ${JSON.stringify(stderr)}`;
+    console.error(`Sandbox does not run ${language}: ${reason}`);
   } catch (error) {
     if (error instanceof ContainerCleanupError) {
       throw error;
@@ -50,6 +51,10 @@ export async function workingLanguages(runner: Runner): Promise<Language[]> {
     if ((await runs(runner, language)) || (await runs(runner, language))) {
       working.push(language);
     }
+  }
+
+  if (!working.includes('python')) {
+    throw new Error('The image does not run Python');
   }
 
   return working;

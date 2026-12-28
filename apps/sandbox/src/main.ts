@@ -13,14 +13,6 @@ async function main(): Promise<void> {
 
   const api = createSandboxApi(config.origin, config.secret);
   const runner = createRunner(config.image);
-  const languages = await workingLanguages(runner);
-
-  if (!languages.includes('python')) {
-    throw new Error('The image does not run Python');
-  }
-
-  const poll = createPoller(api, runner, languages);
-
   let stopping = false;
 
   function stop(): void {
@@ -29,6 +21,9 @@ async function main(): Promise<void> {
 
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+
+  const languages = await workingLanguages(runner);
+  const poll = createPoller(api, runner, languages);
 
   console.info('Sandbox service started');
   console.info(`Sandbox languages: ${languages.join(', ')}`);

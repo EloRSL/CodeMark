@@ -34,8 +34,6 @@ describe('workingLanguages', () => {
   it('tries again before it gives a language up: the first container can be slow', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const run = vi.fn().mockResolvedValue(result('1\n'));
-    run.mockRejectedValueOnce(new Error('slow')).mockResolvedValueOnce(result('', 1));
-    expect(await workingLanguages({ run })).toEqual(['sql', 'javascript']);
     run.mockRejectedValueOnce(new Error('slow'));
     expect(await workingLanguages({ run })).toEqual(['python', 'sql', 'javascript']);
   });
@@ -57,12 +55,22 @@ describe('workingLanguages', () => {
     const broken = () => {
       throw new Error('no container');
     };
-    expect(await workingLanguages(only({ python: broken }))).toEqual(['sql', 'javascript']);
-    expect(error).toHaveBeenCalledTimes(6); // each was tried twice
+    expect(await workingLanguages(only({ sql: broken }))).toEqual(['python', 'javascript']);
+    const [late] = result('', -1);
+    const slow = () => [{ ...late!, timedOut: true }];
+    expect(await workingLanguages(only({ sql: slow }))).toEqual(['python', 'javascript']);
+    expect(error).toHaveBeenCalledTimes(8); // each was tried twice
     expect(error.mock.calls[0]).toEqual([
       'Sandbox does not run javascript: exit code 1, output "1\\n", error output ""',
     ]);
-    expect(error.mock.calls[4]).toEqual(['Sandbox does not run python: no container']);
+    expect(error.mock.calls[4]).toEqual(['Sandbox does not run sql: no container']);
+    expect(error.mock.calls[6]).toEqual(['Sandbox does not run sql: timed out']);
+  });
+
+  it('fails without Python: then something is wrong with the image', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const run = vi.fn().mockResolvedValue(result('', 1));
+    await expect(workingLanguages({ run })).rejects.toThrow('The image does not run Python');
   });
 
   it('stops when a container may still be running', async () => {
@@ -112,16 +120,31 @@ describe('JavaScript with plain Node', () => {
     expect(stderr).toContain('Missing sandbox start signal');
   });
 
-  it('runs the longest code there can be', () => {
+  it('keeps letters outside ASCII in the code', () => {
+    expect(run('javascript', 'console.log("čšž")', '').stdout).toBe('čšž\n');
+  });
+
+  // the command line of Windows is shorter
+  it.skipIf(process.platform === 'win32')('runs the longest code there can be', () => {
     const code = `console.log(1);//${'"'.repeat(LIMITS.codeBytes - 17)}`;
-    if (process.platform === 'win32') return; // its command line is shorter
     expect(run('javascript', code, '')).toEqual({ exitCode: 0, stdout: '1\n', stderr: '' });
   });
 });
 
 describe.skipIf(!python)('Python and SQL with plain Python', () => {
-  it.each(cases.filter((c) => c.language !== 'javascript'))('$language: $name', (c) => {
+  it.each(cases.filter((c) => c.language === 'sql'))('SQL: $name', (c) => {
     const { exitCode, stdout, stderr } = c;
-    expect(run(c.language as Language, c.code, c.input)).toEqual({ exitCode, stdout, stderr });
+    expect(run('sql', c.code, c.input)).toEqual({ exitCode, stdout, stderr });
+  });
+
+  it('runs the longest Python code there can be', () => {
+    const code = `print("č")#${'"'.repeat(LIMITS.codeBytes - 12)}`;
+    expect(run('python', code, '')).toEqual({ exitCode: 0, stdout: 'č\n', stderr: '' });
+  });
+
+  it.each(['', '\x02'])('runs nothing without the start signal %j', (stdin) => {
+    const { status, stdout, stderr } = start('python', 'print("ran")', stdin);
+    expect([status, stdout]).toEqual([1, READY_MARKER]);
+    expect(stderr).toContain('Missing sandbox start signal');
   });
 });

@@ -219,4 +219,14 @@ describe('Podman runner', () => {
       containerArgs(expect.any(String), image, commandFor.sql('SELECT 1')),
     );
   });
+
+  it('starts code without a language as Python', async () => {
+    queueExecution('1\n');
+
+    await runner.run('print(1)', [''], timeLimitMs);
+
+    expect(command.mock.calls[0]?.[0]).toEqual(
+      containerArgs(expect.any(String), image, commandFor.python('print(1)')),
+    );
+  });
 });
