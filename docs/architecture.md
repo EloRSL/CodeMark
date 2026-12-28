@@ -164,7 +164,7 @@ The CPU benchmark (#173) ran on 2026-12-21 to 2026-12-23 on a temporary Worker w
 | Workers AI, normal, round 3 | 5 | 13 | 17 | 76 |
 | Idle cron, single trigger | 6 | 4 | 6.5 | 10 |
 
-All 30 Workers AI grading rounds succeeded using `@cf/google/gemma-4-26b-a4b-it`, with a total recorded usage of 224.212 Neurons. No measured invocation ended with `exceededCpu`. However, all maximum-workload recheck requests and all grading invocations exceeded 10 ms. Reducing the recheck batch size alone is insufficient, because even a single large submission exceeded 10 ms. The CPU limit should not be lowered without further investigation. No limits were changed as part of this benchmark. The temporary Worker and database were deleted after testing.
+All 30 Workers AI grading rounds succeeded using `@cf/google/gemma-4-26b-a4b-it`, with a total recorded usage of 224.212 Neurons. No measured invocation ended with `exceededCpu`. However, all maximum-workload recheck requests and all grading invocations exceeded 10 ms. `recheckBatchSize` stays 10 and `jobsPerCronRun` stays 1 (#173). The temporary Worker and database were deleted after testing.
 
 ## 5. Environments and configuration
 
