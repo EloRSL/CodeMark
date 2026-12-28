@@ -75,6 +75,7 @@ const examDetail = {
   finalVersionTasks: [],
   versions: [],
   adjustments: [],
+  criterionAdjustments: [],
 } satisfies ExamForProfessor;
 
 const SETTINGS_LABELS = [

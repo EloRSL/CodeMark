@@ -706,6 +706,22 @@ test('clears persistent storage between requests', async ({ page }) => {
   });
 });
 
+const ranOk = { type: 'result', results: [{ stdout: 'ok\n', exitCode: 0 }] };
+
+for (const { name, answer } of [
+  { name: 'UnknownError', answer: ranOk }, // a private Safari window
+  { name: 'SecurityError', answer: ranOk }, // a private Firefox window
+  { name: 'InvalidStateError', answer: { type: 'error', code: 'RUNNER_CRASHED' } },
+]) {
+  test(`answers ${answer.type} when the file storage gives ${name}`, async ({ page }) => {
+    await page.frame({ url: `${runnerOrigin}/` })?.evaluate((name) => {
+      navigator.storage.getDirectory = () => Promise.reject(new DOMException('refused', name));
+    }, name);
+
+    expect(await run(page, 'print("ok")', [''])).toMatchObject(answer);
+  });
+}
+
 test('rejects a run when clear.txt returns unexpected content', async ({ page }) => {
   await page.context().route('**/clear.txt', (route) =>
     route.fulfill({

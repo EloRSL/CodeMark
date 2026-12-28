@@ -84,6 +84,7 @@ const detail = (exam: Partial<ExamForProfessor['exam']> = {}): ExamForProfessor 
   finalVersionTasks: [],
   versions: [],
   adjustments: [],
+  criterionAdjustments: [],
 });
 
 /** What the API does by default; a test replaces a key to make it fail or wait. */

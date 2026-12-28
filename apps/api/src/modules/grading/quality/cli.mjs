@@ -9,7 +9,14 @@ import { fileURLToPath, URL } from 'node:url';
 import { PROMPT_VERSION } from '../prompt.ts';
 import { createAiProvider } from '../provider.ts';
 import { MODEL_PRICES } from '../workersAi.ts';
-import { costPerGrading, parseScores, qualityBars, resumeFrom, runSamples } from './run.ts';
+import {
+  costPerGrading,
+  parseScores,
+  qualityBars,
+  rejectedAnswers,
+  resumeFrom,
+  runSamples,
+} from './run.ts';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const [model, out, mode] = process.argv.slice(2);
@@ -100,6 +107,10 @@ try {
         console.log(`Bar ${i + 1}: ${bar.pass ? 'pass' : 'FAIL'} (${bar.value})`),
       );
     }
+    const { first, retries } = rejectedAnswers(results);
+    console.log(
+      `Failed the checks: ${first} of ${results.length} first answers, ${retries} of ${first} retries`,
+    );
     console.log(
       `Per grading: ${cost.inputTokens} input tokens, ${cost.outputTokens} output tokens, ${cost.neurons} Neurons (failed samples included: ${lost.neurons} Neurons in all)`,
     );

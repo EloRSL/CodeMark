@@ -4,10 +4,10 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { hiddenResults, submissions } from '../../db/schema';
 import { listStudentMembers } from '../accounts';
-import { getFinalVersion, getTaskAdjustments } from '../exams';
+import { getCriterionAdjustments, getFinalVersion, getTaskAdjustments } from '../exams';
 import { getCountedSubmissions } from '../submissions';
 import { closedExam } from './records';
-import { isConfirmed, skippedTasks } from './release';
+import { isConfirmed, neededCriteria } from './release';
 import { scoreRecords } from './schema';
 
 // review.statistics: one read per table, so the queries don't grow with the class.
@@ -28,41 +28,50 @@ export async function examStatistics(
 ): Promise<ExamStatistics> {
   const { examId, now } = input;
   const { exam } = await closedExam(db, examId, now);
-  const [{ snapshot }, adjustments, members, allCounted, records, checks] = await Promise.all([
-    getFinalVersion(db, examId),
-    getTaskAdjustments(db, examId),
-    listStudentMembers(db, examId),
-    getCountedSubmissions(db, examId),
-    db
-      .select({
-        id: scoreRecords.id,
-        submissionId: scoreRecords.submissionId,
-        criterionId: scoreRecords.criterionId,
-        state: scoreRecords.state,
-        points: scoreRecords.points,
-        suggestedPoints: scoreRecords.suggestedPoints,
-        source: scoreRecords.source,
-        newSuggestion: scoreRecords.newSuggestion,
-      })
-      .from(scoreRecords)
-      .innerJoin(submissions, eq(submissions.id, scoreRecords.submissionId))
-      .where(eq(submissions.examId, examId)),
-    db
-      .select({
-        submissionId: hiddenResults.submissionId,
-        passed: hiddenResults.passed,
-        total: hiddenResults.total,
-      })
-      .from(hiddenResults)
-      .innerJoin(submissions, eq(submissions.id, hiddenResults.submissionId))
-      .where(eq(submissions.examId, examId)),
-  ]);
+  const [{ snapshot }, adjustments, criterionAdjustments, members, allCounted, records, checks] =
+    await Promise.all([
+      getFinalVersion(db, examId),
+      getTaskAdjustments(db, examId),
+      getCriterionAdjustments(db, examId),
+      listStudentMembers(db, examId),
+      getCountedSubmissions(db, examId),
+      db
+        .select({
+          id: scoreRecords.id,
+          submissionId: scoreRecords.submissionId,
+          criterionId: scoreRecords.criterionId,
+          state: scoreRecords.state,
+          points: scoreRecords.points,
+          suggestedPoints: scoreRecords.suggestedPoints,
+          source: scoreRecords.source,
+          newSuggestion: scoreRecords.newSuggestion,
+        })
+        .from(scoreRecords)
+        .innerJoin(submissions, eq(submissions.id, scoreRecords.submissionId))
+        .where(eq(submissions.examId, examId)),
+      db
+        .select({
+          submissionId: hiddenResults.submissionId,
+          passed: hiddenResults.passed,
+          total: hiddenResults.total,
+        })
+        .from(hiddenResults)
+        .innerJoin(submissions, eq(submissions.id, hiddenResults.submissionId))
+        .where(eq(submissions.examId, examId)),
+    ]);
 
+  // graded as release counts it; what is removed without bonus is as if it weren't in the exam
+  const needed = neededCriteria(snapshot.tasks, adjustments, criterionAdjustments);
+  const counted = allCounted.filter((s) => needed.get(s.taskId)!.length > 0);
+  const taskOf = new Map(counted.map((s) => [s.submissionId, s.taskId]));
   const recordsOf = Map.groupBy(
-    records.filter((record) => record.state === 'confirmed'),
+    records.filter(
+      ({ state, submissionId, criterionId }) =>
+        state === 'confirmed' && needed.get(taskOf.get(submissionId) ?? '')?.includes(criterionId),
+    ),
     (record) => record.submissionId,
   );
-  /** The confirmed records of counted submissions, which the figures use; broken ones throw. */
+  /** A counted submission's confirmed records that the figures use; broken ones throw. */
   const pointsOf = (submissionId: string) =>
     (recordsOf.get(submissionId) ?? []).map(({ points, ...record }) => {
       if (points === null) throw new Error(`Confirmed score ${record.id} has no points`);
@@ -74,14 +83,16 @@ export async function examStatistics(
     criteria: task.criteria.map((c) => ({ criterionId: c.id, maxPoints: c.maxPoints })),
   }));
   const resultOf = (confirmed: { taskId: string; criterionId: string; points: number }[]) =>
-    grade({ tasks: gradeTasks, confirmed, adjustments, settings: exam.settings });
+    grade({
+      tasks: gradeTasks,
+      confirmed,
+      adjustments,
+      criterionAdjustments,
+      settings: exam.settings,
+    });
 
-  // graded as release counts it; a task removed without bonus is as if nobody submitted it
-  const skipped = skippedTasks(adjustments);
-  const counted = allCounted.filter((s) => !skipped.has(s.taskId));
-  const criteriaOf = new Map(snapshot.tasks.map((t) => [t.id, t.criteria.map((c) => c.id)]));
   const isReady = (submissionId: string, taskId: string) =>
-    isConfirmed(recordsOf.get(submissionId), criteriaOf.get(taskId)!);
+    isConfirmed(recordsOf.get(submissionId), needed.get(taskId)!);
 
   const byStudent = Map.groupBy(counted, (submission) => submission.studentId);
   const graded = [...byStudent.values()]
@@ -124,12 +135,14 @@ export async function examStatistics(
     passed: graded.length - grades[0]!,
     grades,
     ai: aiOf(counted.map((s) => s.submissionId)),
-    // a task kept as a bonus still adds points, so it stays
+    // a task or criterion kept as a bonus still adds points, so it stays
     tasks: snapshot.tasks
-      .filter((task) => !skipped.has(task.id))
+      .filter((task) => needed.get(task.id)!.length > 0)
       .map((task) => {
         const ids = counted.filter((s) => s.taskId === task.id).map((s) => s.submissionId);
-        const max = task.criteria.reduce((sum, c) => sum + c.maxPoints, 0);
+        const max = task.criteria
+          .filter((c) => needed.get(task.id)!.includes(c.id))
+          .reduce((sum, c) => sum + c.maxPoints, 0);
         const taskChecks = ids.flatMap((id) => checkOf.get(id) ?? []);
         const { count, total } = aiOf(ids);
         return {

@@ -48,4 +48,5 @@ export const LIMITS = {
   sessionMs: 1166400000,
   classListMax: 2000,
   reviewPageSize: 50,
+  identicalShown: 5, // identical solutions the review queue names for one submission (S49)
 } as const;

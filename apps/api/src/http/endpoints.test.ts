@@ -12,9 +12,9 @@ const testRoutes = Object.values(testEndpoints).map((e) => `${e.method} /api${e.
 const routes = app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`);
 
 describe('endpoint registry', () => {
-  it('has the 38 endpoints of api.md', () => {
-    expect(registry).toHaveLength(38);
-    expect(new Set(registry).size).toBe(38);
+  it('has the 39 endpoints of api.md', () => {
+    expect(registry).toHaveLength(39);
+    expect(new Set(registry).size).toBe(39);
   });
 
   it('the Worker registers every entry once, implemented or stubbed, and nothing else', () => {
