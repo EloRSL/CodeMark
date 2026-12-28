@@ -84,8 +84,13 @@ export function podman(
         } else {
           stdout.write(bytes);
         }
-      } catch {
-        fail(new Error('Sandbox output processing failed'));
+      } catch (error) {
+        const message =
+          error instanceof Error && error.message === 'Invalid sandbox readiness signal'
+            ? 'Invalid sandbox readiness signal'
+            : 'Sandbox output processing failed';
+
+        fail(new Error(message));
       }
     });
 
