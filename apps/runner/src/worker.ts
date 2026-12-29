@@ -1,10 +1,11 @@
-import { LIMITS, RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
+import { RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
+import { SQL_PROGRAM } from '@codemark/core';
 import type { PyodideInterface } from 'pyodide';
+import { createOutputBuffer } from './outputBuffer';
 
 // kept from before the student's program runs: it can replace performance.now
 const now = performance.now.bind(performance);
 const encoder = new TextEncoder();
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 const pythonWrapper = `
 import os
@@ -25,6 +26,7 @@ for root in ("/home/pyodide", "/tmp"):
             else:
                 os.remove(path)
 
+sys.argv = ["-c", *argv]
 sys.stdin = open(0, encoding="utf-8", closefd=False)
 
 stdout = sys.stdout
@@ -54,31 +56,12 @@ finally:
 exit_code
 `;
 
-function createOutputBuffer() {
-  const buffer = new Uint8Array(LIMITS.storedOutputBytes);
-  let length = 0;
-
-  return {
-    write(bytes: Uint8Array): number {
-      const count = Math.min(bytes.length, buffer.length - length);
-
-      buffer.set(bytes.subarray(0, count), length);
-      length += count;
-
-      return bytes.length;
-    },
-
-    text(): string {
-      const text =
-        decoder.decode(buffer.subarray(0, length), { stream: true }) +
-        decoder.decode().replace(/\uFFFD$/, '');
-
-      return text.slice(0, encoder.encodeInto(text, new Uint8Array(LIMITS.storedOutputBytes)).read);
-    },
-  };
-}
-
-function runInput(pyodide: PyodideInterface, code: string, input: string): RunResult {
+function runInput(
+  pyodide: PyodideInterface,
+  source: string,
+  argv: string[],
+  input: string,
+): RunResult {
   const inputBytes = encoder.encode(input);
   let inputPosition = 0;
 
@@ -99,7 +82,7 @@ function runInput(pyodide: PyodideInterface, code: string, input: string): RunRe
   pyodide.setStdout({ write: stdout.write });
   pyodide.setStderr({ write: stderr.write });
 
-  const globals = pyodide.toPy({ source: code });
+  const globals = pyodide.toPy({ source, argv });
   const startedAt = now();
 
   try {
@@ -154,7 +137,9 @@ async function initialize(port: MessagePort): Promise<void> {
       const request = parsed.data;
 
       try {
-        const results = request.inputs.map((input) => runInput(pyodide, request.code, input));
+        const [source, argv] =
+          request.language === 'sql' ? [SQL_PROGRAM, [request.code]] : [request.code, []];
+        const results = request.inputs.map((input) => runInput(pyodide, source, argv, input));
 
         reply({
           type: 'result',

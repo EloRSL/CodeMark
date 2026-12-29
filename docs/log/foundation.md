@@ -4,6 +4,11 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### The languages' names, and `TestCase`'s `language` (S55)
+- Where: the texts `languages.*`; `apps/web/src/components/ui/test-case.tsx`.
+- What: the names of the languages, the same in both translations. `TestCase` shows a value as a Python literal, and as plain text for a task in another language.
+- Added: 2026-12-27.
+
 ### `NumberInput`
 - Where: `apps/web/src/components/ui/number-input.tsx`.
 - What: a number field that keeps what is typed and gives the page a number. Use it instead of `<Input type="number">` with `Number(event.target.value)`: the browser reports a half-typed "2." as empty, so that saved 5 for "2.5". An empty field is 0; `format` says how the number looks while nobody types. A mouse wheel takes the focus away instead of changing the number.

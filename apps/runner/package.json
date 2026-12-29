@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@codemark/contracts": "workspace:*",
+    "@codemark/core": "workspace:*",
     "pyodide": "catalog:"
   }
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Uuid } from './common';
-import { Criterion, TestCase } from './examContent';
+import { Criterion, Language, TestCase } from './examContent';
 import { LIMITS } from './limits';
 
 export const GradingCriterion = z.object({
@@ -79,6 +79,7 @@ export const DraftRequest = z
   .object({
     task: z.object({ title: z.string(), instructions: z.string() }).strict(),
     hasHiddenTests: z.boolean(), // from the draft; a 'runs' criterion needs a hidden test
+    language: Language.optional(), // of the task; the tests prompt names it (S56)
   })
   .strict();
 export type DraftRequest = z.infer<typeof DraftRequest>;

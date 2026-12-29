@@ -4,7 +4,7 @@ import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { Instructions } from './Instructions';
 import { MarkdownContent } from './MarkdownContent';
 
-type TaskText = Pick<Task, 'instructions' | 'tips' | 'starterCode'>;
+type TaskText = Pick<Task, 'instructions' | 'tips' | 'starterCode' | 'language'>;
 
 export function TaskTextContent({ task }: { task: TaskText }) {
   const { t } = useTranslation();
@@ -26,6 +26,7 @@ export function TaskTextContent({ task }: { task: TaskText }) {
             readOnly
             fitContent
             autocomplete={false}
+            language={task.language}
             label={t('exams.fields.starterCode')}
           />
         </section>

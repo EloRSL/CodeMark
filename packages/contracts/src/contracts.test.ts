@@ -19,6 +19,7 @@ import {
   Receipt,
   RunnerResponse,
   safeReturnTo,
+  SandboxNextQuery,
   SaveDraftResponse,
   type StoredTestResult,
   Task,
@@ -148,6 +149,11 @@ describe('contracts', () => {
     expect(ok(Task, { ...valid, instructions: 'x'.repeat(10001) })).toBe(false);
   });
 
+  it("keeps a task's language where the editor adds it, as drafts are compared by their JSON", () => {
+    const edited = { ...validTask, language: 'sql' };
+    expect(JSON.stringify(Task.parse(edited))).toBe(JSON.stringify(edited));
+  });
+
   it.each([
     ['public', LIMITS.publicTestsPerTask],
     ['hidden', LIMITS.hiddenTestsPerTask],
@@ -251,7 +257,7 @@ describe('contracts', () => {
   });
 
   it('gives a grade exactly when the results are released', () => {
-    const results = { tasks: [], total: 0, max: 0, percent: 0 };
+    const results = { grading: [], tasks: [], total: 0, max: 0, percent: 0 };
     expect(ok(MyResults, { ...results, released: true, grade: 5 })).toBe(true);
     expect(ok(MyResults, { ...results, released: false, grade: null })).toBe(true);
     expect(badFields(MyResults, { ...results, released: false, grade: 5 })).toEqual(['grade']);
@@ -307,6 +313,14 @@ describe('contracts', () => {
     for (const field of Object.keys(value)) {
       expect(badFields(schema, { ...value, [field]: undefined })).toEqual([field]);
     }
+  });
+
+  it('reads the languages the sandbox names, leaves out unknown ones, and takes none as Python', () => {
+    expect(SandboxNextQuery.parse({})).toEqual({ languages: ['python'] });
+    expect(SandboxNextQuery.parse({ languages: 'python,sql,cobol' })).toEqual({
+      languages: ['python', 'sql'],
+    });
+    expect(SandboxNextQuery.parse({ languages: '' })).toEqual({ languages: [] });
   });
 
   it('knows the job statuses of data-model.md and both runner errors', () => {

@@ -56,4 +56,25 @@ describe('buildStudentView', () => {
     expect(JSON.stringify(view)).not.toContain('second secret');
     expect(JSON.stringify(view)).not.toContain('second answer');
   });
+
+  it("gives the student a task's language, and none for a Python task", () => {
+    const task = {
+      title: 'Task',
+      instructions: '',
+      tips: '',
+      starterCode: '',
+      timeLimitMs: 2000,
+      criteria: [],
+      tests: [],
+    };
+    const [sql, python] = buildStudentView({
+      schemaVersion: 1,
+      tasks: [
+        { ...task, id: '11111111-1111-4111-8111-111111111111', language: 'sql' },
+        { ...task, id: '22222222-2222-4222-8222-222222222222' },
+      ],
+    }).tasks;
+    expect(sql!.language).toBe('sql');
+    expect('language' in JSON.parse(JSON.stringify(python))).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ export {
   getExam,
   getCriterionAdjustments,
   getExamState,
+  getFinalStudentView,
   getFinalVersion,
   getStarterCodes,
   getTaskAdjustments,

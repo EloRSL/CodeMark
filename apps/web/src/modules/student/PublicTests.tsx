@@ -108,6 +108,7 @@ export function PublicTests({
               input={test.input}
               expectedOutput={test.expectedOutput}
               result={result}
+              language={task.language}
               hasOutputTab
             />
           ))}

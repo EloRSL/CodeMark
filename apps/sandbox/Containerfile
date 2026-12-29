@@ -1,0 +1,12 @@
+# The server sandbox's image (S44, S55, S56): Python with its SQLite, and Node for JavaScript.
+# Build it on the server, then start the sandbox with its digest (SANDBOX_IMAGE). Both base images
+# are pinned, so every build has the same versions; another version is a new digest here.
+FROM docker.io/library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node
+# the libraries Node needs that the Python image doesn't have
+RUN mkdir /libs && (cp -P /usr/lib/*-linux-gnu/libstdc++.so* /usr/lib/*-linux-gnu/libatomic.so* /libs/ || true)
+
+FROM docker.io/library/python:3.14.2-slim@sha256:1a3c6dbfd2173971abba880c3cc2ec4643690901f6ad6742d0827bae6cefc925
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /libs/ /usr/local/lib/
+# fails the build when Node doesn't start
+RUN ldconfig && node --version

@@ -381,3 +381,28 @@ it('drops the server line when the check stops, and for the next exam', async ()
     vi.useRealTimers();
   }
 });
+
+it("tells the runner the submission's language", async () => {
+  const test = { testId: crypto.randomUUID(), input: 'CREATE TABLE t(a);' };
+  const item = {
+    submissionId: crypto.randomUUID(),
+    version: 1,
+    code: 'SELECT 1',
+    timeLimitMs: 2000,
+  };
+  mockApi
+    .mockResolvedValueOnce({
+      items: [{ ...item, language: 'sql', tests: [test] }],
+      remaining: 0,
+      sandbox: false,
+    })
+    .mockResolvedValueOnce({ stored: 1, gradingJobsQueued: 1 });
+  const runner = createFakeRunner();
+  const run = vi.spyOn(runner, 'run');
+  vi.mocked(useRunner).mockReturnValue(runner);
+
+  render(<HiddenTestCheck examId={examId} />);
+  await screen.findByText('Hidden-test check complete.');
+
+  expect(run).toHaveBeenCalledWith('SELECT 1', [test.input], 2000, 'sql');
+});

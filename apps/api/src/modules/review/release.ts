@@ -11,6 +11,7 @@ import { submissions } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import {
   getCriterionAdjustments,
+  getFinalStudentView,
   getFinalVersion,
   getTaskAdjustments,
   isStaleRelease,
@@ -176,6 +177,7 @@ export async function releaseResults(
 
 const NOT_RELEASED: MyResults = {
   released: false,
+  grading: [],
   tasks: [],
   total: 0,
   max: 0,
@@ -183,13 +185,52 @@ const NOT_RELEASED: MyResults = {
   grade: null,
 };
 
+/** Which of the student's counted submissions are graded, without any points (S47). */
+async function gradingStatus(
+  db: Db,
+  exam: ExamRecord,
+  studentId: string,
+): Promise<MyResults['grading']> {
+  const own = await getCountedSubmissions(db, exam.id, studentId);
+  const [{ tasks }, byCriterion, records] = await Promise.all([
+    getFinalStudentView(db, exam.id),
+    getCriterionAdjustments(db, exam.id),
+    db
+      .select({
+        submissionId: scoreRecords.submissionId,
+        criterionId: scoreRecords.criterionId,
+        state: scoreRecords.state,
+      })
+      .from(scoreRecords)
+      .where(
+        inArray(
+          scoreRecords.submissionId,
+          own.map((c) => c.submissionId),
+        ),
+      ),
+  ]);
+  const recordsOf = Map.groupBy(records, (record) => record.submissionId);
+  const needed = neededCriteria(tasks, [], byCriterion); // removing the task changes nothing
+  return tasks.flatMap(({ id, title }) => {
+    const mine = own.find((c) => c.taskId === id);
+    if (!mine) return [];
+    const ids = needed.get(id)!;
+    const graded = ids.length > 0 && isConfirmed(recordsOf.get(mine.submissionId), ids);
+    return [{ taskId: id, title, graded }];
+  });
+}
+
 export async function myResults(
   db: Db,
   input: { examId: string; studentId: string; now: number },
 ): Promise<MyResults> {
   const { examId, studentId, now } = input;
   const { exam, state } = await examAndState(db, examId, now);
-  if (state !== 'released') return NOT_RELEASED; // rule 1
+  // rule 1
+  if (state === 'closed') {
+    return { ...NOT_RELEASED, grading: await gradingStatus(db, exam, studentId) };
+  }
+  if (state !== 'released') return NOT_RELEASED;
 
   const [{ snapshot }, own, adjustments, byCriterion] = await Promise.all([
     getFinalVersion(db, examId),
@@ -263,6 +304,7 @@ export async function myResults(
   });
   return {
     released: true,
+    grading: [],
     tasks,
     total: result.total,
     max: result.max,

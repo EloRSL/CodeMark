@@ -1,6 +1,7 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
 import { cn } from 'cn';
+import type { Language } from '@codemark/contracts';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PYTHON_COLOURS } from '@/lib/editor/pythonColours';
@@ -11,9 +12,19 @@ const NUMERIC = /^(?=\D*\d)[\s\d.,+\-()[\]{}]+$|^(True|False|None)$/;
 /**
  * "Label: value" on one line, as Figma has it. A value is data, not source, so it is shown as
  * the Python literal it would be: a number as it is, text as a quoted string, in the editor's
- * colours.
+ * colours. `plain` shows it as it is, for a task in another language.
  */
-function Output({ label, value, failed }: { label: string; value: string; failed?: boolean }) {
+function Output({
+  label,
+  value,
+  failed,
+  plain,
+}: {
+  label: string;
+  value: string;
+  failed?: boolean;
+  plain: boolean;
+}) {
   const text = value.replace(/\n$/, '');
   const numeric = NUMERIC.test(text);
   const quote = text.includes('"') && !text.includes("'") ? "'" : '"';
@@ -24,9 +35,11 @@ function Output({ label, value, failed }: { label: string; value: string; failed
       <span className="shrink-0">{label}:</span>
       <span
         className="min-w-0 break-words whitespace-pre-wrap"
-        style={{ color: numeric ? PYTHON_COLOURS.number : PYTHON_COLOURS.string }}
+        style={
+          plain ? undefined : { color: numeric ? PYTHON_COLOURS.number : PYTHON_COLOURS.string }
+        }
       >
-        {numeric ? text : literal}
+        {plain || numeric ? text : literal}
       </span>
     </p>
   );
@@ -38,6 +51,7 @@ export function TestCase({
   input,
   expectedOutput,
   result,
+  language = 'python',
   hasOutputTab,
   children,
 }: {
@@ -46,11 +60,14 @@ export function TestCase({
   input?: string;
   expectedOutput?: string;
   result?: { passed: boolean; timedOut: boolean; exitCode: number; stdout: string };
+  /** The task's; Python without one. */
+  language?: Language | undefined;
   /** The page has a "Program output" tab to point at; only the exam page does. */
   hasOutputTab?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const plain = language !== 'python';
   const Icon = result?.passed ? CheckCircleIcon : XCircleIcon;
   return (
     <article
@@ -78,12 +95,19 @@ export function TestCase({
       </div>
 
       <div className="space-y-0.5 pl-[26px] font-mono text-xs text-muted-foreground">
-        {input !== undefined && <Output label={t('student.testInput')} value={input} />}
+        {input !== undefined && (
+          <Output label={t('student.testInput')} value={input} plain={plain} />
+        )}
         {result && (
-          <Output label={t('student.actualOutput')} value={result.stdout} failed={!result.passed} />
+          <Output
+            label={t('student.actualOutput')}
+            value={result.stdout}
+            failed={!result.passed}
+            plain={plain}
+          />
         )}
         {expectedOutput !== undefined && (
-          <Output label={t('student.expectedOutput')} value={expectedOutput} />
+          <Output label={t('student.expectedOutput')} value={expectedOutput} plain={plain} />
         )}
         {/* without this, a crash would look like a program that printed nothing */}
         {result && !result.passed && (result.timedOut || result.exitCode !== 0) && (
