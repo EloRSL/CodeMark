@@ -10,6 +10,7 @@ export async function runPublicTests(runner: Runner, task: StudentTask, code: st
     code,
     task.publicTests.map((test) => test.input),
     task.timeLimitMs,
+    task.language,
   );
 
   if (results.length !== task.publicTests.length) {

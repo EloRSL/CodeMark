@@ -35,6 +35,7 @@ export function TrialGrade({ examId, task }: { examId: string; task: Task }) {
             trial.reset(); // the shown points were for the old code
           }}
           fitContent
+          language={task.language}
           autocomplete={false}
           readOnly={trial.isPending} // the answer on its way is for this code
           label={t('trial.code', { title: task.title })}

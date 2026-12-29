@@ -1,10 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { basicSetup } from 'codemirror';
+import type { Language } from '@codemark/contracts';
+import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
+import { sql, SQLite } from '@codemirror/lang-sql';
 import { autocompletion } from '@codemirror/autocomplete';
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
-import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  Transaction,
+  type Extension,
+} from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
 import { cn } from 'cn';
 import { PYTHON_COLOURS } from './pythonColours';
@@ -15,6 +24,8 @@ export interface CodeEditorProps {
   readOnly?: boolean;
   autocomplete: boolean;
   highlightLines?: number[];
+  /** What the code is written in; Python without it. */
+  language?: Language | undefined;
   /** The accessible name of the editor, for a screen reader. */
   label?: string;
   /** As high as its lines, without the 200 px minimum. */
@@ -46,6 +57,14 @@ function blockIndent(code: string): string {
 const BLOCK_HEADER =
   /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?$/s;
 
+// a Record, so a new language doesn't compile until it's here
+const languages: Record<Language, Extension> = {
+  python: [python(), indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString()))],
+  sql: sql({ dialect: SQLite }),
+  javascript: javascript(),
+};
+
+const languageConfig = new Compartment();
 const readOnlyConfig = new Compartment();
 const autocompleteConfig = new Compartment();
 const highlightConfig = new Compartment();
@@ -85,7 +104,7 @@ function highlightExtension(lines: number[]) {
   });
 }
 
-const pythonColours = syntaxHighlighting(
+const codeColours = syntaxHighlighting(
   HighlightStyle.define([
     { tag: tags.comment, color: PYTHON_COLOURS.comment },
     { tag: tags.string, color: PYTHON_COLOURS.string },
@@ -124,6 +143,7 @@ export function CodeEditor({
   readOnly = false,
   autocomplete,
   highlightLines,
+  language = 'python',
   label,
   fitContent = false,
 }: CodeEditorProps) {
@@ -148,10 +168,9 @@ export function CodeEditor({
         doc: '',
         extensions: [
           basicSetup,
-          python(),
-          indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString())),
+          languageConfig.of([]),
           editorTheme,
-          pythonColours,
+          codeColours,
           readOnlyConfig.of(readOnlyExtension(false)),
           autocompleteConfig.of(autocompleteExtension(false)),
           highlightConfig.of(highlightExtension([])),
@@ -176,6 +195,11 @@ export function CodeEditor({
       viewRef.current = null;
     };
   }, []);
+
+  // before the value, so new code is coloured once
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: languageConfig.reconfigure(languages[language]) });
+  }, [language]);
 
   useEffect(() => {
     const view = viewRef.current;

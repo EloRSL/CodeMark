@@ -1,4 +1,5 @@
-import type { RecheckBatch, RecheckItem } from '@codemark/contracts';
+import type { ExamContent, RecheckBatch, RecheckItem } from '@codemark/contracts';
+import { languageOf } from '@codemark/core';
 import { eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
@@ -25,7 +26,8 @@ export async function nextRecheck(
   if (await sandboxChecks(db, examId, now)) {
     return { items: [], remaining: unchecked.length, sandbox: true };
   }
-  const items = await itemsOf(db, examId, unchecked.slice(0, limit));
+  const final = await getFinalVersion(db, examId);
+  const items = await itemsOf(db, final, unchecked.slice(0, limit));
   return { items, remaining: unchecked.length - items.length, sandbox: false };
 }
 
@@ -46,11 +48,10 @@ export async function uncheckedOf(db: Db, examId: string): Promise<CountedSubmis
 /** The items of these unchecked submissions: hidden inputs only (#24 rules 2 and 3, SEC-2). */
 export async function itemsOf(
   db: Db,
-  examId: string,
+  final: { version: number; snapshot: ExamContent },
   batch: CountedSubmission[],
 ): Promise<RecheckItem[]> {
   if (batch.length === 0) return [];
-  const final = await getFinalVersion(db, examId);
 
   const codes = await db
     .select({ id: submissions.id, code: submissions.code })
@@ -76,6 +77,7 @@ export async function itemsOf(
       submissionId: row.submissionId,
       version: final.version,
       code,
+      ...(languageOf(task) !== 'python' && { language: task.language }),
       timeLimitMs: task.timeLimitMs,
       tests: task.tests
         .filter((test) => test.visibility === 'hidden')

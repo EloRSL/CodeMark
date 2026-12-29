@@ -15,7 +15,7 @@ import {
   type ExamContent,
   type ExamVersionInfo,
 } from '@codemark/contracts';
-import { buildStudentView, stateOf } from '@codemark/core';
+import { buildStudentView, languageOf, stateOf } from '@codemark/core';
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
@@ -134,6 +134,21 @@ export async function getFinalVersion(
   const version = await getVersion(db, examId, exam.currentVersion);
   if (!version) throw new ApiError('NOT_FOUND', 'The exam has no final version');
   return { version: exam.currentVersion, snapshot: version.snapshot };
+}
+
+/** The final version as students see it, for a request a student makes (CAP-5). */
+export async function getFinalStudentView(db: Db, examId: string): Promise<StudentExamView> {
+  const row = await db
+    .select({ view: examVersions.studentView })
+    .from(exams)
+    .innerJoin(
+      examVersions,
+      and(eq(examVersions.examId, exams.id), eq(examVersions.version, exams.currentVersion)),
+    )
+    .where(eq(exams.id, examId))
+    .get();
+  if (!row) throw new Error(`Exam ${examId} has no final version`);
+  return row.view;
 }
 
 const toAdjustment = (row: typeof taskAdjustments.$inferSelect): TaskAdjustment => ({
@@ -473,6 +488,12 @@ export async function newExamVersion(db: Db, examId: string, note: string, now: 
   if (current && JSON.stringify(current.snapshot) === JSON.stringify(row.draft)) {
     throw new ApiError('CONFLICT', 'The draft is unchanged');
   }
+  // answers already submitted would run as another language (api.md #17)
+  const changed = row.draft.tasks.some((task) => {
+    const published = current?.snapshot.tasks.find((t) => t.id === task.id);
+    return published && languageOf(published) !== languageOf(task);
+  });
+  if (changed) throw new ApiError('BAD_REQUEST', 'A published task keeps its language');
   const version = row.currentVersion + 1;
   const studentView = buildStudentView(row.draft);
   const statements: BatchItem[] = [

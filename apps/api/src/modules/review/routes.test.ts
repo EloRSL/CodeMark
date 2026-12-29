@@ -1429,10 +1429,14 @@ describe('review.release and review.myResults', () => {
     expect(await releaseRows()).toHaveLength(12);
   });
 
-  it('shows students nothing before the release, then their released results', async () => {
+  it('shows students no points before the release, then their released results', async () => {
     const { examId, first, second, anaFirst, anaSecond, borFirst } = await closedExam();
     expect((await resultsOf(examId)).results).toEqual({
       released: false,
+      grading: [
+        { taskId: first.id, title: 'First', graded: false },
+        { taskId: second.id, title: 'Second', graded: false },
+      ],
       tasks: [],
       total: 0,
       max: 0,
@@ -1452,6 +1456,7 @@ describe('review.release and review.myResults', () => {
     const { results, text } = await resultsOf(examId);
     expect(results).toEqual({
       released: true,
+      grading: [],
       tasks: [
         {
           taskId: first.id,
@@ -1493,6 +1498,126 @@ describe('review.release and review.myResults', () => {
     expect((await resultsOf(examId, bor)).results.tasks).toEqual([
       expect.objectContaining({ taskId: first.id, code: 'print("bor first")\n' }),
       expect.objectContaining({ taskId: second.id, check: null, code: null }),
+    ]);
+  });
+
+  it('tells a student which submissions are graded before the release, without points (S47)', async () => {
+    const { examId, first, second, anaFirst } = await closedExam();
+    const gradedOf = async (student = ana) =>
+      (await resultsOf(examId, student)).results.grading.map((g) => [g.taskId, g.graded]);
+
+    // All but one criterion confirmed, one of them with other points than suggested.
+    for (const criterion of first.criteria.slice(0, 2)) {
+      const { id } = await recordOf(anaFirst, criterion.id);
+      await professor.request('POST', `/score-records/${id}/confirm`, { points: 0.5 });
+    }
+    expect(await gradedOf()).toEqual([
+      [first.id, false],
+      [second.id, false],
+    ]);
+    await confirmAll(anaFirst);
+    expect(await gradedOf()).toEqual([
+      [first.id, true],
+      [second.id, false],
+    ]);
+    // Bor's own: no suggestion yet, and no entry for the task he didn't submit.
+    expect(await gradedOf(bor)).toEqual([[first.id, false]]);
+
+    // SEC-1: only the three fields, so no points, suggestion, comment or hidden test.
+    const { text } = await resultsOf(examId);
+    expect(JSON.parse(text)).toEqual({
+      released: false,
+      grading: [
+        { taskId: first.id, title: 'First', graded: true },
+        { taskId: second.id, title: 'Second', graded: false },
+      ],
+      tasks: [],
+      total: 0,
+      max: 0,
+      percent: 0,
+      grade: null,
+    });
+    expectNoHiddenData(JSON.parse(text), { schemaVersion: 1, tasks: [first, second] });
+
+    // Removing a task changes nothing: only the confirmed scores decide.
+    for (const task of [first, second]) {
+      const path = `/exams/${examId}/tasks/${task.id}/adjustment`;
+      const removal = { removed: true, keepAsBonus: false };
+      expect((await professor.request('PUT', path, removal)).status).toBe(200);
+    }
+    expect(await gradedOf()).toEqual([
+      [first.id, true],
+      [second.id, false],
+    ]);
+  });
+
+  it("doesn't wait for a criterion removed on its own without bonus in the grading status (S47, S50)", async () => {
+    const { examId, first, second, anaFirst } = await closedExam();
+    for (const criterion of first.criteria.slice(0, 2)) {
+      const { id } = await recordOf(anaFirst, criterion.id);
+      await professor.request('POST', `/score-records/${id}/confirm`, { points: 0.5 });
+    }
+    const remove = async (task: Task, criterionId: string, keepAsBonus: boolean) => {
+      const path = `/exams/${examId}/tasks/${task.id}/criteria/${criterionId}/adjustment`;
+      const res = await professor.request('PUT', path, { removed: true, keepAsBonus });
+      expect(res.status).toBe(200);
+    };
+    const graded = async () => (await resultsOf(examId)).results.grading.map((g) => g.graded);
+
+    await remove(first, first.criteria[2]!.id, true); // its points still count as a bonus
+    expect(await graded()).toEqual([false, false]);
+    await remove(first, first.criteria[2]!.id, false);
+    // nobody graded the second task: with no criterion left it still isn't graded
+    for (const { id } of second.criteria) await remove(second, id, false);
+    expect(await graded()).toEqual([true, false]);
+  });
+
+  it("reads the final version's tasks for the grading status, and never the snapshot (CAP-5)", async () => {
+    const [first, second] = [makeTask('First'), makeTask('Second')];
+    // Criterion IDs only have to be unique within a task (ExamContent).
+    for (const [i, criterion] of second.criteria.entries()) criterion.id = first.criteria[i]!.id;
+    // The final version renames the first task and adds the second.
+    const { examId } = await makeExam({
+      versions: [[{ ...first, title: 'Old title' }], [first, second]],
+    });
+    for (const task of [first, second]) {
+      const id = await submit(examId, task, ana.me.id);
+      await grade(id, task, [1, 2, 3]);
+      if (task === first) await confirmAll(id);
+    }
+    // Reading this snapshot would fail to parse and end in 500.
+    await env.DB.prepare("UPDATE exam_versions SET snapshot = 'not JSON' WHERE exam_id = ?")
+      .bind(examId)
+      .run();
+    expect((await resultsOf(examId)).results.grading).toEqual([
+      { taskId: first.id, title: 'First', graded: true },
+      { taskId: second.id, title: 'Second', graded: false },
+    ]);
+  });
+
+  it('gives no grading status while the exam is open, in a practice exam, or to a student without a submission', async () => {
+    const task = makeTask();
+    for (const options of [{ state: 'open' as const }, { practice: true }]) {
+      const { examId } = await makeExam({ versions: [[task]], ...options });
+      await submit(examId, task, ana.me.id);
+      const { results } = await resultsOf(examId);
+      expect(results).toMatchObject({ released: false, grading: [], tasks: [] });
+    }
+    const { examId } = await makeExam({ versions: [[task]] });
+    await submit(examId, task, bor.me.id);
+    expect((await resultsOf(examId)).results.grading).toEqual([]);
+    // A late submission the professor hasn't accepted doesn't count, so it isn't listed.
+    const late = await submit(examId, task, ana.me.id, { lateDecision: 'pending' });
+    expect((await resultsOf(examId)).results.grading).toEqual([]);
+    const decision = { decision: 'accepted' };
+    const accepted = await professor.request(
+      'POST',
+      `/submissions/${late}/late-decision`,
+      decision,
+    );
+    expect(accepted.status).toBe(200);
+    expect((await resultsOf(examId)).results.grading).toEqual([
+      { taskId: task.id, title: task.title, graded: false },
     ]);
   });
 
@@ -1712,16 +1837,19 @@ describe('rows read as the class grows (CAP-8)', () => {
     });
   });
 
-  it("student1's review.myResults doesn't grow with the class", async () => {
-    clock.set(NOW);
-    await expectRowsGrowth({
-      user: 'student1',
-      growth: 'none',
-      closed: true,
-      path: (exam) => `/exams/${exam.examId}/my-results`,
-      setup: graded('released'),
-    });
-  });
+  it.each(['confirmed', 'released'] as const)(
+    "student1's review.myResults doesn't grow with the class (%s)",
+    async (state) => {
+      clock.set(NOW);
+      await expectRowsGrowth({
+        user: 'student1',
+        growth: 'none',
+        closed: true,
+        path: (exam) => `/exams/${exam.examId}/my-results`,
+        setup: graded(state),
+      });
+    },
+  );
 });
 
 describe('review.statistics', () => {

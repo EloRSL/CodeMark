@@ -46,6 +46,7 @@ export async function checkSubmission(
       item.code,
       item.tests.map((test) => test.input),
       item.timeLimitMs,
+      item.language,
     );
   } catch (error: unknown) {
     if (!(error instanceof RunnerNoReplyError)) {
@@ -66,7 +67,7 @@ export async function checkSubmission(
       }
 
       try {
-        const single = await runner.run(item.code, [test.input], item.timeLimitMs);
+        const single = await runner.run(item.code, [test.input], item.timeLimitMs, item.language);
 
         const result = single[0];
 

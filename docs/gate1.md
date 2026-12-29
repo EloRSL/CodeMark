@@ -64,6 +64,7 @@ butarca writes the deployed mode and tries it once. EloRSL then does the Gate 1 
 - In step 2, the exam opens 2 minutes from now. Step 6 waits for the opening. Step 10 waits for the cron: up to 3 minutes after "Close now" (the 60-second grace period, up to one minute until the next cron run, and a minute more for a late trigger). Step 12 waits until `grading.aiStatus` shows `jobsQueued: 0` (up to 15 minutes).
 - Step 6 doesn't set the students' browser clocks 5 minutes ahead; the browser keeps the computer's clock, and the countdown is checked against the server's clock.
 - Step 7a is skipped. It fixes the browser's clock and makes the submission requests fail, which only a local run can do.
+- In step 11 the server sandbox runs the hidden tests when it is on, and the professor's browser when it is off. The results must be the same, and the run prints who did it (`Hidden tests checked by: sandbox`). Read that line: when the sandbox doesn't answer, the browser takes over and the run still passes. Gate 2 needs one run of each.
 - Step 12 checks shapes, not numbers: every "ai" record has a suggestion with points in range and a reason, or is left for manual grading because the AI's answer for that submission failed; "runs" points are Ana 3, Bor 2, and Cvetka 1 or 0. It fails when the AI suggested no "ai" criterion at all: that run had no AI.
 - Step 13 gives 0 points, with a comment, to each criterion left for manual grading, then **Accept all** as in the table.
 - Step 15 checks that each grade equals `grade()` of the confirmed points.

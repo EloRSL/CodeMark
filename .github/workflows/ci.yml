@@ -50,6 +50,8 @@ jobs:
         name: pnpm test --coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test --coverage
+        env:
+          SANDBOX_TEST_PYTHON: python3 # the sandbox's language cases (apps/sandbox/src/languages.test.ts)
       # What a failed run leaves behind, to download from the run's summary page.
       - name: Keep the coverage report
         if: ${{ !cancelled() && steps.test.outcome == 'failure' }}

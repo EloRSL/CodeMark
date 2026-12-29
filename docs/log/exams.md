@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### A task's language (S55)
+- Where: `languageOf(task)` in `packages/core/src/languages.ts`; `LanguagePicker.tsx`, with an icon for each language; `newExamVersion` refuses a changed one.
+- What: ask `languageOf` instead of reading `task.language`, which is missing for Python. `languageLocked` disables the picker for a task of the current version; one added after publishing can still choose.
+- Added: 2026-12-27.
+
 ### `exams.adjustCriterion` and `getCriterionAdjustments` (S50)
 - Where: `adjustCriterion` in `apps/api/src/modules/exams/service.ts`, the table `criterion_adjustments`, and `grade()` in `packages/core/src/grade.ts`.
 - What: removes one criterion of a task from the grade, as `exams.adjustTask` does for a task. Everything that calls `grade()` passes `criterionAdjustments` too. `neededCriteria` in `review/release.ts`, which replaces `skippedTasks`, says which criteria still need a confirmed score.

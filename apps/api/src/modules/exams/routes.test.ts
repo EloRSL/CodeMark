@@ -1369,6 +1369,29 @@ describe('what each exam state allows', () => {
     expect((await professor.request('GET', `/exams/${id}/grades.csv`)).status).toBe(200);
   });
 
+  it("refuses a new version that changes a published task's language", async () => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor);
+    const [python] = draftWith('First').tasks;
+    const save = (tasks: unknown[]) =>
+      professor.request('PUT', `/exams/${id}/draft`, { schemaVersion: 1, tasks });
+    const publish = () => professor.request('POST', `/exams/${id}/versions`, { note: 'SQL' });
+
+    expect((await save([{ ...python, language: 'sql' }])).status).toBe(200);
+    expect(await errorCode(await publish())).toEqual({ status: 400, code: 'BAD_REQUEST' });
+    expect((await getExam(db, id))?.currentVersion).toBe(1);
+
+    const added = { ...python, id: crypto.randomUUID(), language: 'sql' };
+    expect((await save([python, added])).status).toBe(200);
+    expect((await publish()).status).toBe(200);
+    expect((await getExam(db, id))?.currentVersion).toBe(2);
+
+    // back to Python, which a task without a language is
+    expect((await save([python, { ...added, language: undefined }])).status).toBe(200);
+    expect(await errorCode(await publish())).toEqual({ status: 400, code: 'BAD_REQUEST' });
+  });
+
   it('publishes version 1 without a note', async () => {
     clock.set(T0);
     const professor = await signIn('professor');

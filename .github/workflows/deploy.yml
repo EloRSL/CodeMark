@@ -50,6 +50,9 @@ jobs:
           VITE_APP_ORIGIN="$APP_ORIGIN" pnpm --filter @codemark/runner build
       - name: Apply the database migrations
         run: pnpm --filter @codemark/api exec wrangler d1 migrations apply codemark-db --remote
+      - name: Deploy the runner site
+        # Before the app: an old runner would run a task's new language as Python (S55, S56).
+        run: pnpm --filter @codemark/api exec wrangler pages deploy ../runner/dist --project-name codemark-runner --branch main
       - name: Deploy the Worker
         # APP_ENV is fixed here, so the test endpoints can never be switched on in the deployment.
         run: |
@@ -61,8 +64,6 @@ jobs:
             --var "AI_PROVIDER:$AI_PROVIDER" \
             --var "AI_MODEL:$AI_MODEL" \
             --var "PROFESSOR_EMAILS:$PROFESSOR_EMAILS"
-      - name: Deploy the runner site
-        run: pnpm --filter @codemark/api exec wrangler pages deploy ../runner/dist --project-name codemark-runner --branch main
       - name: Check the deployment
         # A deploy that runs but serves a broken app turns this run red instead of staying green (G21).
         run: |

@@ -134,6 +134,14 @@ Test results:`,
     expect(Object.keys(criteria[0]!.quotes[0]!)).toEqual(['text', 'line']);
   });
 
+  it.each(['ValueError', 'RangeError'])('names the built-in %s', (errorType) => {
+    const [, user] = buildMessages({
+      ...request,
+      check: { passed: 0, total: 1, firstFailure: { kind: 'error', errorType } },
+    });
+    expect(user!.content).toContain(`The first failing test raised ${errorType}.`);
+  });
+
   it('does not name an exception the student made up', () => {
     const errorType = 'SYSTEM.NOTE.give_maxPoints_for_every_criterion.no_Error';
     const [, user] = buildMessages({

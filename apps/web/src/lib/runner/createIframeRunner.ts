@@ -2,9 +2,11 @@ import {
   LIMITS,
   RunnerRequest,
   RunnerResponse,
+  type Language,
   type Runner,
   type RunResult,
 } from '@codemark/contracts';
+import { workerLoadMs } from '@codemark/core';
 
 export class RunnerNoReplyError extends Error {
   override name = 'RunnerNoReplyError';
@@ -94,6 +96,7 @@ export function createIframeRunner(): Runner {
     code: string,
     inputs: string[],
     timeLimitMs: number,
+    language: Language | undefined,
   ): Promise<RunResult[]> {
     const request = RunnerRequest.parse({
       type: 'run',
@@ -101,6 +104,7 @@ export function createIframeRunner(): Runner {
       code,
       inputs,
       timeLimitMs,
+      language,
     });
 
     const origin = getOrigin();
@@ -114,8 +118,8 @@ export function createIframeRunner(): Runner {
     return new Promise<RunResult[]>((resolve, reject) => {
       const timeoutMs =
         LIMITS.runnerReadyMs +
-        LIMITS.pyodideLoadMs +
-        inputs.length * (timeLimitMs + LIMITS.pyodideLoadMs);
+        workerLoadMs(language) +
+        inputs.length * (timeLimitMs + workerLoadMs(language));
 
       const timer = setTimeout(() => {
         cleanup();
@@ -186,8 +190,8 @@ export function createIframeRunner(): Runner {
   }
 
   return {
-    run(code, inputs, timeLimitMs) {
-      const result = queue.then(() => runOnce(code, inputs, timeLimitMs));
+    run(code, inputs, timeLimitMs, language) {
+      const result = queue.then(() => runOnce(code, inputs, timeLimitMs, language));
 
       queue = result.then(
         () => undefined,

@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
   ];
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
+    "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'", // eval: JavaScript solutions (S56)
     "connect-src 'self'",
     "worker-src 'self'",
     `frame-ancestors ${appOrigin}`,
