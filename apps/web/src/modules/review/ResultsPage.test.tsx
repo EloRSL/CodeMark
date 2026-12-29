@@ -315,6 +315,37 @@ describe('ResultsPage', () => {
     },
   );
 
+  it('marks a removed criterion, and a task with none left as removed (S50)', async () => {
+    const [task] = released.tasks;
+    const [loop, runs] = task!.criteria;
+    const gone = { removed: true, keepAsBonus: false };
+    const bonus = { removed: true, keepAsBonus: true };
+    apiMock.mockResolvedValue({
+      ...released,
+      tasks: [
+        {
+          ...task!,
+          criteria: [
+            { ...loop!, ...bonus },
+            { ...runs!, ...gone },
+          ],
+        },
+        { ...task!, taskId: id('a2'), title: 'None left', criteria: [{ ...loop!, ...gone }] },
+      ],
+    });
+    renderPage();
+    const section = async (title: string) =>
+      within((await screen.findByRole('heading', { name: title })).closest('section')!);
+
+    const first = await section('Sum of digits');
+    expect(first.getByText('results.criterionBonus')).toBeTruthy();
+    expect(first.getByText('results.criterionRemoved')).toBeTruthy();
+    expect(first.queryByText('results.removed')).toBeNull();
+    const second = await section('None left');
+    expect(second.getByText('results.removed')).toBeTruthy();
+    expect(second.getByText('results.criterionRemoved')).toBeTruthy();
+  });
+
   it('says a task in the address is unknown, and its links still open the right task', async () => {
     apiMock.mockResolvedValue(released);
     renderPage(`/exams/${EXAM}/results/${id('a9')}`);

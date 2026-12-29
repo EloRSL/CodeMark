@@ -623,6 +623,29 @@ describe('Publish, New version and a change of a published task', () => {
     expect(beforeUnload.defaultPrevented).toBe(true);
     await finish();
   });
+
+  it('send a criterion to its own endpoint (S50)', async () => {
+    const criterionId = crypto.randomUUID();
+    const taskId = server.draft.tasks[0]!.id;
+    server = {
+      ...server,
+      exam: { ...server.exam, state: 'closed' },
+      finalVersionTasks: [
+        { id: taskId, title: 'Sum', criteria: [{ id: criterionId, name: 'Loop', maxPoints: 2 }] },
+      ],
+    };
+    const finish = hold('exams.adjustCriterion', () => ({}));
+    renderExam();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Sum, Loop: exams.removeForGrade',
+        hidden: true,
+      }),
+    );
+    await waitFor(() => expect(sent('exams.adjustCriterion')).toBe(true));
+    expect(sent('exams.adjustTask')).toBe(false);
+    await finish();
+  });
 });
 
 describe('a change undone while it is saved', () => {

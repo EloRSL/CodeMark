@@ -141,6 +141,9 @@
       "excluded": "Izključena iz ocenjevanja"
     },
     "restoreTask": "Vrni nalogo",
+    "restoreCriterion": "Vrni merilo",
+    "restoreAfterReleaseConfirm": "Če to po objavi vrnete v oceno, se največje število točk študentov takoj poveča, ocene z nepotrjenimi točkami pa se znižajo. Nadaljujem?",
+    "criterionExcluded": "Izključeno iz ocenjevanja",
     "removeForGrade": "Odstrani iz ocene",
     "downloadCsv": "Prenesi CSV ocen",
     "hiddenTests": "Skriti testi",
@@ -390,6 +393,8 @@
     "checkMissing": "Skriti preizkusi: ni rezultata",
     "removed": "Odstranjena iz ocene.",
     "bonus": "Odstranjena iz ocene; njene točke štejejo kot bonus.",
+    "criterionRemoved": "Odstranjeno iz ocene.",
+    "criterionBonus": "Odstranjeno iz ocene; njegove točke štejejo kot bonus.",
     "columns": {
       "criterion": "Merilo",
       "points": "Točke",
