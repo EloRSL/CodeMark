@@ -399,7 +399,7 @@ Index:
 
 - **Response:** `MyResults`.
 - **Rules:**
-  1. State not `released`: `{ released: false, tasks: [], total: 0, max: 0, percent: 0, grade: null }`.
+  1. State not `released`: `{ released: false, grading, tasks: [], total: 0, max: 0, percent: 0, grade: null }`. In state `closed`, `grading` has one entry for each counted submission of the caller, in the final version's task order; in every other state it is `[]` (S47). `graded` is true when the submission has a confirmed record for every criterion of its task. A suggestion alone doesn't make it graded, because the professor may change it (ADR-003), and neither does removing the task. A criterion removed on its own without bonus (S50) needs no score, and a task with no criteria left isn't graded. A newer suggestion for a confirmed score doesn't take it back, as in #28 rule 5. The titles and criteria come from `student_view`, not from `snapshot` (CAP-5).
   2. Otherwise one entry per task of the final version, using the caller's counted submission. `code` is that submission's code, the caller's own, and null with `check` when the caller didn't submit the task. A criterion's `points`, `reason` and `comment` are shown only when its record has `released_at`; otherwise they are null. `removed` and `keepAsBonus` of a criterion are its own, not its task's (S50).
   3. `total`, `max`, `percent`, `grade` come from `grade()` with released confirmed points only.
   4. Never return a suggestion, quotes, a hidden input, an expected output or test output (SEC-1). The caller's own `code` is not a quote.

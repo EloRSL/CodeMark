@@ -257,7 +257,7 @@ describe('contracts', () => {
   });
 
   it('gives a grade exactly when the results are released', () => {
-    const results = { tasks: [], total: 0, max: 0, percent: 0 };
+    const results = { grading: [], tasks: [], total: 0, max: 0, percent: 0 };
     expect(ok(MyResults, { ...results, released: true, grade: 5 })).toBe(true);
     expect(ok(MyResults, { ...results, released: false, grade: null })).toBe(true);
     expect(badFields(MyResults, { ...results, released: false, grade: 5 })).toEqual(['grade']);

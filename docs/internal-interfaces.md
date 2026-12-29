@@ -251,6 +251,7 @@ function getVersion(db: Db, examId: string, version: number):
   Promise<{ snapshot: ExamContent; studentView: StudentExamView; note: string; createdAt: number } | null>;
 function getStarterCodes(db: Db, examId: string): Promise<{ taskId: string; code: string }[]>;   // of every version (S49)
 function getFinalVersion(db: Db, examId: string): Promise<{ version: number; snapshot: ExamContent }>;
+function getFinalStudentView(db: Db, examId: string): Promise<StudentExamView>;   // for a student's request (S47)
 function getTaskAdjustments(db: Db, examId: string): Promise<TaskAdjustment[]>;
 function getCriterionAdjustments(db: Db, examId: string): Promise<CriterionAdjustment[]>;
 function closeDueExams(db: Db, now: number, also?: (examId: string) => BatchItem[]): Promise<number>;
