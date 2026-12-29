@@ -292,7 +292,7 @@ Waiting costs us more than a conflict or a second look. So waiting is the except
 
 ### What a merge does
 
-Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md` section 5). About a minute later the change is live at `https://codemark.elorsl.workers.dev`, which is also the demo (D24). One deploy runs at a time; the deploy of a second merge waits until the first one finishes. A failed deploy shows red in the Actions tab and names the step that failed. When a step before the Worker's deploy fails, the version before it stays live; when a later one fails (the runner site's deploy or the check of the deployment), the new version is already live and Rok fixes it with a new pull request.
+Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md` section 5). About a minute later the change is live at `https://codemark.elorsl.workers.dev`, which is also the demo (D24). One deploy runs at a time; the deploy of a second merge waits until the first one finishes. A failed deploy shows red in the Actions tab and names the step that failed. When the Worker's deploy or a step before it fails, the app before it stays live, also with a new runner site; when the check of the deployment fails, the new version is already live and Rok fixes it with a new pull request.
 
 ### When not to merge, and how to undo a merge
 

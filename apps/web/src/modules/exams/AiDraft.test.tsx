@@ -65,6 +65,9 @@ describe('AI draft', () => {
     renderEditor(() => Promise.resolve(answer), { language: 'sql' });
     expect(screen.queryByRole('button', { name: i18n.t('aiDraft.tests') })).toBeNull();
     expect(screen.getByRole('button', { name: i18n.t('aiDraft.rubric') })).toBeTruthy();
+    cleanup();
+    renderEditor(() => Promise.resolve(answer), { language: 'javascript' });
+    expect(ask()).toBeTruthy();
   });
 
   it('changes nothing when rejected', async () => {

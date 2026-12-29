@@ -6,7 +6,7 @@
 
 **Runner contract.** `run(code, inputs, timeLimitMs, language)` runs the code once per input, with the input on standard input, and returns one `RunResult` per input (`types.md`). In Part 1 the runner site implements the contract: a static site on Cloudflare Pages, a different site from the app, embedded as a hidden iframe, with Pyodide in a Web Worker. In Part 2 a server sandbox on a server of the team implements the same contract for the hidden-test check (S44, SEC-14). The runner site stays: it runs the public tests, and the hidden tests while the sandbox is off, doesn't answer or can't run the task's language.
 
-**Languages (S55).** A task without a language is Python. SQL runs inside Python's own SQLite, so the browser and the sandbox need no database server. Each runner starts a language with a small program of ours and passes the student's code as a separate value, never as a part of that program's text. The sandbox names the languages it can run every time it asks for work (`api.md` #36), and the server gives it only those: an old sandbox costs no student points.
+**Languages (S55, S56).** A task without a language is Python. SQL runs inside Python's own SQLite, so the browser and the sandbox need no database server. JavaScript runs in the browser's own engine, each input in a new Web Worker without Pyodide, and in the sandbox with Node (S56). Each runner starts a language with a small program of ours and passes the student's code as a separate value, never as a part of that program's text. The sandbox names the languages it can run every time it asks for work (`api.md` #36), and the server gives it only those: an old sandbox costs no student points.
 
 **Isolation.** The runner site treats student code as if it were arbitrary JavaScript:
 

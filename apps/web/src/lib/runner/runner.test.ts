@@ -788,3 +788,17 @@ it('sends the language of the code to the runner page', async () => {
   answer({ type: 'result', requestId: requests()[0]!.requestId, results: [helloResult] });
   await pending;
 });
+
+it('waits less for JavaScript, which loads no Pyodide', async () => {
+  const { runner } = await startedRunner();
+  vi.useFakeTimers();
+  const pending = runner.run('while (true);', ['', ''], 2000, 'javascript');
+  const rejection = expect(pending).rejects.toThrow(RunnerNoReplyError);
+  // clear.txt, the first worker, and for each input its time limit and a new worker
+  const timeoutMs = 2 * LIMITS.runnerReadyMs + 2 * (2000 + LIMITS.runnerReadyMs);
+  await vi.advanceTimersByTimeAsync(timeoutMs - 1);
+  expect(document.querySelector('iframe')).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(1);
+  await rejection;
+  expect(document.querySelector('iframe')).toBeNull();
+});

@@ -27,10 +27,11 @@ export async function aiDraft(
   }
   await checkTrialDraftBudget(db, ctx.now);
 
-  // only the task's own text, and whether a "runs" criterion can have hidden tests (rule 1, G7)
+  // only the task's own text and language, and whether a "runs" criterion can have hidden tests (rule 1, G7)
   const request: DraftRequest = {
     task: { title: task.title, instructions: task.instructions },
     hasHiddenTests: task.tests.some((t) => t.visibility === 'hidden'),
+    language: task.language,
   };
   const provider = createAiProvider(env);
   let aiError: unknown;

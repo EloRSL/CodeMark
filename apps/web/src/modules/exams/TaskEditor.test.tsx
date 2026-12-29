@@ -109,12 +109,15 @@ describe("TaskEditor's language", () => {
     expect(onChange.mock.lastCall![0].language).toBeUndefined();
   });
 
-  it('says what the tests of an SQL task look like', () => {
+  it('says what the tests of an SQL or a JavaScript task look like', () => {
     renderTask({ language: 'sql' });
     expect(screen.getByText(i18n.t('exams.testsHint.sql'))).toBeTruthy();
     cleanup();
+    renderTask({ language: 'javascript' });
+    expect(screen.getByText(i18n.t('exams.testsHint.javascript'))).toBeTruthy();
+    cleanup();
     renderTask({});
-    expect(screen.queryByText(i18n.t('exams.testsHint.sql'))).toBeNull();
+    expect(screen.queryByText(/CREATE TABLE|readline/)).toBeNull();
   });
 
   it('is locked on a published task, and says why', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -35,14 +35,18 @@ describe('CodeEditor', () => {
     expect(content().getAttribute('aria-label')).toBe('Starter code');
   });
 
-  it('colours the language it is given, also when that changes', () => {
+  it('colours the language it is given, also when that changes', async () => {
     const { container, rerender } = render(
       <CodeEditor value="SELECT 1" autocomplete={false} language="sql" />,
     );
-    const coloured = () => container.querySelector('.cm-line span')?.textContent;
-    expect(coloured()).toBe('SELECT');
+    // CodeMirror colours for 20 ms at once and the rest a moment later, so a busy computer needs a wait
+    const coloured = (text: string) =>
+      waitFor(() => expect(container.querySelector('.cm-line span')?.textContent).toBe(text));
+    await coloured('SELECT');
     rerender(<CodeEditor value="SELECT 1" autocomplete={false} />);
-    expect(coloured()).toBe('1'); // in Python only the number has a colour
+    await coloured('1'); // in Python only the number has a colour
+    rerender(<CodeEditor value="const n = 1" autocomplete={false} language="javascript" />);
+    await coloured('const');
   });
 
   it('drops the minimum height with fitContent, for a short read-only code', () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { basicSetup } from 'codemirror';
 import type { Language } from '@codemark/contracts';
+import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { sql, SQLite } from '@codemirror/lang-sql';
 import { autocompletion } from '@codemirror/autocomplete';
@@ -60,6 +61,7 @@ const BLOCK_HEADER =
 const languages: Record<Language, Extension> = {
   python: [python(), indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString()))],
   sql: sql({ dialect: SQLite }),
+  javascript: javascript(),
 };
 
 const languageConfig = new Compartment();

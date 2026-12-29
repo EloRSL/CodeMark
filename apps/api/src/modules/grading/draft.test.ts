@@ -172,7 +172,9 @@ describe('grading.draft', () => {
     const examId = await addExam();
     expect(await errorOf(await ask(examId, 'tests', SQL))).toEqual([400, 'BAD_REQUEST']);
     expect(await aiRows()).toEqual([]);
+    const ai = spyOn('draftRubric');
     expect((await ask(examId, 'rubric', SQL)).status).toBe(200);
+    expect(ai.mock.calls[0]![0].language).toBe('sql');
   });
 
   it('drafts a rubric and tests with the AI fake, each item with a new ID', async () => {

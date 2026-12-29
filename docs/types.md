@@ -94,7 +94,7 @@ type ExamTiming = {
 ## examContent.ts
 
 ```ts
-type Language = 'python' | 'sql';   // S55
+type Language = 'python' | 'sql' | 'javascript';   // S55, S56
 type CriterionKind = 'ai' | 'runs';
 
 type Criterion = {
@@ -285,6 +285,7 @@ type AiUsage = { model: string; inputTokens: number; outputTokens: number; neuro
 type DraftRequest = {
   task: { title: string; instructions: string };   // strict; from the exam's draft
   hasHiddenTests: boolean;                         // from the draft; a 'runs' criterion needs a hidden test
+  language?: Language;                             // of the task; the tests prompt names it (S56)
 };
 
 type DraftPart = 'rubric' | 'tests';

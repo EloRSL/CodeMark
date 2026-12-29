@@ -1,6 +1,6 @@
 # CodeMark
 
-CodeMark is a web platform for programming exams in Python and SQL. The professor builds the exam: each task's instructions, its rubric, and its public and hidden tests. Students write their code in a browser editor, run the public tests and submit. After the exam closes, the hidden tests run, an AI suggests points for each rubric criterion, and the professor checks and confirms every score before the results and grades are released.
+CodeMark is a web platform for programming exams in Python, SQL and JavaScript. The professor builds the exam: each task's instructions, its rubric, and its public and hidden tests. Students write their code in a browser editor, run the public tests and submit. After the exam closes, the hidden tests run, an AI suggests points for each rubric criterion, and the professor checks and confirms every score before the results and grades are released.
 
 **Live demo:** https://codemark.elorsl.workers.dev runs the current `main`. Sign in with one of the demo accounts on the sign-in page.
 

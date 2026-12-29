@@ -1,11 +1,11 @@
-import { LIMITS, RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
+import { RunnerRequest, type RunnerResponse, type RunResult } from '@codemark/contracts';
 import { SQL_PROGRAM } from '@codemark/core';
 import type { PyodideInterface } from 'pyodide';
+import { createOutputBuffer } from './outputBuffer';
 
 // kept from before the student's program runs: it can replace performance.now
 const now = performance.now.bind(performance);
 const encoder = new TextEncoder();
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 const pythonWrapper = `
 import os
@@ -55,30 +55,6 @@ finally:
 
 exit_code
 `;
-
-function createOutputBuffer() {
-  const buffer = new Uint8Array(LIMITS.storedOutputBytes);
-  let length = 0;
-
-  return {
-    write(bytes: Uint8Array): number {
-      const count = Math.min(bytes.length, buffer.length - length);
-
-      buffer.set(bytes.subarray(0, count), length);
-      length += count;
-
-      return bytes.length;
-    },
-
-    text(): string {
-      const text =
-        decoder.decode(buffer.subarray(0, length), { stream: true }) +
-        decoder.decode().replace(/\uFFFD$/, '');
-
-      return text.slice(0, encoder.encodeInto(text, new Uint8Array(LIMITS.storedOutputBytes)).read);
-    },
-  };
-}
 
 function runInput(
   pyodide: PyodideInterface,

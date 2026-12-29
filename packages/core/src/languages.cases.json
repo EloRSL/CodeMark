@@ -124,5 +124,284 @@
     "exitCode": 0,
     "stdout": "0|0\n",
     "stderr": ""
+  },
+  {
+    "name": "sum of digits",
+    "language": "javascript",
+    "code": "const n = readline();\nlet s = 0;\nfor (const d of n) s += Number(d);\nconsole.log(s);",
+    "input": "123\n",
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "name": "two lines and letters outside ASCII",
+    "language": "javascript",
+    "code": "const a = readline(), b = readline(); console.log(a.toUpperCase(), Number(b) + 1);",
+    "input": "češnja\n41\n",
+    "exitCode": 0,
+    "stdout": "ČEŠNJA 42\n",
+    "stderr": ""
+  },
+  {
+    "name": "reads to the end",
+    "language": "javascript",
+    "code": "let line, n = 0; while ((line = readline()) !== null) n += line.length; console.log(n);",
+    "input": "ab\ncde\n\nf\n",
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "name": "arrays, objects and odd values",
+    "language": "javascript",
+    "code": "console.log([1, 'a', { b: 2 }], new Set([1]), undefined, null, 0.1 + 0.2, 2n ** 70n);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "[1,\"a\",{\"b\":2}] {} undefined null 0.30000000000000004 1180591620717411303424\n",
+    "stderr": ""
+  },
+  {
+    "name": "an error names the student's line",
+    "language": "javascript",
+    "code": "const x = null;\n\nconsole.log('before');\nx.name;",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "before\n",
+    "stderr": "TypeError: Cannot read properties of null (reading 'name') (line 4)\n"
+  },
+  {
+    "name": "an error inside a function",
+    "language": "javascript",
+    "code": "function f(a) {\n  return a.b.c;\n}\nf({});",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "TypeError: Cannot read properties of undefined (reading 'c') (line 2)\n"
+  },
+  {
+    "name": "a syntax error",
+    "language": "javascript",
+    "code": "let = ;",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "SyntaxError: Unexpected token ';'\n"
+  },
+  {
+    "name": "async and await",
+    "language": "javascript",
+    "code": "async function main() {\n  const n = await Promise.resolve(Number(readline()));\n  console.log(n * 2);\n}\nmain();",
+    "input": "5\n",
+    "exitCode": 0,
+    "stdout": "10\n",
+    "stderr": ""
+  },
+  {
+    "name": "an async function that fails",
+    "language": "javascript",
+    "code": "async function main() {\n  await null;\n  throw new Error('x');\n}\nmain();",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Error: x (line 3)\n"
+  },
+  {
+    "name": "await outside a function",
+    "language": "javascript",
+    "code": "const read = async () => Number(readline());\nconst n = await read();\nconsole.log(n * 2);",
+    "input": "5\n",
+    "exitCode": 0,
+    "stdout": "10\n",
+    "stderr": ""
+  },
+  {
+    "name": "an error after an await",
+    "language": "javascript",
+    "code": "console.log(await 1);\nawait Promise.reject(new Error('x'));\nconsole.log(2);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "Error: x (line 2)\n"
+  },
+  {
+    "name": "a promise that never ends",
+    "language": "javascript",
+    "code": "console.log(1);\nawait new Promise(() => {});\nconsole.log(2);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "name": "no let, and its own readline",
+    "language": "javascript",
+    "code": "n = 2; const readline = 3; console.log(n * readline);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "name": "console.error",
+    "language": "javascript",
+    "code": "console.error('debug'); console.log(1);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": "debug\n"
+  },
+  {
+    "name": "no timers",
+    "language": "javascript",
+    "code": "setTimeout(() => console.log('late'), 50); console.log('now');",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "TypeError: setTimeout is not a function (line 1)\n"
+  },
+  {
+    "name": "endless recursion",
+    "language": "javascript",
+    "code": "const f = () => f();\nf();",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "RangeError: Maximum call stack size exceeded (line 1)\n"
+  },
+  {
+    "name": "quotes and backslashes",
+    "language": "javascript",
+    "code": "console.log('\"\\\\n\\'\"', `a\nb`);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "\"\\n'\" a\nb\n",
+    "stderr": ""
+  },
+  {
+    "name": "an object that contains itself",
+    "language": "javascript",
+    "code": "const a = {};\na.a = a;\nconsole.log(a);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'a' closes the circle (line 3)\n"
+  },
+  {
+    "name": "an empty input has no lines",
+    "language": "javascript",
+    "code": "let n = 0;\nwhile (readline() !== null) n++;\nconsole.log(n);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  },
+  {
+    "name": "an empty line is a line",
+    "language": "javascript",
+    "code": "let n = 0;\nwhile (readline() !== null) n++;\nconsole.log(n);",
+    "input": "\n",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "name": "lines that end as on Windows",
+    "language": "javascript",
+    "code": "console.log([readline(), readline(), readline()]);",
+    "input": "a\r\nb\r\n",
+    "exitCode": 0,
+    "stdout": "[\"a\",\"b\",null]\n",
+    "stderr": ""
+  },
+  {
+    "name": "the other ways to print",
+    "language": "javascript",
+    "code": "console.info('i'); console.debug('d'); console.warn('w'); console.error('e');",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "i\nd\n",
+    "stderr": "w\ne\n"
+  },
+  {
+    "name": "an error in a microtask",
+    "language": "javascript",
+    "code": "console.log(1);\nqueueMicrotask(() => {\n  throw new Error('late');\n});",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "Error: late (line 3)\n"
+  },
+  {
+    "name": "no runner has more than a browser",
+    "language": "javascript",
+    "code": "console.log(typeof process, typeof require, typeof fs, typeof global, typeof Buffer, typeof module, typeof exports, typeof setImmediate, typeof setInterval, typeof crypto);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "undefined undefined undefined undefined undefined undefined undefined undefined undefined object\n",
+    "stderr": ""
+  },
+  {
+    "name": "code that starts with a minus",
+    "language": "javascript",
+    "code": "-1;\nconsole.log(1);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "name": "errors and large integers",
+    "language": "javascript",
+    "code": "const e = new RangeError('too big');\nconsole.log(e, [e], { e });\nconsole.log(2n ** 70n, [2n ** 70n]);",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "RangeError: too big [\"RangeError: too big\"] {\"e\":\"RangeError: too big\"}\n1180591620717411303424 [\"1180591620717411303424\"]\n",
+    "stderr": ""
+  },
+  {
+    "name": "the rest of console",
+    "language": "javascript",
+    "code": "console.table([1]);\nconsole.group('g');\nconsole.log('ok');",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "ok\n",
+    "stderr": "[1]\ng\n"
+  },
+  {
+    "name": "throws a text",
+    "language": "javascript",
+    "code": "throw 'no';",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "no\n"
+  },
+  {
+    "name": "throws something without a text",
+    "language": "javascript",
+    "code": "throw Object.create(null);",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "The program threw something that has no text\n"
+  },
+  {
+    "name": "an error inside eval has no line",
+    "language": "javascript",
+    "code": "\neval(\"throw new Error('x')\");",
+    "input": "",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Error: x\n"
+  },
+  {
+    "name": "replaces Promise",
+    "language": "javascript",
+    "code": "console.log(1);\nglobalThis.Promise = null;",
+    "input": "",
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
   }
 ]
