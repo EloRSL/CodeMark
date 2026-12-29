@@ -5,18 +5,21 @@ import { Field, FieldError, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { RequiredLabel } from './formParts';
+import { LanguagePicker } from './LanguagePicker';
 import { MarkdownField } from './MarkdownField';
 import { SectionCard } from './SectionCard';
 
-/** Section 1 of a task: its title, instructions, tips and starter code (A2-urejanje). */
+/** Section 1 of a task: its language, title, instructions, tips and starter code (A2-urejanje). */
 export function TaskTextSection({
   task,
   update,
   errorText,
+  languageLocked,
 }: {
   task: Task;
   update: (patch: Partial<Task>) => void;
   errorText: (...path: (string | number)[]) => string | null;
+  languageLocked: boolean;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -24,6 +27,11 @@ export function TaskTextSection({
   const starterError = errorText('starterCode');
   return (
     <SectionCard number={1} title={t('exams.sections.text')}>
+      <LanguagePicker
+        task={task}
+        locked={languageLocked}
+        onChange={(language) => update({ language })}
+      />
       <Field data-invalid={titleError !== null}>
         <RequiredLabel htmlFor={titleId}>{t('exams.fields.taskTitle')}</RequiredLabel>
         <Input
@@ -61,6 +69,7 @@ export function TaskTextSection({
           value={task.starterCode}
           onChange={(starterCode) => update({ starterCode })}
           autocomplete={false}
+          language={task.language}
           label={t('exams.fields.starterCode')}
         />
         {starterError && <FieldError>{starterError}</FieldError>}

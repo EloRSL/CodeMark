@@ -504,6 +504,18 @@ describe('the task list', () => {
     await waitFor(() => expect(savedTitles()).toEqual(['Old title', 'Second, changed']));
   });
 
+  it('locks the language of a published task, and not of one added later', async () => {
+    twoTasks();
+    server.finalVersionTasks = [
+      { id: server.draft.tasks[0]!.id, title: 'Old title', criteria: [] },
+    ];
+    await openExam();
+    const picker = () => screen.getByRole('group', { name: 'exams.fields.language' });
+    expect(picker()).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: /exams\.task 2/ }));
+    expect(picker()).toHaveProperty('disabled', false);
+  });
+
   it('removes only the chosen task, and opens the one that is left', async () => {
     twoTasks();
     await openExam();

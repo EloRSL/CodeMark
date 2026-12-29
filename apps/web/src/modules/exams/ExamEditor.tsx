@@ -211,6 +211,9 @@ export function ExamEditor({
                   task={activeTask}
                   timeUnit={timeUnit}
                   onTimeUnitChange={onTimeUnitChange}
+                  languageLocked={professor.finalVersionTasks.some(
+                    ({ id }) => id === activeTask.id,
+                  )}
                   // a closed exam refuses the draft's save, so nothing drafted could be kept
                   requestDraft={
                     closed

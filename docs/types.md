@@ -94,6 +94,7 @@ type ExamTiming = {
 ## examContent.ts
 
 ```ts
+type Language = 'python' | 'sql' | 'javascript';   // S55, S56
 type CriterionKind = 'ai' | 'runs';
 
 type Criterion = {
@@ -122,6 +123,7 @@ type Task = {
   timeLimitMs: number;       // integer, LIMITS.timeLimitMs.min to .max
   criteria: Criterion[];     // 1 to LIMITS.criteriaPerTask
   tests: TestCase[];
+  language?: Language;       // missing means Python, here and in every other shape; the app never stores 'python'. A published task keeps its language (api.md #17)
 };
 // refine Task: at most LIMITS.publicTestsPerTask public and LIMITS.hiddenTestsPerTask hidden tests;
 // at most one criterion of kind 'runs'; a 'runs' criterion needs at least one hidden test;
@@ -138,6 +140,7 @@ type StudentTestCase = { id: Uuid; input: string; expectedOutput: string };  // 
 type StudentTask = {
   id: Uuid;
   title: string;
+  language?: Language;
   instructions: string;
   tips: string;
   starterCode: string;
@@ -203,14 +206,16 @@ type Notice = {
 type RunResult = {
   stdout: string;            // cut to LIMITS.storedOutputBytes
   stderr: string;            // cut to LIMITS.storedOutputBytes
-  exitCode: number;          // 0 finished; 1 uncaught exception; n for SystemExit(n); -1 timed out
+  // -1 timed out; browser: 0 finished, 1 uncaught exception or crash, n for SystemExit(n).
+  // Sandbox: actual process exit code, including crashes and OS exit-code truncation.
+  exitCode: number;
   timedOut: boolean;
   durationMs: number;        // >= 0, measured from the start of this input, without interpreter startup
 };
 
 interface Runner {
   /** Runs code once per input, in order, each with a fresh globals dict, an empty working folder and an empty /tmp. One RunResult per input. */
-  run(code: string, inputs: string[], timeLimitMs: number): Promise<RunResult[]>;
+  run(code: string, inputs: string[], timeLimitMs: number, language?: Language): Promise<RunResult[]>;
 }
 
 /** Page to runner iframe. */
@@ -218,6 +223,7 @@ type RunnerRequest = {
   type: 'run';
   requestId: string;         // 1 to 100 characters, unique per request
   code: string;              // at most LIMITS.codeBytes
+  language?: Language;
   inputs: string[];          // 0 to LIMITS.runnerInputsPerRequest
   timeLimitMs: number;       // integer, LIMITS.timeLimitMs.min to .max
 };
@@ -279,6 +285,7 @@ type AiUsage = { model: string; inputTokens: number; outputTokens: number; neuro
 type DraftRequest = {
   task: { title: string; instructions: string };   // strict; from the exam's draft
   hasHiddenTests: boolean;                         // from the draft; a 'runs' criterion needs a hidden test
+  language?: Language;                             // of the task; the tests prompt names it (S56)
 };
 
 type DraftPart = 'rubric' | 'tests';
@@ -485,6 +492,7 @@ type RecheckItem = {
   submissionId: Uuid;
   version: number;                // the final version
   code: string;
+  language?: Language;
   timeLimitMs: number;
   tests: { testId: Uuid; input: string }[];   // hidden tests of the task, in order; inputs only (SEC-2)
 };
@@ -493,6 +501,7 @@ type RecheckBatch = {
   remaining: number;              // unchecked after this batch
   sandbox: boolean;               // the server sandbox checks this exam now: items is empty, ask again later (S44)
 };
+type SandboxNextQuery = { languages?: string };   // the languages the sandbox can run, split by commas; parsed to Language[], unknown ones left out, missing means only Python
 /** The server sandbox's batch (S44): items of one exam. examId null: nothing to do, ask again after LIMITS.sandboxPollMs; examId with no items: ask again at once. Send a result for every item the sandbox ran, also those the browser stored first; leave out a submission the sandbox itself failed on (api.md #36). */
 type SandboxBatch = { examId: Uuid | null; items: RecheckItem[] };
 

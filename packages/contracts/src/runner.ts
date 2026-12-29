@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { boundedText } from './common';
+import { Language } from './examContent';
 import { LIMITS } from './limits';
 
 export const RunResult = z.object({
   stdout: boundedText(LIMITS.storedOutputBytes),
   stderr: boundedText(LIMITS.storedOutputBytes),
-  exitCode: z.number(), // 0 finished; 1 uncaught exception; n for SystemExit(n); -1 timed out
+  // -1 timed out; browser: 0 finished, 1 uncaught exception or crash, n for SystemExit(n).
+  // Sandbox: actual process exit code, including crashes and OS exit-code truncation.
+  exitCode: z.number(),
   timedOut: z.boolean(),
   durationMs: z.number().min(0), // from the start of this input, without interpreter startup
 });
@@ -13,7 +16,12 @@ export type RunResult = z.infer<typeof RunResult>;
 
 export interface Runner {
   /** Runs code once per input, in order, each with a fresh globals dict, an empty working folder and an empty /tmp. One RunResult per input. */
-  run(code: string, inputs: string[], timeLimitMs: number): Promise<RunResult[]>;
+  run(
+    code: string,
+    inputs: string[],
+    timeLimitMs: number,
+    language?: Language,
+  ): Promise<RunResult[]>;
 }
 
 /** Page to runner iframe. */
@@ -21,6 +29,7 @@ export const RunnerRequest = z.object({
   type: z.literal('run'),
   requestId: z.string().min(1).max(100), // unique per request
   code: boundedText(LIMITS.codeBytes),
+  language: Language.optional(),
   inputs: z.array(z.string()).max(LIMITS.runnerInputsPerRequest),
   timeLimitMs: z.number().int().min(LIMITS.timeLimitMs.min).max(LIMITS.timeLimitMs.max),
 });

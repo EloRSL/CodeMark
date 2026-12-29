@@ -34,7 +34,7 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const trackedRunner: Runner = {
-      async run(code, inputs, timeLimitMs) {
+      async run(code, inputs, timeLimitMs, language) {
         timer = setTimeout(() => {
           if (!signal.aborted) {
             setSlow(true);
@@ -42,7 +42,7 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
         }, LIMITS.runnerReadyMs);
 
         try {
-          return await runner.run(code, inputs, timeLimitMs);
+          return await runner.run(code, inputs, timeLimitMs, language);
         } finally {
           clearTimeout(timer);
 

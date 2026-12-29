@@ -51,7 +51,7 @@ describe('runPublicTests', () => {
     const results = await runPublicTests(runner, task, code);
 
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith(code, ['42\n', '10\n'], task.timeLimitMs);
+    expect(run).toHaveBeenCalledWith(code, ['42\n', '10\n'], task.timeLimitMs, undefined);
 
     expect(results).toEqual([
       {
@@ -145,4 +145,13 @@ describe('runPublicTests', () => {
 
     expect(results.map((result) => result.passed)).toEqual([false, false]);
   });
+});
+
+it("tells the runner the task's language", async () => {
+  const runner = createFakeRunner();
+  const run = vi.spyOn(runner, 'run');
+
+  await runPublicTests(runner, { ...task, language: 'sql' }, 'SELECT 1');
+
+  expect(run).toHaveBeenCalledWith('SELECT 1', ['42\n', '10\n'], task.timeLimitMs, 'sql');
 });

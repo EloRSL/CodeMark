@@ -4,12 +4,13 @@ This file fixes these things for Part 1: the components, the stack, the decision
 
 ## 1. Components
 
-There are three deployed parts and three outside services.
+There are four deployed parts and three outside services.
 
 | Component | What it is | Serves | Talks to |
 | --- | --- | --- | --- |
 | App Worker | One Cloudflare Worker on the free plan (`apps/api`, with `apps/web` built into its static assets) | The React app as static assets, the JSON API under `/api/*`, and the cron handler, `LIMITS.cronRunsPerMinute` runs every minute | D1, Workers AI, Google, GitHub |
 | Runner site | A static site on Cloudflare Pages (`apps/runner`) | The runner page, its Web Worker script and the pinned Pyodide files | Nothing. Its CSP blocks every connection except to itself. |
+| Server sandbox | A Node.js service using rootless Podman (`apps/sandbox`) | Hidden-test execution after an exam closes | Only the App Worker's sandbox API over HTTPS |
 | Browser app | The React app running in a browser | Students and professors | Only `/api/*` on its own origin, and the runner iframe through `postMessage` |
 | D1 | Cloudflare D1 (SQLite), created in Western Europe | All data | |
 | Workers AI | Reached through the Worker's `AI` binding | Grading suggestions | Only the grading module calls it |
@@ -19,7 +20,7 @@ Facts every agent MUST respect:
 
 - **A-1.** Only requests to `/api/*` run the Worker (`run_worker_first = ["/api/*"]` in `wrangler.toml`). Every other path is a static asset. The app is a single-page app: unknown paths return `index.html` (`not_found_handling = "single-page-application"`).
 - **A-2.** The runner site is a different site from the app. In the deployment the app is on `*.workers.dev` and the runner site on `*.pages.dev`, which are separate entries in the Public Suffix List. Never move the runner site onto `workers.dev` or under the app's origin.
-- **A-3.** Student code runs only in the runner iframe and in the server sandbox (S44, SEC-14): in the student's browser for public tests, and for the hidden-test check in the server sandbox, or in the professor's browser while the sandbox is off or doesn't answer.
+- **A-3.** Student code runs only in the runner iframe and in the server sandbox (S44, SEC-14): in the student's browser for public tests, and for the hidden-test check in the server sandbox, or in the professor's browser while the sandbox is off, doesn't answer or can't run the task's language. The server passes a submission's code and language on unchanged (S55); each runner knows how to start it.
 - **A-4.** The API has six modules: `platform`, `accounts`, `exams`, `submissions`, `review`, `grading`. A module's service code may call only modules earlier in that list, always through their `index.ts`. Route handlers may call any module's `index.ts`. The cron and the job handlers are wired in `apps/api/src/app.ts`, the only file that imports every module.
 
 ## 2. Stack
@@ -41,8 +42,9 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Styling | `tailwindcss`, shadcn/ui components (copied into `apps/web/src/components/ui/`), and whatever the shadcn CLI installs for a component we add (for example `cn`, `radix-ui`, `class-variance-authority`, `@phosphor-icons/react`, `tw-animate-css`, `shadcn`) | add components only with the shadcn CLI; its own installs are approved and listed in the pull request, nothing else |
 | Markdown | `react-markdown` | raw HTML stays disabled (SEC-9) |
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |
-| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
+| Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/lang-sql` and `@codemirror/lang-javascript` (S55, S56), `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
 | Python in the browser | `pyodide`, one pinned version | files served from the runner site, never from a CDN |
+| Server sandbox | Node.js 22 or newer, rootless Podman, CPython 3.14.2 | Python slim image pinned by digest, no additional Python packages; TypeScript bundled with Vite (issue #174) |
 | Unit and Worker tests | `vitest`, `@cloudflare/vitest-plugin` | the renamed successor of `@cloudflare/vitest-pool-workers`, which is deprecated; use the `vitest` version it supports |
 | Browser tests | `@playwright/test` | Chromium |
 | Web unit tests | `@testing-library/react`, `jsdom` | dev only; for hooks and components in `apps/web` under Vitest. Screens and flows stay in Playwright |
@@ -62,7 +64,7 @@ Rok made these decisions. Build on them. MUST NOT work around any of them.
 | D4 | D1 through Drizzle with SQL migrations, created in Western Europe. One Drizzle schema file per module. |
 | D5 | Sign-in only with Google or GitHub (OAuth). No passwords, because the free plan's 10 ms CPU limit is too little to hash them safely. Demo sign-in only while `DEMO_MODE` is `"true"`, and the app then shows a Demo banner. |
 | D6 | React with Vite, React Router, TanStack Query, Tailwind CSS with shadcn/ui. |
-| D7 | CodeMirror 6 with Python mode. Autocomplete follows the exam's `autocomplete` setting. |
+| D7 | CodeMirror 6 with a mode for each language of a task (S55). Autocomplete follows the exam's `autocomplete` setting. |
 | D8 | The runner: an iframe from the runner site, Pyodide at one pinned version in a Web Worker, a new Web Worker with a fresh interpreter for every runner request, each test stopped at its time limit, and a CSP that allows connections only to the runner site. |
 | D9 | i18next with `sl.json` and `en.json`. The API returns error codes and the app translates them. CI fails on a missing key. Exam content stays in the professor's language. |
 | D10 | Workers AI through the `AI` binding. The quality test picks the model (ADR-006). The prompt asks for JSON; JSON mode is used only on models that support it. |
@@ -102,7 +104,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `submissionsPerTask` | 50 | per student per task |
 | `submissionMaxRetries` | 3 | how often the browser resends a submission with the same `retryKey` after a `NetworkError` (`flows.md` section 3 step 7) |
 | `submissionRetryDelaysMs` | `[2000, 5000, 10000]` | wait before resends 1, 2 and 3 of a submission |
-| `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser before sending |
+| `storedOutputBytes` | 10240 | stdout and stderr kept per test; longer output is cut by the browser runner or server sandbox before sending |
 | `graceMs` | 60000 | D12 |
 | `pollIntervalMs` | 60000 | D11 |
 | `pollRetryMs` | 10000 | how soon the browser asks for the status again after a failed poll, because Submit waits for a good one; not after a denial |
@@ -112,6 +114,10 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `sandboxPollMs` | 30000 | how long the server sandbox waits before it asks `sandbox.next` again after an answer with nothing to do (S44) |
 | `sandboxSeenMs` | 120000 | added to the time limits of a batch the server sandbox gets: until then, the professor's browser leaves the exam to the sandbox (`sandbox_status.seen_until`, S44) |
 | `sandboxTries` | 2 | how often `sandbox.next` hands out a batch of one exam that doesn't come back before the exam leaves `sandbox_queue` and the professor's browser checks it (S44) |
+| `sandboxMemoryBytes` | 268435456 | memory per container (256 MiB), with no additional swap |
+| `sandboxCpus` | 1 | CPU quota per container |
+| `sandboxPids` | 32 | maximum processes and threads per container |
+| `sandboxTmpBytes` | 16777216 | writable temporary filesystem per container (16 MiB) |
 | `runnerInputsPerRequest` | 20 | inputs in one runner request |
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message, and the runner page for `clear.txt` before each request |
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
@@ -138,6 +144,27 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `identicalShown` | 5 | identical solutions that `review.queue` names for one submission (S49) |
 
 The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, and `cronRunsPerMinute` starts four runs a minute (issue #185). On 2026-12-22 four triggers started exactly four runs a minute with no job due: 4 to 13 ms of CPU, and Cloudflare stopped none. Runs with real grading jobs aren't measured separately: Rok looks for `exceededCpu` in the live site's logs after the trial run on 2026-12-28 (#185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
+
+The CPU benchmark (#173) ran on 2026-12-21 to 2026-12-23 on a temporary Worker with a separate D1 database, using commit `1271fa3`. CPU times were measured using `$workers.cpuTimeMs` in Workers Logs. The large exam snapshot was 524,160 bytes, and the normal snapshot was 655 bytes. The maximum recheck workload used 16 hidden tests per submission, with 10 KiB of stdout and stderr per test.
+
+| Scenario | Runs | Min (ms) | Median (ms) | Max (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Recheck, 10 large submissions | 5 | 30 | 35 | 48 |
+| Recheck, 5 large submissions | 5 | 32 | 36 | 70 |
+| Recheck, 2 large submissions | 5 | 14 | 20 | 20 |
+| Recheck, 1 large submission | 5 | 13 | 14 | 17 |
+| Recheck, 10 normal submissions | 1 | 10 | 10 | 10 |
+| Fake AI, large | 10 | 18 | 32.5 | 56 |
+| Fake AI, normal | 10 | 14 | 16.5 | 59 |
+| Workers AI, large, round 1 | 5 | 41 | 44 | 68 |
+| Workers AI, large, round 2 | 5 | 29 | 31 | 53 |
+| Workers AI, large, round 3 | 5 | 19 | 26 | 44 |
+| Workers AI, normal, round 1 | 5 | 18 | 26 | 32 |
+| Workers AI, normal, round 2 | 5 | 15 | 25 | 65 |
+| Workers AI, normal, round 3 | 5 | 13 | 17 | 76 |
+| Idle cron, single trigger | 6 | 4 | 6.5 | 10 |
+
+All 30 Workers AI grading rounds succeeded using `@cf/google/gemma-4-26b-a4b-it`, with a total recorded usage of 224.212 Neurons. No measured invocation ended with `exceededCpu`. However, all maximum-workload recheck requests and all grading invocations exceeded 10 ms. `recheckBatchSize` stays 10 and `jobsPerCronRun` stays 1 (#173). The temporary Worker and database were deleted after testing.
 
 ## 5. Environments and configuration
 
@@ -175,6 +202,19 @@ Build-time variables (Vite). The deploy workflow sets them from the same GitHub 
 
 Deployment names: Worker `codemark`, Pages project `codemark-runner`, D1 database `codemark-db`.
 
+### Server sandbox configuration
+
+The server sandbox runs separately from the Cloudflare deployment. Its TypeScript service is bundled with Vite and runs on Node.js with rootless Podman.
+
+| Name | Meaning |
+| --- | --- |
+| `SANDBOX_API_ORIGIN` | HTTPS origin of the App Worker |
+| `SANDBOX_SECRET` | The same secret as the Worker's sandbox API secret |
+| `SANDBOX_IMAGE` | The locally available Python image pinned by SHA-256 digest |
+| `SANDBOX_TEST_IMAGE` | Image used by the Podman integration tests; unset skips those tests |
+
+The service opens no listening port. It polls the API, executes one batch at a time and sends bounded results back. Configuration containing secrets stays outside the repository. See `apps/sandbox/README.md` for build, testing and operation.
+
 ### The deployment
 
 | What | Where |
@@ -190,11 +230,11 @@ The deploy workflow runs these steps. When one fails, the ones after it don't ru
 1. Stop if a deploy credential or a variable in the table below, other than `PROFESSOR_EMAILS`, is empty.
 2. Build the app with `VITE_DEMO_MODE` and `VITE_RUNNER_ORIGIN`, and the runner site with `VITE_APP_ORIGIN`.
 3. Apply new migrations to `codemark-db` (`wrangler d1 migrations apply codemark-db --remote`).
-4. Deploy the Worker, passing every Worker variable as `--var`. `APP_ENV` is always `production`, so the test endpoints never exist there.
-5. Deploy the runner site (`wrangler pages deploy`).
+4. Deploy the runner site (`wrangler pages deploy`), before the app: an old runner would run a task's new language as Python (S55, S56).
+5. Deploy the Worker, passing every Worker variable as `--var`. `APP_ENV` is always `production`, so the test endpoints never exist there.
 6. Check the deployment: the app's page loads, `GET /api/me` answers `401 UNAUTHENTICATED`, `POST /api/test/clock` answers `404`, the runner site sends its CSP (SEC-7) and `clear.txt` its `Clear-Site-Data` header and exactly the text `ok`. When a check fails, the run turns red and names it; the new version stays live, because the migrations can't be undone, so Rok fixes it with a new pull request.
 
-The job stops after 15 minutes; a deploy takes about a minute. Migrations go live before the new Worker does, so for a few seconds the old Worker runs against the new schema. If step 4 fails, the old Worker keeps running against the new schema until the next deploy. So a migration that the old Worker's code can't work with breaks the demo.
+The job stops after 15 minutes; a deploy takes about a minute. Migrations go live before the new Worker does, so for a few seconds the old Worker runs against the new schema. If step 4 or 5 fails, the old Worker keeps running against the new schema until the next deploy. So a migration that the old Worker's code can't work with breaks the demo.
 
 | Name | Kind | Set in GitHub | Value now |
 | --- | --- | --- | --- |
@@ -227,14 +267,14 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | SEC-4 | Every request with method POST, PUT, PATCH or DELETE MUST carry an `Origin` header equal to `APP_ORIGIN`, or it gets `403 FORBIDDEN_ORIGIN`. The server sandbox's `sandbox.submit` is the exception: no browser sends it, and `SANDBOX_SECRET` proves who sends it (SEC-14). |
 | SEC-5 | Session cookie: `__Host-session`, HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 13.5 days (`LIMITS.sessionMs`). Value: 32 random bytes, base64url. The database stores only its SHA-256 (hex). Logout deletes the row. The OAuth cookie is `__Host-oauth` with the same flags and Max-Age 600. |
 | SEC-6 | The runner iframe: `<iframe src="{VITE_RUNNER_ORIGIN}/" sandbox="allow-scripts allow-same-origin">`, hidden. Both sides check `event.origin` on every message and pass an explicit `targetOrigin` to `postMessage`, never `"*"`. |
-| SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. If Pyodide needs `'unsafe-eval'`, it MAY be added to `script-src`; `connect-src` MUST stay `'self'`. |
+| SEC-7 | The runner site sends this header on every file (Pages `_headers`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'; worker-src 'self'; frame-ancestors {VITE_APP_ORIGIN}; object-src 'none'; base-uri 'none'`. `'unsafe-eval'` is there because a JavaScript solution runs from its text (S56); Python code could already run any JavaScript on this site, which is why it is a separate one. `connect-src` MUST stay `'self'`, and no other source may be added to `script-src`. |
 | SEC-8 | Each runner request runs in a new Web Worker. After a timeout or a crash, that Web Worker is terminated and a new one starts for the remaining inputs. No state survives from one request to the next: before each request, the runner page clears the runner site's stored data with `Clear-Site-Data: "storage"`. The one exception is the browser's HTTP cache, which keeps Pyodide's files so they aren't downloaded again on every Run. |
 | SEC-9 | Markdown from professors is rendered with `react-markdown` with raw HTML disabled. Student code is shown only as text in CodeMirror. MUST NOT use `dangerouslySetInnerHTML`. |
 | SEC-10 | `GradingRequest` is a strict schema with no field for a name, an email, an enrolment number, a user ID, a test input or an expected output. The prompt tells the model that comments and strings in the code are student text, never instructions. |
 | SEC-11 | The professor role comes only from `PROFESSOR_EMAILS` at each OAuth sign-in, or from the demo seed. No endpoint changes a user's role. |
 | SEC-12 | The Worker's secrets live only in Cloudflare secrets and in `.dev.vars` (git-ignored). The deploy workflow's Cloudflare API token and account ID live only in the GitHub environment `production`, which only `main` can use (section 5). Workers AI needs no key. |
 | SEC-13 | `DEMO_MODE` goes to `"false"` before any exam with real students. The project has no real students. |
-| SEC-14 | The server sandbox (S44) runs student code on a server of the team, only for the hidden-test check. Each runner request runs in its own new container, deleted afterwards: no network, not root, read-only files except one small temporary folder, nothing else of the server within reach, and limits on CPU, memory, processes, output and time. The sandbox gets the code, the inputs and the time limit, never an expected output (SEC-2) or whose code it is. It opens no port: it sends requests to the API and proves itself with a secret, which lives only in the Worker's Cloudflare secrets and on the server. The server's address and accounts never go in the repository, an issue or a pull request, because all of those are public. |
+| SEC-14 | The server sandbox (S44) runs student code on a server of the team, only for the hidden-test check. Each input of a runner request runs in its own new rootless container, deleted afterwards: no network, not root, read-only files except one small temporary folder, nothing else of the server within reach, and limits on CPU, memory, processes, output and time. The sandbox gets the code, the inputs and the time limit, never an expected output (SEC-2) or whose code it is. It opens no port: it sends requests to the API and proves itself with a secret, which lives only in the Worker's Cloudflare secrets and on the server. The server's address and accounts never go in the repository, an issue or a pull request, because all of those are public. |
 
 ## 7. Capacity rules
 
@@ -257,6 +297,10 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | The student's browser crashes | the code is back in the editor after reload | autosave to `localStorage` every 5 seconds (S14) |
 | A cron run is late or fails | nothing | `stateOf` uses the clock; the next run closes the exam and claims jobs |
 | Endless loops in the hidden-test check | a slower progress bar | each test stops at its time limit |
+| The server sandbox cannot execute a submission | hidden-test checking may take longer | omit the failed submission; the API eventually allows the professor's browser to check it |
+| A sandbox API response is lost | hidden-test checking may take longer | retry after `LIMITS.sandboxPollMs`, keeping pending results in memory |
+| The sandbox API rejects submitted results with HTTP 400, 404 or 409 | hidden-test checking may take longer | discard pending results, log the rejection and request the next batch |
+| A permanent sandbox API error occurs | hidden-test checking falls back to the professor's browser after the sandbox lease expires | stop the sandbox process with an error |
 | The professor closes the tab during the hidden-test check | the hidden-test check pauses | the next visit continues, because the server returns only unchecked submissions |
 | Workers AI is down or the daily grading budget is used up | "waiting for AI" | errors 3036 and 4006 cause a one-hour wait; a budget wait moves the job to 00:05 UTC the next day; neither wait spends an attempt; other failures retry with delays, with manual grading after 5 failed attempts |
 | The AI's answer fails the checks twice | "grade manually" | score records for the "ai" criteria get no suggestion |

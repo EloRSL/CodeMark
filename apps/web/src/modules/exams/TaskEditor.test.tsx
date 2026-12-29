@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { LIMITS, type Task } from '@codemark/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import i18n from 'i18next';
@@ -38,6 +38,7 @@ function renderTask(
   patch: Partial<Task>,
   timeUnit: TimeUnit = 'milliseconds',
   onChange: (task: Task) => void = nothing,
+  props: Partial<ComponentProps<typeof TaskEditor>> = {},
 ) {
   render(
     <TaskEditor
@@ -45,6 +46,8 @@ function renderTask(
       timeUnit={timeUnit}
       onTimeUnitChange={nothing}
       onChange={onChange}
+      languageLocked={false}
+      {...props}
     />,
   );
 }
@@ -88,6 +91,48 @@ describe('TaskEditor limits', () => {
   });
 });
 
+describe("TaskEditor's language", () => {
+  const card = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+  const note = () => i18n.t('exams.languageNote');
+  const group = () => screen.getByRole('group', { name: i18n.t('exams.fields.language') });
+
+  it('starts as Python, and a Python task stores no language', () => {
+    const onChange = vi.fn();
+    renderTask({}, 'milliseconds', onChange);
+    expect([card('Python').checked, card('SQL').checked]).toEqual([true, false]);
+    fireEvent.click(card('SQL'));
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, language: 'sql' });
+    cleanup();
+    renderTask({ language: 'sql' }, 'milliseconds', onChange);
+    expect([card('Python').checked, card('SQL').checked]).toEqual([false, true]);
+    fireEvent.click(card('Python'));
+    expect(onChange.mock.lastCall![0].language).toBeUndefined();
+  });
+
+  it('says what the tests of an SQL or a JavaScript task look like', () => {
+    renderTask({ language: 'sql' });
+    expect(screen.getByText(i18n.t('exams.testsHint.sql'))).toBeTruthy();
+    cleanup();
+    renderTask({ language: 'javascript' });
+    expect(screen.getByText(i18n.t('exams.testsHint.javascript'))).toBeTruthy();
+    cleanup();
+    renderTask({});
+    expect(screen.queryByText(/CREATE TABLE|readline/)).toBeNull();
+  });
+
+  it('is locked on a published task, and says why', () => {
+    const described = () =>
+      document.getElementById(group().getAttribute('aria-describedby')!)?.textContent;
+    renderTask({}, 'milliseconds', nothing, { languageLocked: true });
+    expect(group()).toHaveProperty('disabled', true);
+    expect(described()).toBe(i18n.t('exams.languageLocked'));
+    cleanup();
+    renderTask({});
+    expect(group()).toHaveProperty('disabled', false);
+    expect(described()).toBe(note());
+  });
+});
+
 describe('TaskEditor run time limit', () => {
   it('shows 2000 ms as 2.000 s and sends 2500 ms for 2.5 s', () => {
     const onChange = vi.fn();
@@ -111,7 +156,13 @@ describe('TaskEditor number fields', () => {
     function Page() {
       const [task, setTask] = useState(base);
       return (
-        <TaskEditor task={task} timeUnit={unit} onTimeUnitChange={nothing} onChange={setTask} />
+        <TaskEditor
+          task={task}
+          timeUnit={unit}
+          onTimeUnitChange={nothing}
+          onChange={setTask}
+          languageLocked={false}
+        />
       );
     }
     render(<Page />);

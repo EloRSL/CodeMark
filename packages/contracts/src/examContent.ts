@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { boundedText, Uuid } from './common';
 import { LIMITS } from './limits';
 
+/** What a student writes a task's solution in. A task without one is a Python task (S55). */
+export const Language = z.enum(['python', 'sql', 'javascript']);
+export type Language = z.infer<typeof Language>;
+
 export const CriterionKind = z.enum(['ai', 'runs']);
 export type CriterionKind = z.infer<typeof CriterionKind>;
 
@@ -39,6 +43,7 @@ export const Task = z
     timeLimitMs: z.number().int().min(LIMITS.timeLimitMs.min).max(LIMITS.timeLimitMs.max),
     criteria: z.array(Criterion).min(1).max(LIMITS.criteriaPerTask),
     tests: z.array(TestCase),
+    language: Language.optional(), // last, where the editor adds it: a draft is compared by its JSON
   })
   .refine((t) => countTests(t.tests, 'public') <= LIMITS.publicTestsPerTask, {
     error: `At most ${LIMITS.publicTestsPerTask} public tests`,
@@ -93,6 +98,7 @@ export type StudentTestCase = z.infer<typeof StudentTestCase>;
 export const StudentTask = z.object({
   id: Uuid,
   title: z.string(),
+  language: Language.optional(),
   instructions: z.string(),
   tips: z.string(),
   starterCode: z.string(),

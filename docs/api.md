@@ -212,7 +212,7 @@ Index:
 ### 17. `exams.newVersion`: POST `/api/exams/{examId}/versions`
 
 - **Body:** `NewVersionBody`. **Response:** `VersionResponse`.
-- **Errors:** `409 CONFLICT` in state `draft` (publish first) or when the draft equals the current version's snapshot; `409 EXAM_CLOSED` in `closed` or `released`; `400 BAD_REQUEST` when the draft has no task.
+- **Errors:** `409 CONFLICT` in state `draft` (publish first) or when the draft equals the current version's snapshot; `409 EXAM_CLOSED` in `closed` or `released`; `400 BAD_REQUEST` when the draft has no task, or when a task of the current version changes its language (S55): answers already submitted would run as another language.
 - **Rules:**
   1. Allowed in `scheduled` and `open`.
   2. In one batch: insert version `current_version + 1` from the draft with its student view and the note, update `current_version`, and in state `open` add a `task_changed` notice `{ version, note }` for all students (`platform.notifyQuery`).
@@ -277,7 +277,7 @@ Index:
 - **Errors:** `409 CONFLICT` unless the state is `closed` or `released`.
 - **Rules:**
   1. Items: counted submissions without a `hidden_results` row, oldest `arrived_at` first, at most `limit` (default `LIMITS.recheckBatchSize`).
-  2. Each item: the final version, the task's `timeLimitMs`, and the task's hidden tests as `{ testId, input }` in task order. A task without hidden tests gives `tests: []`.
+  2. Each item: the final version, the task's `timeLimitMs`, its `language` when that isn't Python, and the task's hidden tests as `{ testId, input }` in task order. A task without hidden tests gives `tests: []`.
   3. MUST NOT include any expected output (SEC-2).
   4. `remaining` = unchecked counted submissions minus `items.length`.
   5. `sandbox` is true while the server sandbox checks this exam: some counted submission is unchecked, the exam has a `sandbox_queue` row, and `now` is before `sandbox_status.seen_until`. Then `items` is empty, `remaining` counts every unchecked counted submission, and `HiddenTestCheck` asks again after `LIMITS.pollIntervalMs` instead of running the tests (S44). Otherwise `sandbox` is false and the browser checks as before.
@@ -294,12 +294,12 @@ Index:
 
 ### 36. `sandbox.next`: GET `/api/sandbox/recheck`
 
-- **Response:** `SandboxBatch`.
-- **Rules:** the server sandbox (S44, SEC-14) asks for work. There is one sandbox, and it asks again only after it has sent the results of its last batch, or found it has none to send. Only a student's program that crashes gets the crash result (`internal-interfaces.md` section 6, step 9). When the sandbox itself fails on a submission (a container doesn't start), it leaves that submission out of its results, so our fault never costs a student points. When no result is left, it sends nothing and asks again; after `LIMITS.sandboxTries` such batches the professor's browser checks the rest (rule 2). When the answer to `sandbox.submit` is lost, it sends the same results again, which is safe because stored results are skipped (#37). It cuts stdout and stderr to `LIMITS.storedOutputBytes`.
+- **Query:** `SandboxNextQuery`. **Response:** `SandboxBatch`.
+- **Rules:** the server sandbox (S44, SEC-14) asks for work. There is one sandbox, and it asks again only after it has sent the results of its last batch, or found it has none to send. When a student's program crashes, the sandbox returns its actual process exit code and preserves the bounded stdout and stderr produced before the crash, rather than returning the browser's synthetic crash result (`internal-interfaces.md` section 6, step 9). When the sandbox itself fails on a submission (a container doesn't start), it leaves that submission out of its results, so our fault never costs a student points. When no result is left, it sends nothing and asks again; after `LIMITS.sandboxTries` such batches the professor's browser checks the rest (rule 2). When the answer to `sandbox.submit` is lost, it sends the same results again, which is safe because stored results are skipped (#37). Network failures, timeouts, HTTP 408, 429 and 5xx responses are retried after `LIMITS.sandboxPollMs`. HTTP 400, 404 and 409 responses to `sandbox.submit` cause the sandbox to discard pending results, log the rejection and request the next batch. Other unsuccessful HTTP responses and invalid API payloads stop the sandbox service with an error. It cuts stdout and stderr to `LIMITS.storedOutputBytes`.
   1. Take the `sandbox_queue` row with the oldest `queued_at`, then the smallest `exam_id`. With none, set `sandbox_status.seen_until = now + LIMITS.sandboxSeenMs` (insert the row when it's missing) and answer `{ examId: null, items: [] }`: the sandbox asks again after `LIMITS.sandboxPollMs`.
   2. When the row's `open_batches` has reached `LIMITS.sandboxTries`, the sandbox got that exam's batch that often without sending results: delete the row while its `queued_at` is still the one read, and answer `{ examId, items: [] }`. The professor's browser then checks the exam (#24 rule 5), and the sandbox asks again at once.
   3. The exam's state is `closed` or `released`; otherwise the data is broken, so throw (G21).
-  4. Items: as #24 rules 1 to 3, with `limit` `LIMITS.recheckBatchSize`. No item says whose code it is (SEC-14).
+  4. Items: as #24 rules 1 to 3, with `limit` `LIMITS.recheckBatchSize`, and only submissions in a language the query names (S55). The professor's browser checks the others once the exam is off the queue (rule 5). No item says whose code it is (SEC-14).
   5. With no item, delete the queue row while its `queued_at` is still the one read in step 1, so late work accepted meanwhile stays queued, set `seen_until` as in step 1, and answer `{ examId, items: [] }`: the sandbox asks again at once.
   6. With items, in one batch: add 1 to the row's `open_batches`, and set `sandbox_status.seen_until = now + LIMITS.sandboxSeenMs` plus, for each item, its `timeLimitMs` times its number of tests, so the browser doesn't start a batch the sandbox may still be running. Answer `{ examId, items }`.
   7. Reads only the queue's first row and that exam's rows (CAP-8).
@@ -338,7 +338,7 @@ Index:
 ### 34. `grading.draft`: POST `/api/exams/{examId}/tasks/{taskId}/ai-draft`
 
 - **Body:** `AiDraftBody`. **Response:** `AiDraftResponse`.
-- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task's instructions are empty after trimming: there is nothing to draft from); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials and drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
+- **Errors:** `404 NOT_FOUND` (`taskId` isn't in the draft); `400 BAD_REQUEST` (the task's instructions are empty after trimming: there is nothing to draft from; or `part` is `tests` for an SQL task, whose tables don't fit in `LIMITS.draftTextChars`); `422 LIMIT_EXCEEDED` (Neurons used today have reached `LIMITS.aiDailyNeuronQuota`, or today's trials and drafts together have used `LIMITS.aiDailyNeuronQuota` minus `LIMITS.aiDailyGradingBudget`); `503 AI_UNAVAILABLE` (the provider failed, or the answer failed the checks twice).
 - **Rules:**
   1. Allowed in every state. Uses the task's title and instructions from the **draft**, as #26 does, so the editor saves the draft first, and `hasHiddenTests`: whether the draft's task has a hidden test. Nothing else goes to the AI: no criterion, no test and no expected output (G7), in a strict `DraftRequest`.
   2. `part` `rubric` calls `draftRubric`, `tests` calls `draftTests`. Every answer goes through `checkDraftAnswer` (`internal-interfaces.md` section 3). When the check fails, call once more with its error as `previousError`; a second failure answers `503 AI_UNAVAILABLE`, so an answer that breaks the task's schema is never shown as a draft (S45). The prompt asks for, and the check takes, a small draft that fits the AI's `max_tokens` and the time limit: a rubric of `LIMITS.draftCriteria` criteria, with a `runs` criterion only when `hasHiddenTests` is true, because `Task` refuses one without a hidden test; or `LIMITS.draftPublicTests` public and `LIMITS.draftHiddenTests` hidden tests; each description, input and expected output at most `LIMITS.draftTextChars` characters.

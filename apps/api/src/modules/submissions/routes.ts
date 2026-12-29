@@ -27,6 +27,8 @@ export function submissionRoutes(app: Hono<AppEnv>): void {
     submitRecheck(db, { examId, checkedBy: user.id, body, now }),
   );
   // S44: the server sandbox, with SANDBOX_SECRET instead of a session (api.md API-5)
-  implement(app, 'sandbox.next', async ({ db, now }) => nextSandbox(db, now));
+  implement(app, 'sandbox.next', async ({ db, now, query }) =>
+    nextSandbox(db, now, query.languages),
+  );
   implement(app, 'sandbox.submit', async ({ db, body, now }) => submitSandbox(db, body, now));
 }

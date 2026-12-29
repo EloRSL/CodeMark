@@ -29,6 +29,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Final version | (none) | The current version at the moment the exam closes. Hidden tests run against it. |
 | Student view | `StudentExamView` | A version with every hidden test removed. It is the only form of exam content a student ever receives. |
 | Task | `Task` | One programming exercise in an exam. |
+| Language | `Language` | What a task's solution is written in: Python, unless the task names another (S55). A published task keeps its language. |
 | Criterion | `Criterion` | One rubric line of a task, with a maximum number of points. |
 | Rubric | `criteria` | All criteria of a task. |
 | "ai" criterion | `kind: 'ai'` | A criterion the AI suggests points for. |
@@ -56,7 +57,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Hidden-test check | "the check" | Running every counted submission against the hidden tests of the final version, after the exam closes: in the server sandbox (S44), or in the professor's browser while the sandbox is off or doesn't answer. Endpoint names use `recheck`; prose always says "hidden-test check". |
 | Check result | `hidden_results` row, `CheckResult` | The stored outcome of the hidden-test check for one submission: per-test pass or fail, output and errors. |
 | Comparison rule | `outputsMatch()` | Expected and actual output are equal after: (1) line endings become `\n`, (2) spaces and tabs at the end of each line are removed, (3) empty lines at the end are removed. Everything else counts. |
-| Runner | `Runner` | Code that runs Python: `run(code, inputs, timeLimitMs)`. In Part 1, the runner site does this. |
+| Runner | `Runner` | Code that runs a student's program: `run(code, inputs, timeLimitMs, language)`. In Part 1, the runner site does this. |
 | Runner site | `apps/runner` | A static site on Cloudflare Pages, a different site from the app. The app embeds it as a hidden iframe. |
 | Fresh interpreter | (none) | A new Web Worker with a new Pyodide instance. Every runner request (one submission's tests) gets one. |
 
@@ -93,7 +94,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Course professor | The teacher who grades this project and agrees to changes in its scope (SC-5). Not a user of the app; in the app, "professor" always means the user role. |
 | Core item | A scope item the Gate 1 script needs. Core items are built before every other item (`docs/scope.md`). |
 | Gate 1 | The test that ends Part 1: the Gate 1 script runs without help on the deployed platform with the real AI (`docs/gate1.md`). |
-| Part 2 | The work of S44 to S54 (`docs/scope.md`): the server sandbox, AI drafts of rubrics and tests, and more reliable grading. |
+| Part 2 | The work of S44 to S56 (`docs/scope.md`): the server sandbox, AI drafts of rubrics and tests, more reliable grading, and tasks in SQL and JavaScript. |
 | Gate 2 | The test that ends Part 2 at M6. Its steps are in `docs/scope.md`. |
 | Team test | The whole team takes one exam together on the live site on 2027-01-02 (`docs/scope.md`). |
 | Frontend team, backend team | lukaazman and butarca; timursic2 and bjaksic84 (`docs/conventions.md` section 4). |

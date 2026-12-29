@@ -22,7 +22,11 @@ vi.mock('@/components/ui/app-header', () => ({
   HeaderSlot: ({ back }: { back?: string }) => <a href={back}>back</a>,
 }));
 vi.mock('@/lib/editor', () => ({
-  CodeEditor: ({ value }: { value: string }) => <pre data-testid="code">{value}</pre>,
+  CodeEditor: ({ value, language }: { value: string; language?: string }) => (
+    <pre data-testid="code" data-language={language}>
+      {value}
+    </pre>
+  ),
 }));
 vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
@@ -270,6 +274,15 @@ describe('ResultsPage', () => {
     expect(screen.getByRole('link', { name: 'back' }).getAttribute('href')).toBe(
       `/exams/${EXAM}/results`,
     );
+    expect(screen.getByTestId('code').dataset.language).toBeUndefined();
+    cleanup();
+
+    const view = { tasks: [{ id: id('a2') }, { id: id('a1'), language: 'sql' }] };
+    apiMock.mockImplementation(async (key: string) =>
+      key === 'exams.get' ? { role: 'student', exam: { title: 'Programming 1' }, view } : released,
+    );
+    renderPage(`/exams/${EXAM}/results/${id('a1')}`);
+    await waitFor(() => expect(screen.getByTestId('code').dataset.language).toBe('sql'));
     // one criterion has no points yet, so the task has none either: the task and that criterion
     expect(screen.getAllByText('results.noPoints')).toHaveLength(2);
     cleanup();
