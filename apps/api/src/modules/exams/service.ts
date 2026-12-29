@@ -136,6 +136,21 @@ export async function getFinalVersion(
   return { version: exam.currentVersion, snapshot: version.snapshot };
 }
 
+/** The final version as students see it, for a request a student makes (CAP-5). */
+export async function getFinalStudentView(db: Db, examId: string): Promise<StudentExamView> {
+  const row = await db
+    .select({ view: examVersions.studentView })
+    .from(exams)
+    .innerJoin(
+      examVersions,
+      and(eq(examVersions.examId, exams.id), eq(examVersions.version, exams.currentVersion)),
+    )
+    .where(eq(exams.id, examId))
+    .get();
+  if (!row) throw new Error(`Exam ${examId} has no final version`);
+  return row.view;
+}
+
 const toAdjustment = (row: typeof taskAdjustments.$inferSelect): TaskAdjustment => ({
   taskId: row.taskId,
   removed: row.removed,

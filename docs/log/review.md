@@ -15,6 +15,11 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 - What: one page of `review.queue` with the exam's graded counts. After a save, `storeInQueue` puts the new score into the loaded pages, because each read of the queue reads the whole exam (3,229 rows with 50 students and 3 tasks); only a page that was being read while the score was sent, or whose last read failed, is read again, and all of them after the saved submission itself couldn't be read again. The queue is read again when the last item of a page is done, and while the AI grades: after each grading that ended since the last minute, or in an exam with more than 300 submissions every five minutes and after the last one (`showSuggestions` in `ReviewPage.tsx`).
 - Added: 2026-12-24.
 
+### `grading` in `review.myResults` (S47)
+- Where: `gradingStatus` in `apps/api/src/modules/review/release.ts`.
+- What: while the exam is closed, the student's counted submissions, each with `graded`, and never any points. A submission is graded when the professor has confirmed every criterion of its task; neither the AI's suggestions nor removing the task make it graded. A criterion removed on its own without bonus (S50) needs no score. A late submission is listed once the professor accepts it.
+- Added: 2026-12-26.
+
 ### `review.statistics` and the class statistics screen
 - What: `GET /api/exams/{examId}/statistics` (`review/statistics.ts`, `ExamStatistics` in the contracts) and `StatisticsPage.tsx` at `/exams/:examId/statistics`, opened from the header of a closed exam.
 - Shared with release: `neededCriteria` and `isConfirmed` in `review/release.ts` say when a submission needs no more confirming.

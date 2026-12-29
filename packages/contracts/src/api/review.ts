@@ -166,6 +166,8 @@ export type ExamStatistics = z.infer<typeof ExamStatistics>;
 export const MyResults = z
   .object({
     released: z.boolean(),
+    // while the exam is closed and not released: the caller's counted submissions, never points (S47)
+    grading: z.array(z.object({ taskId: Uuid, title: z.string(), graded: z.boolean() })),
     tasks: z.array(
       z.object({
         taskId: Uuid,
