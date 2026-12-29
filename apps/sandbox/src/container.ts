@@ -1,10 +1,6 @@
 import { LIMITS } from '@codemark/contracts';
-import { PYTHON_BOOTSTRAP } from './bootstrap';
 
-export function containerArgs(name: string, image: string, code = 'pass'): string[] {
-  const encoded = Buffer.from(code, 'utf8').toString('base64');
-  const chunks = encoded.match(/.{1,65536}/g) ?? [];
-
+export function containerArgs(name: string, image: string, command: string[]): string[] {
   return [
     'create',
     '--name',
@@ -36,12 +32,6 @@ export function containerArgs(name: string, image: string, code = 'pass'): strin
     '--log-driver=none',
     '--workdir=/tmp',
     image,
-    'python',
-    '-I',
-    '-B',
-    '-u',
-    '-c',
-    PYTHON_BOOTSTRAP,
-    ...chunks,
+    ...command,
   ];
 }

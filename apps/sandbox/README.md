@@ -9,18 +9,23 @@ an exam closes, using the sandbox API described in `docs/api.md` #36 and #37.
 - Node.js 22 or newer.
 - pnpm, using the repository's pinned version.
 - Rootless Podman with working CPU, memory and process limits.
-- A locally available, digest-pinned CPython image.
+- The image built from `apps/sandbox/Containerfile`, pinned by digest.
 
 The service needs no additional runtime npm dependencies after bundling.
 It does not require a root account or a Docker daemon.
 
-## Python image
+## Image
 
-The tested image is Python 3.14.2 slim:
+One image runs every language: Python 3.14.2 slim, whose SQLite runs SQL, with
+Node for JavaScript. Both base images are pinned in `apps/sandbox/Containerfile`.
+Build it from the repository root, then read its digest:
 
 ```sh
-podman pull docker.io/library/python@sha256:1a3c6dbfd2173971abba880c3cc2ec4643690901f6ad6742d0827bae6cefc925
+podman build -t codemark-sandbox -f apps/sandbox/Containerfile apps/sandbox
+podman image inspect --format '{{.Digest}}' localhost/codemark-sandbox
 ```
+
+`SANDBOX_IMAGE` is then `localhost/codemark-sandbox@<digest>`.
 
 Keep the Python version aligned with the browser runner.
 Containers use `--pull=never`, so execution never downloads an image.
@@ -37,11 +42,14 @@ pnpm exec vitest run --project sandbox
 ```
 
 Without `SANDBOX_TEST_IMAGE`, the Podman integration tests are skipped.
+`SANDBOX_TEST_PYTHON=python3` runs the Python and SQL tests without a
+container, as CI does, only on Linux. The JavaScript ones always run, with the
+computer's Node.
 
 To run the full suite on Linux:
 
 ```sh
-export SANDBOX_TEST_IMAGE='docker.io/library/python@sha256:1a3c6dbfd2173971abba880c3cc2ec4643690901f6ad6742d0827bae6cefc925'
+export SANDBOX_TEST_IMAGE='localhost/codemark-sandbox@<digest>'
 export SANDBOX_SECRET='local-integration-test-only'
 
 pnpm exec vitest run --project sandbox
@@ -60,7 +68,7 @@ The service reads these environment variables:
 | -------------------- | -------------------------------------------------- |
 | `SANDBOX_API_ORIGIN` | HTTPS origin of the App Worker                     |
 | `SANDBOX_SECRET`     | Bearer secret shared with the Worker's sandbox API |
-| `SANDBOX_IMAGE`      | Locally available Python image pinned by digest    |
+| `SANDBOX_IMAGE`      | The image above, pinned by digest                  |
 
 Keep the real secret outside the repository in a restricted environment file.
 Never include it in commands saved to shell history, logs or pull requests.
@@ -87,12 +95,14 @@ Each input runs in a fresh container. Containers have:
 - A limit of 32 processes and threads.
 - No added Linux capabilities or privilege escalation.
 
-The Python bootstrap signals readiness before receiving the input and
+The bootstrap (`src/bootstrap.ts`) signals readiness before receiving the input and
 executing student code. The execution timer starts at readiness.
 
 Stdout and stderr are bounded by `LIMITS.storedOutputBytes`.
 The measured execution duration is also checked against the requested time
-limit, independently of the Node.js timer callback.
+limit, independently of the Node.js timer callback. Both allow `PODMAN_MS`
+(`src/runner.ts`) more, because the clock also counts how long Podman takes to
+report the end of a program.
 
 An independent Podman watchdog limits container execution to 30 seconds,
 including the readiness allowance and maximum student execution time.
@@ -101,7 +111,12 @@ Containers are removed after execution, including after a timeout or crash.
 A cleanup failure stops the service before another input or submission runs.
 The sandbox secret is not passed to Podman or student code.
 
-Python source is transferred in bounded Base64 arguments to preserve null
+SQL and JavaScript run through our own programs (`SQL_PROGRAM` and `JS_PROGRAM`
+in `packages/core/src/languages.ts`), as in the browser runner. They get
+the student's code as an argument, never inside their text. For JavaScript the
+container starts Node, which waits for the same signal.
+
+Source code is transferred in bounded Base64 arguments to preserve null
 bytes and support the maximum allowed source size without exceeding the
 Linux per-argument size limit.
 
@@ -133,6 +148,10 @@ when the sandbox is unavailable.
 Run exactly one instance of the service as an unprivileged account under
 a service manager. Keep its environment file readable only by the service
 account.
+
+When it starts, the service runs a small program in each language and asks the
+API only for submissions in those that work; its log names them. The professor's
+browser checks the others. Without Python it refuses to start.
 
 Before polling the API, the service verifies rootless Podman, cgroups v2
 and the availability of CPU, memory and PID controllers. It removes stale

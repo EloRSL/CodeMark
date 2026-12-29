@@ -46,7 +46,7 @@ function setup() {
   return {
     api,
     runner,
-    poll: createPoller(api, runner),
+    poll: createPoller(api, runner, ['python', 'sql']),
   };
 }
 
@@ -221,5 +221,13 @@ describe('Sandbox polling', () => {
 
     expect(await poll()).toBe(0);
     expect(api.submit).not.toHaveBeenCalled();
+  });
+
+  it('names its languages when it asks for work', async () => {
+    const { api, poll } = setup();
+
+    await poll();
+
+    expect(api.next).toHaveBeenCalledWith(['python', 'sql']);
   });
 });

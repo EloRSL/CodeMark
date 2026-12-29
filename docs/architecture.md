@@ -44,7 +44,7 @@ These are the only runtime dependencies allowed without Rok's approval (G16). El
 | Translations | `i18next`, `react-i18next` | `sl.json`, `en.json` |
 | Editor | CodeMirror 6: `codemirror`, `@codemirror/lang-python`, `@codemirror/lang-sql` and `@codemirror/lang-javascript` (S55, S56), `@codemirror/autocomplete`, `@codemirror/state`, `@codemirror/view`, `@codemirror/language` and `@lezer/highlight` (the colours of the code, DESIGN.md section 2) | `state` and `view` for the read-only mode with highlighted lines; pin the versions `codemirror` installs, so only one copy of each is installed |
 | Python in the browser | `pyodide`, one pinned version | files served from the runner site, never from a CDN |
-| Server sandbox | Node.js 22 or newer, rootless Podman, CPython 3.14.2 | Python slim image pinned by digest, no additional Python packages; TypeScript bundled with Vite (issue #174) |
+| Server sandbox | Node.js 22 or newer, rootless Podman; in the containers CPython 3.14.2 with its SQLite, and Node.js 26 for JavaScript (S55, S56) | one image from `apps/sandbox/Containerfile`, base images pinned by digest, no additional packages; TypeScript bundled with Vite (issue #174) |
 | Unit and Worker tests | `vitest`, `@cloudflare/vitest-plugin` | the renamed successor of `@cloudflare/vitest-pool-workers`, which is deprecated; use the `vitest` version it supports |
 | Browser tests | `@playwright/test` | Chromium |
 | Web unit tests | `@testing-library/react`, `jsdom` | dev only; for hooks and components in `apps/web` under Vitest. Screens and flows stay in Playwright |

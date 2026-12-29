@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '@codemark/contracts';
-import { createRunner } from './runner';
+import { containerArgs } from './container';
+import { commandFor } from './languages';
+import { createRunner, PODMAN_MS } from './runner';
 import { podman } from './podman';
 import { ContainerCleanupError } from './lifecycle';
 
@@ -70,7 +72,7 @@ describe('Podman runner', () => {
     expect(command.mock.calls[1]).toEqual([
       ['start', '--attach', '--interactive', expect.any(String)],
       'Hello\n',
-      timeLimitMs,
+      timeLimitMs + PODMAN_MS,
       true,
     ]);
   });
@@ -162,7 +164,7 @@ describe('Podman runner', () => {
     command.mockResolvedValueOnce({
       ...success,
       stdout: 'ok\n',
-      durationMs: timeLimitMs + 1,
+      durationMs: timeLimitMs + PODMAN_MS + 1,
     });
     command.mockResolvedValueOnce({
       ...success,
@@ -205,6 +207,41 @@ describe('Podman runner', () => {
 
     await expect(runner.run('pass', [''], timeLimitMs)).rejects.toThrow(
       'Container execution status mismatch',
+    );
+  });
+
+  it("starts the program of the code's language", async () => {
+    queueExecution('1\n');
+
+    await runner.run('SELECT 1', [''], timeLimitMs, 'sql');
+
+    expect(command.mock.calls[0]?.[0]).toEqual(
+      containerArgs(expect.any(String), image, commandFor.sql('SELECT 1')),
+    );
+  });
+
+  it("doesn't count Podman's own time against the program", async () => {
+    command.mockResolvedValueOnce(success);
+    command.mockResolvedValueOnce({
+      ...success,
+      stdout: 'ok\n',
+      durationMs: timeLimitMs + PODMAN_MS - 1,
+    });
+    command.mockResolvedValueOnce({ ...success, stdout: 'exited 0' });
+
+    expect(await runner.run('print("ok")', [''], timeLimitMs)).toEqual([
+      { stdout: 'ok\n', stderr: '', exitCode: 0, timedOut: false, durationMs: timeLimitMs },
+    ]);
+    expect(command.mock.calls[1]?.[2]).toBe(timeLimitMs + PODMAN_MS);
+  });
+
+  it('starts code without a language as Python', async () => {
+    queueExecution('1\n');
+
+    await runner.run('print(1)', [''], timeLimitMs);
+
+    expect(command.mock.calls[0]?.[0]).toEqual(
+      containerArgs(expect.any(String), image, commandFor.python('print(1)')),
     );
   });
 });

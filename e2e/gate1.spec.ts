@@ -18,6 +18,7 @@ import {
   ReleaseResponse,
   ReviewQueue,
   ScoreRecord,
+  SubmissionListResponse,
   SubmissionReview,
   TestClockResponse,
   TestRunJobsResponse,
@@ -755,12 +756,20 @@ test.describe.serial('Gate 1', () => {
 
   test('11. Hidden-test check', async () => {
     // The runner loads Pyodide (from the live runner site when deployed), then runs three submissions.
-    test.setTimeout(deployed ? LIMITS.pyodideLoadMs + 60_000 : 60_000);
+    // Deployed, the server sandbox may do it, also before this page opens. When it stops halfway,
+    // this page takes over at its first poll after sandboxSeenMs (api.md #24 rule 5).
+    const wait = deployed
+      ? LIMITS.sandboxSeenMs + LIMITS.pollIntervalMs + LIMITS.pyodideLoadMs + 60_000
+      : 60_000;
+    test.setTimeout(wait + 60_000);
     const page = pages.professor;
     await page.reload(); // the page shows the review button once it reads the state closed
-    const submitted = page.waitForResponse(
-      (r) => r.url() === `${app}/api/exams/${examId}/recheck` && r.request().method() === 'POST',
-    );
+    const submitted = deployed
+      ? undefined
+      : page.waitForResponse(
+          (r) =>
+            r.url() === `${app}/api/exams/${examId}/recheck` && r.request().method() === 'POST',
+        );
     // The queue reloads once the check is done; then nothing is left unchecked.
     const queue = page.waitForResponse(
       async (r) =>
@@ -768,12 +777,18 @@ test.describe.serial('Gate 1', () => {
         ReviewQueue.parse(await r.json()).notChecked === 0,
     );
     await page.getByRole('button', { name: sl.review.open }).click();
-    expect(RecheckSubmitResponse.parse(await (await submitted).json())).toEqual({
-      stored: 3,
-      gradingJobsQueued: 3,
-    });
-    await expect(page.getByText(sl.submissions.checkDone)).toBeVisible();
+    if (submitted) {
+      expect(RecheckSubmitResponse.parse(await (await submitted).json())).toEqual({
+        stored: 3,
+        gradingJobsQueued: 3,
+      });
+    }
+    await expect(page.getByText(sl.submissions.checkDone)).toBeVisible({ timeout: wait });
     await queue;
+    const list = `/exams/${examId}/submissions`;
+    const { checkedBy } = await api('professor', 'GET', list, SubmissionListResponse);
+    if (deployed) console.log(`Hidden tests checked by: ${checkedBy.join(' and ')}`);
+    else expect(checkedBy).toEqual(['browser']);
     // Before AI grading no submission has records, so "Needs review" is empty (api.md #28).
     await page.getByRole('tab', { name: sl.review.filters.all }).click();
     for (const user of students) {

@@ -1,5 +1,6 @@
 import {
   endpoints,
+  type Language,
   LIMITS,
   SandboxBatch,
   SandboxSubmitBody,
@@ -12,14 +13,14 @@ export class RejectedBatchError extends Error {}
 export function createSandboxApi(origin: string, secret: string) {
   async function request(
     key: 'sandbox.next' | 'sandbox.submit',
-    body?: SandboxSubmitBody,
+    { query = '', body }: { query?: string; body?: SandboxSubmitBody },
   ): Promise<unknown> {
     const { method, path } = endpoints[key];
 
     let response: Response;
 
     try {
-      response = await fetch(new URL(`/api${path}`, origin), {
+      response = await fetch(new URL(`/api${path}${query}`, origin), {
         method,
         headers: {
           Authorization: `Bearer ${secret}`,
@@ -69,8 +70,10 @@ export function createSandboxApi(origin: string, secret: string) {
   }
 
   return {
-    async next(): Promise<SandboxBatch> {
-      const result = SandboxBatch.safeParse(await request('sandbox.next'));
+    /** Asks only for submissions in these languages (S55). */
+    async next(languages: Language[]): Promise<SandboxBatch> {
+      const query = `?languages=${languages.join(',')}`;
+      const result = SandboxBatch.safeParse(await request('sandbox.next', { query }));
 
       if (!result.success) {
         throw new PermanentApiError('sandbox.next: Invalid response');
@@ -86,7 +89,9 @@ export function createSandboxApi(origin: string, secret: string) {
         throw new PermanentApiError('sandbox.submit: Invalid request body');
       }
 
-      const result = RecheckSubmitResponse.safeParse(await request('sandbox.submit', payload.data));
+      const result = RecheckSubmitResponse.safeParse(
+        await request('sandbox.submit', { body: payload.data }),
+      );
 
       if (!result.success) {
         throw new PermanentApiError('sandbox.submit: Invalid response');

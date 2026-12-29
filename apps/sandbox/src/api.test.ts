@@ -19,13 +19,13 @@ describe('Sandbox API', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    expect(await api.next()).toEqual({
+    expect(await api.next(['python', 'sql'])).toEqual({
       examId: null,
       items: [],
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      new URL('/api/sandbox/recheck', origin),
+      new URL('/api/sandbox/recheck?languages=python,sql', origin),
       expect.objectContaining({
         method: 'GET',
         headers: {
@@ -93,27 +93,27 @@ describe('Sandbox API', () => {
     async (status) => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
 
-      await expect(api.next()).rejects.toBeInstanceOf(PermanentApiError);
+      await expect(api.next(['python'])).rejects.toBeInstanceOf(PermanentApiError);
     },
   );
 
   it.each([408, 429, 500, 502, 503, 504])('allows retrying HTTP %i', async (status) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
 
-    await expect(api.next()).rejects.toThrow(`HTTP ${status}`);
-    await expect(api.next()).rejects.not.toBeInstanceOf(PermanentApiError);
+    await expect(api.next(['python'])).rejects.toThrow(`HTTP ${status}`);
+    await expect(api.next(['python'])).rejects.not.toBeInstanceOf(PermanentApiError);
   });
 
   it('treats invalid API responses as permanent errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ invalid: true })));
 
-    await expect(api.next()).rejects.toBeInstanceOf(PermanentApiError);
+    await expect(api.next(['python'])).rejects.toBeInstanceOf(PermanentApiError);
   });
 
   it('treats malformed JSON as a permanent error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not JSON')));
 
-    await expect(api.next()).rejects.toBeInstanceOf(PermanentApiError);
+    await expect(api.next(['python'])).rejects.toBeInstanceOf(PermanentApiError);
   });
 
   it('allows retrying an interrupted response body', async () => {
@@ -125,14 +125,14 @@ describe('Sandbox API', () => {
       }),
     );
 
-    await expect(api.next()).rejects.toThrow('Response body could not be read');
-    await expect(api.next()).rejects.not.toBeInstanceOf(PermanentApiError);
+    await expect(api.next(['python'])).rejects.toThrow('Response body could not be read');
+    await expect(api.next(['python'])).rejects.not.toBeInstanceOf(PermanentApiError);
   });
 
   it('rejects network failures', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')));
 
-    await expect(api.next()).rejects.toThrow('Network request failed');
+    await expect(api.next(['python'])).rejects.toThrow('Network request failed');
   });
 
   it('names the code of a network failure', async () => {
@@ -140,7 +140,9 @@ describe('Sandbox API', () => {
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause })));
 
-    await expect(api.next()).rejects.toThrow('sandbox.next: Network request failed (ENOTFOUND)');
+    await expect(api.next(['python'])).rejects.toThrow(
+      'sandbox.next: Network request failed (ENOTFOUND)',
+    );
   });
 
   it.each([400, 404, 409, 401])('classifies submit HTTP %i correctly', async (status) => {
@@ -181,7 +183,7 @@ describe('Sandbox API', () => {
       ),
     );
 
-    const request = api.next();
+    const request = api.next(['python']);
 
     await expect(request).rejects.toThrow(/^sandbox\.next: Network request failed$/);
     await expect(request).rejects.not.toHaveProperty('cause');
@@ -196,7 +198,7 @@ describe('Sandbox API', () => {
       }),
     );
 
-    const request = api.next();
+    const request = api.next(['python']);
 
     await expect(request).rejects.toThrow('sandbox.next: Response body could not be read');
     await expect(request).rejects.not.toHaveProperty('cause');

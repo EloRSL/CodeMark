@@ -84,6 +84,7 @@ describe('Sandbox batch', () => {
       'print(input())',
       ['ok\n', 'second\n'],
       2000,
+      undefined, // the language: Python
     );
   });
 
@@ -175,5 +176,14 @@ describe('Sandbox batch', () => {
     expect(runner.run).toHaveBeenCalledTimes(2);
     expect(result?.results).toHaveLength(1);
     expect(result?.results[0]?.submissionId).toBe(second.submissionId);
+  });
+
+  it("tells the runner each submission's language", async () => {
+    const run = vi.fn().mockResolvedValue([output, output]);
+    const [item] = batch.items;
+
+    await runBatch({ run }, { ...batch, items: [item!, { ...item!, language: 'sql' }] });
+
+    expect(run.mock.calls.map((call) => call[3])).toEqual([undefined, 'sql']);
   });
 });

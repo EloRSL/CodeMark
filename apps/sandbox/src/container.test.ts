@@ -1,10 +1,10 @@
 import { LIMITS } from '@codemark/contracts';
 import { describe, expect, it } from 'vitest';
 import { containerArgs } from './container';
-import { PYTHON_BOOTSTRAP } from './bootstrap';
+import { nodeCommand, pythonCommand } from './bootstrap';
 
 describe('Sandbox container configuration', () => {
-  const args = containerArgs('codemark-test', 'test-image');
+  const args = containerArgs('codemark-test', 'test-image', []);
   it('sets an independent container watchdog', () => {
     expect(args[args.indexOf('--timeout') + 1]).toBe(
       String(Math.ceil((LIMITS.runnerReadyMs + LIMITS.timeLimitMs.max) / 1000)),
@@ -52,18 +52,35 @@ describe('Sandbox container configuration', () => {
   });
 });
 
+it('ends with the image and its command', () => {
+  const command = pythonCommand('pass');
+
+  expect(containerArgs('codemark-test', 'test-image', command).slice(-8)).toEqual([
+    'test-image',
+    ...command,
+  ]);
+});
+
+it('passes the arguments of a program after it', () => {
+  const parts = pythonCommand('program', 'SELECT "č"', '').at(-1)?.split('.');
+
+  expect(parts?.map((part) => Buffer.from(part, 'base64').toString('utf8'))).toEqual([
+    'program',
+    'SELECT "č"',
+    '',
+  ]);
+});
+
 it.each([
   '',
   'print("Hello")\nprint("World")',
   'print("čšž")',
   'print("a\u0000b")',
   '#'.repeat(LIMITS.codeBytes),
-])('preserves encoded Python source %#', (code) => {
-  const args = containerArgs('codemark-test', 'test-image', code);
-  const bootstrapIndex = args.indexOf(PYTHON_BOOTSTRAP);
-  const chunks = args.slice(bootstrapIndex + 1);
+])('preserves encoded source %#', (code) => {
+  const chunks = pythonCommand(code).slice(6); // after python, its four options and the bootstrap
 
-  expect(bootstrapIndex).toBeGreaterThan(0);
+  expect(nodeCommand(code).slice(4)).toEqual(chunks);
   expect(Buffer.from(chunks.join(''), 'base64').toString('utf8')).toBe(code);
 
   for (const chunk of chunks) {
@@ -73,7 +90,7 @@ it.each([
 });
 
 it('disables IPC and image volumes', () => {
-  const args = containerArgs('codemark-test', 'test-image');
+  const args = containerArgs('codemark-test', 'test-image', []);
 
   expect(args).toContain('--ipc=none');
   expect(args).toContain('--image-volume=ignore');

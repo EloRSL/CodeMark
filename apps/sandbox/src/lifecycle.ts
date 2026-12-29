@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { pythonCommand } from './bootstrap';
 import { containerArgs } from './container';
 import { podman } from './podman';
 
@@ -21,7 +22,7 @@ async function removeContainer(name: string): Promise<void> {
 export async function withContainer<T>(
   image: string,
   run: (name: string) => Promise<T>,
-  code = 'pass',
+  command: string[] = pythonCommand('pass'),
 ): Promise<T> {
   if (!/^.+@sha256:[a-f0-9]{64}$/.test(image)) {
     throw new Error('Sandbox image must be pinned by digest');
@@ -31,7 +32,7 @@ export async function withContainer<T>(
   let result: T;
 
   try {
-    const created = await podman(containerArgs(name, image, code));
+    const created = await podman(containerArgs(name, image, command));
 
     if (created.timedOut) {
       throw new Error('Container creation timed out');
