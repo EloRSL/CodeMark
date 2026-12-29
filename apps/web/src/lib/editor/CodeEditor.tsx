@@ -6,7 +6,6 @@ import { python } from '@codemirror/lang-python';
 import { sql, SQLite } from '@codemirror/lang-sql';
 import { autocompletion } from '@codemirror/autocomplete';
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
-import { tags } from '@lezer/highlight';
 import {
   Annotation,
   Compartment,
@@ -16,7 +15,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
 import { cn } from 'cn';
-import { PYTHON_COLOURS } from './pythonColours';
+import { CODE_COLOURS } from './codeColours';
 
 export interface CodeEditorProps {
   value: string;
@@ -104,18 +103,7 @@ function highlightExtension(lines: number[]) {
   });
 }
 
-const codeColours = syntaxHighlighting(
-  HighlightStyle.define([
-    { tag: tags.comment, color: PYTHON_COLOURS.comment },
-    { tag: tags.string, color: PYTHON_COLOURS.string },
-    { tag: tags.keyword, color: PYTHON_COLOURS.keyword },
-    { tag: [tags.number, tags.bool, tags.null], color: PYTHON_COLOURS.number },
-    {
-      tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
-      color: PYTHON_COLOURS.function,
-    },
-  ]),
-);
+const codeColours = syntaxHighlighting(HighlightStyle.define(CODE_COLOURS));
 
 const editorTheme = EditorView.theme({
   '&': {
