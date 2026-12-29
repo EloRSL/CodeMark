@@ -8,6 +8,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 ### The server sandbox runs SQL and JavaScript (S55, S56)
 - Where: `apps/sandbox/src/languages.ts`, `bootstrap.ts`, `apps/sandbox/Containerfile`.
 - What: `commandFor` gives the container's command for each language, with the student's code as an argument: Python for Python and SQL, Node for JavaScript. When the sandbox starts, `workingLanguages` runs a small program in each language and names only those that work, so an image without Node still checks Python and SQL. `SANDBOX_IMAGE` is the digest of the image built from the `Containerfile`. `SANDBOX_TEST_PYTHON` runs the Python and SQL tests without a container, `SANDBOX_TEST_IMAGE` runs all of them in one.
+- `PODMAN_MS` (`runner.ts`): a program gets half a second more than its time limit, because the clock also counts how long Podman takes to report its end. Without it, a program that needed almost its whole limit sometimes timed out.
 - Where it allows more than the browser runner: JavaScript can recurse deeper and `import()` Node's modules, and SQL has the functions of a newer SQLite (`concat`, `string_agg`). Such a program already fails the student's public tests in the browser, but its hidden tests pass here and fail in the professor's browser. Blocking them needs a parser and an SQLite of our own, which isn't worth it.
 - Added: 2026-12-27.
 

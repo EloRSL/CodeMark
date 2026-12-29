@@ -3,6 +3,13 @@ import { commandFor } from './languages';
 import { withContainer } from './lifecycle';
 import { podman } from './podman';
 
+/**
+ * The clock also counts how long Podman takes to pass on the start signal and to report the end.
+ * The browser runner has no such time, so a program that needs almost its whole limit gets this
+ * much more: a student must not lose points for our server.
+ */
+export const PODMAN_MS = 500;
+
 export function createRunner(image: string): Runner {
   return {
     async run(code, inputs, timeLimitMs, language = 'python') {
@@ -16,13 +23,13 @@ export function createRunner(image: string): Runner {
             const execution = await podman(
               ['start', '--attach', '--interactive', name],
               input,
-              timeLimitMs,
+              timeLimitMs + PODMAN_MS,
               true,
             );
 
             if (
               execution.timedOut ||
-              (execution.durationMs !== undefined && execution.durationMs > timeLimitMs)
+              (execution.durationMs !== undefined && execution.durationMs > timeLimitMs + PODMAN_MS)
             ) {
               return {
                 stdout: '',
@@ -65,7 +72,7 @@ export function createRunner(image: string): Runner {
               stderr: execution.stderr,
               exitCode,
               timedOut: false,
-              durationMs: execution.durationMs,
+              durationMs: Math.min(execution.durationMs, timeLimitMs),
             };
           },
           command,

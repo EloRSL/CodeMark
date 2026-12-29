@@ -260,9 +260,7 @@ export function runnerCases(runner: Runner): void {
       const timeLimitMs = LIMITS.timeLimitMs.min;
 
       const results = await runner.run(
-        ['import time', `time.sleep(${(timeLimitMs - 100) / 1000})`, 'print("finished")'].join(
-          '\n',
-        ),
+        ['import time', `time.sleep(${(timeLimitMs - 10) / 1000})`, 'print("finished")'].join('\n'),
         [''],
         timeLimitMs,
       );

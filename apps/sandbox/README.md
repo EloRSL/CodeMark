@@ -100,7 +100,9 @@ executing student code. The execution timer starts at readiness.
 
 Stdout and stderr are bounded by `LIMITS.storedOutputBytes`.
 The measured execution duration is also checked against the requested time
-limit, independently of the Node.js timer callback.
+limit, independently of the Node.js timer callback. Both allow `PODMAN_MS`
+(`src/runner.ts`) more, because the clock also counts how long Podman takes to
+report the end of a program.
 
 An independent Podman watchdog limits container execution to 30 seconds,
 including the readiness allowance and maximum student execution time.
