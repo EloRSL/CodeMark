@@ -1,4 +1,9 @@
-import type { MyResults, ReleaseResponse } from '@codemark/contracts';
+import type {
+  CriterionAdjustment,
+  MyResults,
+  ReleaseResponse,
+  TaskAdjustment,
+} from '@codemark/contracts';
 import { grade } from '@codemark/core';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
@@ -9,6 +14,7 @@ import {
   getFinalStudentView,
   getFinalVersion,
   getTaskAdjustments,
+  isStaleRelease,
   releaseQuery,
 } from '../exams';
 import { notifyOnceQuery } from '../platform';
@@ -74,13 +80,16 @@ export function isConfirmed(
  * Rule 2: counted submissions, except those of tasks that need no score, without a check
  * result, and without a confirmed record for every criterion that needs one.
  */
-async function notReady(db: Db, examId: string) {
+async function notReady(
+  db: Db,
+  examId: string,
+  adjustments: TaskAdjustment[],
+  byCriterion: CriterionAdjustment[],
+) {
   const counted = await getCountedSubmissions(db, examId);
   if (counted.length === 0) return { notChecked: 0, notConfirmed: 0 };
-  const [{ snapshot }, adjustments, byCriterion, checked, recordsOf] = await Promise.all([
+  const [{ snapshot }, checked, recordsOf] = await Promise.all([
     getFinalVersion(db, examId),
-    getTaskAdjustments(db, examId),
-    getCriterionAdjustments(db, examId),
     checkedIds(db, examId),
     recordStates(db, examId),
   ]);
@@ -100,13 +109,18 @@ async function notReady(db: Db, examId: string) {
 export async function releaseResults(
   db: Db,
   input: { examId: string; professorId: string; now: number },
+  again = false,
 ): Promise<ReleaseResponse> {
   const { examId, professorId, now } = input;
   const { exam, state } = await examAndState(db, examId, now);
   // Rule 1. A practice exam is never released, so it never gets here.
   if (state === 'released') return storedReleasedAt(exam);
 
-  const details = await notReady(db, examId);
+  const adjustments = await Promise.all([
+    getTaskAdjustments(db, examId),
+    getCriterionAdjustments(db, examId),
+  ]);
+  const details = await notReady(db, examId, ...adjustments);
   if (exam.practice) {
     throw new ApiError('RELEASE_NOT_READY', 'A practice exam is never released', details);
   }
@@ -147,12 +161,17 @@ export async function releaseResults(
     .from(scoreRecords)
     .where(releasing);
   // Stryker restore StringLiteral
-  await db.batch([
-    releaseQuery(db, examId, now),
-    db.insert(scoreHistory).select(historyRows),
-    db.update(scoreRecords).set({ releasedAt: now, updatedAt: now }).where(releasing),
-    notifyOnceQuery(db, { examId, userId: null, kind: 'results_released', payload: {} }, now),
-  ]);
+  try {
+    await db.batch([
+      releaseQuery(db, examId, now, ...adjustments),
+      db.insert(scoreHistory).select(historyRows),
+      db.update(scoreRecords).set({ releasedAt: now, updatedAt: now }).where(releasing),
+      notifyOnceQuery(db, { examId, userId: null, kind: 'results_released', payload: {} }, now),
+    ]);
+  } catch (error) {
+    if (again || !isStaleRelease(error)) throw error;
+    return releaseResults(db, input, true); // checks again, with the adjustments as they are now
+  }
   return storedReleasedAt((await examAndState(db, examId, now)).exam);
 }
 
