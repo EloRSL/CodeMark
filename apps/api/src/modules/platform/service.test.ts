@@ -150,21 +150,25 @@ describe('runDueJobs', () => {
   it('retries after 1, 5, 15 and 60 minutes, then fails and calls onFailed', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await enqueue(db, job(1), T);
-    const { handlers, run, onFailed } = spyHandlers(async () => {
-      throw new Error('x'.repeat(1200));
+    const { handlers, run, onFailed } = spyHandlers(async (ctx) => {
+      throw new Error(ctx.attempt + 'x'.repeat(1200));
     });
     let now = T;
     for (const [i, delay] of LIMITS.jobRetryDelaysMs.entries()) {
       expect(await runDueJobs(db, env, now, 2, handlers)).toBe(1);
       const after = await row('grade:1');
       expect(after).toMatchObject({ status: 'queued', attempts: i + 1, runAfter: now + delay });
-      expect(after.lastError).toBe('x'.repeat(1000));
+      expect(after.lastError).toBe(i + 1 + 'x'.repeat(999));
       expect(await runDueJobs(db, env, now + delay - 1, 2, handlers)).toBe(0);
       now += delay;
     }
     expect(onFailed).not.toHaveBeenCalled();
     expect(await runDueJobs(db, env, now, 2, handlers)).toBe(1);
-    expect(await row('grade:1')).toMatchObject({ status: 'failed', attempts: 5 });
+    expect(await row('grade:1')).toMatchObject({
+      status: 'failed',
+      attempts: 5,
+      lastError: 5 + 'x'.repeat(999),
+    });
     expect(run.mock.calls.map(([, ctx]) => ctx.attempt)).toEqual([1, 2, 3, 4, 5]);
     expect(onFailed).toHaveBeenCalledOnce();
     expect(onFailed.mock.calls[0]![1].attempt).toBe(5);
@@ -294,9 +298,71 @@ describe('runDueJobs', () => {
       lastError: 'run stopped before it finished',
     });
     expect(onFailed).toHaveBeenCalledOnce();
-    expect(onFailed.mock.calls[0]![1].attempt).toBe(LIMITS.jobMaxAttempts);
+    expect(onFailed.mock.calls[0]![1].attempt).toBe(LIMITS.jobMaxAttempts + 1);
     expect(run).not.toHaveBeenCalled(); // the failed job used up the limit of 1
     expect(await row('grade:2')).toMatchObject({ status: 'queued' });
+  });
+
+  it('finishes a job whose run was stopped in the middle of onFailed (#185)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await enqueue(db, job(1), T);
+    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts - 1 });
+    const { handlers, run, onFailed } = spyHandlers(async () => {
+      throw new Error('run broke');
+    });
+    onFailed.mockImplementationOnce(() => new Promise(() => {})); // stopped: it never comes back
+    void runDueJobs(db, env, T, 1, handlers);
+    await vi.waitFor(() => expect(onFailed).toHaveBeenCalledOnce());
+    expect(await row('grade:1')).toMatchObject({ status: 'running' });
+
+    const later = T + LIMITS.jobLockMs + 1;
+    expect(await runDueJobs(db, env, later, 1, handlers)).toBe(1);
+    expect(run).toHaveBeenCalledOnce();
+    expect(onFailed).toHaveBeenCalledTimes(2);
+    expect(await row('grade:1')).toMatchObject({ status: 'failed', lockedUntil: null });
+    log.mockRestore();
+  });
+
+  it('finishes a job stopped once after its onFailed threw many times', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await enqueue(db, job(1), T);
+    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts });
+    const { handlers, onFailed } = spyHandlers();
+    let now = T;
+    for (let i = 0; i < 2 * LIMITS.jobMaxAttempts; i++) {
+      onFailed.mockRejectedValueOnce(new Error('no database'));
+      expect(await runDueJobs(db, env, now, 1, handlers)).toBe(1);
+      now += LIMITS.jobRetryDelaysMs.at(-1)!;
+    }
+    onFailed.mockClear();
+    onFailed.mockImplementationOnce(() => new Promise(() => {})); // stopped
+    void runDueJobs(db, env, now, 1, handlers);
+    await vi.waitFor(() => expect(onFailed).toHaveBeenCalledOnce());
+    expect(await runDueJobs(db, env, now + LIMITS.jobLockMs + 1, 1, handlers)).toBe(1);
+    expect(onFailed).toHaveBeenCalledTimes(2);
+    expect(await row('grade:1')).toMatchObject({ status: 'failed' });
+    log.mockRestore();
+  });
+
+  it('gives up on a job stopped on every try, and says so', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await enqueue(db, job(1), T);
+    await enqueue(db, job(2), T);
+    await lockExpired('grade:1', 2 * LIMITS.jobMaxAttempts);
+    await lockExpired('grade:2', 2 * LIMITS.jobMaxAttempts - 1);
+    const { handlers, onFailed } = spyHandlers();
+    expect(await runDueJobs(db, env, T, 2, handlers)).toBe(1);
+    expect(onFailed.mock.calls.map(([payload]) => payload)).toEqual([{ submissionId: sub(2) }]);
+    const { id, ...given } = await row('grade:1');
+    expect(given).toMatchObject({
+      status: 'failed',
+      lockedUntil: null,
+      lastError: 'run stopped before it finished',
+    });
+    expect(log.mock.calls).toEqual([
+      [`job ${id} was stopped on every try, so its onFailed never finished`],
+    ]);
+    log.mockRestore();
   });
 
   it('counts the jobs it failed toward the limit, and claims only the rest', async () => {

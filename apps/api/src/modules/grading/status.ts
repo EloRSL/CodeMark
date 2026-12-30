@@ -7,8 +7,8 @@ import { aiRequests } from './schema';
 
 const MINUTE_MS = 60_000;
 
-/** SQL: 1 for a job that used up its attempts and is queued only to try its onFailed again. */
-const spent = sql`(${jobs.status} = 'queued' and ${jobs.attempts} >= ${LIMITS.jobMaxAttempts})`;
+/** SQL: 1 for a job that used up its attempts and is queued or running only to try its onFailed again. */
+const spent = sql`((${jobs.status} = 'queued' and ${jobs.attempts} >= ${LIMITS.jobMaxAttempts}) or (${jobs.status} = 'running' and ${jobs.attempts} > ${LIMITS.jobMaxAttempts}))`;
 
 /** api.md #27 rule 2. `average` is null while no grading has succeeded. */
 export function estimatedFinish(input: {

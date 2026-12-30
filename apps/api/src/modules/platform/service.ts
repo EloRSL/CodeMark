@@ -8,7 +8,7 @@ import {
   type NoticeKind,
   type UserRole,
 } from '@codemark/contracts';
-import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { jobs, notices } from './schema';
 
@@ -106,6 +106,8 @@ export async function notify(db: Db, notice: NewNotice, now: number): Promise<vo
 type JobRow = typeof jobs.$inferSelect;
 
 const STOPPED = 'run stopped before it finished';
+// a job whose onFailed is stopped every time, by the CPU limit for example, isn't tried forever
+const MAX_CLAIMS = 2 * LIMITS.jobMaxAttempts;
 const errorText = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 1000);
 
@@ -126,49 +128,41 @@ export async function runDueJobs(
   // JobPayloads[type] parses what handlers[type] takes; TypeScript can't relate the two lookups
   const handlerOf = (type: JobType) => handlers[type] as JobHandlerDef<JobType>;
 
-  const failed = async (job: JobRow) => {
-    const onFailed = handlerOf(job.type).onFailed;
-    const payload = JobPayloads[job.type].safeParse(job.payload);
-    if (!onFailed || !payload.success) return;
+  // Marked failed only once onFailed is done: a run stopped in the middle leaves the job locked.
+  const failed = async (job: JobRow, payload: JobPayload<JobType>, lastError = job.lastError) => {
     try {
-      await onFailed(payload.data, { db, env, now, attempt: job.attempts });
+      await handlerOf(job.type).onFailed?.(payload, { db, env, now, attempt: job.attempts });
     } catch (error) {
       console.error(`onFailed of job ${job.id} threw`, error);
       // Left failed, its submission would never get score records, and nothing queues it again.
-      // The next claim is attempt 6 or later, which runs only onFailed.
+      // The next claim is attempt 6, which runs only onFailed; MAX_CLAIMS counts only stops in a row.
       await setJob(job.id, {
         status: 'queued',
+        attempts: LIMITS.jobMaxAttempts,
         runAfter: now + LIMITS.jobRetryDelaysMs[LIMITS.jobRetryDelaysMs.length - 1]!,
         lastError: `onFailed: ${errorText(error)}`.slice(0, 1000),
       });
+      return;
     }
+    await setJob(job.id, { status: 'failed', lastError });
   };
 
-  // 1. An expired lock means the run holding the job was stopped: a failed attempt (ADR5-3).
+  // 1. An expired lock means the run holding the job was stopped: a failed attempt (ADR5-3). After
+  // the last attempt only onFailed is left, so the next claim runs that.
   const expired = and(eq(jobs.status, 'running'), lt(jobs.lockedUntil, now));
+  const stopped = { lockedUntil: null, lastError: STOPPED, updatedAt: now };
   await db
     .update(jobs)
-    .set({ status: 'queued', lockedUntil: null, lastError: STOPPED, updatedAt: now })
-    .where(and(expired, lt(jobs.attempts, LIMITS.jobMaxAttempts)));
-  const spent = await db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(and(expired, gte(jobs.attempts, LIMITS.jobMaxAttempts)))
-    .limit(limit);
-
-  let claimed = 0;
-  for (const { id } of spent) {
-    const job = await db
-      .update(jobs)
-      .set({ status: 'failed', lockedUntil: null, lastError: STOPPED, updatedAt: now })
-      .where(and(eq(jobs.id, id), expired))
-      .returning()
-      .get();
-    if (!job) continue; // another run failed it first
-    claimed++;
-    await failed(job);
+    .set({ ...stopped, status: 'queued' })
+    .where(and(expired, lt(jobs.attempts, MAX_CLAIMS)));
+  const lost = await db
+    .update(jobs)
+    .set({ ...stopped, status: 'failed' })
+    .where(expired)
+    .returning({ id: jobs.id });
+  for (const { id } of lost) {
+    console.error(`job ${id} was stopped on every try, so its onFailed never finished`);
   }
-  if (claimed >= limit) return claimed;
 
   // 2. Find and claim in one statement, so runs that start together never take the same job
   // (issue #185). By type in JobType's order, so a grade.repeat waits for every due
@@ -198,6 +192,7 @@ export async function runDueJobs(
   };
 
   // 3. One at a time, so a stopped run leaves at most one job locked.
+  let claimed = 0;
   while (claimed < limit) {
     const job = await claimNext();
     if (!job) break; // nothing is due
@@ -215,8 +210,7 @@ export async function runDueJobs(
     }
 
     if (job.attempts > LIMITS.jobMaxAttempts) {
-      await setJob(job.id, { status: 'failed' });
-      await failed(job);
+      await failed(job, payload.data);
       continue;
     }
 
@@ -240,8 +234,7 @@ export async function runDueJobs(
           lastError: errorText(error),
         });
       } else {
-        await setJob(job.id, { status: 'failed', lastError: errorText(error) });
-        await failed(job);
+        await failed(job, payload.data, errorText(error));
       }
       continue;
     }
