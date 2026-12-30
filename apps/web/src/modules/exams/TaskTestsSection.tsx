@@ -128,7 +128,7 @@ function TestRow({
         />
         {outputError && <FieldError id={`${test.id}-output-error`}>{outputError}</FieldError>}
       </Field>
-      <Field orientation="horizontal" className="sm:pt-2.5">
+      <Field orientation="horizontal" className="sm:justify-center sm:pt-2.5">
         <Checkbox
           id={`${test.id}-hidden`}
           checked={test.visibility === 'hidden'}
@@ -179,7 +179,7 @@ export function TaskTestsSection({
       <span />
       <span>{t('exams.fields.testInput')}</span>
       <span>{t('exams.fields.testOutput')}</span>
-      <span>{t('exams.fields.hiddenTest')}</span>
+      <span className="text-center">{t('exams.fields.hiddenTest')}</span>
     </div>
   );
 
