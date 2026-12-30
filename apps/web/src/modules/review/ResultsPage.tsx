@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
+import { usePageTitle } from '@/lib/pageTitle';
 import { useExamStatus } from '@/lib/status';
 import { pointsOf } from '@/modules/exams/criteria';
 
@@ -38,14 +39,14 @@ export function ResultsPage() {
 
   const index = results.data?.tasks.findIndex((task) => task.taskId === taskId) ?? -1;
   const open = results.data?.released ? results.data.tasks[index] : undefined;
+  const title = open ? open.title : t('results.title');
+  usePageTitle(title);
 
   return (
     <div className="-m-4 min-h-[calc(100dvh-4rem)] bg-background sm:-m-6">
       <HeaderSlot back={open ? `/exams/${examId}/results` : `/exams/${examId}`} />
       <div className="mx-auto max-w-[960px] space-y-4 px-4 py-8">
-        <h1 className="text-[28px] font-bold break-words">
-          {open ? open.title : t('results.title')}
-        </h1>
+        <h1 className="text-[28px] font-bold break-words">{title}</h1>
 
         {/* A failed reload keeps the old data, so the results stay on screen under the error. */}
         {results.isError && <Alert>{t(errorKey(results.error))}</Alert>}
@@ -150,6 +151,7 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
             fitContent
             autocomplete={false}
             language={language}
+            label={t('results.submittedCode')}
           />
         </Card>
       )}

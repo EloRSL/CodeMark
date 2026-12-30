@@ -4,6 +4,7 @@ import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { leaveRow } from '@/lib/leaveRow';
 import { cn } from 'cn';
 import { pointsOf } from './criteria';
 
@@ -36,6 +37,7 @@ export function TaskList({
             <div
               key={task.id}
               role="listitem"
+              data-row
               className={cn(
                 'flex items-center gap-2 rounded-lg py-2.5 pr-2.5 pl-3',
                 active ? 'bg-accent' : 'bg-background',
@@ -67,7 +69,10 @@ export function TaskList({
                 variant="ghost"
                 size="sm"
                 aria-label={`${t('exams.removeTask')}: ${task.title || `${t('exams.task')} ${index + 1}`}`}
-                onClick={() => onRemove(task.id)}
+                onClick={(event) => {
+                  leaveRow(event.currentTarget);
+                  onRemove(task.id);
+                }}
               >
                 <MinusCircleIcon aria-hidden="true" />
                 {t('exams.remove')}

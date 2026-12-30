@@ -77,8 +77,8 @@ vi.mock('@/modules/grading', () => ({
   ),
 }));
 vi.mock('@/lib/editor', () => ({
-  CodeEditor: ({ value, highlightLines }: CodeEditorProps) => (
-    <pre data-testid="code" data-lines={highlightLines?.join()}>
+  CodeEditor: ({ value, highlightLines, label }: CodeEditorProps) => (
+    <pre data-testid="code" data-lines={highlightLines?.join()} aria-label={label}>
       {value}
     </pre>
   ),
@@ -744,6 +744,42 @@ describe('SubmissionReviewPage', () => {
     expect(callsOf('review.confirm')).toHaveLength(2);
   });
 
+  it('names the page, the code, the lines a suggestion quotes and the fields of each criterion', async () => {
+    const base = apiMock.getMockImplementation()!;
+    const [first, second] = review.scoreRecords;
+    // out of order, one twice, and without a reason
+    const quotes = [10, 2, 10].map((line) => ({ line, text: 'print(n)' }));
+    const suggestion = { ...first!.suggestion!, reason: '', quotes };
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission'
+        ? Promise.resolve({ ...review, scoreRecords: [{ ...first!, suggestion }, second!] })
+        : base(key, args),
+    );
+    renderAt(fromQueue(S1));
+    const loop = within(await screen.findByRole('group', { name: 'Uses a loop' }));
+    expect(loop.getByLabelText<HTMLInputElement>('review.points').value).toBe('1');
+    expect(loop.getByText('review.quotedLines {"lines":"2, 10"}')).toBeTruthy();
+    const negatives = within(screen.getByRole('group', { name: 'Handles negatives' }));
+    expect(negatives.getByLabelText<HTMLInputElement>('review.points').value).toBe('0.5');
+    expect(negatives.queryByText(/quotedLines/)).toBeNull();
+
+    expect(screen.getByTestId('code').getAttribute('aria-label')).toBe('review.code');
+    expect(document.title).toMatch(/^Bor · Digits exam · /);
+  });
+
+  it('says that points were saved, which nothing else on the page tells a screen reader', async () => {
+    renderAt(fromQueue(S1));
+    const [points] = await screen.findAllByLabelText('review.points');
+    const group = within(screen.getByRole('group', { name: 'Uses a loop' }));
+    const saved = () => group.getByRole('status').textContent;
+    expect(saved()).toBe('');
+    leave(points!, '2');
+    await waitFor(() => expect(saved()).toBe('review.scoreSaved {"criterion":"Uses a loop"}'));
+    // typed again: not saved any more
+    fireEvent.change(points!, { target: { value: '1.5' } });
+    expect(saved()).toBe('');
+  });
+
   it('drops the focus on a wheel, which would change the points', async () => {
     renderAt(fromQueue(S1));
     const [points] = await screen.findAllByLabelText('review.points');
@@ -1305,6 +1341,49 @@ describe('SubmissionReviewPage', () => {
     );
     // S2 is the last of the page, so the button no longer steps on.
     expect(await screen.findByRole('button', { name: 'review.acceptAll' })).toBeTruthy();
+    // the button that was pressed is gone: the focus is on who comes next
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Bor (63240002)' }));
+  });
+
+  it("takes the focus from the page, where the frame put it, to the next student's name", async () => {
+    const base = apiMock.getMockImplementation()!;
+    let answer = () => {};
+    apiMock.mockImplementation((key: string, args: { params: { submissionId: string } }) =>
+      key === 'review.submission' && args.params.submissionId === S2
+        ? new Promise((resolve) => (answer = () => resolve(base(key, args))))
+        : base(key, args),
+    );
+    const main = document.body.appendChild(document.createElement('main'));
+    onTestFinished(() => main.remove());
+    main.tabIndex = -1;
+
+    renderAt(fromQueue(S1));
+    fireEvent.click(await screen.findByRole('button', { name: 'review.confirmAndNext' }));
+    await screen.findByText('common.loading');
+    main.focus(); // as AppFrame does while the next one loads
+    await act(async () => answer());
+    const name = await screen.findByRole('heading', { name: 'Bor (63240002)' });
+    expect(document.activeElement).toBe(name);
+  });
+
+  it('leaves the focus on the link in the list that opened the submission', async () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.queue' ? Promise.resolve(queueOf([item(S1, 'Bor')])) : base(key, args),
+    );
+    renderAt(`/exams/${EXAM}/review`);
+    const link = await screen.findByRole('link', { name: /Digits/ });
+    expect(document.title).toMatch(/^review\.open · Digits exam · /);
+    link.focus();
+    fireEvent.click(link);
+    expect(await screen.findByRole('heading', { name: 'Bor (63240002)' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /Digits/ }));
+  });
+
+  it('leaves the focus alone when the address is opened directly', async () => {
+    renderAt(`/exams/${EXAM}/review/${S1}`);
+    expect(await screen.findByRole('heading', { name: 'Bor (63240002)' })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
   });
 
   // a third criterion's record that the AI left without a suggestion

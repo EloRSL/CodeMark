@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { isClosed } from '@/lib/examState';
+import { usePageTitle } from '@/lib/pageTitle';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { AiStatusPanel } from '@/modules/grading';
 import { HiddenTestCheck } from '@/modules/submissions/HiddenTestCheck';
@@ -250,6 +251,7 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
 export function ReviewPage() {
   const { t } = useTranslation();
   const exam = useOutletContext<ExamForProfessor>();
+  usePageTitle(t('review.open'), exam.exam.title);
   return (
     <p className="px-4 py-6 text-sm text-muted-foreground sm:px-6">
       {t(isClosed(exam.exam.state) ? 'review.pick' : 'review.notClosed')}

@@ -20,6 +20,7 @@ import { setLocale } from '@/i18n';
 import { ApiClientError, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
 import { keepOneUserAcrossTabs, useMe } from '@/lib/me';
+import { usePageTitle } from '@/lib/pageTitle';
 import { MembersPage } from '@/modules/accounts/MembersPage';
 import { SignInPage } from '@/modules/accounts/SignInPage';
 import { StudentHomePage } from '@/modules/accounts/StudentHomePage';
@@ -105,16 +106,20 @@ function Frame() {
 function NotFoundPage() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const text = t('common.notFound', { path: pathname });
+  usePageTitle(text);
   return (
-    <div className="space-y-4 p-6">
-      <Alert variant="warning">{t('common.notFound', { path: pathname })}</Alert>
+    <main className="space-y-4 p-6">
+      <Alert variant="warning">
+        <h1>{text}</h1>
+      </Alert>
       <Button asChild variant="secondary">
         <Link to="/">
           <ArrowLeftIcon aria-hidden="true" />
           {t('common.home')}
         </Link>
       </Button>
-    </div>
+    </main>
   );
 }
 
@@ -122,13 +127,16 @@ function NotFoundPage() {
 function PageError() {
   const { t } = useTranslation();
   const error = useRouteError();
+  usePageTitle(t('errors.INTERNAL'));
   return (
-    <div className="space-y-2 p-6">
-      <Alert>{t('errors.INTERNAL')}</Alert>
+    <main className="space-y-2 p-6">
+      <Alert>
+        <h1>{t('errors.INTERNAL')}</h1>
+      </Alert>
       <p className="text-[13px] text-muted-foreground">
         {error instanceof Error ? error.message : String(error)}
       </p>
-    </div>
+    </main>
   );
 }
 

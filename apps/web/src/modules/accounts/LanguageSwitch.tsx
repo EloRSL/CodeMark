@@ -64,6 +64,7 @@ export function LanguageSwitch({ segmented = false }: { segmented?: boolean }) {
                   ? 'bg-card text-foreground'
                   : 'font-semibold text-foreground',
             )}
+            lang={locale} // each name is in its own language
             aria-label={`${locale.toUpperCase()} ${t(`common.locales.${locale}`)}`}
             aria-pressed={i18n.language === locale}
             onClick={() => choose(locale)}
