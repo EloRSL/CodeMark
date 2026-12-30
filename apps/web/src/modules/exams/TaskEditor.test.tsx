@@ -226,6 +226,46 @@ describe('TaskEditor edits', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...base, criteria: [criteria[1]], tests });
   });
 
+  it('tells the rows apart: each test and each criterion is a group with its number', () => {
+    renderTask({ criteria, tests });
+    const valueIn = (group: string, label: string) =>
+      within(screen.getByRole('group', { name: group })).getByLabelText<HTMLInputElement>(label)
+        .value;
+    const [input, name] = [i18n.t('exams.fields.testInput'), i18n.t('exams.fields.criterionName')];
+    expect(['Test 1', 'Test 2'].map((group) => valueIn(group, input))).toEqual(['1\n', '3\n']);
+    expect(['Merilo 1', 'Merilo 2'].map((group) => valueIn(group, name))).toEqual([
+      'Correctness',
+      'Runs',
+    ]);
+  });
+
+  it('leaves the focus on the next row when one goes away, and on Add after the last', () => {
+    function Editor() {
+      const [task, setTask] = useState<Task>({ ...base, criteria, tests });
+      return (
+        <TaskEditor
+          task={task}
+          timeUnit="milliseconds"
+          onTimeUnitChange={nothing}
+          onChange={setTask}
+          languageLocked={false}
+        />
+      );
+    }
+    render(<Editor />);
+    const remove = (label: 'exams.removeTest' | 'exams.removeCriterion', index: number) =>
+      fireEvent.click(screen.getAllByRole('button', { name: i18n.t(label) })[index]!);
+
+    remove('exams.removeTest', 0);
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Test 1' }));
+    remove('exams.removeTest', 0);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: i18n.t('exams.addTest') }),
+    );
+    remove('exams.removeCriterion', 1);
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Merilo 1' }));
+  });
+
   it('formats the selected instructions with the toolbar', () => {
     const onChange = vi.fn();
     renderTask({ instructions: 'one two' }, 'milliseconds', onChange);

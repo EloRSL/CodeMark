@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
@@ -108,6 +108,16 @@ export function AppFrame({
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  // Opening another page removes the link that was pressed, and the focus with it: it goes to the
+  // new page then. Not on the first page, which starts at its top.
+  const { pathname } = useLocation();
+  const page = useRef<HTMLElement>(null);
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    if (document.activeElement === document.body) page.current?.focus({ preventScroll: true });
+  }, [pathname]);
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
@@ -183,7 +193,9 @@ export function AppFrame({
             {t(errorKey(signOut.error ?? guardError))}
           </Alert>
         )}
-        <main className="p-4 sm:p-6">{children}</main>
+        <main ref={page} tabIndex={-1} className="p-4 outline-none sm:p-6">
+          {children}
+        </main>
       </SignOutGuardContext.Provider>
     </HeaderSlotsContext.Provider>
   );

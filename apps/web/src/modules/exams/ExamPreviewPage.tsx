@@ -25,7 +25,7 @@ export function ExamPreviewPage() {
   const view = buildStudentView(content);
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-5">
-      <h1 className="text-[28px] leading-tight font-bold">{t('exams.preview')}</h1>
+      <h2 className="text-[28px] leading-tight font-bold">{t('exams.preview')}</h2>
       {view.tasks.map((task, index) => {
         const language = languageOf(task);
         return (
@@ -34,7 +34,7 @@ export function ExamPreviewPage() {
             className="flex flex-col gap-3 rounded-xl border bg-card p-6 max-sm:p-4"
           >
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl font-bold">{task.title}</h2>
+              <h3 className="text-xl font-bold">{task.title}</h3>
               {language !== 'python' && (
                 <Badge variant="closed">{t(`languages.${language}`)}</Badge>
               )}

@@ -711,7 +711,9 @@ test.describe.serial('Gate 1', () => {
 
     await expect(pages.student1.getByText('00:00', { exact: true })).toBeVisible();
 
-    await expect(pages.student1.getByText(sl.student.timeIsUp)).toBeVisible();
+    // in the text that tells a screen reader, and after it under the countdown
+    await expect(pages.student1.getByText(sl.student.timeIsUp)).toHaveCount(2);
+    await expect(pages.student1.getByText(sl.student.timeIsUp).last()).toBeVisible();
     const page = pages.student1;
 
     const lateCode = `${code.student1}\nprint("late")`;

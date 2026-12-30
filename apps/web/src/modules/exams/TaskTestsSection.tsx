@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { NumberInput } from '@/components/ui/number-input';
 import { Textarea } from '@/components/ui/textarea';
+import { leaveRow } from '@/lib/leaveRow';
 import { cn } from 'cn';
 import { AiDraft, type RequestDraft } from './AiDraft';
 import { Select } from './formParts';
@@ -66,12 +67,14 @@ const ROW =
 /** One test of a task, or of an AI draft of its tests. */
 function TestRow({
   test,
+  number,
   inputError,
   outputError,
   onChange,
   onRemove,
 }: {
   test: TestCase;
+  number: number;
   inputError: string | null;
   outputError: string | null;
   onChange: (patch: Partial<TestCase>) => void;
@@ -79,14 +82,24 @@ function TestRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className={`${ROW} flex flex-col gap-3`}>
+    // named, or every test's fields are only "Test input" and "Expected output" to a screen reader
+    <div
+      role="group"
+      aria-label={t('student.publicTest', { number })}
+      data-row
+      tabIndex={-1}
+      className={`${ROW} flex flex-col gap-3`}
+    >
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className="w-fit sm:mt-1"
         aria-label={t('exams.removeTest')}
-        onClick={onRemove}
+        onClick={(event) => {
+          leaveRow(event.currentTarget);
+          onRemove();
+        }}
       >
         <MinusCircleIcon aria-hidden="true" />
         {t('exams.remove')}
@@ -115,7 +128,7 @@ function TestRow({
         />
         {outputError && <FieldError id={`${test.id}-output-error`}>{outputError}</FieldError>}
       </Field>
-      <Field orientation="horizontal" className="sm:pt-2.5">
+      <Field orientation="horizontal" className="sm:justify-center sm:pt-2.5">
         <Checkbox
           id={`${test.id}-hidden`}
           checked={test.visibility === 'hidden'}
@@ -166,7 +179,7 @@ export function TaskTestsSection({
       <span />
       <span>{t('exams.fields.testInput')}</span>
       <span>{t('exams.fields.testOutput')}</span>
-      <span>{t('exams.fields.hiddenTest')}</span>
+      <span className="text-center">{t('exams.fields.hiddenTest')}</span>
     </div>
   );
 
@@ -180,6 +193,7 @@ export function TaskTestsSection({
         <TestRow
           key={test.id}
           test={test}
+          number={index + 1}
           inputError={errorText('tests', index, 'input')}
           outputError={errorText('tests', index, 'expectedOutput')}
           onChange={(patch) => updateTest(index, patch)}
@@ -221,10 +235,11 @@ export function TaskTestsSection({
           {(drafted, setDrafted) => (
             <>
               {drafted.length > 0 && columnTitles}
-              {drafted.map((test) => (
+              {drafted.map((test, index) => (
                 <TestRow
                   key={test.id}
                   test={test}
+                  number={index + 1}
                   inputError={null}
                   outputError={null}
                   onChange={(patch) =>

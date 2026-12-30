@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, Td, Th } from '@/components/ui/table';
 import { ApiClientError, api, errorKey } from '@/lib/api';
+import { usePageTitle } from '@/lib/pageTitle';
 
 /** The exam's students by enrolment number, where the professor corrects a number (S2). */
 export function MembersPage() {
@@ -26,11 +27,12 @@ export function MembersPage() {
   });
   const members = list.data?.members;
   const error = list.error ?? exam.error;
+  usePageTitle(t('accounts.members.title'), exam.data?.exam.title);
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5 sm:py-2">
       <HeaderSlot back={`/exams/${encodeURIComponent(examId)}`} title={exam.data?.exam.title} />
-      <h1 className="text-[28px] font-bold">{t('accounts.members.title')}</h1>
+      <h2 className="text-[28px] font-bold">{t('accounts.members.title')}</h2>
       {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
       {error && <Alert>{t(errorKey(error))}</Alert>}
       {members?.length === 0 && (

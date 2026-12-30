@@ -13,6 +13,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
+import { usePageTitle } from '@/lib/pageTitle';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 
 const refusesNumber = (error: unknown) =>
@@ -22,6 +23,7 @@ const refusesNumber = (error: unknown) =>
 /** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 export function StudentHomePage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
+  usePageTitle(t('accounts.home.myExams'));
   const client = useQueryClient();
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState('');
@@ -52,6 +54,10 @@ export function StudentHomePage({ me }: { me: Me }) {
     },
   });
 
+  // The error belongs to the field it is about; another one, such as a lost connection, to neither.
+  const codeUnknown = join.error instanceof ApiClientError && join.error.code === 'NOT_FOUND';
+  const numberRefused = refusesNumber(join.error);
+
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-5 sm:py-2">
       <Card className="gap-4 p-6">
@@ -68,6 +74,8 @@ export function StudentHomePage({ me }: { me: Me }) {
               <FieldLabel htmlFor="join-code">{t('accounts.home.joinCode')}</FieldLabel>
               <Input
                 id="join-code"
+                aria-invalid={codeUnknown}
+                aria-describedby={codeUnknown ? 'join-error' : undefined}
                 autoComplete="off"
                 // JoinExamBody's limits; the browser names the problem next to the field.
                 required
@@ -83,6 +91,8 @@ export function StudentHomePage({ me }: { me: Me }) {
                 <Input
                   ref={numberField}
                   id="enrolment-no"
+                  aria-invalid={numberRefused}
+                  aria-describedby={numberRefused ? 'join-error' : undefined}
                   inputMode="numeric"
                   maxLength={8}
                   value={enrolmentNo}
@@ -101,12 +111,10 @@ export function StudentHomePage({ me }: { me: Me }) {
             </Button>
           </div>
           {join.isError && (
-            <Alert>
+            <Alert id="join-error">
               {/* For a join, NOT_FOUND means the code (api.md #7). */}
-              {join.error instanceof ApiClientError && join.error.code === 'NOT_FOUND'
-                ? t('accounts.home.codeNotFound')
-                : t(errorKey(join.error))}
-              {refusesNumber(join.error) && <p>{t('accounts.home.checkNumber')}</p>}
+              {codeUnknown ? t('accounts.home.codeNotFound') : t(errorKey(join.error))}
+              {numberRefused && <p>{t('accounts.home.checkNumber')}</p>}
             </Alert>
           )}
         </form>
