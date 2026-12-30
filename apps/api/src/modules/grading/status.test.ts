@@ -137,6 +137,12 @@ describe('grading.aiStatus', () => {
       jobsQueued: 1,
       jobsFailed: 1,
     });
+    // a sixth attempt runs only onFailed
+    await db.update(jobs).set({ attempts: LIMITS.jobMaxAttempts + 1 });
+    expect(await (await status(professor, exam.examId)).json()).toMatchObject({
+      jobsQueued: 0,
+      jobsFailed: 2,
+    });
   });
 
   it('averages only the last 20 successful gradings', async () => {
