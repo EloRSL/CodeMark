@@ -1256,7 +1256,7 @@ describe('SubmissionReviewPage', () => {
     expect(screen.getByText('review.rounds {"rounds":2,"total":3}')).toBeTruthy();
   });
 
-  it('shows the tests of an SQL submission as they are, without quotes', async () => {
+  it('shows the tables of an SQL test as SQL, and its rows cell by cell', async () => {
     const base = apiMock.getMockImplementation()!;
     const input = 'CREATE TABLE t(a TEXT DEFAULT "x\'y");';
     apiMock.mockImplementation((key: string, args: object) =>
@@ -1290,8 +1290,8 @@ describe('SubmissionReviewPage', () => {
     renderAt(fromQueue(S1));
     const [test] = await screen.findAllByRole('article');
     expect(test!.textContent).toContain(input);
-    expect(test!.textContent).toContain('student.actualOutput:a|2');
-    expect(test!.textContent).toContain('student.expectedOutput:a|1');
+    expect(test!.textContent).toContain("student.actualOutput:'a'|2");
+    expect(test!.textContent).toContain("student.expectedOutput:'a'|1");
   });
 
   it('accepts all and steps to the next submission of the queue page', async () => {

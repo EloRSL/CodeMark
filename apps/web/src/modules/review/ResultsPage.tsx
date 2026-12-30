@@ -169,15 +169,20 @@ function CriteriaCard({
   action?: ReactNode;
 }) {
   const { t } = useTranslation();
+  // a task whose criteria are all removed without bonus counts as a removed task (S50)
+  const allRemoved =
+    task.criteria.length > 0 &&
+    task.criteria.every((criterion) => criterion.removed && !criterion.keepAsBonus);
+  const excluded = allRemoved || (task.removed && !task.keepAsBonus);
   return (
     <Card className="gap-2 p-6">
       <section className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold break-words">{title}</h2>
-            {task.removed && (
+            {(task.removed || allRemoved) && (
               <p className="text-[13px] text-muted-foreground">
-                {t(task.keepAsBonus ? 'results.bonus' : 'results.removed')}
+                {t(excluded ? 'results.removed' : 'results.bonus')}
               </p>
             )}
             <p className="text-sm">
@@ -201,7 +206,19 @@ function CriteriaCard({
             <tbody>
               {task.criteria.map((criterion) => (
                 <tr key={criterion.criterionId} className="align-top [&>td]:py-3 [&>td]:pr-3">
-                  <td>{criterion.name}</td>
+                  <td>
+                    {criterion.name}
+                    {criterion.removed && (
+                      <p className="text-[13px] text-muted-foreground">
+                        {/* points count only where every removal keeps them as a bonus (S50) */}
+                        {t(
+                          criterion.keepAsBonus && !excluded
+                            ? 'results.criterionBonus'
+                            : 'results.criterionRemoved',
+                        )}
+                      </p>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap">
                     {criterion.points === null
                       ? t('results.noPoints')

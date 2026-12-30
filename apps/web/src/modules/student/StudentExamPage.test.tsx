@@ -1883,12 +1883,17 @@ describe('StudentExamPage, the language of a task (S55)', () => {
   const input = 'CREATE TABLE t(a TEXT DEFAULT "x\'y");';
   const publicTests = [{ id: crypto.randomUUID(), input, expectedOutput: 'a|NULL' }];
 
-  it('names SQL, says where the tables are, and shows the tests without quotes', async () => {
+  it('names SQL, says where the tables are, and quotes only the text in the rows', async () => {
     open({ ...makeTask('Averages'), language: 'sql', publicTests });
     expect(await screen.findByText('SQL')).toBeTruthy();
     expect(screen.getByText(hint)).toBeTruthy();
-    expect(screen.getByText(input)).toBeTruthy();
-    expect(screen.getByText('a|NULL')).toBeTruthy();
+    // the hint is one article and the test another
+    const shown = screen
+      .getAllByRole('article')
+      .map((one) => one.textContent)
+      .join();
+    expect(shown).toContain(input);
+    expect(shown).toContain("'a'|NULL");
     expect(screen.getByRole('textbox').dataset.language).toBe('sql');
   });
 

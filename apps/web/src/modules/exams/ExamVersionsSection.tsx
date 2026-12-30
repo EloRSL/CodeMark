@@ -16,6 +16,92 @@ const DOT = { counted: 'bg-primary', bonusOnly: 'bg-warning', excluded: 'bg-dest
 
 const CARD = cn(PANEL, 'flex flex-col gap-4');
 
+type Adjustment = { removed: boolean; keepAsBonus: boolean };
+
+export type AdjustmentChange = Adjustment & {
+  taskId: string;
+  criterionId?: string; // one criterion of the task (S50)
+};
+
+function stateOf(adjustment: Adjustment | undefined): keyof typeof DOT {
+  if (!adjustment?.removed) return 'counted';
+  return adjustment.keepAsBonus ? 'bonusOnly' : 'excluded';
+}
+
+/** A criterion counts only when both it and its task let it: the stricter of the two. */
+function stricter(one: keyof typeof DOT, other: keyof typeof DOT): keyof typeof DOT {
+  if (one === 'excluded' || other === 'excluded') return 'excluded';
+  return one === 'bonusOnly' ? one : other;
+}
+
+/** One task or one criterion: whether it counts in the grade, and the buttons that change it. */
+function GradingRow({
+  name,
+  label,
+  state,
+  removed,
+  restore,
+  disabled,
+  confirmRestore,
+  onAdjust,
+}: {
+  name: string;
+  label: string; // names the row in each button, for screen readers
+  state: keyof typeof DOT;
+  removed: boolean | undefined;
+  restore: 'restoreTask' | 'restoreCriterion';
+  disabled: boolean;
+  confirmRestore: boolean; // counted again after the release, the maximum is back at once (api.md #39)
+  onAdjust: (values: Adjustment) => void;
+}) {
+  const { t } = useTranslation();
+  const action = (
+    removed: boolean,
+    keepAsBonus: boolean,
+    key: typeof restore | 'removeForGrade' | 'keepAsBonus',
+  ) => {
+    const Icon = !removed ? PlusIcon : keepAsBonus ? StarIcon : MinusCircleIcon;
+    return (
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={`${label}: ${t(`exams.${key}`)}`}
+        disabled={disabled}
+        onClick={() => {
+          if (!removed && confirmRestore && !window.confirm(t('exams.restoreAfterReleaseConfirm')))
+            return;
+          onAdjust({ removed, keepAsBonus });
+        }}
+      >
+        <Icon aria-hidden="true" />
+        {t(`exams.${key}`)}
+      </Button>
+    );
+  };
+  // "excluded" alone agrees with a task in Slovene, so a criterion has its own words
+  const stateKey =
+    state === 'excluded' && restore === 'restoreCriterion'
+      ? 'exams.criterionExcluded'
+      : (`exams.gradingStates.${state}` as const);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span aria-hidden="true" className={cn('size-3 shrink-0 rounded-full', DOT[state])} />
+      <div className="mr-auto min-w-0">
+        <p className="text-sm font-semibold break-words">{name}</p>
+        <p className="text-[13px] text-muted-foreground">{t(stateKey)}</p>
+      </div>
+      {removed ? (
+        action(false, false, restore)
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          {action(true, false, 'removeForGrade')}
+          {action(true, true, 'keepAsBonus')}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The exam's versions with a new one, and after the exam the tasks that count in the grade. */
 export function ExamVersionsSection({
   professor,
@@ -32,7 +118,7 @@ export function ExamVersionsSection({
   newVersionDisabled: boolean;
   adjustDisabled: boolean;
   onNewVersion: () => void;
-  onAdjustTask: (values: { taskId: string; removed: boolean; keepAsBonus: boolean }) => void;
+  onAdjustTask: (values: AdjustmentChange) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -84,52 +170,60 @@ export function ExamVersionsSection({
           <ul>
             {professor.finalVersionTasks.map((task) => {
               const adjustment = professor.adjustments.find((item) => item.taskId === task.id);
-              const gradingState = adjustment?.removed
-                ? adjustment.keepAsBonus
-                  ? 'bonusOnly'
-                  : 'excluded'
-                : 'counted';
-              const action = (
-                removed: boolean,
-                keepAsBonus: boolean,
-                label: 'restoreTask' | 'removeForGrade' | 'keepAsBonus',
-              ) => {
-                const Icon = !removed ? PlusIcon : keepAsBonus ? StarIcon : MinusCircleIcon;
-                return (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${task.title}: ${t(`exams.${label}`)}`}
-                    disabled={adjustDisabled}
-                    onClick={() => onAdjustTask({ taskId: task.id, removed, keepAsBonus })}
-                  >
-                    <Icon aria-hidden="true" />
-                    {t(`exams.${label}`)}
-                  </Button>
-                );
-              };
+              const criteria = task.criteria.map((criterion) => ({
+                ...criterion,
+                adjustment: professor.criterionAdjustments.find(
+                  (item) => item.taskId === task.id && item.criterionId === criterion.id,
+                ),
+              }));
+              // a task whose criteria are all removed without bonus counts as removed (S50)
+              const allRemoved =
+                criteria.length > 0 &&
+                criteria.every(({ adjustment }) => adjustment?.removed && !adjustment.keepAsBonus);
               return (
-                <li
-                  key={task.id}
-                  className="flex flex-wrap items-center gap-3 border-b py-3 last:border-b-0"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn('size-3 shrink-0 rounded-full', DOT[gradingState])}
+                <li key={task.id} className="border-b py-3 last:border-b-0">
+                  <GradingRow
+                    name={task.title}
+                    label={task.title}
+                    state={allRemoved ? 'excluded' : stateOf(adjustment)}
+                    removed={adjustment?.removed}
+                    restore="restoreTask"
+                    disabled={adjustDisabled}
+                    confirmRestore={
+                      state === 'released' &&
+                      criteria.some(({ adjustment }) => !adjustment?.removed)
+                    }
+                    onAdjust={(values) => onAdjustTask({ taskId: task.id, ...values })}
                   />
-                  <div className="mr-auto min-w-0">
-                    <p className="text-sm font-semibold break-words">{task.title}</p>
-                    <p className="text-[13px] text-muted-foreground">
-                      {t(`exams.gradingStates.${gradingState}`)}
-                    </p>
-                  </div>
-                  {adjustment?.removed ? (
-                    action(false, false, 'restoreTask')
-                  ) : (
-                    <div className="flex flex-wrap gap-3">
-                      {action(true, false, 'removeForGrade')}
-                      {action(true, true, 'keepAsBonus')}
-                    </div>
+                  {criteria.length > 0 && (
+                    <details className="pl-6">
+                      <summary className="cursor-pointer py-2 text-[13px] text-muted-foreground">
+                        {t('student.rubric')}
+                        <span className="sr-only">: {task.title}</span>
+                      </summary>
+                      <ul className="flex flex-col gap-3 pt-1">
+                        {criteria.map((criterion) => (
+                          <li key={criterion.id}>
+                            <GradingRow
+                              name={criterion.name}
+                              label={`${task.title}, ${criterion.name}`}
+                              state={stricter(stateOf(adjustment), stateOf(criterion.adjustment))}
+                              removed={criterion.adjustment?.removed}
+                              restore="restoreCriterion"
+                              disabled={adjustDisabled}
+                              confirmRestore={state === 'released' && !adjustment?.removed}
+                              onAdjust={(values) =>
+                                onAdjustTask({
+                                  taskId: task.id,
+                                  criterionId: criterion.id,
+                                  ...values,
+                                })
+                              }
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                 </li>
               );

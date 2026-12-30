@@ -139,6 +139,9 @@
       "excluded": "Excluded from grading"
     },
     "restoreTask": "Restore task",
+    "restoreCriterion": "Restore criterion",
+    "restoreAfterReleaseConfirm": "Counting this again after the release raises the maximum at once, and lowers the grades whose points are not confirmed. Continue?",
+    "criterionExcluded": "Excluded from grading",
     "removeForGrade": "Remove for grade",
     "downloadCsv": "Download grades CSV",
     "hiddenTests": "Hidden tests",
@@ -284,6 +287,7 @@
     "testInput": "Input",
     "expectedOutput": "Expected output",
     "actualOutput": "Actual output",
+    "emptyOutput": "(no output)",
     "testStderr": "Error output",
     "testTimedOut": "Time limit exceeded",
     "testExitCode": "Exit code: {{code}}",
@@ -380,6 +384,8 @@
     "checkMissing": "Hidden tests: no result",
     "removed": "Removed from the grade.",
     "bonus": "Removed from the grade; its points count as a bonus.",
+    "criterionRemoved": "Removed from the grade.",
+    "criterionBonus": "Removed from the grade; its points count as a bonus.",
     "columns": {
       "criterion": "Criterion",
       "points": "Points",

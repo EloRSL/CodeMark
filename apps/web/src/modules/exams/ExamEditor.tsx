@@ -10,7 +10,7 @@ import { ClassListForm } from '@/modules/accounts/ClassListForm';
 import { ExamHeader } from './ExamHeader';
 import { ExamOverview } from './ExamOverview';
 import { ExamSettingsSection } from './ExamSettingsSection';
-import { ExamVersionsSection } from './ExamVersionsSection';
+import { ExamVersionsSection, type AdjustmentChange } from './ExamVersionsSection';
 import { TaskEditor, type TimeUnit } from './TaskEditor';
 import { TaskList } from './TaskList';
 import type { useDraftSaving } from './useDraftSaving';
@@ -98,7 +98,7 @@ export function ExamEditor({
   errors: Error[];
   onPublish: () => void;
   onNewVersion: () => void;
-  onAdjustTask: (values: { taskId: string; removed: boolean; keepAsBonus: boolean }) => void;
+  onAdjustTask: (values: AdjustmentChange) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();

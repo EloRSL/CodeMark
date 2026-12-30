@@ -7,6 +7,7 @@ import { HeaderSlot, useSignOutGuard } from '@/components/ui/app-header';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { StudentExamPage } from '@/modules/student/StudentExamPage';
 import { ExamEditor, type ExamTab } from './ExamEditor';
+import type { AdjustmentChange } from './ExamVersionsSection';
 import type { TimeUnit } from './TaskEditor';
 import { useDraftSaving } from './useDraftSaving';
 import { useExamSettings } from './useExamSettings';
@@ -71,11 +72,11 @@ export function ExamPage() {
     },
   });
   const updateTaskAdjustment = useMutation({
-    mutationFn: (values: { taskId: string; removed: boolean; keepAsBonus: boolean }) =>
-      api('exams.adjustTask', {
-        params: { examId, taskId: values.taskId },
-        body: { removed: values.removed, keepAsBonus: values.keepAsBonus },
-      }),
+    // with a criterionId, only that criterion of the task (S50)
+    mutationFn: ({ taskId, criterionId, ...body }: AdjustmentChange): Promise<unknown> =>
+      criterionId
+        ? api('exams.adjustCriterion', { params: { examId, taskId, criterionId }, body })
+        : api('exams.adjustTask', { params: { examId, taskId }, body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['exam', examId] }),
   });
 
