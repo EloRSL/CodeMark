@@ -1213,6 +1213,49 @@ describe('SubmissionReviewPage', () => {
     ]);
   });
 
+  it.each([
+    ['more than half of its points and no test passes', 0, 3, [1, 1.5], 'suggested', true],
+    ['exactly half of its points', 0, 3, [0.5, 1], 'suggested', false],
+    ['one test passes', 1, 3, [1, 2], 'suggested', false],
+    ['the task has no hidden test', 0, 0, [1, 2], 'suggested', false],
+    ['the professor has confirmed them', 0, 3, [1, 2], 'confirmed', false],
+  ] as const)('warns when the AI and the tests contradict: %s', async (...row) => {
+    const [, passed, total, points, state, warns] = row;
+    const base = apiMock.getMockImplementation()!;
+    const [first] = review.scoreRecords;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.submission'
+        ? Promise.resolve({
+            ...review,
+            check: { ...review.check!, passed, total },
+            task: {
+              ...review.task,
+              criteria: [
+                { id: C1, name: 'Loop', description: '', maxPoints: 1, kind: 'ai' },
+                { id: C2, name: 'Digits', description: '', maxPoints: 2, kind: 'ai' },
+                { id: C3, name: 'Runs', description: '', maxPoints: 10, kind: 'runs' },
+              ],
+            },
+            scoreRecords: [C1, C2, C3].map((criterionId, i) => ({
+              ...first!,
+              id: id(`d${i + 1}`),
+              criterionId,
+              state,
+              points: state === 'confirmed' ? 1 : null,
+              suggestion: {
+                ...first!.suggestion!,
+                source: i === 2 ? 'tests' : 'ai',
+                points: points[i] ?? 0,
+              },
+            })),
+          })
+        : base(key, args),
+    );
+    renderAt(`/exams/${EXAM}/review/${S1}`);
+    await screen.findByText(/^review\.check /);
+    expect(!!screen.queryByText('review.noTestPasses')).toBe(warns);
+  });
+
   it('shows each test under its result, and the points of gradings that disagree', async () => {
     const base = apiMock.getMockImplementation()!;
     const run = { timedOut: false, stderr: '', durationMs: 5 };

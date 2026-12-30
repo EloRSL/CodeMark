@@ -4,6 +4,11 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ## Added
 
+### A warning when the AI and the tests contradict (S33)
+- Where: `contradicts` in `apps/web/src/modules/review/SubmissionReviewPage.tsx`.
+- What: when no hidden test passes and the AI's open suggestions are more than half of their points, the page asks the professor to check them before confirming. The rounds of S46 can't show this, because each reads the same code.
+- Added: 2026-12-30.
+
 ### `identical` and `identicalTo` in `review.queue` (S49)
 - Where: `reviewQueue` in `apps/api/src/modules/review/queue.ts`; `getCountedSubmissions` returns `sha256` for it.
 - What: how many other students' counted submissions of the same task have the same code, and the first `LIMITS.identicalShown` of them. It compares the stored hashes, so a changed space or name hides a copy. Empty code, and unchanged starter code from any version of the exam (`getStarterCodes` in `exams`), aren't flagged.

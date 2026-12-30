@@ -122,6 +122,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message, and the runner page for `clear.txt` before each request |
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
+| `aiCodeChars` | 20000 | a submission whose code is longer with its line numbers, as the AI gets it, isn't sent to the AI: the professor grades it by hand. One of 100 KB could cost over 2,000 of the day's Neurons |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
 | `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading and AI drafts |
 | `aiUnavailableWaitMs` | 3600000 | wait one hour after Workers AI errors 3036 and 4006 without spending a job attempt |

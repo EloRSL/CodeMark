@@ -1,5 +1,5 @@
 import { LIMITS, type StoredTestResult, type Task } from '@codemark/contracts';
-import { buildCheckSummary } from '@codemark/core';
+import { buildCheckSummary, numberLines } from '@codemark/core';
 import { and, eq, gte, ne, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { scoreRecords, submissions } from '../../db/schema';
@@ -179,7 +179,9 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
       return { kind: 'wait', runAfter: budgetResumesAt(now) };
     }
 
-    if (!task.criteria.some((c) => c.kind === 'ai')) {
+    // one submission of 100 KB could use up a quarter of the day's Neurons, for every exam
+    const tooLong = numberLines(code).length > LIMITS.aiCodeChars;
+    if (tooLong || !task.criteria.some((c) => c.kind === 'ai')) {
       const suggestions = buildSuggestions(task, code, results, null);
       await suggest(db, { submissionId, aiRequestId: null, suggestions }, now);
       return { kind: 'done' };
