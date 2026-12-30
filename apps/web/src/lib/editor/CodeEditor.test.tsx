@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { forceParsing, indentUnit } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -206,10 +207,34 @@ describe('CodeEditor', () => {
       '    ',
       'javascript',
     ],
+    [
+      'two in JavaScript with a template inside a template',
+      "const a = `${b.map((x) => `\n  it's {\n      c\n  }`)}`;\nfunction f() {\n  g();",
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript with a backtick in a regular expression',
+      'const r = /`/;\nconst t = `\nul {\n    c\n}`;\nfunction f() {\n  g();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript with a bracket at the end of a comment',
+      'const a = b // {\n    + c;\nfunction f() {\n  g();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript block of tabs and spaces',
+      '\tif (a) {\n    b();\n\t}\nif (c) {\n    d();',
+      '    ',
+      'javascript',
+    ],
     ['two tabs in JavaScript that starts a tab in', '\tif (a) {\n\t\tb();', '\t\t', 'javascript'],
     [
       'four in a JavaScript block that has only a comment yet',
-      'function f(n) {\n    // your code',
+      'function f(n) {\n    // your\n      // code',
       '    ',
       'javascript',
     ],
@@ -231,16 +256,24 @@ describe('CodeEditor', () => {
     expect(view.state.doc.toString()).toBe(`${code}\n${indent}`);
   });
 
+  it('indents long JavaScript by its own step once CodeMirror has read all of it', () => {
+    const code = `${'x = [1, 2];\n'.repeat(8_000)}if (a) {\n    b();`;
+    const { container } = render(
+      <CodeEditor value={code} autocomplete={false} language="javascript" />,
+    );
+    const view = getEditor(container);
+    act(() => void forceParsing(view, code.length, 10_000)); // it goes on in the background
+    act(() => view.dispatch({ selection: { anchor: code.length } }));
+    expect(view.state.facet(indentUnit)).toBe('    ');
+  });
+
   it.each<[string, string, Language?]>([
     ['many empty lines', `"""\nif 0${':#'.repeat(25_600)}\n${'\n'.repeat(51_000)}"""\n`],
     // line breaks for a regular expression, but not for Python
     ['U+2028', `if 0${':#'.repeat(51_000)}\u2028`],
     ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
-    ['JavaScript with U+2028', `${'{//'.repeat(34_000)}\u2028`, 'javascript'],
-    ['JavaScript with an open text', `"${'\\"'.repeat(51_000)}`, 'javascript'],
-    ['JavaScript with an open template', `\`${'\\`'.repeat(51_000)}`, 'javascript'],
-    ['JavaScript with an open comment', '/* '.repeat(34_000), 'javascript'],
-    ['JavaScript with a line far in', `${' '.repeat(102_000)}x`, 'javascript'],
+    ['JavaScript that takes long to parse', '(a='.repeat(34_000), 'javascript'],
+    ['JavaScript with many brackets far in', ' '.repeat(51_000) + '{'.repeat(51_000), 'javascript'],
   ])('opens code made to slow it down at once: %s', (_, code, language) => {
     // a student could send this: the professor's review screen stood still for 9 seconds
     const start = performance.now();

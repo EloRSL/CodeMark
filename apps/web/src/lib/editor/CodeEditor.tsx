@@ -5,7 +5,7 @@ import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { sql, SQLite } from '@codemirror/lang-sql';
 import { autocompletion } from '@codemirror/autocomplete';
-import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import {
   Annotation,
   Compartment,
@@ -32,15 +32,10 @@ export interface CodeEditorProps {
 }
 
 /**
- * One step of indentation: the one the code's first block has, else `usual`.
+ * One step of indentation: the one the code's first block has, else four spaces, as most Python.
  * CodeMirror needs the right one: with another, Enter leaves the block or breaks its indentation.
  */
-function blockIndent(
-  code: string,
-  blockHeader: RegExp,
-  commentLine: RegExp,
-  usual: string,
-): string {
+function blockIndent(code: string): string {
   let header: string | undefined; // how far in the last line is, when it starts a block
   let comment: string | undefined; // the step of a comment, for a block without code yet
   // line by line: one expression over the whole code took seconds for code made to slow it down
@@ -48,49 +43,52 @@ function blockIndent(
     if (!line.trim()) continue;
     const inBlock = header !== undefined && line.startsWith(header);
     const step = inBlock ? /^( +|\t+)\S/.exec(line.slice(header!.length))?.[1] : undefined;
-    if (commentLine.test(line)) {
+    if (/^[ \t]*#/.test(line)) {
       comment ??= step;
       continue;
     }
     if (step) return step;
-    header = blockHeader.exec(line)?.[1];
+    header = BLOCK_HEADER.exec(line)?.[1];
   }
-  return comment ?? usual;
+  return comment ?? '    ';
 }
 // s: without it, U+2028 in a comment stops each `.*` and makes this take seconds again
-const PYTHON_BLOCK =
+const BLOCK_HEADER =
   /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?$/s;
-// (?=\S): without it, a line that starts with many spaces takes seconds
-const JAVASCRIPT_BLOCK = /^([ \t]*)(?=\S).*\{[ \t]*(?:\/\/.*)?$/s;
 
-// "text", 'text' and // comments, kept as they are; then `text` and /* comments */
-// shortcut: a regular expression with ` or /* in it hides code, use the syntax tree if that matters
-const JAVASCRIPT_TEXTS =
-  /("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|\/\/[^\n]*)|`(?:[^`\\]|\\.)*`?|\/\*.*?(?:\*\/[ \t]*|$)/gs;
-
-/** The code without what can hold lines that aren't code: `text` and comments of several lines. */
-function withoutLongTexts(code: string): string {
-  return code.replace(JAVASCRIPT_TEXTS, (text: string, kept: string | undefined, at: number) => {
-    const endsLine = (code[at + text.length] ?? '\n') === '\n';
-    return kept ?? (endsLine ? '//' : ''); // on its own line, a comment still shows the step
-  });
+/**
+ * The same for JavaScript, else two spaces. It reads the tree the editor has parsed so far: parsing
+ * here would take half a minute for code made to slow it down.
+ */
+function javascriptIndent(state: EditorState): string {
+  let comment: string | undefined;
+  const cursor = syntaxTree(state).cursor();
+  do {
+    if (cursor.name !== '{') continue;
+    const header = state.doc.lineAt(cursor.from);
+    const stepTo = (pos: number) => {
+      const line = state.doc.lineAt(pos);
+      if (line.number === header.number) return undefined; // only for speed, on a very long line
+      const indent = /^[ \t]*/.exec(header.text)![0];
+      return line.text.startsWith(indent)
+        ? /^( +|\t+)\S/.exec(line.text.slice(indent.length))?.[1]
+        : undefined;
+    };
+    let next = cursor.node.nextSibling;
+    for (; next?.name.endsWith('Comment'); next = next.nextSibling) comment ??= stepTo(next.from);
+    // an error is where an open block ends, not code
+    const step = next && !next.type.isError ? stepTo(next.from) : undefined;
+    if (step) return step;
+  } while (cursor.next());
+  return comment ?? '  ';
 }
 
 // a Record, so a new language doesn't compile until it's here
 const languages: Record<Language, Extension> = {
-  python: [
-    python(),
-    indentUnit.compute(['doc'], ({ doc }) =>
-      blockIndent(doc.toString(), PYTHON_BLOCK, /^[ \t]*#/, '    '),
-    ),
-  ],
+  python: [python(), indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString()))],
   sql: sql({ dialect: SQLite }),
-  javascript: [
-    javascript(),
-    indentUnit.compute(['doc'], ({ doc }) =>
-      blockIndent(withoutLongTexts(doc.toString()), JAVASCRIPT_BLOCK, /^[ \t]*\/\//, '  '),
-    ),
-  ],
+  // 'selection' covers typing too; after opening long code, the first click finds its tree finished
+  javascript: [javascript(), indentUnit.compute(['selection'], javascriptIndent)],
 };
 
 const languageConfig = new Compartment();
