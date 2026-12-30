@@ -66,6 +66,8 @@ describe('TaskList', () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(tasks[0]!.id);
     fireEvent.click(within(second!).getByRole('button', { name: /exams.removeTask: Second/ }));
     expect(onRemove).toHaveBeenCalledExactlyOnceWith(tasks[1]!.id);
+    // the row goes away: the focus is on the task that stays
+    expect(document.activeElement).toBe(within(first!).getAllByRole('button')[0]!);
     fireEvent.click(screen.getByRole('button', { name: 'exams.addTask' }));
     expect(onAdd).toHaveBeenCalledTimes(1);
   });

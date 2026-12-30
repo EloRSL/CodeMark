@@ -12,6 +12,7 @@ import { Logo } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
 import { api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY, useMe } from '@/lib/me';
+import { usePageTitle } from '@/lib/pageTitle';
 import { LanguageSwitch } from './LanguageSwitch';
 import { SignInDemo } from './SignInDemo';
 
@@ -39,6 +40,7 @@ const PROVIDER = {
  */
 export function SignInPage() {
   const { t } = useTranslation();
+  usePageTitle(t('accounts.signIn.title'));
   const { me, isLoading, error } = useMe();
   const [params] = useSearchParams();
   const callbackError = ErrorCode.safeParse(params.get('error'));

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useParams } from 'react-router';
 import { HeaderSlot, useSignOutGuard } from '@/components/ui/app-header';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
+import { usePageTitle } from '@/lib/pageTitle';
 import { StudentExamPage } from '@/modules/student/StudentExamPage';
 import { ExamEditor, type ExamTab } from './ExamEditor';
 import type { AdjustmentChange } from './ExamVersionsSection';
@@ -125,6 +126,8 @@ export function ExamPage() {
       return window.confirm(t('exams.signOutUnsavedConfirm'));
     }
   });
+
+  usePageTitle(isPreviewRoute && t('exams.preview'), detail.data?.exam.title);
 
   if (detail.isLoading) return <p>{t('common.loading')}</p>;
 

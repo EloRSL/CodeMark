@@ -131,6 +131,7 @@ describe('SignInPage', () => {
     renderAt('/sign-in');
     fireEvent.click(screen.getByRole('button', { name: `EN ${sl.common.locales.en}` }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.accounts.signIn.title);
+    expect(document.title).toBe(`${en.accounts.signIn.title} · CodeMark`);
     expect(
       screen
         .getByRole('button', { name: `EN ${en.common.locales.en}` })

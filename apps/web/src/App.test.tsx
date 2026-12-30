@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MutationObserver, onlineManager, QueryObserver } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/locales/en.json';
 import sl from '@/i18n/locales/sl.json';
@@ -99,6 +99,9 @@ describe('App', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(sl.common.notFound.replace('{{path}}', '/ni-strani'));
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('heading', { level: 1 }).textContent).toBe(alert.textContent);
+    expect(document.title).toBe(`${alert.textContent} · CodeMark`);
     expect(screen.getByRole('link', { name: sl.common.home }).getAttribute('href')).toBe('/');
     expect(window.location.pathname).toBe('/ni-strani');
   });
@@ -111,6 +114,9 @@ describe('App', () => {
     render(<App />);
     expect((await screen.findByRole('alert')).textContent).toBe(sl.errors.INTERNAL);
     expect(screen.getByText(/undefined/)).toBeTruthy(); // what went wrong, for a report
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('heading', { level: 1 }).textContent).toBe(sl.errors.INTERNAL);
+    expect(document.title).toBe(`${sl.errors.INTERNAL} · CodeMark`);
 
     act(() => {
       window.history.pushState(null, '', '/ni-strani');

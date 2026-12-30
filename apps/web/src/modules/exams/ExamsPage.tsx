@@ -26,6 +26,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
+import { usePageTitle } from '@/lib/pageTitle';
 import {
   existsInLjubljana,
   formatExamDateTime,
@@ -47,6 +48,7 @@ const ACTION = {
 
 export function ExamsPage() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t('exams.title'));
   const { me } = useMe();
   const client = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
