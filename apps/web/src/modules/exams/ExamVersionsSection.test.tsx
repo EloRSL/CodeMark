@@ -107,26 +107,35 @@ describe('ExamVersionsSection tasks in the grade', () => {
     ]);
   });
 
-  it('changes one criterion, and marks a task with none left as excluded (S50)', () => {
-    const [task, criterion] = [crypto.randomUUID(), crypto.randomUUID()];
+  // criterion IDs are unique only within a task, so both tasks have the same two
+  const [SUM, MAX, LOOP, RUNS] = Array.from({ length: 4 }, () => crypto.randomUUID()) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  const gone = { removed: true, keepAsBonus: false, decidedAt: professor.exam.closesAt! };
+  const bonus = { ...gone, keepAsBonus: true };
+
+  function renderGrading(
+    state: 'closed' | 'released',
+    changes: Partial<Pick<ExamForProfessor, 'adjustments' | 'criterionAdjustments'>>,
+  ) {
     const onAdjustTask = vi.fn();
+    const criteria = [
+      { id: LOOP, name: 'Loop', maxPoints: 2 },
+      { id: RUNS, name: 'Runs', maxPoints: 3 },
+    ];
     render(
       <ExamVersionsSection
         professor={{
           ...professor,
-          exam: { ...professor.exam, state: 'closed' },
+          exam: { ...professor.exam, state },
           finalVersionTasks: [
-            { id: task, title: 'Sum', criteria: [{ id: criterion, name: 'Loop', maxPoints: 2 }] },
+            { id: SUM, title: 'Sum', criteria },
+            { id: MAX, title: 'Max', criteria },
           ],
-          criterionAdjustments: [
-            {
-              taskId: task,
-              criterionId: criterion,
-              removed: true,
-              keepAsBonus: false,
-              decidedAt: professor.exam.closesAt!,
-            },
-          ],
+          ...changes,
         }}
         note=""
         onNoteChange={nothing}
@@ -136,53 +145,101 @@ describe('ExamVersionsSection tasks in the grade', () => {
         onAdjustTask={onAdjustTask}
       />,
     );
-    expect(screen.getByText('Izključena iz ocenjevanja')).toBeTruthy();
-    expect(screen.getByText('Izključeno iz ocenjevanja')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Sum, Loop: Vrni merilo', hidden: true }));
+    return onAdjustTask;
+  }
+  const button = (name: string) => screen.queryByRole('button', { name, hidden: true });
+  /** The state under each name: Sum, its Loop and Runs, then Max, its Loop and Runs. */
+  const states = () =>
+    screen
+      .getAllByText(/^(Sum|Max|Loop|Runs)$/, { selector: 'p' })
+      .map((name) => name.nextElementSibling!.textContent);
+  const COUNTED = 'Šteje normalno';
+  const BONUS = 'Samo bonus točke';
+  const TASK_OUT = 'Izključena iz ocenjevanja';
+  const CRITERION_OUT = 'Izključeno iz ocenjevanja';
+
+  it('marks and changes only the criterion of its own task (S50)', () => {
+    const onAdjustTask = renderGrading('closed', {
+      criterionAdjustments: [{ taskId: MAX, criterionId: RUNS, ...gone }],
+    });
+    expect(states()).toEqual([COUNTED, COUNTED, COUNTED, COUNTED, COUNTED, CRITERION_OUT]);
+    fireEvent.click(button('Max, Runs: Vrni merilo')!);
+    fireEvent.click(button('Sum, Runs: Obdrži kot bonus')!);
     expect(onAdjustTask.mock.calls).toEqual([
-      [{ taskId: task, criterionId: criterion, removed: false, keepAsBonus: false }],
+      [{ taskId: MAX, criterionId: RUNS, removed: false, keepAsBonus: false }],
+      [{ taskId: SUM, criterionId: RUNS, removed: true, keepAsBonus: true }],
     ]);
   });
 
-  it("shows a removed task's criteria as excluded, and asks before a restore after release", () => {
-    const task = crypto.randomUUID();
-    const onAdjustTask = vi.fn();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-    render(
-      <ExamVersionsSection
-        professor={{
-          ...professor,
-          exam: { ...professor.exam, state: 'released' },
-          finalVersionTasks: [
-            {
-              id: task,
-              title: 'Sum',
-              criteria: [{ id: crypto.randomUUID(), name: 'Loop', maxPoints: 2 }],
-            },
-          ],
-          adjustments: [
-            {
-              taskId: task,
-              removed: true,
-              keepAsBonus: false,
-              decidedAt: professor.exam.closesAt!,
-            },
-          ],
-        }}
-        note=""
-        onNoteChange={nothing}
-        newVersionDisabled={false}
-        adjustDisabled={false}
-        onNewVersion={nothing}
-        onAdjustTask={onAdjustTask}
-      />,
-    );
-    expect(screen.getByText('Izključeno iz ocenjevanja')).toBeTruthy();
-    const restore = screen.getByRole('button', { name: 'Sum: Vrni nalogo' });
-    fireEvent.click(restore);
+  it('marks a task with no criteria left as excluded, but its own buttons still remove it', () => {
+    renderGrading('closed', {
+      adjustments: [{ taskId: MAX, ...gone }],
+      criterionAdjustments: [
+        { taskId: SUM, criterionId: LOOP, ...gone },
+        { taskId: SUM, criterionId: RUNS, ...gone },
+      ],
+    });
+    const excluded = [TASK_OUT, CRITERION_OUT, CRITERION_OUT];
+    expect(states()).toEqual([...excluded, ...excluded]);
+    // each button changes its own row's decision, not the state the row shows
+    expect(button('Sum: Vrni nalogo')).toBeNull();
+    expect(button('Sum: Odstrani iz ocene')).toBeTruthy();
+    expect(button('Max, Loop: Vrni merilo')).toBeNull();
+    expect(button('Max, Loop: Odstrani iz ocene')).toBeTruthy();
+  });
+
+  it('shows what is kept as a bonus, by the task or by its criteria', () => {
+    renderGrading('closed', {
+      adjustments: [{ taskId: SUM, ...bonus }],
+      criterionAdjustments: [
+        { taskId: SUM, criterionId: RUNS, ...gone },
+        { taskId: MAX, criterionId: LOOP, ...bonus },
+        { taskId: MAX, criterionId: RUNS, ...bonus },
+      ],
+    });
+    expect(states()).toEqual([BONUS, BONUS, CRITERION_OUT, COUNTED, BONUS, BONUS]);
+  });
+
+  it('asks before a restore after the release, only when something counts again', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const onAdjustTask = renderGrading('released', {
+      adjustments: [{ taskId: MAX, ...gone }],
+      criterionAdjustments: [
+        { taskId: SUM, criterionId: LOOP, ...gone },
+        { taskId: MAX, criterionId: LOOP, ...gone },
+      ],
+    });
+    // refused: nothing is sent
+    fireEvent.click(button('Sum, Loop: Vrni merilo')!);
+    fireEvent.click(button('Max: Vrni nalogo')!);
+    expect(confirm).toHaveBeenCalledTimes(2);
     expect(onAdjustTask).not.toHaveBeenCalled();
-    fireEvent.click(restore);
-    expect(onAdjustTask).toHaveBeenCalledOnce();
+    // the task is still removed, or it's a removal: no question
+    fireEvent.click(button('Max, Loop: Vrni merilo')!);
+    fireEvent.click(button('Sum, Runs: Odstrani iz ocene')!);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(onAdjustTask).toHaveBeenCalledTimes(2);
+    // accepted
+    confirm.mockReturnValue(true);
+    fireEvent.click(button('Max: Vrni nalogo')!);
+    expect(onAdjustTask).toHaveBeenLastCalledWith({
+      taskId: MAX,
+      removed: false,
+      keepAsBonus: false,
+    });
+    cleanup();
+
+    // and a task whose criteria are all removed still counts nothing
+    confirm.mockClear();
+    renderGrading('released', {
+      adjustments: [{ taskId: MAX, ...gone }],
+      criterionAdjustments: [
+        { taskId: MAX, criterionId: LOOP, ...gone },
+        { taskId: MAX, criterionId: RUNS, ...gone },
+      ],
+    });
+    fireEvent.click(button('Max: Vrni nalogo')!);
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 });

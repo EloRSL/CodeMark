@@ -42,7 +42,7 @@ function GradingRow({
   removed,
   restore,
   disabled,
-  released,
+  confirmRestore,
   onAdjust,
 }: {
   name: string;
@@ -51,7 +51,7 @@ function GradingRow({
   removed: boolean | undefined;
   restore: 'restoreTask' | 'restoreCriterion';
   disabled: boolean;
-  released: boolean;
+  confirmRestore: boolean; // counted again after the release, the maximum is back at once (api.md #39)
   onAdjust: (values: Adjustment) => void;
 }) {
   const { t } = useTranslation();
@@ -68,8 +68,7 @@ function GradingRow({
         aria-label={`${label}: ${t(`exams.${key}`)}`}
         disabled={disabled}
         onClick={() => {
-          // counted again after the release, the maximum is back at once (api.md #39)
-          if (!removed && released && !window.confirm(t('exams.restoreAfterReleaseConfirm')))
+          if (!removed && confirmRestore && !window.confirm(t('exams.restoreAfterReleaseConfirm')))
             return;
           onAdjust({ removed, keepAsBonus });
         }}
@@ -190,7 +189,10 @@ export function ExamVersionsSection({
                     removed={adjustment?.removed}
                     restore="restoreTask"
                     disabled={adjustDisabled}
-                    released={state === 'released'}
+                    confirmRestore={
+                      state === 'released' &&
+                      criteria.some(({ adjustment }) => !adjustment?.removed)
+                    }
                     onAdjust={(values) => onAdjustTask({ taskId: task.id, ...values })}
                   />
                   {criteria.length > 0 && (
@@ -209,7 +211,7 @@ export function ExamVersionsSection({
                               removed={criterion.adjustment?.removed}
                               restore="restoreCriterion"
                               disabled={adjustDisabled}
-                              released={state === 'released'}
+                              confirmRestore={state === 'released' && !adjustment?.removed}
                               onAdjust={(values) =>
                                 onAdjustTask({
                                   taskId: task.id,
