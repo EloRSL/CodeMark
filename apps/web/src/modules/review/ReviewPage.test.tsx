@@ -1216,7 +1216,8 @@ describe('SubmissionReviewPage', () => {
   it.each([
     ['more than half of its points and no test passes', 0, 3, [1, 1.5], 'suggested', true],
     ['exactly half of its points', 0, 3, [0.5, 1], 'suggested', false],
-    ['one test passes', 1, 3, [1, 2], 'suggested', false],
+    ['fewer than half of the tests pass', 1, 3, [1, 2], 'suggested', true],
+    ['half of the tests pass', 2, 4, [1, 2], 'suggested', false],
     ['the task has no hidden test', 0, 0, [1, 2], 'suggested', false],
     ['the professor has confirmed them', 0, 3, [1, 2], 'confirmed', false],
   ] as const)('warns when the AI and the tests contradict: %s', async (...row) => {
@@ -1253,7 +1254,7 @@ describe('SubmissionReviewPage', () => {
     );
     renderAt(`/exams/${EXAM}/review/${S1}`);
     await screen.findByText(/^review\.check /);
-    expect(!!screen.queryByText('review.noTestPasses')).toBe(warns);
+    expect(!!screen.queryByText('review.fewTestsPass')).toBe(warns);
   });
 
   it('shows each test under its result, and the points of gradings that disagree', async () => {

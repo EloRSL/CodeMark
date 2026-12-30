@@ -6,7 +6,7 @@ What the review, results and accounts code adds to the docs (the `accounts` entr
 
 ### A warning when the AI and the tests contradict (S33)
 - Where: `contradicts` in `apps/web/src/modules/review/SubmissionReviewPage.tsx`.
-- What: when no hidden test passes and the AI's open suggestions are more than half of their points, the page asks the professor to check them before confirming. The rounds of S46 can't show this, because each reads the same code.
+- What: when fewer than half of the hidden tests pass and the AI's open suggestions are more than half of their points, the page asks the professor to check them before confirming. The rounds of S46 can't show this, because each reads the same code.
 - Added: 2026-12-30.
 
 ### `identical` and `identicalTo` in `review.queue` (S49)
