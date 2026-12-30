@@ -10,6 +10,7 @@ import {
   Annotation,
   Compartment,
   EditorState,
+  StateField,
   Transaction,
   type Extension,
 } from '@codemirror/state';
@@ -61,7 +62,7 @@ const BLOCK_HEADER =
  * here would take half a minute for code made to slow it down.
  */
 function javascriptIndent(state: EditorState): string {
-  let comment: string | undefined;
+  let fallback: string | undefined; // the step of a comment or an object, for code without a block
   const cursor = syntaxTree(state).cursor();
   do {
     if (cursor.name !== '{') continue;
@@ -71,24 +72,32 @@ function javascriptIndent(state: EditorState): string {
       if (line.number === header.number) return undefined; // only for speed, on a very long line
       const indent = /^[ \t]*/.exec(header.text)![0];
       return line.text.startsWith(indent)
-        ? /^( +|\t+)\S/.exec(line.text.slice(indent.length))?.[1]
+        ? /^( {1,8}|\t)\S/.exec(line.text.slice(indent.length))?.[1]
         : undefined;
     };
     let next = cursor.node.nextSibling;
-    for (; next?.name.endsWith('Comment'); next = next.nextSibling) comment ??= stepTo(next.from);
+    for (; next?.name.endsWith('Comment'); next = next.nextSibling) fallback ??= stepTo(next.from);
     // an error is where an open block ends, not code
-    const step = next && !next.type.isError ? stepTo(next.from) : undefined;
-    if (step) return step;
+    if (!next || next.type.isError || next.name === '}') continue;
+    const step = stepTo(next.from);
+    if (step && /^(Block|ClassBody|SwitchBody)$/.test(next.parent!.name)) return step;
+    fallback ??= step;
   } while (cursor.next());
-  return comment ?? '  ';
+  return fallback ?? '  ';
 }
+// with the tree, which CodeMirror finishes in the background for long code
+const javascriptIndentField = StateField.define({
+  create: javascriptIndent,
+  update: (indent, { startState, state }) =>
+    syntaxTree(state) === syntaxTree(startState) ? indent : javascriptIndent(state),
+  provide: (field) => indentUnit.from(field),
+});
 
 // a Record, so a new language doesn't compile until it's here
 const languages: Record<Language, Extension> = {
   python: [python(), indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString()))],
   sql: sql({ dialect: SQLite }),
-  // 'selection' covers typing too; after opening long code, the first click finds its tree finished
-  javascript: [javascript(), indentUnit.compute(['selection'], javascriptIndent)],
+  javascript: [javascript(), javascriptIndentField],
 };
 
 const languageConfig = new Compartment();

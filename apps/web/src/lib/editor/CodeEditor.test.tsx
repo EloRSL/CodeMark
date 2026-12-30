@@ -226,6 +226,42 @@ describe('CodeEditor', () => {
       'javascript',
     ],
     [
+      'two below an empty JavaScript block that ends further in',
+      'f(function () {\n    });\nfunction g() {\n  b();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two below a JavaScript object that is further in',
+      'f({\n      a: 1,\n    });\nfunction g() {\n  b();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in a JavaScript class below such an object',
+      'f({\n      a: 1,\n});\nclass A {\n  b = 1;',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in a JavaScript switch below such an object',
+      'f({\n      a: 1,\n});\nswitch (a) {\n  case 1:',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four in a JavaScript object without any block',
+      'const a = {\n    b: 1,',
+      '    ',
+      'javascript',
+    ],
+    [
+      'two below a JavaScript block that is very far in',
+      'if (a) {\n         b();\n}\nif (c) {\n  d();',
+      '  ',
+      'javascript',
+    ],
+    [
       'four below a JavaScript block of tabs and spaces',
       '\tif (a) {\n    b();\n\t}\nif (c) {\n    d();',
       '    ',
@@ -263,7 +299,6 @@ describe('CodeEditor', () => {
     );
     const view = getEditor(container);
     act(() => void forceParsing(view, code.length, 10_000)); // it goes on in the background
-    act(() => view.dispatch({ selection: { anchor: code.length } }));
     expect(view.state.facet(indentUnit)).toBe('    ');
   });
 
