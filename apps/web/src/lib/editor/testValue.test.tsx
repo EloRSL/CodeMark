@@ -33,6 +33,9 @@ describe('testValue', () => {
     ['javascript', 'Ana', '"Ana"', string],
     ['javascript', 'false', 'false', number],
     ['javascript', 'undefined', 'undefined', number],
+    ['javascript', 'null', 'null', number],
+    ['javascript', 'NaN', 'NaN', number],
+    ['javascript', '-Infinity', '-Infinity', number],
     ['javascript', '[oops', '"[oops"', string],
   ] as const)('%s shows %j as %s', (language, value, text, color) => {
     expect(shown(value, language, false)).toEqual({ text, parts: [[text, color]] });
@@ -41,6 +44,16 @@ describe('testValue', () => {
   it('colours the strings and numbers inside an array of JavaScript', () => {
     expect(shown('["a",1]', 'javascript', false)).toEqual({
       text: '["a",1]',
+      parts: [
+        ['"a"', string],
+        ['1', number],
+      ],
+    });
+  });
+
+  it('colours an object of JavaScript too', () => {
+    expect(shown('{"a":1}', 'javascript', false)).toEqual({
+      text: '{"a":1}',
       parts: [
         ['"a"', string],
         ['1', number],
@@ -61,7 +74,7 @@ describe('testValue', () => {
   });
 
   it("colours an SQL test's tables as SQL", () => {
-    const value = "INSERT INTO t VALUES ('Ana', 3);";
+    const value = "CREATE TABLE t(a, b);\nINSERT INTO t VALUES ('Ana', 3);";
     const { text, parts } = shown(value, 'sql', true);
     expect(text).toBe(value);
     expect(parts).toEqual(

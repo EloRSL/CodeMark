@@ -341,9 +341,26 @@ describe('ResultsPage', () => {
     expect(first.getByText('results.criterionBonus')).toBeTruthy();
     expect(first.getByText('results.criterionRemoved')).toBeTruthy();
     expect(first.queryByText('results.removed')).toBeNull();
+    expect(first.queryByText('results.bonus')).toBeNull();
     const second = await section('None left');
     expect(second.getByText('results.removed')).toBeTruthy();
     expect(second.getByText('results.criterionRemoved')).toBeTruthy();
+  });
+
+  it.each([
+    ['a bonus criterion of a task removed without bonus', false, true],
+    ['the only criterion, removed, of a task kept as a bonus', true, false],
+  ])('says no points count for %s (S50)', async (_, taskBonus, criterionBonus) => {
+    const [task] = released.tasks;
+    const criterion = { ...task!.criteria[0]!, removed: true, keepAsBonus: criterionBonus };
+    apiMock.mockResolvedValue({
+      ...released,
+      tasks: [{ ...task!, removed: true, keepAsBonus: taskBonus, criteria: [criterion] }],
+    });
+    renderPage();
+    expect(await screen.findByText('results.removed')).toBeTruthy();
+    expect(screen.getByText('results.criterionRemoved')).toBeTruthy();
+    expect(screen.queryByText(/bonus/i)).toBeNull();
   });
 
   it('says a task in the address is unknown, and its links still open the right task', async () => {
