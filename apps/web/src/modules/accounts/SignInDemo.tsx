@@ -1,6 +1,9 @@
+import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
+import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { cn } from 'cn';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 import { PYTHON_COLOURS } from '@/lib/editor/pythonColours';
 
 /** Each test: input, expected output, actual output. The third fails, so the demo shows both looks. */
@@ -39,7 +42,7 @@ function highlight(line: string): ReactNode[] {
   return parts;
 }
 
-type Button = 'off' | 'on' | 'down' | 'done';
+type Look = 'off' | 'on' | 'down' | 'done';
 type TestState = 'wait' | 'spin' | 'done';
 type Spot = 'start' | 'check' | 'away' | 'send';
 interface Frame {
@@ -48,8 +51,8 @@ interface Frame {
   summary: 'results' | 'checking' | 'passed';
   ran: number; // how many tests have their result
   running: number | null; // the test whose spinner turns
-  check: Button;
-  send: Button;
+  check: Look;
+  send: Look;
   cursor: Spot;
 }
 
@@ -75,7 +78,8 @@ const POINTER_EASE = 'cubic-bezier(0.455, 0.03, 0.515, 0.955)';
 /**
  * The editor on the right of the sign-in page (Figma A1, `.claude/design/impl/a1-hero.md`): it
  * types a program, runs the public tests and submits, in a loop. Decorative, so hidden from
- * screen readers and never focusable. With reduced motion, or in an automated browser, it shows only its last frame (lukaazman, #177).
+ * screen readers; only the button that stops it, there once it has run through, is not (WCAG 2.2.2).
+ * With reduced motion, or in an automated browser, it shows only its last frame (lukaazman, #177).
  */
 export function SignInDemo() {
   const { t } = useTranslation();
@@ -98,6 +102,8 @@ export function SignInDemo() {
   // Below 1024 px the demo is hidden (DESIGN.md section 6): it neither runs nor can be measured.
   // In rem like Tailwind's `lg`, so both agree also when the browser's font isn't 16 px.
   const [wide, setWide] = useState(false);
+  const [looped, setLooped] = useState(false);
+  const [stopped, setStopped] = useState(false);
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return; // jsdom
@@ -144,7 +150,7 @@ export function SignInDemo() {
       send: centre(send.current),
     };
     setSpots(where);
-    if (still) return;
+    if (still || stopped) return;
 
     const timers: number[] = [];
     const at = (seconds: number, change: Partial<Frame>) =>
@@ -196,12 +202,15 @@ export function SignInDemo() {
       at(9.65, { send: 'done' });
     };
     play();
-    const loop = window.setInterval(play, LOOP_MS);
+    const loop = window.setInterval(() => {
+      setLooped(true);
+      play();
+    }, LOOP_MS);
     return () => {
       window.clearInterval(loop);
       timers.forEach((timer) => window.clearTimeout(timer));
     };
-  }, [total, wide]);
+  }, [total, wide, stopped]);
 
   const typedLines = lines.map((line, i) => {
     if (frame.typed === null) return line;
@@ -215,7 +224,7 @@ export function SignInDemo() {
       : typedLines.reduce((last, part, i) => (part.length > 0 ? i : last), 0);
   const fade = cn('transition-opacity duration-200', !frame.shown && 'opacity-0');
   const passed = TESTS.filter(([, want, got]) => want === got).length;
-  const button = (look: Button) =>
+  const button = (look: Look) =>
     cn(
       'flex h-10 items-center justify-center rounded-lg border bg-card text-sm font-semibold transition-colors',
       look === 'off' && 'text-disabled-foreground',
@@ -224,128 +233,144 @@ export function SignInDemo() {
     );
 
   return (
-    // Not translated: a browser's translator replaces the text nodes, and React then throws when
-    // the next loop removes them, which would put the error page in place of the sign-in page.
-    <div
-      ref={root}
-      aria-hidden="true"
-      translate="no"
-      className="flex flex-1 items-center justify-center"
-    >
-      <div className="flex flex-col items-center gap-5" style={{ zoom: scale }}>
-        <section ref={card} className="relative w-[624px] rounded-xl border bg-card">
-          <div className="flex h-12 items-center justify-between border-b px-5 text-sm text-muted-foreground">
-            <span className="font-mono">{t('accounts.signIn.hero.fileName')}</span>
-            <span>{t('accounts.signIn.hero.taskTitle')}</span>
-          </div>
-          <pre className={cn('h-[156px] px-5 py-4 font-mono text-[15px] leading-[31px]', fade)}>
-            {typedLines.map((part, i) => (
-              <div key={i}>
-                <span className="inline-block w-7 text-disabled-foreground">{i + 1}</span>
-                {highlight(part)}
-                {i === caretLine && (
-                  <span className="ml-px inline-block h-[18px] w-0.5 bg-foreground align-[-3px]" />
-                )}
-              </div>
-            ))}
-          </pre>
-          <div className="flex h-11 items-center justify-between border-y px-5 text-sm font-semibold">
-            <span className={fade}>
-              {frame.summary === 'passed'
-                ? t('accounts.signIn.hero.passed', { passed, total: TESTS.length })
-                : t(
-                    frame.summary === 'checking'
-                      ? 'student.runningPublicTests'
-                      : 'accounts.signIn.hero.results',
+    <div className="relative flex min-w-0 flex-1">
+      {/* Not translated: a browser's translator replaces the text nodes, and React then throws when
+          the next loop removes them, which would put the error page in place of the sign-in page. */}
+      <div
+        ref={root}
+        aria-hidden="true"
+        translate="no"
+        className="flex flex-1 items-center justify-center"
+      >
+        <div className="flex flex-col items-center gap-5" style={{ zoom: scale }}>
+          <section ref={card} className="relative w-[624px] rounded-xl border bg-card">
+            <div className="flex h-12 items-center justify-between border-b px-5 text-sm text-muted-foreground">
+              <span className="font-mono">{t('accounts.signIn.hero.fileName')}</span>
+              <span>{t('accounts.signIn.hero.taskTitle')}</span>
+            </div>
+            <pre className={cn('h-[156px] px-5 py-4 font-mono text-[15px] leading-[31px]', fade)}>
+              {typedLines.map((part, i) => (
+                <div key={i}>
+                  <span className="inline-block w-7 text-disabled-foreground">{i + 1}</span>
+                  {highlight(part)}
+                  {i === caretLine && (
+                    <span className="ml-px inline-block h-[18px] w-0.5 bg-foreground align-[-3px]" />
                   )}
-            </span>
-            <span className={cn('flex gap-1.5', fade)}>
-              {TESTS.map(([, want, got], i) => (
-                <span key={i} className="h-1.5 w-6 overflow-hidden rounded-full bg-border">
-                  <span
-                    className={cn(
-                      'block h-full origin-left transition-transform duration-300',
-                      want === got ? 'bg-primary' : 'bg-destructive',
-                      i >= frame.ran && 'scale-x-0',
-                    )}
-                  />
-                </span>
+                </div>
               ))}
-            </span>
-          </div>
-          <ul className={cn('p-2', fade)}>
-            {TESTS.map(([input, want, got], i) => {
-              const done = i < frame.ran;
-              const failed = done && want !== got;
-              return (
-                <li
-                  key={i}
-                  className={cn(
-                    'flex h-19 gap-2.5 rounded-lg px-3 py-2',
-                    failed && 'bg-destructive-bg',
-                  )}
-                >
-                  <TestMark
-                    state={done ? 'done' : i === frame.running ? 'spin' : 'wait'}
-                    failed={want !== got}
-                  />
-                  <span className="font-mono">
-                    <span className="block text-[13px] leading-[18px]">
-                      {t('student.testInput')}: {input}
-                    </span>
+            </pre>
+            <div className="flex h-11 items-center justify-between border-y px-5 text-sm font-semibold">
+              <span className={fade}>
+                {frame.summary === 'passed'
+                  ? t('accounts.signIn.hero.passed', { passed, total: TESTS.length })
+                  : t(
+                      frame.summary === 'checking'
+                        ? 'student.runningPublicTests'
+                        : 'accounts.signIn.hero.results',
+                    )}
+              </span>
+              <span className={cn('flex gap-1.5', fade)}>
+                {TESTS.map(([, want, got], i) => (
+                  <span key={i} className="h-1.5 w-6 overflow-hidden rounded-full bg-border">
                     <span
                       className={cn(
-                        'mt-1 block text-xs leading-[18px] text-muted-foreground transition-opacity duration-200',
-                        failed && 'text-destructive',
-                        !done && 'opacity-0',
+                        'block h-full origin-left transition-transform duration-300',
+                        want === got ? 'bg-primary' : 'bg-destructive',
+                        i >= frame.ran && 'scale-x-0',
                       )}
-                    >
-                      <span className="block">
-                        {t('student.expectedOutput')}: {want}
+                    />
+                  </span>
+                ))}
+              </span>
+            </div>
+            <ul className={cn('p-2', fade)}>
+              {TESTS.map(([input, want, got], i) => {
+                const done = i < frame.ran;
+                const failed = done && want !== got;
+                return (
+                  <li
+                    key={i}
+                    className={cn(
+                      'flex h-19 gap-2.5 rounded-lg px-3 py-2',
+                      failed && 'bg-destructive-bg',
+                    )}
+                  >
+                    <TestMark
+                      state={done ? 'done' : i === frame.running ? 'spin' : 'wait'}
+                      failed={want !== got}
+                    />
+                    <span className="font-mono">
+                      <span className="block text-[13px] leading-[18px]">
+                        {t('student.testInput')}: {input}
                       </span>
-                      <span className="block">
-                        {t('student.actualOutput')}: {got}
+                      <span
+                        className={cn(
+                          'mt-1 block text-xs leading-[18px] text-muted-foreground transition-opacity duration-200',
+                          failed && 'text-destructive',
+                          !done && 'opacity-0',
+                        )}
+                      >
+                        <span className="block">
+                          {t('student.expectedOutput')}: {want}
+                        </span>
+                        <span className="block">
+                          {t('student.actualOutput')}: {got}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <div className={cn('flex justify-end gap-3 border-t px-5 py-3', fade)}>
-            <span ref={check} className={cn(button(frame.check), 'w-36')}>
-              {t('student.runPublicTests')}
-            </span>
-            <span ref={send} className={cn(button(frame.send), 'w-44')}>
-              {t(frame.send === 'done' ? 'accounts.signIn.hero.submitted' : 'student.submit')}
-            </span>
-          </div>
-          <span
-            ref={ripple}
-            className="pointer-events-none absolute top-0 left-0 size-8 rounded-full bg-foreground opacity-0"
-          />
-          {wide && spots && (
+                  </li>
+                );
+              })}
+            </ul>
+            <div className={cn('flex justify-end gap-3 border-t px-5 py-3', fade)}>
+              <span ref={check} className={cn(button(frame.check), 'w-36')}>
+                {t('student.runPublicTests')}
+              </span>
+              <span ref={send} className={cn(button(frame.send), 'w-44')}>
+                {t(frame.send === 'done' ? 'accounts.signIn.hero.submitted' : 'student.submit')}
+              </span>
+            </div>
             <span
-              className="pointer-events-none absolute transition-[left,top] duration-[650ms]"
-              style={{
-                // left and top, not translate: Chrome zooms a translate inside `zoom` twice
-                left: spots[frame.cursor].x,
-                top: spots[frame.cursor].y,
-                transitionTimingFunction: POINTER_EASE,
-              }}
-            >
-              <svg
-                ref={pointer}
-                viewBox="0 0 24 24"
-                className="size-6 origin-top-left fill-foreground stroke-card stroke-[1.5]"
+              ref={ripple}
+              className="pointer-events-none absolute top-0 left-0 size-8 rounded-full bg-foreground opacity-0"
+            />
+            {wide && spots && (
+              <span
+                className="pointer-events-none absolute transition-[left,top] duration-[650ms]"
+                style={{
+                  // left and top, not translate: Chrome zooms a translate inside `zoom` twice
+                  left: spots[frame.cursor].x,
+                  top: spots[frame.cursor].y,
+                  transitionTimingFunction: POINTER_EASE,
+                }}
               >
-                <path strokeLinejoin="round" d="M3 2l15.5 9.3-6.7 1.4 4 7-3.2 1.8-4-7L4 19z" />
-              </svg>
-            </span>
-          )}
-        </section>
-        <p className="text-[15px] text-muted-foreground">{t('accounts.signIn.hero.caption')}</p>
+                <svg
+                  ref={pointer}
+                  viewBox="0 0 24 24"
+                  className="size-6 origin-top-left fill-foreground stroke-card stroke-[1.5]"
+                >
+                  <path strokeLinejoin="round" d="M3 2l15.5 9.3-6.7 1.4 4 7-3.2 1.8-4-7L4 19z" />
+                </svg>
+              </span>
+            )}
+          </section>
+          <p className="text-[15px] text-muted-foreground">{t('accounts.signIn.hero.caption')}</p>
+        </div>
       </div>
+      {looped && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="absolute right-4 bottom-4"
+          onClick={() => {
+            setStopped(!stopped);
+            setFrame(FINAL);
+          }}
+        >
+          {stopped ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
+          {t(stopped ? 'accounts.signIn.hero.play' : 'accounts.signIn.hero.stop')}
+        </Button>
+      )}
     </div>
   );
 }

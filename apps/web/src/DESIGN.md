@@ -26,7 +26,8 @@ Only these colours, only through the tokens in `src/index.css`. No hex value, `r
 | `secondary`                     | `#F2F9F5`            | light selection background                                         |
 | `foreground`                    | `#14231C`            | text; dialog overlay at 45 %                                       |
 | `muted-foreground`              | `#55655D`            | secondary text, header icons, hints                                |
-| `border`, `input`               | `#D5DED9`            | card, field and table borders                                      |
+| `border`                        | `#D5DED9`            | card and table borders                                             |
+| `input`                         | `#7B8781`            | field borders, 3:1 on white (WCAG 1.4.11)                          |
 | `background`                    | `#F7F9F8`            | page background of professor screens                               |
 | `card`, `popover`               | `#FFFFFF`            | cards, header, dialogs, the student's exam page                    |
 | `destructive`, `destructive-bg` | `#B42318`, `#FEF1F0` | errors, failed test                                                |
@@ -138,7 +139,7 @@ Every screen has them; frame A7 shows them.
 ## 8. Motion
 
 - Only a dialog opening and a button changing state, 150 ms or less.
-- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview) and uses the Web Animations API or CSS (no animation library). With `prefers-reduced-motion` it shows only its final frame, so it has nothing to pause (WCAG 2.2.2; lukaazman, #177). The e2e browser (`navigator.webdriver`) gets the final frame too, so screenshots stay the same.
+- One exception: the demo on the sign-in page (an editor that types, runs its tests and submits). It is decorative (`aria-hidden`), loops, follows `a1-v5.html` (lukaazman's reference, kept outside the repository; the GIF in frame A1 is its preview) and uses the Web Animations API or CSS (no animation library). With `prefers-reduced-motion` it shows only its final frame, so it has nothing to pause (lukaazman, #177). Otherwise, once it has run through, a small secondary button at the bottom right of its half stops it on the final frame and starts it again (WCAG 2.2.2; lukaazman, #232). The e2e browser (`navigator.webdriver`) gets the final frame too, so screenshots stay the same.
 - From 1440 x 680 px up the whole sign-in page grows with the window (CSS `zoom`, `min(width / 1440, height / 680)`, at most 1.33), so it keeps the proportions of frame A1: 640 for the form, the rest for the demo. The height keeps the privacy link on the screen, the cap lets the browser's own zoom work on big screens (lukaazman, #177).
 - Everything else respects `prefers-reduced-motion`.
 
