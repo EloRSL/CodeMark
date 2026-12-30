@@ -123,6 +123,12 @@ Linux per-argument size limit.
 The sandbox preserves native process exit codes and output produced before
 a crash. These can differ from the browser runner's synthetic crash result.
 
+It also allows a little more than the browser runner: JavaScript can recurse
+deeper and `import()` Node's modules, and SQL has the functions of a newer
+SQLite (`concat`, `string_agg`). Such a program already fails the student's
+public tests in the browser, but its hidden tests pass here. Blocking them
+would need a parser and an SQLite of our own.
+
 ## API polling and failures
 
 The service processes one batch at a time and opens no listening port.

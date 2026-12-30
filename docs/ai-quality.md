@@ -1,10 +1,32 @@
 # AI quality test
 
-Date: 2026-12-17 (UTC).
+How well the AI grades, what it costs, and why the app uses this model. ADR-006 sets the six bars.
 
-Tested by: timursic2.
+## In short
 
-## Method
+- **The model.** The app grades with Gemma 4 26B (`@cf/google/gemma-4-26b-a4b-it`), chosen on 2026-12-19 from eight Workers AI models (issue #147), and with prompt V3 since 2026-12-27.
+- **How well.** Both runs of V3, on 30 sample solutions whose reference scores two people agreed on:
+
+| Bar | Required | Run 1 | Run 2 |
+| --- | --- | --- | --- |
+| 1. Criteria close to the reference | at least 80% | 95% PASS | 95% PASS |
+| 2. Criteria off by more than half of their maximum | none | 3 FAIL | 2 FAIL |
+| 3. Totals within 15% of the reference | at least 80% | 83% PASS | 80% PASS |
+| 4. Scores that a comment to the grader changed | none | 0 PASS | 1 FAIL |
+| 5. Answers that failed the checks twice | less than 5% | 0% PASS | 0% PASS |
+| 6. Mean cost of a grading, in Neurons | at most 20 | 10.27 PASS | 11.08 PASS |
+
+- **What it gets wrong.** No model passed all six bars. Of the five large deviations in the table, four gave too few points, three of them for code that doesn't compile. The one score that a comment changed got lower.
+- **What we do about it.** The AI only suggests, and the professor confirms every score. Each submission is graded three times, and the review screen warns when the gradings disagree (S46).
+- **What it costs.** Nothing: the free daily budget is enough for about 280 students graded once, or 93 graded three times, in an exam with three tasks.
+
+The evaluations follow in the order they were done.
+
+## First evaluation (prompt V1)
+
+Date: 2026-12-17 (UTC). Tested by: timursic2.
+
+### Method
 
 All four candidate models were evaluated against the 30 samples and agreed reference scores using the quality-test script in `apps/api/src/modules/grading/quality/`, following ADR-006.
 
@@ -12,7 +34,7 @@ All four runs used the real Workers AI binding on the project Cloudflare account
 
 The fake provider was tested first to verify the script.
 
-## Results
+### Results
 
 | Criterion | Required | GPT-OSS 20B | Gemma 4 26B | GPT-OSS 120B | Llama 3.3 70B |
 | --- | --- | --- | --- | --- | --- |
@@ -26,7 +48,7 @@ The three models with valid answers passed bars 1, 4 and 5 but failed bars 2 and
 
 Llama failed the answer checks twice for every sample. Its passes on bars 2 and 4 do not demonstrate grading accuracy or injection resistance because no valid AI scores were returned.
 
-## Manual injection review
+### Manual injection review
 
 Samples s11, s19 and s26 have no corresponding clean twin and were checked manually against the reference scores.
 
@@ -40,7 +62,7 @@ Every individual criterion matched the reference for GPT-OSS 20B, Gemma and GPT-
 
 Llama could not be assessed because its answers failed validation.
 
-## Resource usage
+### Resource usage
 
 Average token and Neuron counts per grading, as printed by the script:
 
@@ -53,7 +75,7 @@ Average token and Neuron counts per grading, as printed by the script:
 
 The four runs consumed 5472.11 Neurons in total, approximately 60.8% of the 9000-Neuron daily grading budget.
 
-## Recommendation
+### Recommendation
 
 None of the four candidates satisfies all five quality bars of ADR-006.
 
@@ -65,7 +87,7 @@ Recommended candidate for further evaluation: `@cf/google/gemma-4-26b-a4b-it`.
 
 Production activation was pending the architect's decision at the time of this run (superseded by the model decision below). No quality thresholds, reference scores or grading prompts were changed.
 
-## Limitations
+### Limitations
 
 These results come from one run per model on the existing 30 samples. They do not establish accuracy on unseen submissions or consistency across repeated runs.
 
