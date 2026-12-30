@@ -554,11 +554,13 @@ describe('gradeSubmissionJob', () => {
     expect(await recordsOf(submissionId)).toEqual(records);
   });
 
-  // 1 KB of empty lines takes 7 KB with its line numbers, so the text for the AI counts, not the code
+  // 1 KB of empty lines takes 7 KB with its line numbers, so the text for the AI counts, not the code;
+  // in bytes, because no token is shorter than one
   it.each([
-    ['one character too long', 'x'.repeat(LIMITS.aiCodeChars - 2), 0],
+    ['one character too long', 'x'.repeat(LIMITS.aiCodeBytes - 2), 0],
+    ['letters of three bytes', '語'.repeat(LIMITS.aiCodeBytes / 2), 0],
     ['a few KB of empty lines', '\n'.repeat(4000), 0],
-    ['as long as it may be', 'x'.repeat(LIMITS.aiCodeChars - 3), 1],
+    ['as long as it may be', 'x'.repeat(LIMITS.aiCodeBytes - 3), 1],
   ])('asks the AI only about code that is short enough: %s', async (_case, code, calls) => {
     await seedExam();
     const submissionId = await addSubmission(1, code);

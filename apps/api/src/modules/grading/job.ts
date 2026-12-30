@@ -179,8 +179,8 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
       return { kind: 'wait', runAfter: budgetResumesAt(now) };
     }
 
-    // one submission of 100 KB could use up a quarter of the day's Neurons, for every exam
-    const tooLong = numberLines(code).length > LIMITS.aiCodeChars;
+    // 100 KB costs hundreds of Neurons a grading, so a few of them could end the day for every exam
+    const tooLong = new TextEncoder().encode(numberLines(code)).length > LIMITS.aiCodeBytes;
     if (tooLong || !task.criteria.some((c) => c.kind === 'ai')) {
       const suggestions = buildSuggestions(task, code, results, null);
       await suggest(db, { submissionId, aiRequestId: null, suggestions }, now);

@@ -5,8 +5,8 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 ## Added
 
 ### Code that is too long for the AI
-- Where: `gradeSubmissionJob` in `apps/api/src/modules/grading/job.ts`, `LIMITS.aiCodeChars`.
-- What: a submission whose code with its line numbers is longer than 20,000 characters is left for manual grading, with its points from the tests. Without a limit, a few long submissions could use up the day's Neurons for every exam. Trial grading has no such limit: it has its own part of the budget.
+- Where: `gradeSubmissionJob` in `apps/api/src/modules/grading/job.ts`, `LIMITS.aiCodeBytes`.
+- What: a submission whose code with its line numbers is longer than 20,000 bytes is left for manual grading, with its points from the tests. Without a limit, a few long submissions could use up the day's Neurons for every exam. Trial grading has no such limit: it has its own part of the budget.
 - Added: 2026-12-30.
 
 ### The quality test sends random criterion IDs and counts bad answers
