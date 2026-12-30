@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Language } from '@codemark/contracts';
 import { CodeEditor } from './CodeEditor';
 
 afterEach(cleanup);
@@ -114,7 +115,7 @@ describe('CodeEditor', () => {
     expect(view.state.facet(EditorView.editable)).toBe(true);
   });
 
-  it.each([
+  it.each<[string, string, string, Language?]>([
     ['four spaces, as Python code usually is', 'def f(n):\n    total = 0', '    '],
     ['four spaces in a new block', 'x = 1\ndef f(n):', '    '],
     ['two spaces in code that has two', 'def f(n):\n  total = 0', '  '],
@@ -129,8 +130,93 @@ describe('CodeEditor', () => {
     ['four below a comment further in', 'def f(n):\n        # why\n    x = 1', '    '],
     ['two in a block that has only a comment yet', 'def f(n):\n  # your code', '  '],
     ['two inside a method of a class', 'class A:\n  def f(self):\n    x = 1', '    '],
-  ])('indents by %s', (_, code, indent) => {
-    const { container } = render(<CodeEditor value={code} autocomplete={false} />);
+    ['two in JavaScript without a block yet', 'function f(n) {', '  ', 'javascript'],
+    ['four in JavaScript that has four', 'function f(n) {\n    let x = 0;', '    ', 'javascript'],
+    [
+      'four in a new JavaScript block',
+      'function f() {\n    g();\n}\nif (a) {',
+      '    ',
+      'javascript',
+    ],
+    ['a tab in JavaScript that has tabs', 'function f(n) {\n\tlet x = 0;', '\t', 'javascript'],
+    ['four after a JavaScript comment', 'if (a) { // why\n\n    b();', '    ', 'javascript'],
+    [
+      'four below a JavaScript comment with an example',
+      '/**\n * f({\n *   a: 1,\n * })\n */\nfunction f(o) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript comment further in',
+      'if (a) {\n        // why\n    b();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below a long JavaScript comment that is less far in',
+      'if (a) {\n/* why\n *\n * it is\n */\n    b();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript whose parameters are further in',
+      'function f(\n    a,\n) {\n  g();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'four in JavaScript with a comment before the code',
+      'function f() {\n    /* x */ if (a) {\n        g();',
+      '        ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript comment without stars',
+      '/*\nf({\n  a: 1\n})\n*/\nfunction f(o) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript text of several lines',
+      'const a = `\nf({\n  \\`a: 1\n})`;\nif (a) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below JavaScript texts that look like comments',
+      `const a = ["/*", '/*', "\\"/*", '\\'/*']; // /* \`\nif (a) {\n    g();`,
+      '    ',
+      'javascript',
+    ],
+    [
+      'two in a JavaScript block that has only a long comment at its start',
+      'function f() {\n/*\n * todo\n */',
+      '  ',
+      'javascript',
+    ],
+    [
+      'four in a JavaScript block that has only a /* */ comment yet',
+      'function f(n) {\n    /* your code */',
+      '    ',
+      'javascript',
+    ],
+    ['two tabs in JavaScript that starts a tab in', '\tif (a) {\n\t\tb();', '\t\t', 'javascript'],
+    [
+      'four in a JavaScript block that has only a comment yet',
+      'function f(n) {\n    // your code',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four inside a JavaScript generator',
+      'class A {\n    * f() {\n        g();',
+      '        ',
+      'javascript',
+    ],
+  ])('indents by %s', (_, code, indent, language) => {
+    const { container } = render(
+      <CodeEditor value={code} autocomplete={false} language={language} />,
+    );
     const view = getEditor(container);
     const enter = () =>
       runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'Enter' }), 'editor');
@@ -139,15 +225,19 @@ describe('CodeEditor', () => {
     expect(view.state.doc.toString()).toBe(`${code}\n${indent}`);
   });
 
-  it.each([
+  it.each<[string, string, Language?]>([
     ['many empty lines', `"""\nif 0${':#'.repeat(25_600)}\n${'\n'.repeat(51_000)}"""\n`],
     // line breaks for a regular expression, but not for Python
     ['U+2028', `if 0${':#'.repeat(51_000)}\u2028`],
     ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
-  ])('opens code made to slow it down at once: %s', (_, code) => {
+    ['JavaScript with U+2028', `${'{//'.repeat(34_000)}\u2028`, 'javascript'],
+    ['JavaScript with an open text', `"${'\\"'.repeat(51_000)}`, 'javascript'],
+    ['JavaScript with an open comment', '/*'.repeat(51_000), 'javascript'],
+    ['JavaScript with a line far in', `${' '.repeat(102_000)}x`, 'javascript'],
+  ])('opens code made to slow it down at once: %s', (_, code, language) => {
     // a student could send this: the professor's review screen stood still for 9 seconds
     const start = performance.now();
-    render(<CodeEditor value={code} autocomplete={false} readOnly />);
+    render(<CodeEditor value={code} autocomplete={false} readOnly language={language} />);
     expect(performance.now() - start).toBeLessThan(2000);
   });
 

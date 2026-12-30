@@ -32,10 +32,15 @@ export interface CodeEditorProps {
 }
 
 /**
- * One step of indentation: the one the code's first block has, else four spaces, as most Python.
+ * One step of indentation: the one the code's first block has, else `usual`.
  * CodeMirror needs the right one: with another, Enter leaves the block or breaks its indentation.
  */
-function blockIndent(code: string): string {
+function blockIndent(
+  code: string,
+  blockHeader: RegExp,
+  commentLine: RegExp,
+  usual: string,
+): string {
   let header: string | undefined; // how far in the last line is, when it starts a block
   let comment: string | undefined; // the step of a comment, for a block without code yet
   // line by line: one expression over the whole code took seconds for code made to slow it down
@@ -43,24 +48,49 @@ function blockIndent(code: string): string {
     if (!line.trim()) continue;
     const inBlock = header !== undefined && line.startsWith(header);
     const step = inBlock ? /^( +|\t+)\S/.exec(line.slice(header!.length))?.[1] : undefined;
-    if (/^[ \t]*#/.test(line)) {
+    if (commentLine.test(line)) {
       comment ??= step;
       continue;
     }
     if (step) return step;
-    header = BLOCK_HEADER.exec(line)?.[1];
+    header = blockHeader.exec(line)?.[1];
   }
-  return comment ?? '    ';
+  return comment ?? usual;
 }
 // s: without it, U+2028 in a comment stops each `.*` and makes this take seconds again
-const BLOCK_HEADER =
+const PYTHON_BLOCK =
   /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?$/s;
+// (?=\S): without it, a line that starts with many spaces takes seconds
+const JAVASCRIPT_BLOCK = /^([ \t]*)(?=\S).*\{[ \t]*(?:\/\/.*)?$/s;
+
+// "text", 'text' and // comments, kept as they are; then `text` and /* comments */
+// shortcut: a regular expression with ` or /* in it hides code, use the syntax tree if that matters
+const JAVASCRIPT_TEXTS =
+  /("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|\/\/[^\n]*)|`(?:[^`\\]|\\.)*`?|\/\*.*?(?:\*\/[ \t]*|$)/gs;
+
+/** The code without what can hold lines that aren't code: `text` and comments of several lines. */
+function withoutLongTexts(code: string): string {
+  return code.replace(JAVASCRIPT_TEXTS, (text: string, kept: string | undefined, at: number) => {
+    const endsLine = (code[at + text.length] ?? '\n') === '\n';
+    return kept ?? (endsLine ? '//' : ''); // on its own line, a comment still shows the step
+  });
+}
 
 // a Record, so a new language doesn't compile until it's here
 const languages: Record<Language, Extension> = {
-  python: [python(), indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString()))],
+  python: [
+    python(),
+    indentUnit.compute(['doc'], ({ doc }) =>
+      blockIndent(doc.toString(), PYTHON_BLOCK, /^[ \t]*#/, '    '),
+    ),
+  ],
   sql: sql({ dialect: SQLite }),
-  javascript: javascript(),
+  javascript: [
+    javascript(),
+    indentUnit.compute(['doc'], ({ doc }) =>
+      blockIndent(withoutLongTexts(doc.toString()), JAVASCRIPT_BLOCK, /^[ \t]*\/\//, '  '),
+    ),
+  ],
 };
 
 const languageConfig = new Compartment();
