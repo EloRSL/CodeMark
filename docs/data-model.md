@@ -96,7 +96,7 @@ Primary key `(exam_id, enrolment_no)`. No rows for an exam means there is no cla
 | type | text | a `JobType` |
 | payload | text (JSON) | validated with `JobPayloads[type]` |
 | status | text | `queued`, `running`, `done`, `failed` |
-| attempts | integer | not null, default 0; counts started attempts, except budget waits |
+| attempts | integer | not null, default 0; counts claims, except budget waits; above 5 a claim runs only `onFailed`; set back to 5 when `onFailed` throws |
 | run_after | integer | not null; the earliest time it may run |
 | locked_until | integer | null; set while running |
 | last_error | text | null |
