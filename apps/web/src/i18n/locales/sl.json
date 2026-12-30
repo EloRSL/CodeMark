@@ -297,6 +297,7 @@
     "testInput": "Vhod",
     "expectedOutput": "Pričakovan izpis",
     "actualOutput": "Dobljen izpis",
+    "emptyOutput": "(brez izpisa)",
     "testStderr": "Izpis napak",
     "testTimedOut": "Časovna omejitev je prekoračena",
     "testExitCode": "Izhodna koda: {{code}}",

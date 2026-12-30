@@ -23,11 +23,14 @@ const Output = memo(function Output({
   language: Language;
   isInput?: boolean;
 }) {
+  const { t } = useTranslation();
+  // a query without rows: quotes would look like a row with an empty text
+  const nothing = value === '' && !isInput && language !== 'python';
   return (
     <p className={cn('flex gap-[1ch]', failed && 'text-destructive')}>
       <span className="shrink-0">{label}:</span>
       <span className="min-w-0 break-words whitespace-pre-wrap">
-        {testValue(value, language, isInput)}
+        {nothing ? t('student.emptyOutput') : testValue(value, language, isInput)}
       </span>
     </p>
   );
