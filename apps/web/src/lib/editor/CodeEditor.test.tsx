@@ -165,6 +165,12 @@ describe('CodeEditor', () => {
       'javascript',
     ],
     [
+      'four below a JavaScript object that starts on the line of its bracket',
+      'const p = { x: 1,\n            y: 2 };\nif (a) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
       'four in JavaScript with a comment before the code',
       'function f() {\n    /* x */ if (a) {\n        g();',
       '        ',
@@ -178,7 +184,7 @@ describe('CodeEditor', () => {
     ],
     [
       'four below a JavaScript text of several lines',
-      'const a = `\nf({\n  \\`a: 1\n})`;\nif (a) {\n    g();',
+      'g("x");\nconst a = `\nf({\n  \\`a: 1\n})`;\nif (a) {\n    g();',
       '    ',
       'javascript',
     ],
@@ -232,7 +238,8 @@ describe('CodeEditor', () => {
     ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
     ['JavaScript with U+2028', `${'{//'.repeat(34_000)}\u2028`, 'javascript'],
     ['JavaScript with an open text', `"${'\\"'.repeat(51_000)}`, 'javascript'],
-    ['JavaScript with an open comment', '/*'.repeat(51_000), 'javascript'],
+    ['JavaScript with an open template', `\`${'\\`'.repeat(51_000)}`, 'javascript'],
+    ['JavaScript with an open comment', '/* '.repeat(34_000), 'javascript'],
     ['JavaScript with a line far in', `${' '.repeat(102_000)}x`, 'javascript'],
   ])('opens code made to slow it down at once: %s', (_, code, language) => {
     // a student could send this: the professor's review screen stood still for 9 seconds
