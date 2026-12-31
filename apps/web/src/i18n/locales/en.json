@@ -59,8 +59,8 @@
       "checkNumber": "Check your enrolment number and join again."
     },
     "members": {
-      "open": "Students",
-      "title": "Students",
+      "open": "Enrolment numbers",
+      "title": "Enrolment numbers",
       "empty": "No student has joined yet.",
       "name": "Name",
       "enrolmentNo": "Enrolment number (8 digits)",
@@ -97,11 +97,11 @@
     "edit": "Edit",
     "monitor": "Monitor",
     "create": "Create exam",
-    "createSuccess": "Exam created successfully.",
+    "createSuccess": "Exam created.",
     "preview": "Preview",
     "publish": "Publish exam",
     "saveDraft": "Save draft",
-    "saveSuccess": "Draft saved successfully.",
+    "saveSuccess": "Draft saved.",
     "task": "Task",
     "tasks": "Exam tasks",
     "defaultTaskTitle": "Task {{number}}",
@@ -116,15 +116,17 @@
     "addTest": "Add test",
     "js": "JS",
     "testsHint": {
-      "sql": "The input is the tables (CREATE TABLE and INSERT, SQLite). The output is one line for each row, with | between the columns and no column names. An empty value is NULL, and whole numbers have no .0. A decimal has at most 12 digits in all: 8000.0 / 3 is 2666.66666667. Say in the instructions how to sort the rows.",
-      "javascript": "The program reads with readline() and prints with console.log(). An array prints as [1,2,3]. There is no setTimeout()."
+      "sql": "The input is the tables (CREATE TABLE and INSERT, SQLite). The output is one line for each row, with | between the columns.",
+      "javascript": "The program reads with readline() and prints with console.log(). An array prints as [1,2,3]. There is no setTimeout().",
+      "more": "More",
+      "sqlMore": "There are no column names. An empty value is NULL, and whole numbers have no .0. A decimal has at most 12 digits in all: 8000.0 / 3 is 2666.66666667. Say in the instructions how to sort the rows."
     },
     "languageNote": "Only for this task. The student writes code in the chosen language.",
     "languageLocked": "This task is published, so its language can't change. For another language, add a new task.",
     "addTask": "Add task",
     "settings": "Settings",
     "saveSettings": "Save settings",
-    "settingsSaveSuccess": "Settings saved successfully.",
+    "settingsSaveSuccess": "Settings saved.",
     "closeNow": "Close now",
     "percent": "Percent",
     "points": "Points",
@@ -135,7 +137,7 @@
     "versionNote": "Change note",
     "newVersion": "Publish new version",
     "gradingStates": {
-      "counted": "Counts normally",
+      "counted": "Counts in the grade",
       "bonusOnly": "Bonus points only",
       "excluded": "Excluded from grading"
     },
@@ -151,7 +153,7 @@
       "ai": "AI suggestion",
       "runs": "From tests"
     },
-    "markdownSupported": "Markdown formatting is supported.",
+    "markdownSupported": "You can use Markdown.",
     "search": "Search by title",
     "sort": "Sort",
     "sortOptions": {
@@ -266,7 +268,16 @@
       "opensAt": "Opening time: {{time}}",
       "saveClosing": "Save closing time",
       "tasksInGrade": "Tasks in the grade"
-    }
+    },
+    "saveChanges": "Save changes",
+    "versionLine": "Version {{number}}, published {{time}}",
+    "columns": {
+      "opens": "Opens",
+      "closes": "Closes",
+      "state": "State",
+      "never": "no end"
+    },
+    "noTasks": "Add the first task."
   },
   "student": {
     "instructions": "Instructions",
@@ -279,7 +290,7 @@
     },
     "points": "Points",
     "runPublicTests": "Run public tests",
-    "runningPublicTests": "Running public tests...",
+    "runningPublicTests": "Running public tests …",
     "publicTestsNote": "Public test results do not decide your grade.",
     "noPublicTests": "This task has no public tests.",
     "publicTest": "Test {{number}}",
@@ -296,15 +307,15 @@
     "submissionsUnavailable": "Your earlier submissions couldn't be loaded. They are stored; reload to see their receipts.",
     "submittedLate": "Submitted late",
     "submit": "Submit for grading",
-    "submitConfirm": "Are you sure you want to submit your code for grading?",
-    "submitLateConfirm": "Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?",
+    "submitConfirm": "You can submit it again until the exam ends.",
+    "submitLateConfirm": "Time is up. Your submission may be marked late.",
     "unsubmittedChanges": "Unsubmitted changes",
     "codeHashUnavailable": "Could not check for unsubmitted changes.",
-    "submitting": "Submitting...",
+    "submitting": "Submitting …",
     "submittedAt": "Submitted at {{time}}",
     "submissionId": "Submission ID",
     "submissionHash": "SHA-256",
-    "retryingSubmission": "Connection lost. Retrying submission...",
+    "retryingSubmission": "Connection lost. Retrying submission …",
     "nameWarning": "Don't write your name in your code.",
     "timeLeft": "Time remaining",
     "timeIsUp": "Time is up",
@@ -368,20 +379,22 @@
       "tooBig": "The file is too big to submit.",
       "unreadable": "The file couldn't be read."
     },
-    "previousTask": "Previous"
+    "previousTask": "Previous",
+    "submitTitle": "Submit this task?",
+    "receipt": "Receipt",
+    "opensNote": "The tasks then appear on this page."
   },
   "grading": {
     "title": "AI grading",
     "queued": "Waiting to be graded: {{jobs}}",
     "failed": "Grading failed: {{jobs}}",
-    "neurons": "Neurons used today: {{used}} of {{budget}}",
     "finish": "Should finish by: {{time}}",
     "noEstimate": "No finish time yet."
   },
   "results": {
     "title": "Results",
     "open": "See your results",
-    "notReleased": "Your results aren't released yet.",
+    "notReleased": "Your results aren't released yet. They appear here once your professor releases them.",
     "label": "Suggested by AI, confirmed by your professor",
     "grade": "Grade: {{grade}}",
     "total": "Total: {{total, number}} of {{max, number}} ({{percent, number}} %)",
@@ -415,7 +428,7 @@
       "student": "Student",
       "enrolmentNo": "Enrolment number",
       "submitted": "Submitted tasks",
-      "submittedAndFinished": "Submitted tasks · finished",
+      "submittedAndFinished": "Submitted tasks and finish",
       "of": "{{done}} of {{total}}",
       "finishedAt": "finished at {{time}}",
       "joined": "Students joined: {{count}}",
@@ -427,7 +440,7 @@
       "task": "Task",
       "taskNumber": "Task {{number}}",
       "arrived": "Submitted",
-      "afterClosing": "{{time}} · {{minutes}} min",
+      "afterClosing": "{{time}}, {{minutes}} min late",
       "state": "State",
       "decision": "Decision",
       "pending": "Waiting",
@@ -487,7 +500,7 @@
       "done": "Done",
       "manual": "Grade by hand"
     },
-    "confirmedCount": "{{confirmed}} of {{criteria}}",
+    "confirmedCount": "criteria: {{confirmed}} of {{criteria}}",
     "release": "Release results",
     "releaseConfirm": "Release the results to every student? This can't be undone.",
     "released": "The results are released.",
@@ -533,7 +546,10 @@
     "countsFailed": "The number of graded submissions couldn't be updated.",
     "confirmNew": "Confirm",
     "actorAi": "AI",
-    "testCrashed": "The program stopped with an error."
+    "testCrashed": "The program stopped with an error.",
+    "historyWho": "Who",
+    "historyWhen": "When",
+    "releaseMissing": "{{graded}} of {{total}} submissions are graded. Release works once all are."
   },
   "statistics": {
     "open": "Statistics",
@@ -541,21 +557,17 @@
     "submitted": "{{submitted}} of {{students}} students submitted.",
     "confirmedOnly": "Only confirmed points count.",
     "notGraded": "Grades are calculated for {{graded}} of {{submitted}} students. The points of the others aren’t confirmed yet.",
-    "averageGrade": "Average grade",
-    "median": "Median {{median}}",
     "averagePoints": "Average points",
-    "pointsOf": "{{points}} of {{max}} points",
-    "passed": "Passed",
-    "passedOf": "{{passed}} of {{graded}}",
-    "ofGraded": "{{percent}} of those graded",
     "aiKept": "AI suggestions kept",
-    "aiKeptNote": "{{count}} of {{total}} · {{higher}} higher, {{lower}} lower",
     "distribution": "Grade distribution",
-    "grade": "Grade {{grade}}",
     "tasks": "Tasks",
     "tasksNote": "From hardest to easiest by average points.",
     "task": "Task",
-    "testsPassed": "Hidden tests passed"
+    "testsPassed": "Hidden tests passed",
+    "summaryGrade": "Average grade {{average}} (median {{median}}).",
+    "summaryPassed": "{{passed}} of {{graded}} passed.",
+    "summaryPoints": "On average {{points}} of {{max}} points ({{percent}}).",
+    "summaryAi": "AI suggestions kept {{share}}: {{count}} of {{total}}, {{higher}} scored higher, {{lower}} lower."
   },
   "trial": {
     "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",

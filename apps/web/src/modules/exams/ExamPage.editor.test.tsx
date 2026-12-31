@@ -159,7 +159,7 @@ const typeTask = (value: string) => {
   show('exams.tasks');
   fireEvent.change(screen.getByLabelText(taskTitle), { target: { value } });
 };
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const typeSetting = (field: string, value: string) => {
   show('exams.settings');
   fireEvent.change(screen.getByLabelText(`exams.fields.${field}`), { target: { value } });
@@ -182,7 +182,7 @@ describe('a closed exam', () => {
       throw new ApiClientError('INTERNAL', 500, 'broken');
     };
     typeTask('New title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(client.getQueryState(['exam', examId])?.status).toBe('error'));
     expect((screen.getByLabelText(taskTitle) as HTMLInputElement).value).toBe('New title');
   });
@@ -203,7 +203,7 @@ describe('a closed exam', () => {
       throw new ApiClientError('BAD_REQUEST', 400, 'invalid');
     };
     typeTask('New title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     expect(await screen.findByText('exams.closedNotice')).toBeTruthy();
   });
 
@@ -312,7 +312,7 @@ describe('leaving and signing out', () => {
   it('says that the draft is saved only until the next change', async () => {
     await openExam();
     typeTask('New title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await screen.findByText('exams.saveSuccess');
     typeTask('Newer title');
     expect(screen.queryByText('exams.saveSuccess')).toBeNull();
@@ -323,7 +323,7 @@ describe('leaving and signing out', () => {
     const before = screen.getByLabelText<HTMLInputElement>(taskTitle).value;
     handlers['exams.saveDraft'] = fail;
     typeTask('New title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(pageAlerts()).toHaveLength(1));
     typeTask('Newer title');
     expect(pageAlerts()).toHaveLength(1);
@@ -472,7 +472,7 @@ describe('the header', () => {
     await openExam();
     expect(screen.getByRole('button', { name: 'accounts.members.open' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'review.open' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'exams.saveDraft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^exams\.save(Draft|Changes)$/ })).toBeNull();
     expect(screen.getByText('TEST-CODE')).toBeTruthy();
     cleanup();
 
@@ -500,7 +500,7 @@ describe('the task list', () => {
     await openExam();
     fireEvent.click(screen.getByRole('button', { name: /exams\.task 2/ }));
     typeTask('Second, changed');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(savedTitles()).toEqual(['Old title', 'Second, changed']));
   });
 
@@ -521,7 +521,7 @@ describe('the task list', () => {
     await openExam();
     press('exams.removeTask: Old title');
     expect(screen.getByLabelText<HTMLInputElement>(taskTitle).value).toBe('Second');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(savedTitles()).toEqual(['Second']));
   });
 });
@@ -707,7 +707,7 @@ describe('a reload of the exam', () => {
       () => {
         handlers['exams.saveDraft'] = closedOnServer;
         typeTask('New title');
-        press('exams.saveDraft');
+        press(/^exams\.save(Draft|Changes)$/);
       },
     ],
     [
@@ -731,7 +731,7 @@ describe('a reload of the exam', () => {
     const another = vi.fn().mockRejectedValue(new Error('broken'));
     await client.prefetchQuery({ queryKey: ['exam', 'another'], queryFn: another });
     typeTask('New title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await screen.findByText('exams.saveSuccess');
     expect(another).toHaveBeenCalledOnce();
   });
@@ -784,7 +784,7 @@ describe('the draft', () => {
     await waitFor(() => expect(client.getQueryState(['exam', examId])?.status).toBe('error'));
     handlers['exams.get'] = () => new Promise(() => undefined); // the new reload never answers
     typeTask('New title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() =>
       expect(client.getQueryData(['exam', examId])).toHaveProperty(
         'draft.tasks.0.title',
@@ -812,10 +812,10 @@ describe('a draft that is also open somewhere else', () => {
     handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 5 });
     await openExam();
     typeTask('First');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await screen.findByText('exams.saveSuccess');
     typeTask('Second');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(sentRevs()).toEqual([4, 5]));
   });
 
@@ -824,7 +824,7 @@ describe('a draft that is also open somewhere else', () => {
     server = stored('Their title', 1);
     handlers['exams.saveDraft'] = conflict;
     typeTask('My title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() =>
       expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftConflict']),
     );
@@ -881,7 +881,7 @@ describe('a draft that is also open somewhere else', () => {
     server = stored('Their title', 1);
     handlers['exams.saveDraft'] = conflict;
     typeTask('My title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(pageAlerts()).toHaveLength(1));
     vi.useFakeTimers();
     typeTask('My second title');
@@ -911,21 +911,21 @@ describe('a draft that is also open somewhere else', () => {
         throw new NetworkError('lost');
       };
       typeTask('First');
-      press('exams.saveDraft');
+      press(/^exams\.save(Draft|Changes)$/);
       await waitFor(() => expect(pageAlerts()).toHaveLength(1));
       if (offline) {
         handlers['exams.saveDraft'] = () => {
           throw new NetworkError('offline');
         };
         typeTask('Never arrives');
-        press('exams.saveDraft');
+        press(/^exams\.save(Draft|Changes)$/);
         await waitFor(() => expect(sentRevs()).toHaveLength(2));
         await waitFor(() => expect(pageAlerts()).toHaveLength(1));
       }
       handlers['exams.saveDraft'] = () =>
         sentRevs().at(-1) === 1 ? { savedAt: '', rev: 2 } : conflict();
       typeTask('Second');
-      press('exams.saveDraft');
+      press(/^exams\.save(Draft|Changes)$/);
       await waitFor(() => expect(sentRevs()).toEqual([0, ...(offline ? [0] : []), 0, 1]));
       await waitFor(() => expect(pageAlerts()).toEqual([]));
     },
@@ -937,13 +937,13 @@ describe('a draft that is also open somewhere else', () => {
       throw new NetworkError('offline');
     };
     typeTask('Never arrives');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(pageAlerts()).toHaveLength(1));
     server = stored('Their title', 1);
     handlers['exams.saveDraft'] = () =>
       sentRevs().at(-1) === 1 ? { savedAt: '', rev: 2 } : conflict();
     typeTask('My title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() =>
       expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftConflict']),
     );
@@ -958,7 +958,7 @@ describe('a draft that is also open somewhere else', () => {
       throw new NetworkError('lost');
     };
     typeTask('Sent, then undone');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(pageAlerts()).toHaveLength(1));
     typeTask('Old title');
     handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 2 });
@@ -982,7 +982,7 @@ describe('a draft that is also open somewhere else', () => {
     );
     await screen.findByText('exams.draftTakenOver');
     typeTask('My title');
-    press('exams.saveDraft');
+    press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() =>
       expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['exams.draftConflict']),
     );
@@ -993,7 +993,7 @@ describe('the overview of a published exam', () => {
   it('is the first thing shown, with the join code and no draft buttons', async () => {
     await openExam(undefined, { onTasks: false });
     expect(screen.getByText(server.joinCode)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'exams.saveDraft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^exams\.save(Draft|Changes)$/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'exams.preview' })).toBeNull();
   });
 

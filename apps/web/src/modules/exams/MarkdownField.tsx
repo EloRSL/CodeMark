@@ -6,7 +6,6 @@ import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
-import { RequiredLabel } from './formParts';
 
 /** What each toolbar button puts around the selected text (or around the cursor). */
 const FORMATS = {
@@ -50,7 +49,7 @@ export function formatMarkdown(
 /** A text area with the toolbar of the design: Markdown around the selection (A2-urejanje). */
 export function MarkdownField({
   label,
-  required = false,
+  note,
   value,
   onChange,
   maxLength,
@@ -58,7 +57,8 @@ export function MarkdownField({
   minHeight,
 }: {
   label: string;
-  required?: boolean;
+  /** A line under the field. */
+  note?: string;
   value: string;
   onChange: (value: string) => void;
   maxLength: number;
@@ -84,12 +84,8 @@ export function MarkdownField({
 
   return (
     <Field data-invalid={error !== null}>
-      {required ? (
-        <RequiredLabel htmlFor={id}>{label}</RequiredLabel>
-      ) : (
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      )}
-      <div className="overflow-hidden rounded-lg border border-input bg-card focus-within:border-ring focus-within:ring-2 focus-within:ring-ring group-data-[invalid=true]/field:border-destructive">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className="overflow-hidden rounded-lg border border-input bg-card focus-within:border-ring focus-within:ring-2 focus-within:ring-ring group-data-[invalid=true]/field:border-destructive group-data-[invalid=true]/field:focus-within:ring-destructive">
         <div
           role="toolbar"
           aria-label={`${label}: ${t('exams.markdown.toolbar')}`}
@@ -113,7 +109,6 @@ export function MarkdownField({
         <Textarea
           ref={area}
           id={id}
-          required={required}
           maxLength={maxLength}
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
@@ -123,6 +118,7 @@ export function MarkdownField({
           onChange={(event) => onChange(event.target.value)}
         />
       </div>
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </Field>
   );

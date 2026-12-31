@@ -125,7 +125,7 @@ export function PublicTests({
             ({ test, name, result }) =>
               result && (
                 <article key={test.id} className="space-y-1">
-                  <h4 className="text-[13px] font-semibold">{name}</h4>
+                  <h4 className="text-sm font-semibold">{name}</h4>
                   <p className="font-mono text-xs text-muted-foreground">
                     {t('student.testExitCode', { code: result.exitCode })}
                   </p>
@@ -149,11 +149,11 @@ export function PublicTests({
   );
 
   return (
-    <div className="space-y-2">
+    <div className="contents">
       <Button
         type="button"
         variant="secondary"
-        className="min-h-11 w-full"
+        className="min-h-11"
         disabled={running || task.publicTests.length === 0}
         onClick={() => void run()}
       >

@@ -147,6 +147,7 @@ export function CodeFileDrop({
               </Button>
             </DialogClose>
             <Button
+              variant="destructive"
               onClick={() => {
                 if (asked) onCode(asked.text);
                 setAsked(null);

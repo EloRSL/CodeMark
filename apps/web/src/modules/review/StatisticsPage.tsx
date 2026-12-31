@@ -30,11 +30,11 @@ export function StatisticsPage() {
   usePageTitle(t('statistics.title'), summary?.title);
 
   return (
-    <div className="-m-4 min-h-[calc(100dvh-4rem)] bg-background sm:-m-6">
+    <div className="-m-4 flex-1 bg-background sm:-m-6">
       <HeaderSlot back={`/exams/${encodeURIComponent(examId)}`} />
       {summary && (
         <div className="flex flex-wrap items-center gap-3 border-b bg-card px-4 py-4 sm:px-6">
-          <p className="min-w-0 text-2xl font-bold break-words">{summary.title}</p>
+          <p className="min-w-0 text-xl font-bold break-words">{summary.title}</p>
           <Badge size="lg" variant={EXAM_STATE_BADGE[summary.state]}>
             {t(`exams.states.${summary.state}`)}
           </Badge>
@@ -46,11 +46,11 @@ export function StatisticsPage() {
           </Button>
         </div>
       )}
-      <div className="mx-auto max-w-[960px] space-y-5 px-4 py-8">
-        <h1 className="text-[28px] font-bold">{t('statistics.title')}</h1>
+      <div className="max-w-[1200px] space-y-6 px-4 py-6 sm:px-6">
+        <h1 className="text-base font-bold">{t('statistics.title')}</h1>
         {error && <Alert>{t(errorKey(error))}</Alert>}
         {statistics.isLoading && (
-          <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
+          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
         )}
         {statistics.data && <Statistics data={statistics.data} />}
       </div>
@@ -76,72 +76,66 @@ function Statistics({ data }: { data: ExamStatistics }) {
 
   return (
     <>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t('statistics.submitted', { submitted: data.submitted, students: data.students })}{' '}
         {t('statistics.confirmedOnly')}
       </p>
       {data.graded < data.submitted && (
-        <Alert variant="warning">
+        <p className="text-sm font-semibold">
           {t('statistics.notGraded', { graded: data.graded, submitted: data.submitted })}
-        </Alert>
+        </p>
       )}
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Figure
-          label={t('statistics.averageGrade')}
-          value={data.averageGrade === null ? '—' : number(data.averageGrade)}
-          note={
-            data.medianGrade !== null &&
-            t('statistics.median', { median: number(data.medianGrade) })
-          }
-        />
-        <Figure
-          label={t('statistics.averagePoints')}
-          value={percent(data.averagePercent)}
-          note={
-            data.averagePoints !== null &&
-            t('statistics.pointsOf', {
-              points: number(data.averagePoints),
-              max: number(data.max),
-            })
-          }
-        />
-        <Figure
-          label={t('statistics.passed')}
-          value={t('statistics.passedOf', { passed: data.passed, graded: data.graded })}
-          note={
-            hasGrades &&
-            t('statistics.ofGraded', { percent: percent((data.passed / data.graded) * 100) })
-          }
-        />
-        <Figure
-          label={t('statistics.aiKept')}
-          value={share(data.ai)}
-          note={data.ai.total > 0 && t('statistics.aiKeptNote', data.ai)}
-        />
-      </dl>
+      {hasGrades && (
+        <>
+          <p className="max-w-[65ch] text-base">
+            {[
+              data.averageGrade !== null &&
+                data.medianGrade !== null &&
+                t('statistics.summaryGrade', {
+                  average: number(data.averageGrade),
+                  median: number(data.medianGrade),
+                }),
+              t('statistics.summaryPassed', { passed: data.passed, graded: data.graded }),
+              data.averagePoints !== null &&
+                t('statistics.summaryPoints', {
+                  points: number(data.averagePoints),
+                  max: number(data.max),
+                  percent: percent(data.averagePercent),
+                }),
+              data.ai.total > 0 && t('statistics.summaryAi', { share: share(data.ai), ...data.ai }),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+
+          <section className={PANEL}>
+            <h2 className="text-base font-bold">{t('statistics.distribution')}</h2>
+            <ul className="mt-4 flex max-w-md items-end gap-3 border-b sm:gap-5">
+              {data.grades.map((count, index) => (
+                <li key={index} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                  <span className="text-sm font-bold">{count}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn('w-8', index === 0 ? 'bg-destructive' : 'bg-primary')}
+                    style={{ height: `${(count / tallest) * 120}px` }}
+                  />
+                </li>
+              ))}
+            </ul>
+            <div aria-hidden="true" className="flex max-w-md gap-3 pt-1 sm:gap-5">
+              {data.grades.map((_, index) => (
+                <span key={index} className="flex-1 text-center text-sm text-muted-foreground">
+                  {index + 5}
+                </span>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       <section className={PANEL}>
-        <h2 className="text-lg font-bold">{t('statistics.distribution')}</h2>
-        <ul className="mt-4 flex items-end justify-center gap-2 sm:gap-6">
-          {data.grades.map((count, index) => (
-            <li key={index} className="flex w-28 min-w-0 flex-col items-center gap-2">
-              <span className="text-[13px] font-bold">{count}</span>
-              <span
-                aria-hidden="true"
-                className={cn('w-full rounded-lg', index === 0 ? 'bg-destructive' : 'bg-primary')}
-                style={{ height: `${(count / tallest) * 140}px` }}
-              />
-              <span className="text-[13px] text-muted-foreground">
-                {t('statistics.grade', { grade: index + 5 })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className={PANEL}>
-        <h2 className="text-lg font-bold">{t('statistics.tasks')}</h2>
-        <p className="mb-2 text-[13px] text-muted-foreground">{t('statistics.tasksNote')}</p>
+        <h2 className="text-base font-bold">{t('statistics.tasks')}</h2>
+        <p className="mb-2 text-sm text-muted-foreground">{t('statistics.tasksNote')}</p>
         <Table className="min-w-[560px] [&_td]:border-b-0 [&_td]:align-middle">
           <thead>
             <tr>
@@ -174,15 +168,5 @@ function Statistics({ data }: { data: ExamStatistics }) {
         </Table>
       </section>
     </>
-  );
-}
-
-function Figure({ label, value, note }: { label: string; value: string; note: string | false }) {
-  return (
-    <div className={PANEL}>
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="text-[28px] leading-tight font-bold">{value}</dd>
-      {note && <dd className="text-[13px] text-muted-foreground">{note}</dd>}
-    </div>
   );
 }

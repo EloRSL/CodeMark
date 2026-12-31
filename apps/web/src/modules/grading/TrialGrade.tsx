@@ -1,5 +1,5 @@
 import type { Task } from '@codemark/contracts';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +26,7 @@ export function TrialGrade({ examId, task }: { examId: string; task: Task }) {
 
   return (
     <div className="flex flex-col items-start gap-3 border-t pt-3">
-      <p className="text-[13px] text-muted-foreground">{t('trial.hint')}</p>
+      <p className="text-sm text-muted-foreground">{t('trial.hint')}</p>
       <div className="w-full [&_.cm-content]:min-h-24! [&_.cm-editor]:rounded-lg! [&_.cm-editor]:bg-card">
         <CodeEditor
           value={code}
@@ -47,11 +47,11 @@ export function TrialGrade({ examId, task }: { examId: string; task: Task }) {
         disabled={trial.isPending || code.trim() === ''}
         onClick={() => trial.mutate()}
       >
-        <PlusIcon aria-hidden="true" />
+        <PlayIcon aria-hidden="true" />
         {t('trial.run')}
       </Button>
       {trial.isPending && (
-        <p role="status" className="text-[13px] text-muted-foreground">
+        <p role="status" className="text-sm text-muted-foreground">
           {t('common.loading')}
         </p>
       )}

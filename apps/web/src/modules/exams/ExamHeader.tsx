@@ -1,7 +1,7 @@
 import type { ExamForProfessor } from '@codemark/contracts';
 import { isClosed } from '@/lib/examState';
 import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar';
-import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
@@ -69,14 +69,14 @@ export function ExamHeader({
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
-      <h1 className="min-w-0 text-2xl font-bold break-words">{exam.title}</h1>
+      <h1 className="min-w-0 text-xl font-bold break-words">{exam.title}</h1>
       <Badge size="lg" variant={EXAM_STATE_BADGE[exam.state]}>
         {t(`exams.states.${exam.state}`)}
       </Badge>
       {!isDraft && !overview && (
-        <p className="flex items-baseline gap-2 text-[13px] text-muted-foreground">
+        <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
           {t('exams.joinCode')}:{' '}
-          <code className="font-mono text-lg font-bold tracking-wider text-primary">
+          <code className="font-mono text-base font-bold tracking-wider text-foreground">
             {joinCode}
           </code>
         </p>
@@ -84,7 +84,7 @@ export function ExamHeader({
       {/* always there and as wide without its text, so a save by itself doesn't move the page */}
       <p
         role="status"
-        className="min-w-32 flex-1 text-right text-[13px] leading-4 text-primary-hover max-sm:min-w-full max-sm:text-left max-sm:empty:hidden"
+        className="min-w-32 flex-1 text-right text-sm leading-4 text-primary-hover max-sm:min-w-full max-sm:text-left max-sm:empty:hidden"
       >
         {saved && t('exams.saveSuccess')}
       </p>
@@ -116,21 +116,22 @@ export function ExamHeader({
             </a>
           </Button>
         )}
+        {/* released: the grading is done, the page only corrects it */}
         {closed && (
-          <Button onClick={onReview}>
+          <Button variant={exam.state === 'released' ? 'secondary' : 'default'} onClick={onReview}>
             <PencilSimpleIcon aria-hidden="true" />
-            {t('review.open')}
+            {t(exam.state === 'released' ? 'results.title' : 'review.open')}
           </Button>
         )}
         {!closed && !overview && (
           <Button variant="outline" disabled={saving || !hasDraft} onClick={onSaveDraft}>
             <FloppyDiskIcon aria-hidden="true" />
-            {t('exams.saveDraft')}
+            {t(isDraft ? 'exams.saveDraft' : 'exams.saveChanges')}
           </Button>
         )}
         {isDraft && (
           <Button disabled={publishing || saving} onClick={() => setPublishOpen(true)}>
-            <DoorOpenIcon aria-hidden="true" />
+            <PaperPlaneTiltIcon aria-hidden="true" />
             {t('exams.publish')}
           </Button>
         )}
@@ -164,7 +165,7 @@ export function ExamHeader({
                 onPublish();
               }}
             >
-              <DoorOpenIcon aria-hidden="true" />
+              <PaperPlaneTiltIcon aria-hidden="true" />
               {t('exams.publish')}
             </Button>
           </DialogFooter>

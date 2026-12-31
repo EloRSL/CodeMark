@@ -30,17 +30,17 @@ export function MembersPage() {
   usePageTitle(t('accounts.members.title'), exam.data?.exam.title);
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5 sm:py-2">
+    <div className="flex w-full max-w-[1200px] flex-col gap-5 sm:py-2">
       <HeaderSlot back={`/exams/${encodeURIComponent(examId)}`} title={exam.data?.exam.title} />
       <h2 className="text-[28px] font-bold">{t('accounts.members.title')}</h2>
-      {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+      {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {error && <Alert>{t(errorKey(error))}</Alert>}
       {members?.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('accounts.members.empty')}</p>
       )}
       {members && members.length > 0 && (
-        <div className="rounded-xl border bg-card px-5 py-2">
-          <Table className="[&_td]:border-b-0">
+        <div>
+          <Table className="max-w-2xl [&_td]:align-middle">
             <thead>
               <tr>
                 <Th>{t('accounts.members.name')}</Th>
@@ -83,7 +83,7 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
 
   return (
     <tr>
-      <Td className="w-64 pt-5">{member.name}</Td>
+      <Td className="w-64">{member.name}</Td>
       <Td>
         <form
           className="flex min-w-64 flex-wrap items-center gap-2"
@@ -105,20 +105,18 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
               update.reset(); // an old error or "Saved" no longer fits the new number
             }}
           />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={
-              update.isPending ||
-              enrolmentNo === member.enrolmentNo ||
-              !EnrolmentNo.safeParse(enrolmentNo).success
-            }
-          >
-            <FloppyDiskIcon aria-hidden="true" />
-            {t('accounts.members.save')}
-          </Button>
+          {enrolmentNo !== (member.enrolmentNo ?? '') && (
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={update.isPending || !EnrolmentNo.safeParse(enrolmentNo).success}
+            >
+              <FloppyDiskIcon aria-hidden="true" />
+              {t('accounts.members.save')}
+            </Button>
+          )}
           {update.isError && (
-            <p id={errorId} role="alert" className="text-[13px] text-destructive">
+            <p id={errorId} role="alert" className="text-sm text-destructive">
               {/* The general text tells a joining student to ask the professor; this is the professor. */}
               {update.error instanceof ApiClientError && update.error.code === 'ENROLMENT_TAKEN'
                 ? t('accounts.members.enrolmentTaken')
@@ -126,7 +124,7 @@ function MemberRow({ examId, member }: { examId: string; member: SubmissionListM
             </p>
           )}
           {/* Always present, so screen readers announce the text when it appears. */}
-          <p role="status" className="text-[13px] text-primary-hover">
+          <p role="status" className="text-sm text-primary-hover">
             {update.isSuccess && t('accounts.members.saved')}
           </p>
         </form>

@@ -1,22 +1,16 @@
-import { CreateExamBody, type ExamState } from '@codemark/contracts';
-import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
-import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { CreateExamBody } from '@codemark/contracts';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { cn } from 'cn';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { Alert, SavedAlert } from '@/components/ui/alert';
-import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -27,24 +21,13 @@ import { Input } from '@/components/ui/input';
 import { api, errorKey } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { usePageTitle } from '@/lib/pageTitle';
-import {
-  existsInLjubljana,
-  formatExamDateTime,
-  LAST_TIME,
-  parseLjubljanaDateTime,
-} from './dateTime';
+import { existsInLjubljana, LAST_TIME, parseLjubljanaDateTime } from './dateTime';
+import { ExamTable } from './ExamTable';
 import { RequiredLabel, Select } from './formParts';
 
 type Sort = 'opening-newest' | 'opening-oldest' | 'title-asc' | 'title-desc';
 
-/** What a professor does next with an exam in each state. */
-const ACTION = {
-  draft: { key: 'exams.edit', Icon: PencilSimpleIcon },
-  scheduled: { key: 'exams.edit', Icon: PencilSimpleIcon },
-  open: { key: 'exams.monitor', Icon: EyeIcon },
-  closed: { key: 'review.open', Icon: PencilSimpleIcon },
-  released: { key: 'review.open', Icon: PencilSimpleIcon },
-} as const satisfies Record<ExamState, { key: string; Icon: unknown }>;
+const PAGE_SIZE = 10;
 
 export function ExamsPage() {
   const { t, i18n } = useTranslation();
@@ -58,7 +41,6 @@ export function ExamsPage() {
   const [practice, setPractice] = useState(false);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<Sort>('opening-newest');
-  const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const list = useQuery({
     queryKey: ['exams'],
@@ -101,12 +83,12 @@ export function ExamsPage() {
       const byOpening = Date.parse(a.opensAt) - Date.parse(b.opensAt);
       return sort === 'opening-newest' ? -byOpening : byOpening;
     });
-  const pageCount = Math.max(1, Math.ceil(filteredExams.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(filteredExams.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-  const visibleExams = filteredExams.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const visibleExams = filteredExams.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col gap-3 sm:py-2">
+    <div className="flex max-w-[1200px] flex-col gap-6 sm:py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] leading-tight font-bold">{t('exams.title')}</h1>
         {me?.role === 'professor' && (
@@ -129,7 +111,10 @@ export function ExamsPage() {
                 {t('exams.addExam')}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+            <DialogContent
+              aria-describedby={undefined}
+              className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+            >
               <form
                 className="grid gap-4"
                 noValidate
@@ -138,11 +123,8 @@ export function ExamsPage() {
                   create.mutate();
                 }}
               >
-                <DialogHeader className="gap-4">
+                <DialogHeader>
                   <DialogTitle>{t('exams.addExam')}</DialogTitle>
-                  <DialogDescription className="leading-[1.2]">
-                    {t('exams.createNote')}
-                  </DialogDescription>
                 </DialogHeader>
                 <Field>
                   <RequiredLabel htmlFor="exam-title">{t('exams.fields.examTitle')}</RequiredLabel>
@@ -247,120 +229,81 @@ export function ExamsPage() {
         <SavedAlert onClose={create.reset}>{t('exams.createSuccess')}</SavedAlert>
       )}
 
-      {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+      {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {/* Not after a create: the new exam isn't in the list until it is loaded again. */}
       {list.data?.exams.length === 0 && !create.isSuccess && (
-        <p className="text-sm leading-[1.2] text-muted-foreground">{t('exams.noExams')}</p>
+        <p className="text-sm text-muted-foreground">{t('exams.noExams')}</p>
       )}
       {list.data && list.data.exams.length > 0 && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field>
-              <FieldLabel htmlFor="exam-search">{t('exams.search')}</FieldLabel>
-              <Input
-                id="exam-search"
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="exam-sort">{t('exams.sort')}</FieldLabel>
-              <Select
-                id="exam-sort"
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value as Sort);
-                  setPage(1);
-                }}
-              >
-                <option value="opening-newest">{t('exams.sortOptions.openingNewest')}</option>
-                <option value="opening-oldest">{t('exams.sortOptions.openingOldest')}</option>
-                <option value="title-asc">{t('exams.sortOptions.titleAsc')}</option>
-                <option value="title-desc">{t('exams.sortOptions.titleDesc')}</option>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="exam-page-size">{t('exams.pageSize')}</FieldLabel>
-              <Select
-                id="exam-page-size"
-                value={pageSize}
-                onChange={(event) => {
-                  setPageSize(Number(event.target.value));
-                  setPage(1);
-                }}
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-              </Select>
-            </Field>
-          </div>
           <div className="flex flex-col gap-3">
-            {visibleExams.map((exam) => {
-              const { key, Icon } = ACTION[exam.state];
-              return (
-                <Link
-                  key={exam.id}
-                  to={`/exams/${exam.id}`}
-                  className="flex flex-col gap-3 rounded-xl border bg-card px-5 py-4 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center"
+            <div className="flex flex-wrap items-end gap-3">
+              <Field className="min-w-0 flex-1 basis-40">
+                <FieldLabel htmlFor="exam-search">{t('exams.search')}</FieldLabel>
+                <Input
+                  id="exam-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </Field>
+              <Field className="w-auto max-sm:w-full">
+                <FieldLabel htmlFor="exam-sort">{t('exams.sort')}</FieldLabel>
+                <Select
+                  id="exam-sort"
+                  value={sort}
+                  onChange={(event) => {
+                    setSort(event.target.value as Sort);
+                    setPage(1);
+                  }}
                 >
-                  <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <strong className="text-base leading-[1.2] font-semibold break-words">
-                        {exam.title}
-                      </strong>
-                      <span className="text-[13px] leading-[1.2] text-muted-foreground">
-                        {formatExamDateTime(exam.opensAt, i18n.language)}
-                      </span>
-                    </div>
-                    <Badge variant={EXAM_STATE_BADGE[exam.state]}>
-                      {t(`exams.states.${exam.state}`)}
-                    </Badge>
-                  </div>
-                  <span className={cn(buttonVariants({ variant: 'outline' }), 'hover:bg-card')}>
-                    <Icon aria-hidden="true" />
-                    {t(key)}
-                  </span>
-                </Link>
-              );
-            })}
-            {visibleExams.length === 0 && (
+                  <option value="opening-newest">{t('exams.sortOptions.openingNewest')}</option>
+                  <option value="opening-oldest">{t('exams.sortOptions.openingOldest')}</option>
+                  <option value="title-asc">{t('exams.sortOptions.titleAsc')}</option>
+                  <option value="title-desc">{t('exams.sortOptions.titleDesc')}</option>
+                </Select>
+              </Field>
+            </div>
+            {visibleExams.length > 0 ? (
+              <ExamTable exams={visibleExams} />
+            ) : (
               <p className="text-sm text-muted-foreground">{t('exams.noExamsMatch')}</p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-muted-foreground">
-              {t('exams.showingExams', {
-                shown: visibleExams.length,
-                total: filteredExams.length,
-              })}
-            </p>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                {t('exams.previousPage')}
-              </Button>
-              <span aria-live="polite" className="text-[13px]">
-                {t('exams.pageIndicator', { page: currentPage, pages: pageCount })}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === pageCount}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                {t('exams.nextPage')}
-              </Button>
+          {pageCount > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                {t('exams.showingExams', {
+                  shown: visibleExams.length,
+                  total: filteredExams.length,
+                })}
+              </p>
+              <div className="flex items-center gap-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={currentPage === 1}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  {t('exams.previousPage')}
+                </Button>
+                <span aria-live="polite" className="text-sm">
+                  {t('exams.pageIndicator', { page: currentPage, pages: pageCount })}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={currentPage === pageCount}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  {t('exams.nextPage')}
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
       {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}

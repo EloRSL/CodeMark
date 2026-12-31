@@ -14,8 +14,11 @@ export function receiptTime(at: string | number, language: string): string {
 export function ReceiptDetails({
   receipt,
   lateDecision,
+  open = false,
 }: {
   receipt: Receipt;
+  /** Right after submitting, the codes show at once. */
+  open?: boolean;
   /** Only for a late submission, and only once it is known (S31). */
   lateDecision?: LateDecision;
 }) {
@@ -29,16 +32,19 @@ export function ReceiptDetails({
       {receipt.late && lateDecision && (
         <p className="text-sm">{t(`student.lateDecision.${lateDecision}`)}</p>
       )}
-      <dl className="space-y-1 text-[11px] text-muted-foreground">
-        <div>
-          <dt>{t('student.submissionId')}</dt>
-          <dd className="font-mono break-all">{receipt.submissionId}</dd>
-        </div>
-        <div>
-          <dt>{t('student.submissionHash')}</dt>
-          <dd className="font-mono break-all">{receipt.sha256}</dd>
-        </div>
-      </dl>
+      <details open={open} className="text-xs text-muted-foreground">
+        <summary className="w-fit cursor-pointer text-xs">{t('student.receipt')}</summary>
+        <dl className="mt-1 space-y-1">
+          <div>
+            <dt>{t('student.submissionId')}</dt>
+            <dd className="font-mono break-all">{receipt.submissionId}</dd>
+          </div>
+          <div>
+            <dt>{t('student.submissionHash')}</dt>
+            <dd className="font-mono break-all">{receipt.sha256}</dd>
+          </div>
+        </dl>
+      </details>
     </>
   );
 }

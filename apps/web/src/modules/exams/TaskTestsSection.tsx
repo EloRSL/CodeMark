@@ -110,7 +110,7 @@ function TestRow({
           aria-label={t('exams.fields.testInput')}
           aria-invalid={inputError !== null}
           aria-describedby={inputError ? `${test.id}-input-error` : undefined}
-          className="font-mono text-[13px]"
+          className="font-mono text-sm"
           value={test.input}
           onChange={(e) => onChange({ input: e.target.value })}
         />
@@ -122,7 +122,7 @@ function TestRow({
           aria-label={t('exams.fields.testOutput')}
           aria-invalid={outputError !== null}
           aria-describedby={outputError ? `${test.id}-output-error` : undefined}
-          className="font-mono text-[13px]"
+          className="font-mono text-sm"
           value={test.expectedOutput}
           onChange={(e) => onChange({ expectedOutput: e.target.value })}
         />
@@ -172,10 +172,7 @@ export function TaskTestsSection({
   const testsError = errorText('tests');
   // from sm up the rows hide their own titles, so their tests and the AI's draft need these
   const columnTitles = (
-    <div
-      aria-hidden="true"
-      className={`${ROW} hidden text-[13px] font-semibold text-muted-foreground`}
-    >
+    <div aria-hidden="true" className={`${ROW} hidden text-sm font-semibold text-muted-foreground`}>
       <span />
       <span>{t('exams.fields.testInput')}</span>
       <span>{t('exams.fields.testOutput')}</span>
@@ -184,9 +181,18 @@ export function TaskTestsSection({
   );
 
   return (
-    <SectionCard number={2} title={t('exams.tests')}>
-      {language !== 'python' && (
-        <p className="text-[13px] text-muted-foreground">{t(`exams.testsHint.${language}`)}</p>
+    <SectionCard title={t('exams.tests')}>
+      {language === 'javascript' && (
+        <p className="text-sm text-muted-foreground">{t('exams.testsHint.javascript')}</p>
+      )}
+      {language === 'sql' && (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>{t('exams.testsHint.sql')}</p>
+          <details>
+            <summary className="w-fit cursor-pointer">{t('exams.testsHint.more')}</summary>
+            <p className="mt-1">{t('exams.testsHint.sqlMore')}</p>
+          </details>
+        </div>
       )}
       {task.tests.length > 0 && columnTitles}
       {task.tests.map((test, index) => (

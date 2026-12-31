@@ -81,8 +81,8 @@ describe('StudentHomePage', () => {
     const links = await screen.findAllByRole('link');
     // 10:10 and 08:00 UTC are 11:10 and 9:00 in Ljubljana.
     expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
-      [`/exams/${examId}`, `Gate exam1. 12. 2026 11:10${sl.exams.states.scheduled}`],
-      [`/exams/${otherExam.id}`, `Practice round3. 12. 2026 09:00${sl.exams.states.open}`],
+      [`/exams/${examId}`, 'Gate exam'],
+      [`/exams/${otherExam.id}`, 'Practice round'],
     ]);
     expect(screen.queryByText(sl.accounts.home.noExams)).toBeNull();
     expect(screen.queryByText(sl.common.loading)).toBeNull();
@@ -102,7 +102,7 @@ describe('StudentHomePage', () => {
     ['scheduled', 'closed'],
     ['open', 'open'],
     ['closed', 'closed'],
-    ['released', 'open'],
+    ['released', 'closed'],
   ] as const)('shows a %s exam with the %s badge', async (state, variant) => {
     renderPage(ana, [{ ...exam, state }], () => Promise.reject(new Error('no join')));
     const badge = await screen.findByText(sl.exams.states[state]);

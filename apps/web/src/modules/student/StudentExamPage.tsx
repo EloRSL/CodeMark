@@ -231,12 +231,10 @@ export function StudentExamPage({
   }
 
   const timeLeft = remainingMs !== null && (
-    <div
-      className={cn('ml-auto text-right', remainingMs ? 'text-primary-hover' : 'text-destructive')}
-    >
+    <div className={cn('ml-auto text-right', remainingMs ? 'text-foreground' : 'text-destructive')}>
       <p className="flex flex-wrap items-center justify-end gap-x-1.5">
         <span className="text-sm">{t('student.timeLeft')}</span>
-        <span className="text-2xl font-bold tabular-nums">{formatCountdown(remainingMs)}</span>
+        <span className="text-xl font-bold tabular-nums">{formatCountdown(remainingMs)}</span>
       </p>
       {remainingMs === 0 && <p className="text-sm">{t('student.timeIsUp')}</p>}
     </div>
@@ -254,9 +252,7 @@ export function StudentExamPage({
       className={cn(
         '-m-4 sm:-m-6',
         // the finished page is grey with white cards, as the other pages
-        finishedAt !== null && view !== null
-          ? 'min-h-[calc(100dvh-4rem)] bg-background'
-          : 'bg-card',
+        finishedAt !== null && view !== null ? 'flex-1 bg-background' : 'bg-card',
       )}
     >
       {accessDenied && showStatusError && (
@@ -267,7 +263,7 @@ export function StudentExamPage({
       )}
 
       {identityCheck === 'pending' && (
-        <p className="p-4 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+        <p className="p-4 text-sm text-muted-foreground">{t('common.loading')}</p>
       )}
 
       <div hidden={hidden}>
@@ -282,42 +278,46 @@ export function StudentExamPage({
             back="/"
             title={exam.title}
             endActions={
-              // both belong beside sign-out, and a released exam can't be finished
+              // both belong beside sign-out, and a released exam can't be finished; the clock
+              // keeps one place, whatever the task's title
               status?.state === 'released' ? (
                 <Button asChild size="sm">
                   <Link to="results">{t('results.open')}</Link>
                 </Button>
               ) : (
-                canFinish && (
-                  <FinishExam
-                    examId={exam.id}
-                    tasks={tasks.map((task) => {
-                      const code = codeOf(task.id) ?? task.starterCode;
-                      const run = testRuns[task.id];
-                      return {
-                        id: task.id,
-                        title: task.title,
-                        code,
-                        receipt: receiptOf(task.id),
-                        // null: the run is of other code or of an older task, or there was none
-                        tests:
-                          task.publicTests.length === 0
-                            ? undefined
-                            : run?.task === task && run.code === code
-                              ? run
-                              : null,
-                      };
-                    })}
-                    // a submission on its way must arrive first, and the overview needs receipts
-                    disabled={
-                      sending > 0 ||
-                      !submissions.isSuccess ||
-                      Boolean(recoveryError) ||
-                      identityCheck !== 'idle'
-                    }
-                    onFinished={showFinished}
-                  />
-                )
+                <>
+                  {view !== null && finishedAt === null && timeLeft}
+                  {canFinish && (
+                    <FinishExam
+                      examId={exam.id}
+                      tasks={tasks.map((task) => {
+                        const code = codeOf(task.id) ?? task.starterCode;
+                        const run = testRuns[task.id];
+                        return {
+                          id: task.id,
+                          title: task.title,
+                          code,
+                          receipt: receiptOf(task.id),
+                          // null: the run is of other code or of an older task, or there was none
+                          tests:
+                            task.publicTests.length === 0
+                              ? undefined
+                              : run?.task === task && run.code === code
+                                ? run
+                                : null,
+                        };
+                      })}
+                      // a submission on its way must arrive first, and the overview needs receipts
+                      disabled={
+                        sending > 0 ||
+                        !submissions.isSuccess ||
+                        Boolean(recoveryError) ||
+                        identityCheck !== 'idle'
+                      }
+                      onFinished={showFinished}
+                    />
+                  )}
+                </>
               )
             }
           />
@@ -346,7 +346,7 @@ export function StudentExamPage({
           </Alert>
         )}
         {!status && !error && (
-          <p className="px-4 py-2 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+          <p className="px-4 py-2 text-sm text-muted-foreground">{t('common.loading')}</p>
         )}
         {submissions.isError && !recoveryError && identityCheck === 'idle' && (
           <Alert className="m-4 w-auto">
@@ -361,11 +361,14 @@ export function StudentExamPage({
           </Alert>
         )}
         {view === null ? (
-          <p className="px-4 py-8 text-center">
-            {t('student.opensAt', {
-              time: formatExamDateTime(status?.opensAt ?? exam.opensAt, i18n.language),
-            })}
-          </p>
+          <div className="space-y-2 px-4 py-8 text-center">
+            <p className="text-xl font-bold">
+              {t('student.opensAt', {
+                time: formatExamDateTime(status?.opensAt ?? exam.opensAt, i18n.language),
+              })}
+            </p>
+            <p className="text-muted-foreground">{t('student.opensNote')}</p>
+          </div>
         ) : finishedAt !== null ? (
           <FinishedExam
             finishedAt={finishedAt}
@@ -431,7 +434,6 @@ export function StudentExamPage({
                       version={exam.currentVersion}
                       closesAt={status?.closesAt ?? exam.closesAt}
                       timeIsUp={remainingMs === 0}
-                      timeLeft={i === index && timeLeft}
                       submissionDisabled={
                         Boolean(recoveryError) || identityCheck !== 'idle' || !me || i !== index
                       }

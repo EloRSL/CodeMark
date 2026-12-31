@@ -104,7 +104,7 @@ describe('StatisticsPage', () => {
 
   it('warns about ungraded students', async () => {
     renderPage(() => Promise.resolve({ ...statistics, graded: 1 }));
-    expect((await screen.findByRole('alert')).textContent).toContain('statistics.notGraded');
+    expect(await screen.findByText(/statistics\.notGraded/)).toBeTruthy();
   });
 
   it('shows the error of a refused request', async () => {

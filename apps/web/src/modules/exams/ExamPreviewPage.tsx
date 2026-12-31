@@ -41,7 +41,7 @@ export function ExamPreviewPage() {
             </div>
             <TaskTextContent task={task} />
             {language !== 'python' && (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t(`student.languageHint.${language}`)}
               </p>
             )}
@@ -52,22 +52,22 @@ export function ExamPreviewPage() {
                 </li>
               ))}
             </ul>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {t('exams.publicTests')}: {task.publicTests.length} · {t('exams.hiddenTests')}:{' '}
               {task.hiddenTestCount}
             </p>
             {task.publicTests.length > 0 && (
               <div className={TEST_ROW}>
-                <p className="text-[13px] text-muted-foreground">{t('exams.fields.testInput')}</p>
-                <p className="text-[13px] text-muted-foreground">{t('exams.fields.testOutput')}</p>
+                <p className="text-sm text-muted-foreground">{t('exams.fields.testInput')}</p>
+                <p className="text-sm text-muted-foreground">{t('exams.fields.testOutput')}</p>
               </div>
             )}
             {task.publicTests.map((test) => (
               <div key={test.id} className={TEST_ROW}>
-                <pre className="overflow-x-auto rounded-lg border bg-card px-3 py-[9px] font-mono text-[13px]">
+                <pre className="overflow-x-auto rounded-lg border bg-card px-3 py-[9px] font-mono text-sm">
                   {test.input}
                 </pre>
-                <pre className="overflow-x-auto rounded-lg border bg-card px-3 py-[9px] font-mono text-[13px]">
+                <pre className="overflow-x-auto rounded-lg border bg-card px-3 py-[9px] font-mono text-sm">
                   {test.expectedOutput}
                 </pre>
               </div>

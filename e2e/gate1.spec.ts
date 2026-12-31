@@ -284,7 +284,10 @@ test.describe.serial('Gate 1', () => {
     if (deployed) console.log(`Gate exam ID: ${examId}`);
     // By its ID: the deployment keeps the "Gate exam" of every earlier run.
     await expect(examLink()).toHaveText(/^Gate exam/);
-    await expect(examLink()).toContainText(sl.exams.states.draft);
+    // the state stands in the link's row
+    await expect(pages.professor.locator('tr').filter({ has: examLink() })).toContainText(
+      sl.exams.states.draft,
+    );
   });
 
   test('3. Write the task', async () => {
@@ -589,6 +592,8 @@ test.describe.serial('Gate 1', () => {
       await receiptDialog.getByRole('button', { name: sl.student.close }).click();
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
+      // the codes are folded away, under one line
+      await page.getByText(sl.student.receipt, { exact: true }).click();
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
       await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
@@ -609,6 +614,8 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
+      // the codes are folded away, under one line
+      await page.getByText(sl.student.receipt, { exact: true }).click();
       await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
       await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
@@ -645,7 +652,7 @@ test.describe.serial('Gate 1', () => {
 
     await professor.getByRole('button', { name: sl.exams.newVersion, exact: true }).click();
 
-    await expect(professor.getByText(`2: ${note}`, { exact: true })).toBeVisible();
+    await expect(professor.getByText(note, { exact: true })).toBeVisible();
 
     await student.bringToFront();
 
@@ -745,6 +752,8 @@ test.describe.serial('Gate 1', () => {
 
     await page.getByRole('dialog').getByRole('button', { name: sl.student.close }).click();
     await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
+    // the codes are folded away, under one line
+    await page.getByText(sl.student.receipt, { exact: true }).click();
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
     await checkStudentResponses();

@@ -303,15 +303,15 @@ describe('ReviewPage', () => {
       screen.getByRole('link', { name: new RegExp(`^${name}`) }).closest('li')!.textContent;
     expect(student('Ana')).toBe(
       'Ana63240001review.gradedCount {"graded":0,"total":1}' +
-        'student.task {"number":1} · Digits' +
+        'student.task {"number":1}: Digits' +
         'review.confirmedCount {"confirmed":0,"criteria":3}' +
-        'review.checked · review.ai.done',
+        'review.checked, review.ai.done',
     );
     expect(student('Bor')).toBe(
-      'Bor63240002 · review.latereview.gradedCount {"graded":0,"total":1}' +
-        'student.task {"number":2} · Sums' +
+      'Bor63240002, review.latereview.gradedCount {"graded":0,"total":1}' +
+        'student.task {"number":2}: Sums' +
         'review.confirmedCount {"confirmed":2,"criteria":4}' +
-        'review.notCheckedYet · review.ai.manual',
+        'review.notCheckedYet, review.ai.manual',
     );
     expect(screen.getByText('review.notCheckedCount {"count":1}')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -431,8 +431,8 @@ describe('ReviewPage', () => {
     const students = screen.getAllByRole('link', { name: /^(Ana|Bor)/ });
     expect(students.map((link) => link.textContent?.slice(0, 3))).toEqual(['Ana', 'Bor']);
     const ana = students[0]!.closest('li')!;
-    expect(ana.textContent).toContain('student.task {"number":1} · Digits');
-    expect(ana.textContent).toContain('student.task {"number":2} · Sums');
+    expect(ana.textContent).toContain('student.task {"number":1}: Digits');
+    expect(ana.textContent).toContain('student.task {"number":2}: Sums');
     expect(ana.textContent).toContain('review.gradedCount {"graded":0,"total":2}');
 
     fireEvent.click(screen.getAllByRole('link', { name: /Digits/ })[0]!);
@@ -651,7 +651,7 @@ describe('SubmissionReviewPage', () => {
     expect((await screen.findByTestId('code')).dataset.lines).toBe('2,3');
     // 10:11 UTC is 11:11 in Ljubljana, and the submission isn't late.
     expect(screen.getByText(/review\.arrivedAt/).textContent).toBe(
-      'Digits · review.arrivedAt {"time":"1 December 2026 11:11"}',
+      'Digits, review.arrivedAt {"time":"1 December 2026 11:11"}',
     );
     expect(screen.getByText('review.check {"passed":2,"total":3}')).toBeTruthy();
     // the field holds the suggested points, so they aren't said twice
@@ -1241,11 +1241,17 @@ describe('SubmissionReviewPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'review.history' }));
     expect(
       within(screen.getByRole('dialog'))
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
+        .getAllByRole('table')
+        .map((table) => [
+          table.querySelector('caption')!.textContent,
+          ...[...table.querySelectorAll('tbody tr')].map((row) => row.textContent),
+        ]),
     ).toEqual([
-      'Demo Professor · Uses a loop1 December 2026 13:00 · review.confirmed {"points":2} · Good.',
-      'review.actorTests · Handles negatives1 December 2026 12:00 · review.suggested {"points":0.5}',
+      ['Uses a loop', 'Demo ProfessorGood.review.confirmed {"points":2}1 December 2026 13:00'],
+      [
+        'Handles negatives',
+        'review.actorTestsreview.suggested {"points":0.5}1 December 2026 12:00',
+      ],
     ]);
   });
 
@@ -1288,7 +1294,7 @@ describe('SubmissionReviewPage', () => {
     expect(failed!.textContent).toContain('student.expectedOutput:44');
     expect(failed!.textContent).toContain('student.actualOutput:7');
     expect(failed!.textContent).toContain('review.testCrashed');
-    expect(screen.getByText('review.disagreesPoints {"points":"1 · 2"}')).toBeTruthy();
+    expect(screen.getByText('review.disagreesPoints {"points":"1; 2"}')).toBeTruthy();
     expect(screen.getByText('review.rounds {"rounds":2,"total":3}')).toBeTruthy();
   });
 
@@ -1326,8 +1332,8 @@ describe('SubmissionReviewPage', () => {
     renderAt(fromQueue(S1));
     const [test] = await screen.findAllByRole('article');
     expect(test!.textContent).toContain(input);
-    expect(test!.textContent).toContain("student.actualOutput:'a'|2");
-    expect(test!.textContent).toContain("student.expectedOutput:'a'|1");
+    expect(test!.textContent).toContain('student.actualOutput:a|2');
+    expect(test!.textContent).toContain('student.expectedOutput:a|1');
   });
 
   it('accepts all and steps to the next submission of the queue page', async () => {

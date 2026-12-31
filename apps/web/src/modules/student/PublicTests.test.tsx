@@ -44,24 +44,24 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe('PublicTests', () => {
-  it('shows text as a quoted string and numbers bare, in the editor colours', () => {
+  it('shows text and numbers as they are, in the editor colours', () => {
     const values = { ...task.publicTests[0]!, input: 'Ana, na!\n', expectedOutput: 'True\n' };
     const empty = { ...task.publicTests[1]!, input: '1 2\n', expectedOutput: '' };
     render(<PublicTests task={{ ...task, publicTests: [values, empty] }} code="" />);
 
     // rgb of PYTHON_COLOURS.string and .number
-    expect(screen.getByText('"Ana, na!"').style.color).toBe('rgb(23, 102, 63)');
+    expect(screen.getByText('Ana, na!').style.color).toBe('rgb(23, 102, 63)');
     expect(screen.getByText('True').style.color).toBe('rgb(138, 75, 0)');
     expect(screen.getByText('1 2').style.color).toBe('rgb(138, 75, 0)');
-    expect(screen.getByText('""')).toBeTruthy();
+    expect(screen.getByText('(no output)')).toBeTruthy();
   });
 
-  it('escapes a text that has both quote marks', () => {
+  it('shows quote marks as they were typed', () => {
     const values = { ...task.publicTests[0]!, input: `say "it's"`, expectedOutput: 'a "b"' };
     render(<PublicTests task={{ ...task, publicTests: [values] }} code="" />);
 
-    expect(screen.getByText(`"say \\"it's\\""`)).toBeTruthy();
-    expect(screen.getByText(`'a "b"'`)).toBeTruthy();
+    expect(screen.getByText(`say "it's"`)).toBeTruthy();
+    expect(screen.getByText('a "b"')).toBeTruthy();
   });
 
   it('displays individual passed and failed results', async () => {
@@ -97,7 +97,7 @@ describe('PublicTests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run public tests' }));
 
     const button = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Running public tests...',
+      name: 'Running public tests …',
     });
 
     expect(button.disabled).toBe(true);

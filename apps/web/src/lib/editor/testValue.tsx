@@ -37,13 +37,6 @@ function source(code: string, language: 'sql' | 'javascript'): ReactNode {
   return parts;
 }
 
-function quoted(text: string) {
-  const quote = text.includes('"') && !text.includes("'") ? "'" : '"';
-  // only a text with both marks needs an escape
-  const literal = `${quote}${text.replaceAll(quote, `\\${quote}`)}${quote}`;
-  return coloured(literal, PYTHON_COLOURS.string);
-}
-
 /** An array or object as JavaScript's console.log shows it. */
 function isJson(text: string): boolean {
   if (!/^\s*[[{]/.test(text)) return false;
@@ -57,7 +50,7 @@ function isJson(text: string): boolean {
 
 /** The rows an SQL program prints, one a line with | between the columns (SQL_PROGRAM). */
 function rows(text: string): ReactNode {
-  // shortcut: a text with | in it shows as two cells; only the colours and quotes are off
+  // shortcut: a text with | in it shows as two cells; only the colours are off
   return text.split('\n').map((row, line) => (
     <span key={line}>
       {line > 0 && '\n'}
@@ -66,7 +59,7 @@ function rows(text: string): ReactNode {
           {column > 0 && '|'}
           {cell === 'NULL' || (cell.trim() && Number.isFinite(Number(cell)))
             ? coloured(cell, PYTHON_COLOURS.number)
-            : coloured(`'${cell.replaceAll("'", "''")}'`, PYTHON_COLOURS.string)}
+            : coloured(cell, PYTHON_COLOURS.string)}
         </span>
       ))}
     </span>
@@ -74,8 +67,8 @@ function rows(text: string): ReactNode {
 }
 
 /**
- * One value of a test, coloured by what it is in the task's language. A value is data, so Python
- * and JavaScript show it as the literal it would be. An SQL test's input is SQL itself (its tables),
+ * One value of a test, coloured by what it is in the task's language. A value is data, shown as it is,
+ * without quotes nobody typed; the colour says what kind it is. An SQL test's input is SQL itself (its tables),
  * and its output is rows.
  */
 export function testValue(value: string, language: Language, isInput: boolean): ReactNode {
@@ -84,5 +77,5 @@ export function testValue(value: string, language: Language, isInput: boolean): 
   if (NUMERIC.test(text) || WORDS[language].test(text))
     return coloured(text, PYTHON_COLOURS.number);
   if (language === 'javascript' && isJson(text)) return source(text, 'javascript');
-  return quoted(text);
+  return coloured(text, PYTHON_COLOURS.string);
 }

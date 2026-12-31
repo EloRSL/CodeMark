@@ -5,18 +5,18 @@ import { cn } from 'cn';
 import { Slot } from 'radix-ui';
 
 const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-transparent px-3 py-[5px] text-[13px] leading-none font-bold whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3.5',
+  'inline-flex w-fit shrink-0 items-center gap-1 text-sm whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3.5',
   {
     variants: {
       variant: {
-        draft: 'bg-warning-bg text-warning',
-        open: 'bg-accent text-primary-hover',
-        closed: 'bg-muted text-muted-foreground',
-        late: 'bg-warning-bg text-warning',
+        draft: 'text-muted-foreground',
+        open: 'font-semibold text-primary-hover',
+        closed: 'text-muted-foreground',
+        late: 'font-semibold text-warning',
       },
       size: {
         default: '',
-        lg: 'text-[15px]', // in the exam header
+        lg: 'text-base', // in the exam header
       },
     },
     defaultVariants: {
@@ -54,7 +54,7 @@ const EXAM_STATE_BADGE = {
   scheduled: 'closed',
   open: 'open',
   closed: 'closed',
-  released: 'open',
+  released: 'closed',
 } as const satisfies Record<ExamState, string>;
 
 export { Badge, badgeVariants, EXAM_STATE_BADGE };

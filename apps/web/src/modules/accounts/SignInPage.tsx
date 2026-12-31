@@ -72,16 +72,13 @@ export function SignInPage() {
   return (
     <main className="flex flex-1" style={{ zoom }}>
       <div className="flex w-full flex-col justify-between gap-10 bg-card px-6 pt-10 pb-8 sm:px-[120px] lg:w-[clamp(440px,44.44vw,640px)] lg:shrink-0 lg:px-[clamp(48px,calc(17.3vw_-_129px),120px)]">
-        <div className="flex max-w-[400px] items-center justify-between gap-4">
+        <div className="flex w-full max-w-[400px] items-center justify-between gap-4 max-lg:mx-auto">
           {/* Not to "/": that would forget the page the user came for. */}
           <Logo to={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`} />
           <LanguageSwitch segmented />
         </div>
-        <div className="flex max-w-[400px] flex-col gap-3">
-          <h1 className="text-[32px] leading-tight font-bold">{t('accounts.signIn.title')}</h1>
-          <p className="text-sm leading-[1.2] text-muted-foreground">
-            {t('accounts.signIn.intro')}
-          </p>
+        <div className="flex w-full max-w-[400px] flex-col gap-3 max-lg:mx-auto">
+          <h1 className="text-[28px] leading-tight font-bold">{t('accounts.signIn.title')}</h1>
           {callbackError.success && <Alert>{t(callbackErrorKey(callbackError.data))}</Alert>}
           {/* Full page loads: auth.start answers with a redirect to the provider. */}
           {OAuthProvider.options.map((provider) => {
@@ -99,7 +96,7 @@ export function SignInPage() {
             <section aria-labelledby="demo-accounts" className="flex flex-col gap-3 pt-3">
               <h2
                 id="demo-accounts"
-                className="text-[13px] leading-[1.2] font-semibold text-muted-foreground"
+                className="text-sm leading-[1.2] font-semibold text-muted-foreground"
               >
                 {t('accounts.signIn.demoHeading')}
               </h2>
@@ -134,7 +131,7 @@ export function SignInPage() {
         {/* A page of its own (apps/web/privacy.html), not a route. Google needs it before anyone can sign in. */}
         <a
           href="/privacy.html"
-          className="w-fit rounded-sm text-xs text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-3.5"
+          className="w-fit rounded-sm text-xs max-lg:mx-auto text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-3.5"
         >
           {t('accounts.signIn.privacy')}
         </a>

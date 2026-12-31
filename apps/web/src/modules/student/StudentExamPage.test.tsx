@@ -891,7 +891,7 @@ describe('StudentExamPage', () => {
 
     expect(
       within(screen.getByRole('dialog')).getByText(
-        'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
+        'Time is up. Your submission may be marked late.',
       ),
     ).toBeTruthy();
   });
@@ -1271,7 +1271,7 @@ describe('StudentExamPage', () => {
       ),
     );
     submitFrom(screen.getByRole('article'));
-    await screen.findByText('Connection lost. Retrying submission...');
+    await screen.findByText('Connection lost. Retrying submission …');
     expect(screen.queryByText(elsewhere)).toBeNull(); // the panel says it on its own task
     nextTask();
     expect(screen.getByText(elsewhere)).toBeTruthy();
@@ -1351,7 +1351,7 @@ describe('StudentExamPage', () => {
     vi.mocked(useCountdown).mockReturnValue(0);
     renderPage();
     nextTask();
-    expect(within(screen.getByRole('article')).getByText('00:00')).toBeTruthy();
+    expect(screen.getByText('00:00')).toBeTruthy();
   });
 
   it('shows the time left before the exam opens', () => {
@@ -1497,9 +1497,9 @@ describe('StudentExamPage, finishing early (S53)', () => {
     fireEvent.click(finishButton()!);
     const dialog = within(screen.getByRole('dialog'));
     const rows = await dialog.findAllByRole('listitem');
-    expect(rows[0]!.textContent).toContain('Task 1 · Task A');
+    expect(rows[0]!.textContent).toContain('Task 1: Task A');
     expect(rows[0]!.textContent).toContain('Unsubmitted changes');
-    expect(rows[1]!.textContent).toContain('Task 2 · Task B');
+    expect(rows[1]!.textContent).toContain('Task 2: Task B');
     expect(rows[1]!.textContent).toContain('Not submitted');
     expect(api).not.toHaveBeenCalledWith('exams.finish', expect.anything());
 
@@ -1913,9 +1913,9 @@ describe('StudentExamPage, the language of a task (S55)', () => {
   const input = 'CREATE TABLE t(a TEXT DEFAULT "x\'y");';
   const publicTests = [{ id: crypto.randomUUID(), input, expectedOutput: 'a|NULL' }];
 
-  it('names SQL, says where the tables are, and quotes only the text in the rows', async () => {
+  it('names SQL, says where the tables are, and shows the rows as they are', async () => {
     open({ ...makeTask('Averages'), language: 'sql', publicTests });
-    expect(await screen.findByText('SQL')).toBeTruthy();
+    expect(await screen.findByText('Your code (SQL)')).toBeTruthy();
     expect(screen.getByText(hint)).toBeTruthy();
     // the hint is one article and the test another
     const shown = screen
@@ -1923,13 +1923,13 @@ describe('StudentExamPage, the language of a task (S55)', () => {
       .map((one) => one.textContent)
       .join();
     expect(shown).toContain(input);
-    expect(shown).toContain("'a'|NULL");
+    expect(shown).toContain('a|NULL');
     expect(screen.getByRole('textbox').dataset.language).toBe('sql');
   });
 
   it('says nothing about the language of a Python task', async () => {
     open({ ...makeTask('Sum'), publicTests });
-    expect(await screen.findByText('"a|NULL"')).toBeTruthy();
+    expect(await screen.findByText('a|NULL')).toBeTruthy();
     expect(screen.queryByText('Python')).toBeNull();
     expect(screen.queryByText(hint)).toBeNull();
   });

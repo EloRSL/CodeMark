@@ -117,10 +117,10 @@ const rejectName = 'Zavrni: Ana, 2. naloga, 15. 12. 2026 11:34';
 describe('SubmissionLists', () => {
   it('shows who joined, what they submitted and who finished', async () => {
     renderLists(() => Promise.resolve({ members: [ana, bor] }));
-    const [students] = await tables();
+    const [, students] = await tables();
     expect(rows(students!)).toEqual([
-      'ŠtudentVpisna številkaOddane naloge · zaključek',
-      'Ana632400012 od 2 · zaključek ob 10:55',
+      'ŠtudentVpisna številkaOddane naloge in zaključek',
+      'Ana632400012 od 2, zaključek ob 10:55',
       'Bor0 od 2',
     ]);
     expect(screen.getByText('Pridruženi študenti: 2')).toBeTruthy();
@@ -156,8 +156,8 @@ describe('SubmissionLists', () => {
         return Promise.resolve({ ok: true });
       },
     );
-    const [, late] = await tables();
-    expect(rows(late!)[1]).toContain('2. naloga15. 12. 2026 11:34 · 4 min');
+    const [late] = await tables();
+    expect(rows(late!)[1]).toContain('2. naloga15. 12. 2026 11:34, 4 min po roku');
     fireEvent.click(screen.getByRole('button', { name: button }));
     expect(await screen.findByText(shown)).toBeTruthy();
     expect(api).toHaveBeenCalledWith('submissions.lateDecision', {
@@ -171,10 +171,10 @@ describe('SubmissionLists', () => {
     const borLate = { ...bor, tasks: [task(1, '2026-12-15T10:32:00.000Z'), task(0)] };
     // the list still has Ana's: a poll that started before the decision
     renderLists(() => Promise.resolve({ members: [ana, borLate] }));
-    const [, late] = await tables();
+    const [late] = await tables();
     expect(rows(late!).slice(1)).toEqual([
-      expect.stringMatching(/^Bor1\. naloga15\. 12\. 2026 11:32 · 2 min/),
-      expect.stringMatching(/^Ana2\. naloga15\. 12\. 2026 11:34 · 4 min/),
+      expect.stringMatching(/^Bor1\. naloga15\. 12\. 2026 11:32, 2 min po roku/),
+      expect.stringMatching(/^Ana2\. naloga15\. 12\. 2026 11:34, 4 min po roku/),
     ]);
     fireEvent.click(screen.getByRole('button', { name: acceptName }));
     expect(await screen.findByText(sl.submissions.late.accepted)).toBeTruthy();

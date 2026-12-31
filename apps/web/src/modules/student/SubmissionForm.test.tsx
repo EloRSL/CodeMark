@@ -64,7 +64,7 @@ describe('SubmissionForm', () => {
     render(<SubmitCode {...props} />);
 
     const dialog = ask();
-    expect(dialog.getByText('Are you sure you want to submit your code for grading?')).toBeTruthy();
+    expect(dialog.getByText('You can submit it again until the exam ends.')).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -76,11 +76,7 @@ describe('SubmissionForm', () => {
     render(<SubmitCode {...props} timeIsUp={true} />);
 
     const dialog = ask();
-    expect(
-      dialog.getByText(
-        'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
-      ),
-    ).toBeTruthy();
+    expect(dialog.getByText('Time is up. Your submission may be marked late.')).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Submit for grading' }));
 
     await submitted();
@@ -177,7 +173,7 @@ describe('SubmissionForm', () => {
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Submitting...',
+        name: 'Submitting …',
       }).disabled,
     ).toBe(true);
 
@@ -223,11 +219,11 @@ describe('SubmissionForm', () => {
 
     submit();
 
-    expect(screen.getByText('Connection lost. Retrying submission...')).toBeTruthy();
+    expect(screen.getByText('Connection lost. Retrying submission …')).toBeTruthy();
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Submitting...',
+        name: 'Submitting …',
       }).disabled,
     ).toBe(true);
 
@@ -235,7 +231,7 @@ describe('SubmissionForm', () => {
       finish(receipt);
     });
 
-    expect(screen.queryByText('Connection lost. Retrying submission...')).toBeNull();
+    expect(screen.queryByText('Connection lost. Retrying submission …')).toBeNull();
 
     expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
   });
@@ -258,7 +254,7 @@ describe('SubmissionForm', () => {
       "The server isn't answering. Check your connection and try again.",
     );
 
-    expect(screen.queryByText('Connection lost. Retrying submission...')).toBeNull();
+    expect(screen.queryByText('Connection lost. Retrying submission …')).toBeNull();
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {

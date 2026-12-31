@@ -151,9 +151,20 @@ const editorTheme = EditorView.theme({
   '&': {
     minHeight: '200px',
     border: '1px solid var(--border)',
-    borderRadius: '6px',
+    borderRadius: '8px',
     overflow: 'hidden',
   },
+  '&.cm-focused': {
+    outline: '2px solid var(--ring)',
+    outlineOffset: '-1px',
+  },
+  '.cm-gutters': {
+    backgroundColor: 'var(--card)',
+    color: 'var(--muted-foreground)',
+    borderRight: '1px solid var(--border)',
+  },
+  '.cm-activeLine': { backgroundColor: 'var(--secondary)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--secondary)' },
   '.cm-scroller': {
     overflow: 'auto',
     fontFamily: 'inherit', // font-mono on the wrapper, so the font comes from index.css

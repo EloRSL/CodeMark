@@ -81,7 +81,7 @@ export function ReviewLayout() {
   };
 
   return (
-    <div className="-m-4 grid bg-background sm:-m-6 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="-m-4 grid bg-background sm:-m-6 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)]">
       <aside className="max-h-96 min-w-0 overflow-y-auto border-b bg-card lg:max-h-none lg:overflow-visible lg:border-r lg:border-b-0">
         {/* the list stays in view while the submission scrolls */}
         <div className="lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto">
@@ -114,26 +114,6 @@ export function ReviewLayout() {
   );
 }
 
-/** A ring filled by the graded share. */
-function GradedRing({ graded, total }: { graded: number; total: number }) {
-  return (
-    <svg viewBox="0 0 20 20" className="size-5 shrink-0 -rotate-90" fill="none" aria-hidden="true">
-      <circle cx="10" cy="10" r="8" strokeWidth="3.5" className="stroke-border" />
-      {graded > 0 && (
-        <circle
-          cx="10"
-          cy="10"
-          r="8"
-          strokeWidth="3.5"
-          pathLength={total}
-          strokeDasharray={`${graded} ${total}`}
-          className="stroke-primary"
-        />
-      )}
-    </svg>
-  );
-}
-
 /** The header's title and buttons, the release with its confirmation (S36), and its answer. */
 function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfessor }) {
   const { t, i18n } = useTranslation();
@@ -159,7 +139,6 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
             {count && (
               // no room on a phone: the queue still says who is graded
               <span className="flex items-center gap-2 text-sm font-semibold whitespace-nowrap max-sm:sr-only">
-                <GradedRing {...count} />
                 <span className="lg:max-xl:sr-only">{t('review.gradedTotal', count)}</span>
                 {/* the short form where the sentence would cut the exam's title */}
                 <span aria-hidden="true" className="hidden lg:max-xl:inline">
@@ -190,6 +169,11 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
         <DialogContent>
           <DialogTitle>{t('review.release')}</DialogTitle>
           <DialogDescription>{t('review.releaseConfirm')}</DialogDescription>
+          {count && count.graded < count.total && (
+            <p className="text-sm font-semibold text-warning">
+              {t('review.releaseMissing', count)}
+            </p>
+          )}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="secondary">
@@ -198,6 +182,7 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
               </Button>
             </DialogClose>
             <Button
+              variant="destructive"
               onClick={() => {
                 setAsking(false);
                 release.mutate();

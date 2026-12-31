@@ -14,7 +14,7 @@ import { api, ApiClientError, errorKey } from '@/lib/api';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { receiptTime } from '@/modules/student/ReceiptDetails';
 
-const CARD = cn(PANEL, 'p-5');
+const CARD = PANEL;
 
 type LateRow = {
   submissionId: string;
@@ -69,12 +69,11 @@ export function HiddenTestsCard({ examId }: { examId: string }) {
   const [first, second] = data.checkedBy;
   return (
     <section className={cn(CARD, 'space-y-1 text-sm')}>
-      <h2 className="text-lg font-bold">{t('submissions.hiddenTests.title')}</h2>
+      <h2 className="text-base font-bold">{t('submissions.hiddenTests.title')}</h2>
       <p>{t(`submissions.hiddenTests.${second ? 'both' : (first ?? 'none')}`)}</p>
       {first && counted.some((task) => !task.checked) && (
         <p>{t('submissions.hiddenTests.waiting')}</p>
       )}
-      <p className="text-muted-foreground">{t('submissions.hiddenTests.fallback')}</p>
     </section>
   );
 }
@@ -99,14 +98,14 @@ export function SubmissionLists({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
-      {list.isLoading && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
+      {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {members?.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('accounts.members.empty')}</p>
       )}
       {members && members.length > 0 && (
         <>
-          <Students members={members} />
           <Late examId={examId} closesAt={closesAt} members={members} />
+          <Students members={members} />
         </>
       )}
     </div>
@@ -118,7 +117,7 @@ function Students({ members }: { members: SubmissionListMember[] }) {
   const anyFinished = members.some((member) => member.finishedAt !== null);
   return (
     <section className={CARD}>
-      <h2 className="text-lg font-bold">{t('submissions.list.students')}</h2>
+      <h2 className="text-base font-bold">{t('submissions.list.students')}</h2>
       <Table className="[&_td]:border-b-0">
         <thead>
           <tr>
@@ -144,7 +143,7 @@ function Students({ members }: { members: SubmissionListMember[] }) {
                   total: member.tasks.length,
                 })}
                 {member.finishedAt &&
-                  ` · ${t('submissions.list.finishedAt', { time: receiptTime(member.finishedAt, i18n.language) })}`}
+                  `, ${t('submissions.list.finishedAt', { time: receiptTime(member.finishedAt, i18n.language) })}`}
               </Td>
             </tr>
           ))}
@@ -206,7 +205,7 @@ function Late({
 
   return (
     <section className={CARD}>
-      <h2 ref={heading} tabIndex={-1} className="text-lg font-bold">
+      <h2 ref={heading} tabIndex={-1} className="text-base font-bold">
         {t('submissions.late.title')}
       </h2>
       {decide.isError && (
@@ -255,6 +254,7 @@ function Late({
                     <div className="flex gap-2">
                       <Button
                         size="sm"
+                        variant="outline"
                         aria-label={t('submissions.late.acceptFor', names)}
                         disabled={decide.isPending}
                         onClick={() => decide.mutate({ row, decision: 'accepted' })}

@@ -77,8 +77,8 @@ describe('MembersPage', () => {
     expect((await fieldOf('Ana')).value).toBe('63240002');
     expect(screen.getAllByRole('row').map((row) => row.textContent)).toEqual([
       sl.accounts.members.name + sl.accounts.members.enrolmentNo,
-      `Bor${sl.accounts.members.save}`,
-      `Ana${sl.accounts.members.save}`,
+      'Bor',
+      'Ana',
     ]);
     expect(api).toHaveBeenCalledWith('submissions.list', { params: { examId } });
   });
@@ -106,14 +106,14 @@ describe('MembersPage', () => {
   it('saves a changed 8-digit number with members.update', async () => {
     renderPage([bor, ana], () => Promise.resolve(savedAna('63249999')));
     const field = await fieldOf('Ana');
-    const save = saveIn(rowOf(field));
-    expect(save.disabled).toBe(true); // unchanged
+    expect(within(rowOf(field)).queryByRole('button')).toBeNull(); // unchanged
     for (const wrong of ['6324999', '6324abcd']) {
       fireEvent.change(field, { target: { value: wrong } });
-      expect(save.disabled).toBe(true); // 7 digits, and 8 characters that aren't all digits
+      // 7 digits, and 8 characters that aren't all digits
+      expect(saveIn(rowOf(field)).disabled).toBe(true);
     }
     fireEvent.change(field, { target: { value: '63249999' } });
-    fireEvent.click(save);
+    fireEvent.click(saveIn(rowOf(field)));
     expect((await within(rowOf(field)).findByText(sl.accounts.members.saved)).role).toBe('status');
     expect(api).toHaveBeenCalledWith('members.update', {
       params: { examId, userId: ana.userId },
@@ -181,7 +181,7 @@ describe('MembersPage', () => {
       )) as typeof api);
     await client.invalidateQueries();
     expect((await fieldOf('Ana')).value).toBe('63240009');
-    expect(saveIn(rowOf(field)).disabled).toBe(true);
+    expect(within(rowOf(field)).queryByRole('button')).toBeNull();
   });
 
   it("shows ENROLMENT_TAKEN next to that student's field, until the number changes", async () => {

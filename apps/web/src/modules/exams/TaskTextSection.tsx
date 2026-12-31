@@ -26,7 +26,7 @@ export function TaskTextSection({
   const titleError = errorText('title');
   const starterError = errorText('starterCode');
   return (
-    <SectionCard number={1} title={t('exams.sections.text')}>
+    <SectionCard title={t('exams.sections.text')}>
       <LanguagePicker
         task={task}
         locked={languageLocked}
@@ -47,7 +47,7 @@ export function TaskTextSection({
       </Field>
       <MarkdownField
         label={t('exams.fields.instructions')}
-        required
+        note={t('exams.markdownSupported')}
         maxLength={TaskSchema.shape.instructions.maxLength!}
         value={task.instructions}
         onChange={(instructions) => update({ instructions })}
@@ -62,7 +62,6 @@ export function TaskTextSection({
         error={errorText('tips')}
         minHeight="5rem"
       />
-      <p className="-mt-2 text-[13px] text-muted-foreground">{t('exams.markdownSupported')}</p>
       <Field data-invalid={starterError !== null}>
         <FieldTitle>{t('exams.fields.starterCode')}</FieldTitle>
         <CodeEditor

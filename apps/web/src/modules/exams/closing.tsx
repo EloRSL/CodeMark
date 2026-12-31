@@ -1,5 +1,5 @@
 import { LIMITS, type ExamForProfessor } from '@codemark/contracts';
-import { DoorOpenIcon } from '@phosphor-icons/react/dist/csr/DoorOpen';
+import { LockIcon } from '@phosphor-icons/react/dist/csr/Lock';
 import { useTranslation } from 'react-i18next';
 import { Alert, SavedAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -85,8 +85,12 @@ export function CloseNowButton({
       (exam.state === 'draft' && serverNow !== null && Date.parse(exam.opensAt) <= serverNow));
   if (!canClose) return null;
   return (
-    <Button variant="secondary" disabled={serverNow === null || saving} onClick={settings.closeNow}>
-      <DoorOpenIcon aria-hidden="true" />
+    <Button
+      variant="destructive"
+      disabled={serverNow === null || saving}
+      onClick={settings.closeNow}
+    >
+      <LockIcon aria-hidden="true" />
       {t('exams.closeNow')}
     </Button>
   );

@@ -13,10 +13,7 @@ export function Table({ className, ...props }: ComponentProps<'table'>) {
 export function Th({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
-      className={cn(
-        'border-b py-3 pr-3 text-[13px] font-semibold text-muted-foreground',
-        className,
-      )}
+      className={cn('border-b py-3 pr-3 text-sm font-semibold text-muted-foreground', className)}
       {...props}
     />
   );

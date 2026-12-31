@@ -25,11 +25,12 @@ export function TaskList({
   const { t } = useTranslation();
   const total = tasks.reduce((sum, task) => sum + pointsOf(task), 0);
   return (
-    <aside className="flex flex-col gap-2 self-start rounded-xl border border-primary bg-card p-4 lg:sticky lg:top-[calc(var(--sticky-header,0px)+1rem)] lg:max-h-[calc(100vh-var(--sticky-header,0px)-2rem)] lg:overflow-y-auto">
-      <h2 className="text-lg font-bold">{t('exams.tasks')}</h2>
-      <p className="text-[13px] text-muted-foreground">
-        {t('exams.taskCount', { count: tasks.length })} · {t('exams.pointCount', { count: total })}
+    <aside className="flex flex-col gap-2 self-start lg:sticky lg:top-[calc(var(--sticky-header,0px)+1rem)] lg:max-h-[calc(100vh-var(--sticky-header,0px)-2rem)] lg:overflow-y-auto">
+      <h2 className="sr-only">{t('exams.tasks')}</h2>
+      <p className="text-sm text-muted-foreground">
+        {t('exams.taskCount', { count: tasks.length })}, {t('exams.pointCount', { count: total })}
       </p>
+      {tasks.length === 0 && <p className="text-sm text-muted-foreground">{t('exams.noTasks')}</p>}
       <div role="list" aria-label={t('exams.tasks')} className="flex flex-col gap-2">
         {tasks.map((task, index) => {
           const active = task.id === activeTaskId;
@@ -40,7 +41,7 @@ export function TaskList({
               data-row
               className={cn(
                 'flex items-center gap-2 rounded-lg py-2.5 pr-2.5 pl-3',
-                active ? 'bg-accent' : 'bg-background',
+                active ? 'bg-accent' : 'bg-card',
               )}
             >
               <button
@@ -57,11 +58,14 @@ export function TaskList({
                 >
                   {t('exams.task')} {index + 1}
                 </span>
-                <span className="text-[13px] break-words">{task.title}</span>
+                {/* a new task is named like its number, which shows once */}
+                {task.title !== `${t('exams.task')} ${index + 1}` && (
+                  <span className="text-sm break-words">{task.title}</span>
+                )}
                 <span className="text-xs text-muted-foreground">
-                  {t('exams.pointCount', { count: pointsOf(task) })} ·{' '}
-                  {t('exams.testCount', { count: task.tests.length })} ·{' '}
-                  {t(task.language === 'javascript' ? 'exams.js' : `languages.${languageOf(task)}`)}
+                  {t('exams.pointCount', { count: pointsOf(task) })},{' '}
+                  {t('exams.testCount', { count: task.tests.length })},{' '}
+                  {t(`languages.${languageOf(task)}`)}
                 </span>
               </button>
               <Button

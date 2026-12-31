@@ -108,7 +108,7 @@ it('offers the statistics only once the exam is closed', async () => {
 it('says that the draft is saved, and nothing once it has changed', async () => {
   await i18n.changeLanguage('sl');
   renderHeader({}, true);
-  expect(screen.getByRole('status').textContent).toBe('Osnutek je bil uspešno shranjen.');
+  expect(screen.getByRole('status').textContent).toBe('Osnutek je shranjen.');
   cleanup();
   renderHeader();
   expect(screen.getByRole('status').textContent).toBe('');

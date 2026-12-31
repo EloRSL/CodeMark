@@ -24,11 +24,11 @@ const Output = memo(function Output({
   isInput?: boolean;
 }) {
   const { t } = useTranslation();
-  // a query without rows: quotes would look like a row with an empty text
-  const nothing = value === '' && !isInput && language !== 'python';
+  // no output at all would look like a missing value
+  const nothing = !isInput && value.replace(/\n$/, '') === '';
   return (
-    <p className={cn('flex gap-[1ch]', failed && 'text-destructive')}>
-      <span className="shrink-0">{label}:</span>
+    <p className={cn('value flex gap-[1ch]', failed && 'text-destructive')}>
+      <span className="shrink-0 font-sans">{label}:</span>
       <span className="min-w-0 break-words whitespace-pre-wrap">
         {nothing ? t('student.emptyOutput') : testValue(value, language, isInput)}
       </span>
@@ -76,7 +76,7 @@ export function TestCase({
             )}
           />
         )}
-        <h4 className="text-[13px] font-semibold">{name}</h4>
+        <h4 className="text-sm font-semibold">{name}</h4>
         {result && (
           <span className="sr-only">
             {t(result.passed ? 'student.testPassed' : 'student.testFailed')}
@@ -84,7 +84,12 @@ export function TestCase({
         )}
       </div>
 
-      <div className="space-y-0.5 pl-[26px] font-mono text-xs text-muted-foreground">
+      <div
+        className={cn(
+          'grid gap-x-6 gap-y-1 pl-[26px] font-mono text-xs text-muted-foreground',
+          '[&>p]:flex-col sm:grid-cols-3 sm:[&>:not(.value)]:col-span-full',
+        )}
+      >
         {input !== undefined && (
           <Output label={t('student.testInput')} value={input} language={language} isInput />
         )}

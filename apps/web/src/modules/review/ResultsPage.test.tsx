@@ -153,6 +153,9 @@ beforeEach(() => {
   statusResult.error = null;
 });
 
+/** The reads of the results; the page also reads the exam, for its name. */
+const reads = () => apiMock.mock.calls.filter(([key]) => key === 'review.myResults');
+
 describe('ResultsPage', () => {
   it('says the results are not released yet, without a grade', async () => {
     apiMock.mockResolvedValue(notReleased);
@@ -195,7 +198,7 @@ describe('ResultsPage', () => {
           'The loop is right.',
           'Negative numbers are scored separately.',
         ],
-        ['Runs', 'results.noPoints', '—', '—'], // no released points: not confirmed, or never coming
+        ['Runs', 'results.noPoints', '—', ''], // no released points: not confirmed, or never coming
       ],
     });
     expect(task('Bonus task')).toEqual({
@@ -226,7 +229,7 @@ describe('ResultsPage', () => {
     expect(await screen.findByText('results.label')).toBeTruthy();
 
     act(() => statusOptions.at(-1)!.onNotice!(notice('late_decision')));
-    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(reads()).toHaveLength(3));
   });
 
   it('loads the results again when the poll says released but they were read before', async () => {
@@ -234,7 +237,7 @@ describe('ResultsPage', () => {
     statusResult.status = { state: 'released' };
     renderPage();
     expect(await screen.findByText('results.label')).toBeTruthy();
-    expect(apiMock).toHaveBeenCalledTimes(2);
+    expect(reads()).toHaveLength(2);
   });
 
   it('keeps the results on screen when a reload fails', async () => {

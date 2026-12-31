@@ -13,9 +13,9 @@ beforeEach(async () => {
 
 it.each([
   ['sql', '', '(brez izpisa)'], // no rows
-  ['sql', '\n', "''"], // one row with an empty text
+  ['sql', '\n', '(brez izpisa)'], // one row with an empty text
   ['javascript', '', '(brez izpisa)'],
-  ['python', '', '""'],
+  ['python', '', '(brez izpisa)'],
 ] as const)('shows the empty output of %s, %j, as %s', (language, output, shown) => {
   const result = { stdout: output, passed: true, timedOut: false, exitCode: 0 };
   const { container } = render(

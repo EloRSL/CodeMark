@@ -4,6 +4,11 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 
 ## Added
 
+### The exam table (A24)
+- Where: `ExamTable` in `apps/web/src/modules/exams/ExamTable.tsx`.
+- What: the professor's exam list and the student's home page both show their exams with it.
+- Added: 2026-12-31.
+
 ### A task's language (S55)
 - Where: `languageOf(task)` in `packages/core/src/languages.ts`; `LanguagePicker.tsx`, with an icon for each language; `newExamVersion` refuses a changed one.
 - What: ask `languageOf` instead of reading `task.language`, which is missing for Python. `languageLocked` disables the picker for a task of the current version; one added after publishing can still choose.

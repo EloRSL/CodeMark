@@ -45,14 +45,13 @@ function show(client = new QueryClient({ defaultOptions: { queries: { retryDelay
 }
 
 describe('AiStatusPanel', () => {
-  it('shows the jobs, the Neurons and the finish time in Ljubljana', async () => {
+  it('shows the jobs and the finish time in Ljubljana', async () => {
     apiMock.mockResolvedValue(status);
     show();
 
     expect(screen.getByText('common.loading')).toBeTruthy();
     expect(await screen.findByText('grading.queued {"jobs":3}')).toBeTruthy();
     expect(screen.getByText('grading.failed {"jobs":1}')).toBeTruthy();
-    expect(screen.getByText('grading.neurons {"used":1234,"budget":9000}')).toBeTruthy();
     expect(screen.getByText('grading.finish {"time":"2 December 2026 16:03"}')).toBeTruthy();
     expect(apiMock).toHaveBeenCalledWith('grading.aiStatus', { params: { examId } });
   });
@@ -86,7 +85,6 @@ describe('AiStatusPanel', () => {
       });
     await screen.findByText('grading.queued {"jobs":3}');
     await answer({ neuronsUsedToday: 1300 });
-    await screen.findByText(/"used":1300/);
     expect(onProgress).not.toHaveBeenCalled();
     await answer({ jobsQueued: 2 });
     await waitFor(() => expect(onProgress).toHaveBeenCalledTimes(1));

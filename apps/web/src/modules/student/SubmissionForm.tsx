@@ -145,7 +145,7 @@ export function SubmitCode({
     t('student.submittedAt', { time: receiptTime(shown.arrivedAt, i18n.language) });
 
   return (
-    <section className="space-y-2">
+    <section className="contents">
       {receipt &&
         hashCheck &&
         (hashCheck.sha256 === null ? (
@@ -161,7 +161,7 @@ export function SubmitCode({
           <Button
             ref={submitButton}
             type="button"
-            className="min-h-11 w-full"
+            className="min-h-11"
             disabled={submitting || disabled}
           >
             <PaperPlaneRightIcon aria-hidden="true" />
@@ -169,7 +169,7 @@ export function SubmitCode({
           </Button>
         </DialogTrigger>
         <DialogContent>
-          <DialogTitle>{t('student.submit')}</DialogTitle>
+          <DialogTitle>{t('student.submitTitle')}</DialogTitle>
           <DialogDescription>
             {t(timeIsUp ? 'student.submitLateConfirm' : 'student.submitConfirm')}
           </DialogDescription>
@@ -188,7 +188,7 @@ export function SubmitCode({
         </DialogContent>
       </Dialog>
 
-      <p className="text-xs text-muted-foreground">{t('student.resubmitHint')}</p>
+      <p className="mr-auto text-xs text-muted-foreground">{t('student.resubmitHint')}</p>
 
       {error && <Alert>{t(error)}</Alert>}
 
@@ -199,7 +199,7 @@ export function SubmitCode({
       )}
 
       {receipt && (
-        <div role="status" className="space-y-2 rounded-lg border p-3">
+        <div role="status" className="w-full space-y-1">
           <p className="font-semibold">{submittedAt(receipt)}</p>
           <ReceiptDetails receipt={receipt} lateDecision={lateDecision} />
         </div>
@@ -226,7 +226,7 @@ export function SubmitCode({
                 {t('student.deadline', { time: receiptTime(closesAt, i18n.language) })}
               </p>
             )}
-            <ReceiptDetails receipt={justSubmitted} />
+            <ReceiptDetails receipt={justSubmitted} open />
             <DialogFooter>
               {onNext ? (
                 <Button

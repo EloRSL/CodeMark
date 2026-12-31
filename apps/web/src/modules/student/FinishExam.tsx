@@ -3,7 +3,7 @@ import { sha256Hex } from '@codemark/core';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
-import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
+import { FlagCheckeredIcon } from '@phosphor-icons/react/dist/csr/FlagCheckered';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { useMutation } from '@tanstack/react-query';
 import { cn } from 'cn';
@@ -83,8 +83,8 @@ export function FinishExam({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" size="sm" disabled={disabled}>
-          <SignOutIcon aria-hidden="true" />
+        <Button type="button" size="sm" variant="secondary" disabled={disabled}>
+          <FlagCheckeredIcon aria-hidden="true" />
           {t('student.finish.button')}
         </Button>
       </DialogTrigger>
@@ -107,7 +107,7 @@ export function FinishExam({
                   <Icon aria-hidden="true" className={cn('mt-0.5 size-4.5 shrink-0', colour)} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold break-words">
-                      {t('student.task', { number: index + 1 })} · {task.title}
+                      {t('student.task', { number: index + 1 })}: {task.title}
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {task.receipt
@@ -159,10 +159,11 @@ export function FinishExam({
           </DialogClose>
           <Button
             type="button"
+            variant="destructive"
             disabled={changed === null || finish.isPending || disabled}
             onClick={() => finish.mutate()}
           >
-            <SignOutIcon aria-hidden="true" />
+            <FlagCheckeredIcon aria-hidden="true" />
             {t('student.finish.button')}
           </Button>
         </DialogFooter>
@@ -186,13 +187,13 @@ export function FinishedExam({
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-6">
-      <Alert variant="success">
-        <p>{t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}</p>
-      </Alert>
+      <p className="text-base font-semibold">
+        {t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}
+      </p>
       {tasks?.map((task, index) => (
-        <section key={task.id} className="space-y-2 rounded-lg border bg-card p-3">
+        <section key={task.id} className="space-y-2 border-t pt-4">
           <h2 className="font-bold break-words">
-            {t('student.task', { number: index + 1 })} · {task.title}
+            {t('student.task', { number: index + 1 })}: {task.title}
           </h2>
           {task.receipt ? (
             <>

@@ -1,12 +1,10 @@
 import { EnrolmentNo, JoinExamBody, type Me } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { SignInIcon } from '@phosphor-icons/react/dist/csr/SignIn';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
-import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -14,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { usePageTitle } from '@/lib/pageTitle';
-import { formatExamDateTime } from '@/modules/exams/dateTime';
+import { ExamTable } from '@/modules/exams/ExamTable';
 
 const refusesNumber = (error: unknown) =>
   error instanceof ApiClientError &&
@@ -22,7 +20,7 @@ const refusesNumber = (error: unknown) =>
 
 /** The student's exams and the join form (flows.md section 3, steps 1 and 2; Figma A5). */
 export function StudentHomePage({ me }: { me: Me }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   usePageTitle(t('accounts.home.myExams'));
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -59,8 +57,18 @@ export function StudentHomePage({ me }: { me: Me }) {
   const numberRefused = refusesNumber(join.error);
 
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col gap-5 sm:py-2">
-      <Card className="gap-4 p-6">
+    <div className="flex max-w-[1200px] flex-col gap-8 sm:py-2">
+      <section className="flex flex-col gap-3">
+        <h1 className="text-[28px] leading-tight font-bold">{t('accounts.home.myExams')}</h1>
+        {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+        {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
+        {list.data?.exams.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t('accounts.home.noExams')}</p>
+        )}
+        {!!list.data?.exams.length && <ExamTable exams={list.data.exams} />}
+      </section>
+
+      <Card>
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -68,7 +76,7 @@ export function StudentHomePage({ me }: { me: Me }) {
             join.mutate();
           }}
         >
-          <h1 className="text-2xl leading-[1.2] font-bold">{t('accounts.home.joinTitle')}</h1>
+          <h2 className="text-base font-bold">{t('accounts.home.joinTitle')}</h2>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Field className="sm:w-[360px]">
               <FieldLabel htmlFor="join-code">{t('accounts.home.joinCode')}</FieldLabel>
@@ -106,7 +114,7 @@ export function StudentHomePage({ me }: { me: Me }) {
                 join.isPending || (askNumber && !EnrolmentNo.safeParse(enrolmentNo).success)
               }
             >
-              <PlusIcon aria-hidden="true" />
+              <SignInIcon aria-hidden="true" />
               {t('accounts.home.join')}
             </Button>
           </div>
@@ -119,38 +127,6 @@ export function StudentHomePage({ me }: { me: Me }) {
           )}
         </form>
       </Card>
-
-      <section className="flex flex-col gap-5">
-        <h2 className="text-lg leading-[1.2] font-bold">{t('accounts.home.myExams')}</h2>
-        {list.isLoading && (
-          <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
-        )}
-        {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
-        {list.data?.exams.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t('accounts.home.noExams')}</p>
-        )}
-        {list.data?.exams.map((exam) => (
-          <Link
-            key={exam.id}
-            to={`/exams/${exam.id}`}
-            className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4 outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-base leading-[1.2] font-semibold break-words">
-                {exam.title}
-              </span>
-              <span className="text-[13px] leading-[1.2] text-muted-foreground">
-                {formatExamDateTime(exam.opensAt, i18n.language)}
-              </span>
-            </span>
-            <Badge variant={EXAM_STATE_BADGE[exam.state]}>{t(`exams.states.${exam.state}`)}</Badge>
-            <CaretRightIcon
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
-          </Link>
-        ))}
-      </section>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { NewVersionBody, type ExamForProfessor } from '@codemark/contracts';
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { StarIcon } from '@phosphor-icons/react/dist/csr/Star';
@@ -10,9 +12,7 @@ import { PANEL } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cn } from 'cn';
-
-/** The dot of each grading state: the Badge colours of the design, never a raw colour. */
-const DOT = { counted: 'bg-primary', bonusOnly: 'bg-warning', excluded: 'bg-destructive' };
+import { formatExamDateTime } from './dateTime';
 
 const CARD = cn(PANEL, 'flex flex-col gap-4');
 
@@ -23,13 +23,15 @@ export type AdjustmentChange = Adjustment & {
   criterionId?: string; // one criterion of the task (S50)
 };
 
-function stateOf(adjustment: Adjustment | undefined): keyof typeof DOT {
+type GradingState = 'counted' | 'bonusOnly' | 'excluded';
+
+function stateOf(adjustment: Adjustment | undefined): GradingState {
   if (!adjustment?.removed) return 'counted';
   return adjustment.keepAsBonus ? 'bonusOnly' : 'excluded';
 }
 
 /** A criterion counts only when both it and its task let it: the stricter of the two. */
-function stricter(one: keyof typeof DOT, other: keyof typeof DOT): keyof typeof DOT {
+function stricter(one: GradingState, other: GradingState): GradingState {
   if (one === 'excluded' || other === 'excluded') return 'excluded';
   return one === 'bonusOnly' ? one : other;
 }
@@ -47,7 +49,7 @@ function GradingRow({
 }: {
   name: string;
   label: string; // names the row in each button, for screen readers
-  state: keyof typeof DOT;
+  state: GradingState;
   removed: boolean | undefined;
   restore: 'restoreTask' | 'restoreCriterion';
   disabled: boolean;
@@ -60,7 +62,7 @@ function GradingRow({
     keepAsBonus: boolean,
     key: typeof restore | 'removeForGrade' | 'keepAsBonus',
   ) => {
-    const Icon = !removed ? PlusIcon : keepAsBonus ? StarIcon : MinusCircleIcon;
+    const Icon = !removed ? ArrowCounterClockwiseIcon : keepAsBonus ? StarIcon : MinusCircleIcon;
     return (
       <Button
         variant="secondary"
@@ -85,10 +87,9 @@ function GradingRow({
       : (`exams.gradingStates.${state}` as const);
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span aria-hidden="true" className={cn('size-3 shrink-0 rounded-full', DOT[state])} />
       <div className="mr-auto min-w-0">
         <p className="text-sm font-semibold break-words">{name}</p>
-        <p className="text-[13px] text-muted-foreground">{t(stateKey)}</p>
+        <p className="text-sm text-muted-foreground">{t(stateKey)}</p>
       </div>
       {removed ? (
         action(false, false, restore)
@@ -120,20 +121,24 @@ export function ExamVersionsSection({
   onNewVersion: () => void;
   onAdjustTask: (values: AdjustmentChange) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const { state } = professor.exam;
 
   return (
     <>
       <section aria-labelledby={`${id}-title`} className={CARD}>
-        <h2 id={`${id}-title`} className="text-lg font-bold">
+        <h2 id={`${id}-title`} className="text-base font-bold">
           {t('exams.versions')}
         </h2>
         <ol className="flex flex-col gap-2 text-sm">
           {professor.versions.map((item) => (
             <li key={item.version}>
-              {item.version}: {item.note || '—'}
+              {t('exams.versionLine', {
+                number: item.version,
+                time: formatExamDateTime(item.createdAt, i18n.language),
+              })}
+              {item.note && <span className="block text-muted-foreground">{item.note}</span>}
             </li>
           ))}
         </ol>
@@ -164,7 +169,7 @@ export function ExamVersionsSection({
       </section>
       {isClosed(state) && (
         <section aria-labelledby={`${id}-tasks`} className={CARD}>
-          <h2 id={`${id}-tasks`} className="text-lg font-bold">
+          <h2 id={`${id}-tasks`} className="text-base font-bold">
             {t('exams.overview.tasksInGrade')}
           </h2>
           <ul>
@@ -196,8 +201,9 @@ export function ExamVersionsSection({
                     onAdjust={(values) => onAdjustTask({ taskId: task.id, ...values })}
                   />
                   {criteria.length > 0 && (
-                    <details className="pl-6">
-                      <summary className="cursor-pointer py-2 text-[13px] text-muted-foreground">
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden">
+                        <CaretRightIcon aria-hidden="true" className="group-open:rotate-90" />
                         {t('student.rubric')}
                         <span className="sr-only">: {task.title}</span>
                       </summary>

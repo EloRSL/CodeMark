@@ -147,11 +147,8 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
             aria-selected={option === filter}
             variant="ghost"
             size="sm"
-            // one row from edge to edge, the free room shared alike; large counts wrap, never scroll
-            className={cn(
-              'flex-auto px-1.5 text-xs',
-              option === filter && 'bg-accent text-primary-hover',
-            )}
+            // large counts wrap to the left, never scroll
+            className={cn('px-2 text-xs', option === filter && 'bg-accent text-primary-hover')}
             onClick={() => {
               setFilter(option);
               setCursors([undefined]);
@@ -200,14 +197,14 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
                   <span className="block text-xs text-muted-foreground">
                     {first.enrolmentNo}
                     {group.some((item) => item.late) && (
-                      <span className="text-warning"> · {t('review.late')}</span>
+                      <span className="text-warning">, {t('review.late')}</span>
                     )}
                     {!open && group.some((item) => item.disagrees) && (
-                      <span className="text-warning"> · {t('review.disagrees')}</span>
+                      <span className="text-warning">, {t('review.disagrees')}</span>
                     )}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                   {done && <CheckIcon aria-hidden="true" />}
                   {t('review.gradedCount', { graded, total })}
                 </span>
@@ -218,7 +215,6 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
                   {group.map((item) => {
                     const active = item.submissionId === submissionId;
                     const index = tasks.findIndex((task) => task.id === item.taskId);
-                    const quiet = active ? 'text-primary-foreground' : 'text-muted-foreground';
                     return (
                       <li key={item.submissionId}>
                         <Link
@@ -226,13 +222,13 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
                           state={state}
                           aria-current={active ? 'page' : undefined}
                           className={cn(
-                            'block rounded-lg py-1.5 pr-2.5 pl-6 text-[13px]',
-                            active ? 'bg-primary text-primary-foreground' : 'hover:bg-accent',
+                            'block rounded-lg py-1.5 pr-2.5 pl-6 text-sm',
+                            active ? 'bg-accent' : 'hover:bg-accent',
                           )}
                         >
                           <span className="flex justify-between gap-2">
                             <span className={cn('min-w-0 break-words', active && 'font-bold')}>
-                              {t('student.task', { number: index + 1 })} · {tasks[index]?.title}
+                              {t('student.task', { number: index + 1 })}: {tasks[index]?.title}
                             </span>
                             <span className="shrink-0 text-xs">
                               {t('review.confirmedCount', {
@@ -241,20 +237,15 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
                               })}
                             </span>
                           </span>
-                          <span className={cn('block text-[11px]', quiet)}>
-                            {item.checked ? t('review.checked') : t('review.notCheckedYet')} ·{' '}
+                          <span className="block text-xs text-muted-foreground">
+                            {item.checked ? t('review.checked') : t('review.notCheckedYet')},{' '}
                             {t(`review.ai.${item.ai}`)}
                             {/* a warning still to come mustn't look like rounds that agree (api.md #28) */}
                             {item.rounds > 0 &&
-                              ` · ${t('review.rounds', { rounds: item.rounds, total: LIMITS.gradingRounds })}`}
+                              `, ${t('review.rounds', { rounds: item.rounds, total: LIMITS.gradingRounds })}`}
                           </span>
                           {item.disagrees && (
-                            <span
-                              className={cn(
-                                'block text-[11px] font-semibold',
-                                active ? 'text-primary-foreground' : 'text-warning',
-                              )}
-                            >
+                            <span className="block text-xs font-semibold text-warning">
                               {t('review.disagrees')}
                             </span>
                           )}

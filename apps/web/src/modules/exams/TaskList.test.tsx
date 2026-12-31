@@ -45,15 +45,15 @@ function renderList(overrides: Partial<Parameters<typeof TaskList>[0]> = {}) {
 describe('TaskList', () => {
   it('sums the exam and shows each task as it is', () => {
     renderList();
-    expect(screen.getByText('exams.taskCount:2 · exams.pointCount:8')).toBeTruthy();
+    expect(screen.getByText('exams.taskCount:2, exams.pointCount:8')).toBeTruthy();
     const [first, second] = screen.getAllByRole('listitem');
     expect(first!.textContent).toContain('exams.task 1First');
     expect(second!.textContent).toContain('exams.task 2Second');
     expect(first!.textContent).toContain('exams.pointCount:3');
     expect(first!.textContent).toContain('exams.testCount:1');
     expect(second!.textContent).toContain('exams.pointCount:5');
-    expect(second!.textContent).toContain('exams.testCount:4 · languages.sql');
-    expect(first!.textContent).toContain('exams.testCount:1 · exams.js');
+    expect(second!.textContent).toContain('exams.testCount:4, languages.sql');
+    expect(first!.textContent).toContain('exams.testCount:1, languages.javascript');
   });
 
   it('marks only the open task, and picks, removes and adds', () => {

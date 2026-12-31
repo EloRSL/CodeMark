@@ -74,19 +74,8 @@ export function Logo({ to = '/' }: { to?: string }) {
 function UserLabel({ me }: { me: Me }) {
   const label = me.enrolmentNo ? `${me.name} (${me.enrolmentNo})` : me.name;
   return (
-    <span
-      className={cn(
-        'flex items-center gap-1.5 text-sm',
-        // professor: a pill (Figma A0); student: plain name, grey icon (Figma A5)
-        me.role === 'professor'
-          ? 'rounded-full bg-accent py-1.5 pr-2.5 pl-2 font-bold text-primary-hover max-sm:bg-transparent max-sm:p-0'
-          : 'font-semibold text-foreground',
-      )}
-    >
-      <UserCircleIcon
-        aria-hidden="true"
-        className={cn('size-5 shrink-0', me.role === 'student' && 'text-muted-foreground')}
-      />
+    <span className={cn('flex items-center gap-1.5 text-sm', 'font-semibold text-foreground')}>
+      <UserCircleIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
       <span className="max-sm:sr-only">{label}</span>
     </span>
   );
@@ -159,7 +148,10 @@ export function AppFrame({
             ref={setTitle}
             className="flex min-w-0 flex-1 items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full"
           />
-          <div ref={setActions} className="flex items-center gap-3 empty:hidden" />
+          <div
+            ref={setActions}
+            className="flex flex-wrap items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full"
+          />
           {/* one box: it wraps as a whole and stays on the right, next to sign-out */}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-4">
             <UserLabel me={me} />
@@ -193,7 +185,7 @@ export function AppFrame({
             {t(errorKey(signOut.error ?? guardError))}
           </Alert>
         )}
-        <main ref={page} tabIndex={-1} className="p-4 outline-none sm:p-6">
+        <main ref={page} tabIndex={-1} className="flex flex-1 flex-col p-4 outline-none sm:p-6">
           {children}
         </main>
       </SignOutGuardContext.Provider>

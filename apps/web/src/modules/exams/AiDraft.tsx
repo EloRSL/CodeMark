@@ -1,6 +1,6 @@
 import type { AiDraftResponse, DraftPart } from '@codemark/contracts';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { NotePencilIcon } from '@phosphor-icons/react/dist/csr/NotePencil';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,16 +40,16 @@ export function AiDraft<T>({
       <>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className="w-fit"
           disabled={disabled || ask.isPending}
           onClick={() => ask.mutate()}
         >
-          <PlusIcon aria-hidden="true" />
+          <NotePencilIcon aria-hidden="true" />
           {askLabel}
         </Button>
         {ask.isPending && (
-          <p role="status" className="text-[13px] text-muted-foreground">
+          <p role="status" className="text-sm text-muted-foreground">
             {t('aiDraft.pending')}
           </p>
         )}
@@ -59,9 +59,13 @@ export function AiDraft<T>({
 
   return (
     <>
-      <Alert variant="success">{note(items.length)}</Alert>
+      <p className="mt-2 text-sm font-semibold">{note(items.length)}</p>
       {/* the draft's fields look and are named like the task's own: the group tells them apart */}
-      <div role="group" aria-label={note(items.length)} className="flex flex-col gap-4">
+      <div
+        role="group"
+        aria-label={note(items.length)}
+        className="flex flex-col gap-4 rounded-lg bg-muted/50 p-3"
+      >
         {children(items, setItems)}
       </div>
       <div className="flex flex-wrap gap-3">

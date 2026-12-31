@@ -16,7 +16,7 @@ describe('Instructions', () => {
   it('shows a "Primer:" or "Example:" line as a box, also right after the text', async () => {
     const source = 'Write it.\nPrimer: f(1) vrne True.\nMore.\n\nExample: f(2)';
     const { container } = render(<Instructions source={source} />);
-    await waitFor(() => expect(container.querySelectorAll('[data-markdown]')).toHaveLength(2));
+    await waitFor(() => expect(container.querySelectorAll('[data-markdown]')).toHaveLength(4));
     expect(texts(container)).toEqual([
       'Write it.',
       'Primer',
@@ -27,9 +27,9 @@ describe('Instructions', () => {
     ]);
   });
 
-  it('drops the inline code marks inside the box', () => {
+  it('reads the inside of the box as Markdown', async () => {
     const { container } = render(<Instructions source="Example: `f(1)` returns `True`" />);
-    expect(texts(container)).toEqual(['Example', 'f(1) returns True']);
+    await waitFor(() => expect(texts(container)).toEqual(['Example', '`f(1)` returns `True`']));
   });
 
   it('leaves such a line inside a code block as it is', async () => {

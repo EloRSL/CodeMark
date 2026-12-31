@@ -48,7 +48,13 @@ export const queryClient = new QueryClient({
   // 'always' sends them, so they fail with a NetworkError the page shows (G21); it also turns off
   // the refetch on reconnect, so that is turned back on.
   defaultOptions: {
-    queries: { networkMode: 'always', refetchOnReconnect: true },
+    queries: {
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      // another try can't find what isn't there, or allow what is refused
+      retry: (failures, error) =>
+        !(error instanceof ApiClientError && [403, 404].includes(error.status)) && failures < 3,
+    },
     mutations: { networkMode: 'always' },
   },
 });
@@ -110,9 +116,9 @@ function NotFoundPage() {
   usePageTitle(text);
   return (
     <main className="space-y-4 p-6">
-      <Alert variant="warning">
-        <h1>{text}</h1>
-      </Alert>
+      <div role="alert">
+        <h1 className="text-xl font-bold">{text}</h1>
+      </div>
       <Button asChild variant="secondary">
         <Link to="/">
           <ArrowLeftIcon aria-hidden="true" />
@@ -133,7 +139,7 @@ function PageError() {
       <Alert>
         <h1>{t('errors.INTERNAL')}</h1>
       </Alert>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {error instanceof Error ? error.message : String(error)}
       </p>
     </main>
@@ -161,8 +167,7 @@ function SignedInLayout() {
   const { me, isLoading, error } = useMe();
   const { pathname, search } = useLocation();
 
-  if (isLoading)
-    return <p className="p-6 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
+  if (isLoading) return <p className="p-6 text-sm text-muted-foreground">{t('common.loading')}</p>;
   // Without an answer we don't know the user is signed out, so the error shows instead of sign-in.
   if (!me && error)
     return (
