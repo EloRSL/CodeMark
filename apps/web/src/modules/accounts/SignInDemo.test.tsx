@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setLocale } from '@/i18n';
 import sl from '@/i18n/locales/sl.json';
@@ -31,8 +31,9 @@ function withMotion(reduced = false) {
 describe('SignInDemo', () => {
   it('is hidden from screen readers, and from translators, which would crash the page', () => {
     const { container } = render(<SignInDemo />);
-    expect(container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
-    expect(container.firstElementChild?.getAttribute('translate')).toBe('no');
+    const half = container.firstElementChild;
+    expect(half?.getAttribute('translate')).toBe('no');
+    expect(half?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('shows only the finished frame in an automated browser: tests as input and output, never a call (R3, R5)', () => {
@@ -99,6 +100,26 @@ describe('SignInDemo', () => {
     act(() => setLocale('en'));
     wait(2_000); // the new loop types again
     expect(container.querySelectorAll('.animate-spin')).toHaveLength(0);
+  });
+
+  it('offers to stop only after one run, then shows the finished frame and can start again', () => {
+    vi.useFakeTimers();
+    onTestFinished(withMotion());
+    const { container } = render(<SignInDemo />);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    const press = (name: string) => act(() => screen.getByRole('button', { name }).click());
+
+    wait(11_000);
+    expect(screen.queryByRole('button')).toBeNull();
+    wait(3_000); // the second loop is typing
+    // a translated label would crash the page when the icon in front of it changes
+    expect(screen.getByRole('button').closest('[translate="no"]')).not.toBeNull();
+    press(sl.accounts.signIn.hero.stop);
+    expect(container.textContent).toContain(sl.accounts.signIn.hero.submitted);
+    expect(vi.getTimerCount()).toBe(0);
+    press(sl.accounts.signIn.hero.play);
+    wait(2_500);
+    expect(container.querySelector('pre')!.textContent).toBe('1niz = input()2# ods34');
   });
 
   it('types the program, runs the tests and submits, again and again, until it goes away', () => {
