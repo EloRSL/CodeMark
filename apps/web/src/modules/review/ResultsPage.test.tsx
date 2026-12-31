@@ -22,8 +22,16 @@ vi.mock('@/components/ui/app-header', () => ({
   HeaderSlot: ({ back }: { back?: string }) => <a href={back}>back</a>,
 }));
 vi.mock('@/lib/editor', () => ({
-  CodeEditor: ({ value, language }: { value: string; language?: string }) => (
-    <pre data-testid="code" data-language={language}>
+  CodeEditor: ({
+    value,
+    language,
+    label,
+  }: {
+    value: string;
+    language?: string;
+    label?: string;
+  }) => (
+    <pre data-testid="code" data-language={language} aria-label={label}>
       {value}
     </pre>
   ),
@@ -151,6 +159,7 @@ describe('ResultsPage', () => {
     renderPage();
     expect(await screen.findByText('results.notReleased')).toBeTruthy();
     expect(screen.queryByText(/^results\.grade/)).toBeNull();
+    expect(document.title).toMatch(/^results\.title · /);
     expect(apiMock).toHaveBeenCalledWith('review.myResults', { params: { examId: EXAM } });
   });
 
@@ -271,6 +280,8 @@ describe('ResultsPage', () => {
     // the exam's title next to the task number (#198)
     expect(await screen.findByText(/Programming 1 · student\.task/)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sum of digits');
+    expect(document.title).toMatch(/^Sum of digits · /);
+    expect(screen.getByTestId('code').getAttribute('aria-label')).toBe('results.submittedCode');
     expect(screen.getByRole('link', { name: 'back' }).getAttribute('href')).toBe(
       `/exams/${EXAM}/results`,
     );

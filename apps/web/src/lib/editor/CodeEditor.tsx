@@ -112,7 +112,12 @@ function labelExtension(label: string | undefined) {
 const externalUpdate = Annotation.define<boolean>();
 
 function readOnlyExtension(readOnly: boolean) {
-  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
+  return [
+    EditorState.readOnly.of(readOnly),
+    EditorView.editable.of(!readOnly),
+    // code that can't be edited is no stop for the Tab key by itself, and the arrow keys scroll it
+    EditorView.contentAttributes.of(readOnly ? { tabindex: '0', 'aria-readonly': 'true' } : {}),
+  ];
 }
 
 function autocompleteExtension(enabled: boolean) {
@@ -159,6 +164,8 @@ const editorTheme = EditorView.theme({
   },
   '.cm-highlighted-code-line': {
     backgroundColor: 'var(--warning-bg)',
+    // the background alone is too pale to see for some
+    boxShadow: 'inset 3px 0 0 var(--warning)',
   },
 });
 

@@ -87,6 +87,9 @@ describe('MembersPage', () => {
     renderPage([bor, ana], () => Promise.reject(new Error('no update')));
     const back = await screen.findByRole('link', { name: 'Kolokvij' });
     expect(back.getAttribute('href')).toBe(`/exams/${examId}`);
+    expect(document.title).toBe(`${sl.accounts.members.title} · Kolokvij · CodeMark`);
+    // the exam's title in the header is the page's h1
+    expect(screen.getByRole('heading', { name: sl.accounts.members.title }).tagName).toBe('H2');
   });
 
   it('says so when the list fails to load', async () => {

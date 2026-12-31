@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import type { Me } from '@codemark/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import en from '@/i18n/locales/en.json';
@@ -84,6 +84,45 @@ describe('AppFrame', () => {
 
     const logo = within(screen.getByRole('banner')).getByRole('link', { name: 'CodeMark' });
     expect(logo.getAttribute('href')).toBe('/');
+  });
+
+  it('takes the focus to the page when opening another one left it nowhere', async () => {
+    const client = new QueryClient();
+    client.setQueryData(ME_QUERY_KEY, professor);
+    const router = createMemoryRouter([
+      {
+        path: '*',
+        element: (
+          <QueryClientProvider client={client}>
+            <AppFrame me={professor} onSignedOut={onSignedOut}>
+              <p>page</p>
+            </AppFrame>
+          </QueryClientProvider>
+        ),
+      },
+    ]);
+    render(<RouterProvider router={router} />);
+    expect(document.activeElement).toBe(document.body); // the first page starts at its top
+
+    await act(() => router.navigate('/exams/1'));
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+
+    // a link that is still there keeps it
+    const logo = screen.getByRole('link', { name: 'CodeMark' });
+    logo.focus();
+    await act(() => router.navigate('/exams/2'));
+    expect(document.activeElement).toBe(logo);
+  });
+
+  it('says each language of the switch in that language', () => {
+    renderFrame(professor);
+    const names = within(screen.getByRole('group', { name: sl.common.language }))
+      .getAllByRole('button')
+      .map((button) => [button.getAttribute('aria-label'), button.lang]);
+    expect(names).toEqual([
+      ['SL Slovenščina', 'sl'],
+      ['EN English', 'en'],
+    ]);
   });
 
   it('signs out once, and waits while it runs', async () => {

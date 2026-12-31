@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
+import { leaveRow } from '@/lib/leaveRow';
 import { AiDraft, type RequestDraft } from './AiDraft';
 import { Select } from './formParts';
 import { SectionCard } from './SectionCard';
@@ -19,6 +20,7 @@ import { newCriterion, pointsOf } from './criteria';
 /** One criterion of a task, or of an AI draft of its rubric. */
 function CriterionFields({
   criterion,
+  number,
   nameError,
   pointsError,
   descriptionError,
@@ -26,6 +28,7 @@ function CriterionFields({
   onRemove,
 }: {
   criterion: Criterion;
+  number: number;
   nameError: string | null;
   pointsError: string | null;
   descriptionError: string | null;
@@ -35,7 +38,14 @@ function CriterionFields({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-4">
+    // named, or every criterion's fields are only "Name" and "Points" to a screen reader
+    <div
+      role="group"
+      aria-label={t('exams.criterionNumber', { number })}
+      data-row
+      tabIndex={-1}
+      className="flex flex-col gap-3 rounded-lg border p-4"
+    >
       <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
         <Field data-invalid={nameError !== null}>
           <FieldTitle>{t('exams.fields.criterionName')}</FieldTitle>
@@ -96,7 +106,16 @@ function CriterionFields({
         )}
       </Field>
       {onRemove && (
-        <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={onRemove}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-fit"
+          onClick={(event) => {
+            leaveRow(event.currentTarget);
+            onRemove();
+          }}
+        >
           <MinusCircleIcon aria-hidden="true" />
           {t('exams.removeCriterion')}
         </Button>
@@ -134,6 +153,7 @@ export function TaskScoringSection({
         <CriterionFields
           key={criterion.id}
           criterion={criterion}
+          number={index + 1}
           nameError={errorText('criteria', index, 'name')}
           pointsError={errorText('criteria', index, 'maxPoints')}
           descriptionError={errorText('criteria', index, 'description')}
@@ -174,10 +194,11 @@ export function TaskScoringSection({
           onAccept={(criteria) => update({ criteria })}
         >
           {(drafted, setDrafted) =>
-            drafted.map((criterion) => (
+            drafted.map((criterion, index) => (
               <CriterionFields
                 key={criterion.id}
                 criterion={criterion}
+                number={index + 1}
                 nameError={null}
                 pointsError={null}
                 descriptionError={null}

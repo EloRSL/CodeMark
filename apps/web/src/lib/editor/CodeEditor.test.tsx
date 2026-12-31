@@ -51,6 +51,18 @@ describe('CodeEditor', () => {
     await coloured('const');
   });
 
+  it('lets the keyboard reach code that is only to read, so a long line can be scrolled', () => {
+    const { container, rerender } = render(
+      <CodeEditor value="x = 1" autocomplete={false} label="Code" readOnly />,
+    );
+    const content = () => container.querySelector('.cm-content')!;
+    const attributes = () =>
+      ['tabindex', 'aria-readonly', 'aria-label'].map((name) => content().getAttribute(name));
+    expect(attributes()).toEqual(['0', 'true', 'Code']);
+    rerender(<CodeEditor value="x = 1" autocomplete={false} label="Code" />);
+    expect(attributes()).toEqual([null, null, 'Code']);
+  });
+
   it('drops the minimum height with fitContent, for a short read-only code', () => {
     const { container } = render(<CodeEditor value="x = 1" autocomplete={false} fitContent />);
     expect(container.firstElementChild!.className).toContain('min-h-0!');

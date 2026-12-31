@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setLocale } from '@/i18n';
 import sl from '@/i18n/locales/sl.json';
-import { api, ApiClientError } from '@/lib/api';
+import { api, ApiClientError, NetworkError } from '@/lib/api';
 import { ME_QUERY_KEY } from '@/lib/me';
 import { StudentHomePage } from './StudentHomePage';
 
@@ -86,6 +86,7 @@ describe('StudentHomePage', () => {
     ]);
     expect(screen.queryByText(sl.accounts.home.noExams)).toBeNull();
     expect(screen.queryByText(sl.common.loading)).toBeNull();
+    expect(document.title).toBe(`${sl.accounts.home.myExams} · CodeMark`);
   });
 
   it('writes the opening time in English in full, without seconds (#179)', async () => {
@@ -164,6 +165,7 @@ describe('StudentHomePage', () => {
     const errors = [
       new ApiClientError('ENROLMENT_TAKEN', 409, 'taken'),
       new ApiClientError('NOT_FOUND', 404, 'no exam'),
+      new NetworkError('offline'),
     ];
     renderPage(ana, [], () => Promise.reject(errors.shift()));
     type(sl.accounts.home.joinCode, 'AB12CD');
@@ -172,10 +174,34 @@ describe('StudentHomePage', () => {
       sl.errors.ENROLMENT_TAKEN + sl.accounts.home.checkNumber,
     );
 
+    // the error belongs to the field it is about
+    const wrong = () =>
+      [sl.accounts.home.joinCode, sl.accounts.home.enrolmentNo].map((label) => {
+        const input = field(label)!;
+        const error = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+        return [input.getAttribute('aria-invalid'), error?.textContent];
+      });
+    expect(wrong()).toEqual([
+      ['false', undefined],
+      ['true', sl.errors.ENROLMENT_TAKEN + sl.accounts.home.checkNumber],
+    ]);
+
     submit();
     await screen.findByText(sl.accounts.home.codeNotFound);
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
       sl.accounts.home.codeNotFound,
+    ]);
+    expect(wrong()).toEqual([
+      ['true', sl.accounts.home.codeNotFound],
+      ['false', undefined],
+    ]);
+
+    // a lost connection is about neither field
+    submit();
+    await screen.findByText(sl.common.networkError);
+    expect(wrong()).toEqual([
+      ['false', undefined],
+      ['false', undefined],
     ]);
     expect(screen.queryByText('exam page')).toBeNull();
   });
