@@ -31,10 +31,9 @@ function withMotion(reduced = false) {
 describe('SignInDemo', () => {
   it('is hidden from screen readers, and from translators, which would crash the page', () => {
     const { container } = render(<SignInDemo />);
-    const demo = container.firstElementChild?.firstElementChild;
-    expect(demo?.getAttribute('aria-hidden')).toBe('true');
-    expect(demo?.getAttribute('translate')).toBe('no');
-    expect(container.textContent).not.toContain('Not translated'); // a comment, not text
+    const half = container.firstElementChild;
+    expect(half?.getAttribute('translate')).toBe('no');
+    expect(half?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('shows only the finished frame in an automated browser: tests as input and output, never a call (R3, R5)', () => {
@@ -113,6 +112,8 @@ describe('SignInDemo', () => {
     wait(11_000);
     expect(screen.queryByRole('button')).toBeNull();
     wait(3_000); // the second loop is typing
+    // a translated label would crash the page when the icon in front of it changes
+    expect(screen.getByRole('button').closest('[translate="no"]')).not.toBeNull();
     press(sl.accounts.signIn.hero.stop);
     expect(container.textContent).toContain(sl.accounts.signIn.hero.submitted);
     expect(vi.getTimerCount()).toBe(0);

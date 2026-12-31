@@ -233,15 +233,11 @@ export function SignInDemo() {
     );
 
   return (
-    <div className="relative flex min-w-0 flex-1">
-      {/* Not translated: a browser's translator replaces the text nodes, and React then throws when
-          the next loop removes them, which would put the error page in place of the sign-in page. */}
-      <div
-        ref={root}
-        aria-hidden="true"
-        translate="no"
-        className="flex flex-1 items-center justify-center"
-      >
+    // Not translated: a browser's translator replaces the text nodes, and React then throws when the
+    // next loop or the button's new icon needs them, which would put the error page in place of the
+    // sign-in page. In a low window the button gets a strip of its own, else it covers the caption.
+    <div translate="no" className="relative flex min-w-0 flex-1 [@media(max-height:600px)]:pb-12">
+      <div ref={root} aria-hidden="true" className="flex flex-1 items-center justify-center">
         <div className="flex flex-col items-center gap-5" style={{ zoom: scale }}>
           <section ref={card} className="relative w-[624px] rounded-xl border bg-card">
             <div className="flex h-12 items-center justify-between border-b px-5 text-sm text-muted-foreground">
