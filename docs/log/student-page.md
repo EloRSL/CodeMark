@@ -44,7 +44,7 @@ What this code adds to the docs, and where it differs from them. Read it before 
 
 ### The editor indents as the code does, and a tab saves only its own code
 - Where: `apps/web/src/lib/editor/CodeEditor.tsx`, `useCodeAutosave.ts`.
-- What: `indentUnit` is the indentation of the code's first block, else four spaces; CodeMirror's fixed two broke pasted and uploaded Python. `useCodeAutosave` takes only the code typed in this tab, and saves each change once, so an idle tab doesn't put older code back.
+- What: `indentUnit` is the indentation of the code's first block, else four spaces in Python and two in JavaScript; CodeMirror's fixed two broke pasted and uploaded code. `useCodeAutosave` takes only the code typed in this tab, and saves each change once, so an idle tab doesn't put older code back.
 - Added: 2026-12-24.
 
 ### `demoResetSql(r)` and `seed/generate-reset.ts` (bjaksic84)
