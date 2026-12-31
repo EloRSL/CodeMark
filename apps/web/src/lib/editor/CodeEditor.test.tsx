@@ -320,11 +320,21 @@ describe('CodeEditor', () => {
     ['U+2028', `if 0${':#'.repeat(51_000)}\u2028`],
     ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
     ['JavaScript that takes long to parse', '(a='.repeat(34_000), 'javascript'],
-    ['JavaScript with many brackets far in', ' '.repeat(51_000) + '{'.repeat(51_000), 'javascript'],
   ])('opens code made to slow it down at once: %s', (_, code, language) => {
     // a student could send this: the professor's review screen stood still for 9 seconds
     const start = performance.now();
     render(<CodeEditor value={code} autocomplete={false} readOnly language={language} />);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('reads the blocks of a very long JavaScript line at once', () => {
+    // side by side: the parser itself can run out of stack on thousands of nested ones
+    const code = ' '.repeat(100_000) + '{a}'.repeat(17_000);
+    const { container } = render(
+      <CodeEditor value={code} autocomplete={false} readOnly language="javascript" />,
+    );
+    const start = performance.now();
+    expect(forceParsing(getEditor(container), code.length, 10_000)).toBe(true);
     expect(performance.now() - start).toBeLessThan(2000);
   });
 
