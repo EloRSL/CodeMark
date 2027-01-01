@@ -4,6 +4,11 @@ What the AI grading code adds to the docs, and where it differs from them. Read 
 
 ## Added
 
+### Code that is too long for the AI
+- Where: `gradeSubmissionJob` in `apps/api/src/modules/grading/job.ts`, `LIMITS.aiCodeBytes`.
+- What: a submission whose code, as it stands in the prompt with its line numbers, is longer than 20,000 bytes is left for manual grading, with its points from the tests. Without a limit, a few long submissions could use up the day's Neurons for every exam. Trial grading has no such limit: it has its own part of the budget.
+- Added: 2026-12-30.
+
 ### `AiStatusPanel`'s `onProgress`
 - Where: `apps/web/src/modules/grading/AiStatusPanel.tsx`; the review screen uses it.
 - What: called when the number of queued or failed gradings changed since the last answer, so the page can show the new suggestions; with `true` when no grading is left.

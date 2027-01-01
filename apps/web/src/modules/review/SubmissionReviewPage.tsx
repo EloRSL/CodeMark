@@ -162,6 +162,16 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
   const canAcceptAll = scoreRecords.some(
     (record) => record.state === 'suggested' && record.suggestion,
   );
+  // Many points from the AI, but few tests pass: the student may have fooled it, or made one small
+  // mistake. The professor decides, so this only asks for a look before accepting.
+  const fromAi = scoreRecords.filter(
+    (record) => record.state === 'suggested' && record.suggestion?.source === 'ai',
+  );
+  const aiPoints = fromAi.reduce((sum, record) => sum + record.suggestion!.points, 0);
+  const aiMax = task.criteria
+    .filter((criterion) => fromAi.some((record) => record.criterionId === criterion.id))
+    .reduce((sum, criterion) => sum + criterion.maxPoints, 0);
+  const contradicts = !!check && check.passed < check.total / 2 && aiPoints > aiMax / 2;
   const total = task.criteria.reduce((sum, criterion) => sum + (typed[criterion.id] ?? 0), 0);
   const max = task.criteria.reduce((sum, criterion) => sum + criterion.maxPoints, 0);
 
@@ -219,6 +229,11 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
               ? t('review.check', { passed: check.passed, total: check.total })
               : t('review.checkMissing')}
           </p>
+          {contradicts && (
+            <p className="px-1 pb-1 text-[13px] font-semibold text-warning">
+              {t('review.fewTestsPass')}
+            </p>
+          )}
           {check && check.tests.length > 0 && (
             <div className="max-h-96 space-y-1.5 overflow-y-auto">
               {check.tests.map((result, index) => {

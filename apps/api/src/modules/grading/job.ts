@@ -1,5 +1,5 @@
 import { LIMITS, type StoredTestResult, type Task } from '@codemark/contracts';
-import { buildCheckSummary } from '@codemark/core';
+import { buildCheckSummary, numberLines } from '@codemark/core';
 import { and, eq, gte, ne, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { scoreRecords, submissions } from '../../db/schema';
@@ -9,6 +9,7 @@ import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { AiUnavailableError, askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
 import { budgetResumesAt, neuronSum, startOfDay } from './budget';
+import { defuse } from './prompt';
 import { createAiProvider } from './provider';
 import { recordAiCall } from './record';
 import { aiRequests, gradingRounds } from './schema';
@@ -179,7 +180,10 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
       return { kind: 'wait', runAfter: budgetResumesAt(now) };
     }
 
-    if (!task.criteria.some((c) => c.kind === 'ai')) {
+    // 100 KB costs hundreds of Neurons a grading, so a few of them could end the day for every exam
+    const inPrompt = new TextEncoder().encode(defuse(numberLines(code)));
+    const tooLong = inPrompt.length > LIMITS.aiCodeBytes;
+    if (tooLong || !task.criteria.some((c) => c.kind === 'ai')) {
       const suggestions = buildSuggestions(task, code, results, null);
       await suggest(db, { submissionId, aiRequestId: null, suggestions }, now);
       return { kind: 'done' };

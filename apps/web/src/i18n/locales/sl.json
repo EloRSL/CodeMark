@@ -509,6 +509,7 @@
     "acceptAll": "Sprejmi vse in potrdi",
     "check": "Skriti preizkusi: uspešnih {{passed}} od {{total}}",
     "checkMissing": "Skriti preizkusi: še ni preverjeno",
+    "fewTestsPass": "Uspe manj kot polovica skritih preizkusov, UI pa predlaga veliko točk. Preverite jih, preden jih potrdite.",
     "maxPoints": "od {{max, number}}",
     "waiting": "Čaka na ocenjevanje.",
     "suggested": "Predlagane točke: {{points, number}}",

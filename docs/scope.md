@@ -142,7 +142,7 @@ All of them are in `main`. "Owner" built the item, and "With" a part of it. "By"
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S28 | Core | Each counted submission is sent to the AI with the task, the "ai" criteria, the numbered code and the check summary. The AI never gets a name, an enrolment number, a user ID, a test input or an expected output. | lukaazman | | M3 |
+| S28 | Core | Each counted submission is sent to the AI with the task, the "ai" criteria, the numbered code and the check summary, unless its code is longer than `LIMITS.aiCodeBytes`: the professor grades that one. The AI never gets a name, an enrolment number, a user ID, a test input or an expected output. | lukaazman | | M3 |
 | S29 | Core | The "runs" criterion gets its points from the hidden tests (`runsPoints`). For the other criteria, the AI suggests points and a reason, quoting the code, even if the code doesn't compile. | lukaazman | | M3 |
 | S30 | Core | If the AI is down or the daily budget is used, grading waits and continues later. | lukaazman | EloRSL (jobs) | M3 |
 
