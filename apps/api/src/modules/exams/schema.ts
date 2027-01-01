@@ -14,6 +14,7 @@ export const exams = sqliteTable(
     settings: text('settings', { mode: 'json' }).$type<ExamSettings>().notNull(),
     draft: text('draft', { mode: 'json' }).$type<ExamContent>().notNull(),
     draftRev: integer('draft_rev').notNull().default(0), // one more with every saved draft
+    draftPage: text('draft_page'), // the page that saved it
     currentVersion: integer('current_version').notNull().default(0),
     closedAt: integer('closed_at'),
     releasedAt: integer('released_at'),

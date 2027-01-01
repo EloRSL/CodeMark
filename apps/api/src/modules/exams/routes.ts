@@ -96,7 +96,7 @@ export function examRoutes(app: Hono<AppEnv>): void {
   );
 
   implement(app, 'exams.saveDraft', async ({ db, examId, query, body, now }) =>
-    saveDraft(db, examId, body, query.rev, now),
+    saveDraft(db, examId, body, query, now),
   );
 
   implement(app, 'exams.updateSettings', async ({ db, examId, body, now }) =>

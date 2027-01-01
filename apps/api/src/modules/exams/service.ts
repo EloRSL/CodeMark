@@ -14,9 +14,10 @@ import {
   type TaskAdjustmentBody,
   type ExamContent,
   type ExamVersionInfo,
+  type SaveDraftQuery,
 } from '@codemark/contracts';
 import { buildStudentView, languageOf, stateOf } from '@codemark/core';
-import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { BatchItem, Db } from '../../db/client';
 import { ApiError } from '../../http/errors';
 import { addMemberQuery, type Membership } from '../accounts';
@@ -368,22 +369,39 @@ export async function getExamDetail(
   };
 }
 
-/** With `rev`, only while the stored draft is still the one this draft started from. */
+/**
+ * With `rev`, only while the stored draft is still the one this draft started from. The last save of a
+ * closing page may also follow the save of its own that still ran (api.md #14 rule 3).
+ */
 export async function saveDraft(
   db: Db,
   examId: string,
   draft: ExamContent,
-  rev: number | undefined,
+  { rev, page, closing }: SaveDraftQuery,
   now: number,
 ) {
   const state = await getExamState(db, examId, now);
   if (state === 'closed' || state === 'released') {
     throw new ApiError('EXAM_CLOSED', 'The exam is closed');
   }
+  const ownSaveFirst =
+    rev !== undefined && page && closing
+      ? and(eq(exams.draftRev, rev + 1), eq(exams.draftPage, page))
+      : undefined;
   const saved = await db
     .update(exams)
-    .set({ draft, draftRev: sql`${exams.draftRev} + 1`, updatedAt: now })
-    .where(and(eq(exams.id, examId), rev === undefined ? undefined : eq(exams.draftRev, rev)))
+    .set({
+      draft,
+      draftRev: sql`${exams.draftRev} + 1`,
+      draftPage: page ?? null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(exams.id, examId),
+        rev === undefined ? undefined : or(eq(exams.draftRev, rev), ownSaveFirst),
+      ),
+    )
     .returning({ rev: exams.draftRev })
     .get();
   if (!saved) throw new ApiError('CONFLICT', 'A newer draft was saved meanwhile');
