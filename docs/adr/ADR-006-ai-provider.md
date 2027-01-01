@@ -57,7 +57,7 @@ The finalists are evaluated twice on the same samples with unchanged prompts, re
 
 Whoever ran it writes the results in `docs/ai-quality.md`, including all six quality bars, individual deviations for bars 2 and 3 of the finalists, token and Neuron counts, and estimated daily grading capacity for an exam with three tasks, each solution graded once or three times. Rok sets `AI_MODEL` from them. Groq is a possible fallback behind the same interface, only after bjaksic84 checks its data terms and Rok approves.
 
-**Model selection (2026-12-19):** The architect selected `@cf/google/gemma-4-26b-a4b-it` following the quality evaluation documented in `docs/ai-quality.md` and issue #147. Gemma does not meet every quality bar, but its measured accuracy and resource usage make it the preferred candidate. The professor continues to confirm every score. The quality bars and grading prompt remain unchanged.
+**Model selection (2026-12-19):** The architect selected `@cf/google/gemma-4-26b-a4b-it` following the quality evaluation documented in `docs/ai-quality.md` and issue #147. Gemma does not meet every quality bar, but its measured accuracy and resource usage make it the preferred candidate. The professor continues to confirm every score. The quality bars stay as they are. The prompt has changed once since, so that the AI gives a valid answer more often (V3, 2026-12-27).
 
 ## Do not build
 
@@ -69,15 +69,3 @@ Whoever ran it writes the results in `docs/ai-quality.md`, including all six qua
 - Everyone builds and tests against the fake.
 - The fake's scores mean nothing; any demo to the professor uses Workers AI.
 - Part 2 adds `draftRubric` and `draftTests` to the same interface (S45) and calls `suggestScores` several times per submission, within the same daily budget, the repeats only up to `LIMITS.aiDailyRepeatBudget` (S46, `grade.repeat`).
-
-## Action items
-
-| Item | Who | By |
-| --- | --- | --- |
-| The fake provider, `checkGradingAnswer`, `runsPoints`, `buildCheckSummary` | lukaazman | M1 |
-| The quality-test samples and script | lukaazman | M3 |
-| Rater B's scores and the agreed reference scores | bjaksic84, with lukaazman | M3 |
-| The quality-test runs against Workers AI and `docs/ai-quality.md` | timursic2 | M5 |
-| Fake as default in local and CI | EloRSL | M1 |
-| The `AI` binding in the deployment's config, then `AI_PROVIDER=workers-ai` (issue #91) | timursic2, then EloRSL | M5 |
-| Score records built against `ScoreSuggestion` | bjaksic84 | M2 |
