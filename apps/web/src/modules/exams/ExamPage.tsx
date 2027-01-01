@@ -128,7 +128,6 @@ export function ExamPage() {
     conflict: drafting.conflict,
     persistDraft,
     draftRev: drafting.rev,
-    closingDraft: drafting.closingDraft,
   });
   // Signing out reloads the page, so the router never sees it: the same question and saves come first.
   useSignOutGuard(async () => {

@@ -32,15 +32,6 @@ export function useDraftSaving({
   const rev = useRef<number | undefined>(undefined);
   /** The drafts sent without an answer since the last saved one: the server may have any of them. */
   const unanswered = useRef(new Set<string>());
-  /**
-   * The draft sent when the page closed: the browser's Back can bring the page to life again. Apart
-   * from the others, because a save that ran meanwhile says nothing about this one when it ends.
-   */
-  const closingDraft = useRef<string | null>(null);
-  const addClosingDraft = () => {
-    if (closingDraft.current !== null) unanswered.current.add(closingDraft.current);
-    closingDraft.current = null;
-  };
   const [savedDraftJsonForFeedback, setSavedDraftJsonForFeedback] = useState<string | null>(null);
   /** A save was refused, and the page has taken the newer draft over since. */
   const [takenOver, setTakenOver] = useState(false);
@@ -62,7 +53,6 @@ export function useDraftSaving({
       } catch (error) {
         if (!(error instanceof ApiClientError) || error.status >= 500) throw error;
         unanswered.current = lost; // this one was refused, so it isn't stored
-        addClosingDraft();
         if (!isConflict(error) || lost.size === 0) throw error;
         // The newer draft may be this page's own: a save that arrived although its answer was lost.
         const stored = await api('exams.get', { params: { examId } });
@@ -137,7 +127,6 @@ export function useDraftSaving({
   const initialize = ({ draft: content, draftRev }: ExamForProfessor) => {
     const contentJson = JSON.stringify(content);
     // This page's own save, whose answer was lost: what was changed back since stays on the page.
-    addClosingDraft();
     const own = unanswered.current.has(contentJson);
     unanswered.current.clear();
     setTakenOver(!own && isConflict(save.error));
@@ -188,6 +177,5 @@ export function useDraftSaving({
     conflict,
     takenOver: takenOver && !conflict, // a newer one again: this page no longer shows it
     rev,
-    closingDraft,
   };
 }
