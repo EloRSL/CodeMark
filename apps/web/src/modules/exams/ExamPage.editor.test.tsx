@@ -1064,6 +1064,115 @@ describe('a draft that is also open somewhere else', () => {
     expect(pageAlerts()).toEqual([]);
   });
 
+  it('keeps a change undone after coming back, although the closing save has arrived', async () => {
+    const { client } = await openExam();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        server = { ...server, draftRev: 1, draft: JSON.parse(init.body as string) };
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }),
+    );
+    typeTask('Typed before leaving');
+    window.dispatchEvent(new Event('pagehide')); // without beforeunload, as on a phone
+    typeTask('Old title');
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await waitFor(() => expect(closingAsks()).toBe(true)); // it differs from the stored one again
+    expect(taskField().value).toBe('Old title');
+    await waitFor(() => expect(sentRevs()).toEqual([1]));
+  });
+
+  it.each(['the running save', 'the closing save'])(
+    'goes on after coming back when %s arrived first',
+    async (first) => {
+      await openExam();
+      // the rule of the server (api.md #14), for saves of this page only
+      const store = (rev: number, draft: unknown, closing = false) => {
+        if (rev !== server.draftRev && !(closing && server.draftRev === rev + 1)) return conflict();
+        server = {
+          ...server,
+          draftRev: server.draftRev + 1,
+          draft: draft as ExamForProfessor['draft'],
+        };
+        return { savedAt: '', rev: server.draftRev };
+      };
+      const answer = Promise.withResolvers<void>();
+      handlers['exams.saveDraft'] = async (args) => {
+        const { query, body } = args as { query: { rev: number }; body: unknown };
+        const { rev } = query;
+        if (first === 'the running save') {
+          const saved = store(rev, body);
+          await answer.promise;
+          return saved;
+        }
+        await answer.promise;
+        return store(rev, body);
+      };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init: RequestInit) => {
+          store(0, JSON.parse(init.body as string), true);
+          return new Response(null, { status: 200 });
+        }),
+      );
+      typeTask('Typed before leaving');
+      closingAsks();
+      await waitFor(() => expect(sentRevs()).toEqual([0]));
+      window.dispatchEvent(new Event('pagehide'));
+      answer.resolve();
+      await screen.findByText('exams.saveSuccess');
+      typeTask('Typed after coming back');
+      press('exams.saveDraft');
+      await waitFor(() => expect(server.draft.tasks[0]!.title).toBe('Typed after coming back'));
+      await screen.findByText('exams.saveSuccess');
+      expect(pageAlerts()).toEqual([]);
+    },
+  );
+
+  it('sends a change undone while a save ran that got no answer either', async () => {
+    await openExam();
+    vi.useFakeTimers();
+    const answer = Promise.withResolvers<never>();
+    handlers['exams.saveDraft'] = () => answer.promise;
+    typeTask('Sent, then undone');
+    await act(() => vi.advanceTimersByTimeAsync(2001));
+    typeTask('Old title');
+    answer.reject(new NetworkError('lost'));
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 1 });
+    await act(() => vi.advanceTimersByTimeAsync(2001));
+    expect(sentRevs()).toEqual([0, 0]);
+    expect(calls('exams.saveDraft').at(-1)![1]).toHaveProperty('body.tasks.0.title', 'Old title');
+    expect(pageAlerts()).toEqual([]);
+  });
+
+  it('does not take the old draft for the stored one when the reload of a closed exam fails', async () => {
+    const { client } = await openExam();
+    handlers['exams.saveDraft'] = ({ body }) => {
+      server = { ...server, draftRev: 1, draft: body as ExamForProfessor['draft'] };
+      throw new NetworkError('lost');
+    };
+    typeTask('Sent, then undone');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    typeTask('Old title');
+    const load = handlers['exams.get'];
+    handlers['exams.get'] = () => {
+      throw new NetworkError('offline');
+    };
+    handlers['exams.updateSettings'] = () =>
+      (server = { ...server, exam: { ...server.exam, title: 'New exam', state: 'closed' } }).exam;
+    typeSetting('title', 'New exam');
+    press('exams.saveSettings');
+    await waitFor(() => expect(client.getQueryState(['exam', examId])?.status).toBe('error'));
+    expect(closingAsks()).toBe(true);
+    handlers['exams.get'] = load!;
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    show('exams.tasks');
+    await waitFor(() => expect(pageAlerts()).toEqual([]));
+    expect(taskField().value).toBe('Old title'); // the page still knows the stored one is its own
+  });
+
   it('shows why Publish stopped when the server refuses an unchanged draft', async () => {
     server = detail({ state: 'draft' });
     await openExam();

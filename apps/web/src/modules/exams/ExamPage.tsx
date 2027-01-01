@@ -50,14 +50,24 @@ export function ExamPage() {
       if (professorDetail.exam.state === 'scheduled') setTab('tasks');
     } else if (
       !drafting.edited &&
-      (professorDetail.draftRev > (drafting.rev.current ?? 0) || (closed && drafting.unsure))
+      (professorDetail.draftRev > (drafting.rev.current ?? 0) ||
+        (closed && drafting.unsure && !detail.isError))
     ) {
       // Saved in another tab or by someone else, and nothing was changed here. Or no save can tell any
-      // more which draft the server has, because the exam closed: this one is it.
+      // more which draft the server has, because the exam closed: this one is it,
+      // unless the reload failed (a settings save marks the exam closed beside the old draft).
       initialize(professorDetail);
       setActiveTaskId((id) => (tasks.some((task) => task.id === id) ? id : (tasks[0]?.id ?? null)));
     }
-  }, [professorDetail, savesRunning, initialized, drafting.edited, closed, drafting.unsure]);
+  }, [
+    professorDetail,
+    savesRunning,
+    initialized,
+    drafting.edited,
+    closed,
+    drafting.unsure,
+    detail.isError,
+  ]);
 
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),
@@ -118,7 +128,7 @@ export function ExamPage() {
     conflict: drafting.conflict,
     persistDraft,
     draftRev: drafting.rev,
-    unanswered: drafting.unanswered,
+    closingDraft: drafting.closingDraft,
   });
   // Signing out reloads the page, so the router never sees it: the same question and saves come first.
   useSignOutGuard(async () => {
