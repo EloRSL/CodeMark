@@ -185,7 +185,7 @@ describe('a saved draft', () => {
     showFieldOf(label);
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   };
-  const click = (name: string) => {
+  const click = (name: string | RegExp) => {
     if (name === 'exams.saveSettings' || name === 'exams.closeNow') show('exams.settings');
     if (name === 'exams.back')
       return fireEvent.click(screen.getByRole('link', { name: 'common.back' }));
@@ -205,7 +205,7 @@ describe('a saved draft', () => {
   it('is still there after leaving and coming back, and in the next save', async () => {
     await openExam();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await screen.findByText('exams.saveSuccess');
     expect(apiMock).toHaveBeenCalledTimes(2); // exams.get and the save: a save loads nothing
 
@@ -213,7 +213,7 @@ describe('a saved draft', () => {
     expect(valueOf(taskTitle)).toBe('New title');
 
     type('exams.fields.tips', 'A tip');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(savedDrafts).toHaveLength(2));
     expect(savedDrafts[1]?.tasks[0]).toMatchObject({ title: 'New title', tips: 'A tip' });
   });
@@ -230,7 +230,7 @@ describe('a saved draft', () => {
     const beforeSave = server;
 
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await screen.findByText('exams.saveSuccess');
     expect(apiMock.mock.calls.slice(3).map(([key]) => key as string)).toEqual([
       'exams.saveDraft',
@@ -248,7 +248,7 @@ describe('a saved draft', () => {
     const saving = Promise.withResolvers<{ savedAt: string }>();
     apiMock.mockReturnValueOnce(saving.promise);
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
 
     apiMock.mockResolvedValueOnce(server.exam); // exams.updateSettings
@@ -269,7 +269,7 @@ describe('a saved draft', () => {
     apiMock.mockReturnValueOnce(saving.promise);
 
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
 
     await waitFor(() => {
       expect(apiMock).toHaveBeenCalledTimes(2);
@@ -306,7 +306,7 @@ describe('a saved draft', () => {
     const client = await openExam();
     apiMock.mockRejectedValueOnce(new Error('No answer'));
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await screen.findByRole('alert');
     expect(client.getQueryData(['exam', examId])).toEqual(server);
   });
@@ -317,7 +317,7 @@ describe('a saved draft', () => {
     apiMock.mockReturnValueOnce(saving.promise);
     type('exams.fields.title', 'Unsaved exam title');
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
     type(taskTitle, 'Newer title');
     saving.resolve({ savedAt: '2026-12-01T09:00:00.000Z' });
@@ -328,7 +328,7 @@ describe('a saved draft', () => {
       ),
     );
 
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(savedDrafts).toHaveLength(1));
     expect(savedDrafts[0]?.tasks[0]?.title).toBe('Newer title');
     expect(valueOf(taskTitle)).toBe('Newer title');
@@ -382,7 +382,7 @@ describe('a saved draft', () => {
       (['closed', 'released'] as const).flatMap((state) => [
         [state, 'exams.back', 'Open the exam'] as const,
         [state, 'accounts.members.open', 'students page'] as const,
-        [state, 'review.open', 'review screen'] as const,
+        [state, state === 'released' ? 'results.title' : 'review.open', 'review screen'] as const,
       ]),
     )(
       'a %s exam, %s says the edited task is lost and saves nothing',
@@ -431,7 +431,7 @@ describe('a saved draft', () => {
       await openExam();
       apiMock.mockRejectedValueOnce(new ApiClientError('INTERNAL', 500, 'broken'));
       type(taskTitle, 'New title');
-      click('exams.saveDraft');
+      click(/^exams\.save(Draft|Changes)$/);
       await waitFor(() => expect(document.querySelector('[data-slot=alert]')).not.toBeNull());
       expect(calls('exams.get')).toHaveLength(1);
     });
@@ -705,7 +705,7 @@ describe('ExamPage', () => {
     expect(preservedEditor).toBe(editor);
     expect(preservedEditor).toHaveProperty('value', 'Unsaved task instructions');
 
-    expect(screen.getByRole('button', { name: 'exams.saveDraft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^exams\.save(Draft|Changes)$/ })).toBeTruthy();
     apiMock.mockResolvedValue(examDetail);
 
     await client.invalidateQueries({
@@ -760,7 +760,7 @@ describe('ExamPage', () => {
     await screen.findByText(`errors.${error.code}`);
     expect(screen.queryByLabelText('exams.fields.instructions')).toBeNull();
 
-    expect(screen.queryByRole('button', { name: 'exams.saveDraft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^exams\.save(Draft|Changes)$/ })).toBeNull();
 
     client.clear();
   });

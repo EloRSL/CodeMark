@@ -5,6 +5,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useEffect, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Details } from '@/components/ui/details';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { NumberInput } from '@/components/ui/number-input';
@@ -62,7 +63,7 @@ function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea
 
 /** The widths of the design's columns; the two fields share what is left on a narrower window. */
 const ROW =
-  'sm:grid sm:grid-cols-[94px_minmax(0,43fr)_minmax(0,33fr)_128px] sm:items-start sm:gap-3';
+  'sm:grid sm:grid-cols-[minmax(0,43fr)_minmax(0,33fr)_80px_6rem] sm:items-start sm:gap-3';
 
 /** One test of a task, or of an AI draft of its tests. */
 function TestRow({
@@ -90,27 +91,13 @@ function TestRow({
       tabIndex={-1}
       className={`${ROW} flex flex-col gap-3`}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="w-fit sm:mt-1"
-        aria-label={t('exams.removeTest')}
-        onClick={(event) => {
-          leaveRow(event.currentTarget);
-          onRemove();
-        }}
-      >
-        <MinusCircleIcon aria-hidden="true" />
-        {t('exams.remove')}
-      </Button>
       <Field data-invalid={inputError !== null}>
         <FieldTitle className="sm:sr-only">{t('exams.fields.testInput')}</FieldTitle>
         <GrowingTextarea
           aria-label={t('exams.fields.testInput')}
           aria-invalid={inputError !== null}
           aria-describedby={inputError ? `${test.id}-input-error` : undefined}
-          className="font-mono text-[13px]"
+          className="font-mono text-sm"
           value={test.input}
           onChange={(e) => onChange({ input: e.target.value })}
         />
@@ -122,7 +109,7 @@ function TestRow({
           aria-label={t('exams.fields.testOutput')}
           aria-invalid={outputError !== null}
           aria-describedby={outputError ? `${test.id}-output-error` : undefined}
-          className="font-mono text-[13px]"
+          className="font-mono text-sm"
           value={test.expectedOutput}
           onChange={(e) => onChange({ expectedOutput: e.target.value })}
         />
@@ -143,6 +130,20 @@ function TestRow({
           {t('exams.fields.hiddenTest')}
         </FieldLabel>
       </Field>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-fit sm:mt-1"
+        aria-label={t('exams.removeTest')}
+        onClick={(event) => {
+          leaveRow(event.currentTarget);
+          onRemove();
+        }}
+      >
+        <MinusCircleIcon aria-hidden="true" />
+        {t('exams.remove')}
+      </Button>
     </div>
   );
 }
@@ -172,21 +173,26 @@ export function TaskTestsSection({
   const testsError = errorText('tests');
   // from sm up the rows hide their own titles, so their tests and the AI's draft need these
   const columnTitles = (
-    <div
-      aria-hidden="true"
-      className={`${ROW} hidden text-[13px] font-semibold text-muted-foreground`}
-    >
-      <span />
+    <div aria-hidden="true" className={`${ROW} hidden text-sm font-semibold text-muted-foreground`}>
       <span>{t('exams.fields.testInput')}</span>
       <span>{t('exams.fields.testOutput')}</span>
       <span className="text-center">{t('exams.fields.hiddenTest')}</span>
+      <span />
     </div>
   );
 
   return (
-    <SectionCard number={2} title={t('exams.tests')}>
-      {language !== 'python' && (
-        <p className="text-[13px] text-muted-foreground">{t(`exams.testsHint.${language}`)}</p>
+    <SectionCard title={t('exams.tests')}>
+      {language === 'javascript' && (
+        <p className="text-sm text-muted-foreground">{t('exams.testsHint.javascript')}</p>
+      )}
+      {language === 'sql' && (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>{t('exams.testsHint.sql')}</p>
+          <Details summary={t('exams.testsHint.more')}>
+            <p className="mt-1">{t('exams.testsHint.sqlMore')}</p>
+          </Details>
+        </div>
       )}
       {task.tests.length > 0 && columnTitles}
       {task.tests.map((test, index) => (

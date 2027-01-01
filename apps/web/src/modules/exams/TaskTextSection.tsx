@@ -14,11 +14,13 @@ export function TaskTextSection({
   task,
   update,
   errorText,
+  readOnly,
   languageLocked,
 }: {
   task: Task;
   update: (patch: Partial<Task>) => void;
   errorText: (...path: (string | number)[]) => string | null;
+  readOnly: boolean;
   languageLocked: boolean;
 }) {
   const { t } = useTranslation();
@@ -26,7 +28,7 @@ export function TaskTextSection({
   const titleError = errorText('title');
   const starterError = errorText('starterCode');
   return (
-    <SectionCard number={1} title={t('exams.sections.text')}>
+    <SectionCard title={t('exams.sections.text')}>
       <LanguagePicker
         task={task}
         locked={languageLocked}
@@ -47,7 +49,7 @@ export function TaskTextSection({
       </Field>
       <MarkdownField
         label={t('exams.fields.instructions')}
-        required
+        note={t('exams.markdownSupported')}
         maxLength={TaskSchema.shape.instructions.maxLength!}
         value={task.instructions}
         onChange={(instructions) => update({ instructions })}
@@ -62,12 +64,12 @@ export function TaskTextSection({
         error={errorText('tips')}
         minHeight="5rem"
       />
-      <p className="-mt-2 text-[13px] text-muted-foreground">{t('exams.markdownSupported')}</p>
       <Field data-invalid={starterError !== null}>
         <FieldTitle>{t('exams.fields.starterCode')}</FieldTitle>
         <CodeEditor
           value={task.starterCode}
           onChange={(starterCode) => update({ starterCode })}
+          readOnly={readOnly}
           autocomplete={false}
           language={task.language}
           label={t('exams.fields.starterCode')}

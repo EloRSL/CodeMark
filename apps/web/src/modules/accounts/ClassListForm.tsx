@@ -1,6 +1,7 @@
 import { EnrolmentNo, LIMITS } from '@codemark/contracts';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
@@ -71,13 +72,13 @@ export function ClassListForm({ examId }: { examId: string }) {
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={cn(PANEL, 'mx-auto flex w-full max-w-[960px] flex-col gap-4')}
+      className={cn(PANEL, 'flex w-full max-w-[720px] flex-col gap-4')}
     >
-      <h2 id={`${id}-title`} className="text-lg font-bold">
+      <h2 id={`${id}-title`} className="text-base font-bold">
         {t('accounts.classList.title')}
       </h2>
-      <p className="text-[13px] text-muted-foreground">{t('accounts.classList.note')}</p>
-      <label htmlFor={`${id}-file`} className="text-[13px] font-semibold">
+      <p className="text-sm text-muted-foreground">{t('accounts.classList.note')}</p>
+      <label htmlFor={`${id}-file`} className="text-sm font-semibold">
         {t('accounts.classList.file')}
       </label>
       <input
@@ -95,7 +96,7 @@ export function ClassListForm({ examId }: { examId: string }) {
       />
       <div className="flex flex-wrap gap-3">
         <Button variant="outline" disabled={save.isPending} onClick={() => input.current?.click()}>
-          <PlusIcon aria-hidden="true" />
+          <UploadSimpleIcon aria-hidden="true" />
           {t('accounts.classList.upload')}
         </Button>
         <Dialog open={removeOpen} onOpenChange={setRemoveOpen}>
@@ -117,6 +118,7 @@ export function ClassListForm({ examId }: { examId: string }) {
                 </Button>
               </DialogClose>
               <Button
+                variant="destructive"
                 onClick={() => {
                   setRemoveOpen(false);
                   save.mutate(null);

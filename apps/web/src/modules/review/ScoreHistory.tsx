@@ -1,8 +1,10 @@
 import type { Criterion, HistoryEntry, ScoreRecord } from '@codemark/contracts';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { cn } from 'cn';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Table, Td, Th } from '@/components/ui/table';
 import {
   Dialog,
   DialogClose,
@@ -25,10 +27,8 @@ export function ScoreHistory({
 }) {
   const { t, i18n } = useTranslation();
   if (history.length === 0) return null;
-  const criterionName = (recordId: string) => {
-    const record = scoreRecords.find((one) => one.id === recordId);
-    return criteria.find((one) => one.id === record?.criterionId)?.name;
-  };
+  const criterionId = (recordId: string) =>
+    scoreRecords.find((one) => one.id === recordId)?.criterionId;
   // the server names the two that aren't people (api.md #29)
   const actor = (name: string) =>
     name === 'Tests' ? t('review.actorTests') : name === 'AI' ? t('review.actorAi') : name;
@@ -46,27 +46,49 @@ export function ScoreHistory({
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <DialogTitle>{t('review.history')}</DialogTitle>
-        <ol className="space-y-3">
-          {history.map((entry, index) => (
-            <li key={index}>
-              <p className="font-bold break-words">
-                {actor(entry.actorName)} · {criterionName(entry.scoreRecordId)}
-              </p>
-              <p className="text-[13px] text-muted-foreground">
-                {formatExamDateTime(entry.at, i18n.language)}
-                {entry.newPoints !== null &&
-                  ` · ${t(
-                    entry.newState === 'confirmed' ? 'review.confirmed' : 'review.suggested',
-                    {
-                      points: entry.newPoints,
-                    },
-                  )}`}
-                {/* a suggestion's note is only its source, which the actor already says */}
-                {entry.note && entry.newState !== 'suggested' && ` · ${entry.note}`}
-              </p>
-            </li>
-          ))}
-        </ol>
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t('results.columns.criterion')}</Th>
+              <Th>{t('review.historyWho')}</Th>
+              <Th>{t('review.points')}</Th>
+              <Th>{t('review.historyWhen')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {criteria.flatMap((criterion) =>
+              history
+                .filter((entry) => criterionId(entry.scoreRecordId) === criterion.id)
+                .map((entry, index) => (
+                  <tr key={`${criterion.id}-${index}`}>
+                    {/* the name once, over what belongs to it */}
+                    <Td className="font-semibold break-words">
+                      <span className={cn(index > 0 && 'sr-only')}>{criterion.name}</span>
+                    </Td>
+                    <Td className="break-words">
+                      {actor(entry.actorName)}
+                      {/* a suggestion's note is only its source, which the actor already says */}
+                      {entry.note && entry.newState !== 'suggested' && (
+                        <span className="block text-xs text-muted-foreground">{entry.note}</span>
+                      )}
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      {entry.newPoints !== null &&
+                        t(
+                          entry.newState === 'confirmed' ? 'review.confirmed' : 'review.suggested',
+                          {
+                            points: entry.newPoints,
+                          },
+                        )}
+                    </Td>
+                    <Td className="whitespace-nowrap text-muted-foreground">
+                      {formatExamDateTime(entry.at, i18n.language)}
+                    </Td>
+                  </tr>
+                )),
+            )}
+          </tbody>
+        </Table>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="secondary">

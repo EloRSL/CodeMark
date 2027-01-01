@@ -47,11 +47,8 @@ export function ExamSettingsSection({
   const showClosesAt = showOpensAt || exam.state === 'open';
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="mx-auto flex w-full max-w-[960px] flex-col gap-4 rounded-xl border bg-card p-6 max-sm:p-4"
-    >
-      <h2 id={`${id}-title`} className="text-lg font-bold">
+    <section aria-labelledby={`${id}-title`} className="flex w-full max-w-[720px] flex-col gap-4">
+      <h2 id={`${id}-title`} className="sr-only">
         {t('exams.settings')}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -119,6 +116,7 @@ export function ExamSettingsSection({
           />
         )}
       </div>
+      <p className="-mt-2 text-sm text-muted-foreground">{t('exams.timeZone')}</p>
       <Field orientation="horizontal">
         <Checkbox
           id={`${id}-autocomplete`}
@@ -130,9 +128,8 @@ export function ExamSettingsSection({
           {t('exams.autocomplete')}
         </FieldLabel>
       </Field>
-      <p className="text-[13px] text-muted-foreground">{t('exams.timeZone')}</p>
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-[13px] font-semibold">
+        <legend className="mb-1.5 text-sm font-semibold">
           {t('exams.thresholds')}
           {form.scale === 'percent' && ' (%)'}
         </legend>
@@ -178,7 +175,8 @@ export function ExamSettingsSection({
       ))}
       <div className="flex flex-wrap gap-3">
         <Button
-          variant="outline"
+          // a draft's main button is Publish, in the header
+          variant={exam.state === 'draft' ? 'outline' : 'default'}
           disabled={
             !changed ||
             saving ||

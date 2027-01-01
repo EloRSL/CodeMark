@@ -1,11 +1,9 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import {
   createBrowserRouter,
   createRoutesFromElements,
-  Link,
   Navigate,
   Outlet,
   Route,
@@ -15,7 +13,7 @@ import {
 } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { AppFrame } from '@/components/ui/app-header';
-import { Button } from '@/components/ui/button';
+import { PageProblem } from '@/components/ui/page-problem';
 import { setLocale } from '@/i18n';
 import { ApiClientError, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
@@ -48,7 +46,13 @@ export const queryClient = new QueryClient({
   // 'always' sends them, so they fail with a NetworkError the page shows (G21); it also turns off
   // the refetch on reconnect, so that is turned back on.
   defaultOptions: {
-    queries: { networkMode: 'always', refetchOnReconnect: true },
+    queries: {
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      // another try can't find what isn't there, or allow what is refused
+      retry: (failures, error) =>
+        !(error instanceof ApiClientError && [403, 404].includes(error.status)) && failures < 3,
+    },
     mutations: { networkMode: 'always' },
   },
 });
@@ -106,21 +110,18 @@ function Frame() {
 function NotFoundPage() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { me } = useMe();
   const text = t('common.notFound', { path: pathname });
   usePageTitle(text);
-  return (
-    <main className="space-y-4 p-6">
-      <Alert variant="warning">
-        <h1>{text}</h1>
-      </Alert>
-      <Button asChild variant="secondary">
-        <Link to="/">
-          <ArrowLeftIcon aria-hidden="true" />
-          {t('common.home')}
-        </Link>
-      </Button>
-    </main>
-  );
+  const problem = <PageProblem>{text}</PageProblem>;
+  // the same frame as a missing exam's, for who is signed in; after signing out the page reloads
+  if (me)
+    return (
+      <AppFrame me={me} onSignedOut={() => undefined}>
+        {problem}
+      </AppFrame>
+    );
+  return <main className="p-6">{problem}</main>;
 }
 
 /** A page that throws shows its error instead of a blank app. The router logs it too. */
@@ -133,7 +134,7 @@ function PageError() {
       <Alert>
         <h1>{t('errors.INTERNAL')}</h1>
       </Alert>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {error instanceof Error ? error.message : String(error)}
       </p>
     </main>
@@ -161,8 +162,7 @@ function SignedInLayout() {
   const { me, isLoading, error } = useMe();
   const { pathname, search } = useLocation();
 
-  if (isLoading)
-    return <p className="p-6 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
+  if (isLoading) return <p className="p-6 text-sm text-muted-foreground">{t('common.loading')}</p>;
   // Without an answer we don't know the user is signed out, so the error shows instead of sign-in.
   if (!me && error)
     return (

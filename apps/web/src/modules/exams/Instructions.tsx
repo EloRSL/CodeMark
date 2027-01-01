@@ -15,8 +15,7 @@ function partsOf(source: string) {
     else if (marker && fence && marker.startsWith(fence) && !rest.trim()) fence = undefined;
     const [, label, code] = (!fence && EXAMPLE.exec(line)) || [];
     if (label && code) {
-      // the box is all code, so the marks of inline code would only show as text
-      parts.push(text.join('\n'), { label, code: code.replaceAll('`', '') });
+      parts.push(text.join('\n'), { label, code });
       text = [];
     } else text.push(line);
   }
@@ -33,7 +32,7 @@ export function Instructions({ source }: { source: string }) {
         ) : (
           <div key={index} className="flex flex-col gap-1 rounded-lg bg-background p-3">
             <p className="text-xs text-muted-foreground">{part.label}</p>
-            <p className="font-mono text-[13px] break-words whitespace-pre-wrap">{part.code}</p>
+            <MarkdownContent source={part.code} />
           </div>
         ),
       )}

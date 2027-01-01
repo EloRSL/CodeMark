@@ -244,7 +244,7 @@ export function SignInDemo() {
               <span className="font-mono">{t('accounts.signIn.hero.fileName')}</span>
               <span>{t('accounts.signIn.hero.taskTitle')}</span>
             </div>
-            <pre className={cn('h-[156px] px-5 py-4 font-mono text-[15px] leading-[31px]', fade)}>
+            <pre className={cn('h-[156px] px-5 py-4 font-mono text-base leading-[31px]', fade)}>
               {typedLines.map((part, i) => (
                 <div key={i}>
                   <span className="inline-block w-7 text-disabled-foreground">{i + 1}</span>
@@ -296,7 +296,7 @@ export function SignInDemo() {
                       failed={want !== got}
                     />
                     <span className="font-mono">
-                      <span className="block text-[13px] leading-[18px]">
+                      <span className="block text-sm leading-[18px]">
                         {t('student.testInput')}: {input}
                       </span>
                       <span
@@ -350,7 +350,7 @@ export function SignInDemo() {
               </span>
             )}
           </section>
-          <p className="text-[15px] text-muted-foreground">{t('accounts.signIn.hero.caption')}</p>
+          <p className="text-base text-muted-foreground">{t('accounts.signIn.hero.caption')}</p>
         </div>
       </div>
       {looped && (

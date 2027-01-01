@@ -26,17 +26,17 @@ function shown(...args: Parameters<typeof testValue>) {
 
 describe('testValue', () => {
   it.each([
-    ['python', 'Ana\n', '"Ana"', string],
+    ['python', 'Ana\n', 'Ana', string],
     ['python', '-45\n', '-45', number],
     ['python', 'True', 'True', number],
-    ['python', 'true', '"true"', string],
-    ['javascript', 'Ana', '"Ana"', string],
+    ['python', 'true', 'true', string],
+    ['javascript', 'Ana', 'Ana', string],
     ['javascript', 'false', 'false', number],
     ['javascript', 'undefined', 'undefined', number],
     ['javascript', 'null', 'null', number],
     ['javascript', 'NaN', 'NaN', number],
     ['javascript', '-Infinity', '-Infinity', number],
-    ['javascript', '[oops', '"[oops"', string],
+    ['javascript', '[oops', '[oops', string],
   ] as const)('%s shows %j as %s', (language, value, text, color) => {
     expect(shown(value, language, false)).toEqual({ text, parts: [[text, color]] });
   });
@@ -61,11 +61,11 @@ describe('testValue', () => {
     });
   });
 
-  it('shows SQL rows cell by cell, text quoted as SQL does', () => {
+  it('shows SQL rows cell by cell, as they are', () => {
     expect(shown("O'Hara|5\nNULL|2.5\n", 'sql', false)).toEqual({
-      text: "'O''Hara'|5\nNULL|2.5",
+      text: "O'Hara|5\nNULL|2.5",
       parts: [
-        ["'O''Hara'", string],
+        ["O'Hara", string],
         ['5', number],
         ['NULL', number],
         ['2.5', number],

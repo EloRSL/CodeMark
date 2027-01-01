@@ -153,7 +153,7 @@ describe('ExamVersionsSection tasks in the grade', () => {
     screen
       .getAllByText(/^(Sum|Max|Loop|Runs)$/, { selector: 'p' })
       .map((name) => name.nextElementSibling!.textContent);
-  const COUNTED = 'Šteje normalno';
+  const COUNTED = 'Šteje v oceno';
   const BONUS = 'Samo bonus točke';
   const TASK_OUT = 'Izključena iz ocenjevanja';
   const CRITERION_OUT = 'Izključeno iz ocenjevanja';

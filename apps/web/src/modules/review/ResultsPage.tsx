@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Table, Td, Th } from '@/components/ui/table';
 import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
 import { usePageTitle } from '@/lib/pageTitle';
@@ -41,15 +42,25 @@ export function ResultsPage() {
   const open = results.data?.released ? results.data.tasks[index] : undefined;
   const title = open ? open.title : t('results.title');
   usePageTitle(title);
+  // the results don't name the exam
+  const exam = useQuery({
+    queryKey: ['exam', examId],
+    queryFn: () => api('exams.get', { params: { examId } }),
+  });
 
   return (
-    <div className="-m-4 min-h-[calc(100dvh-4rem)] bg-background sm:-m-6">
-      <HeaderSlot back={open ? `/exams/${examId}/results` : `/exams/${examId}`} />
-      <div className="mx-auto max-w-[960px] space-y-4 px-4 py-8">
+    <div className="-m-4 flex-1 bg-background sm:-m-6">
+      <HeaderSlot
+        back={open ? `/exams/${examId}/results` : `/exams/${examId}`}
+        title={exam.data?.exam?.title}
+      />
+      <div className="max-w-[1200px] space-y-6 px-4 py-6 sm:px-6">
         <h1 className="text-[28px] font-bold break-words">{title}</h1>
 
         {/* A failed reload keeps the old data, so the results stay on screen under the error. */}
-        {results.isError && <Alert>{t(errorKey(results.error))}</Alert>}
+        {(results.isError || exam.isError) && (
+          <Alert>{t(errorKey(results.error ?? exam.error))}</Alert>
+        )}
         {statusError && (
           <Alert>
             <p>{t(errorKey(statusError))}</p>
@@ -81,8 +92,8 @@ function Overview({ results, examId }: { results: MyResults; examId: string }) {
   return (
     <>
       <p className="text-xs text-muted-foreground">{t('results.label')}</p>
-      <Card className="gap-0 p-6">
-        <p className="text-2xl font-bold">{t('results.grade', { grade })}</p>
+      <Card className="gap-0">
+        <p className="text-5xl font-bold">{t('results.grade', { grade })}</p>
         <p className="text-base">{t('results.total', { total, max, percent })}</p>
       </Card>
 
@@ -127,11 +138,11 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
     <>
       {exam.isError && <Alert>{t(errorKey(exam.error))}</Alert>}
       <p className="text-xs text-muted-foreground">
-        {exam.data && `${exam.data.exam.title} · `}
+        {exam.data && `${exam.data.exam.title}, `}
         {t('student.task', { number })}
       </p>
-      <Card className="gap-0 p-6">
-        <p className="text-2xl font-bold">
+      <Card className="gap-0">
+        <p className="text-xl font-bold">
           {released
             ? t('results.points', {
                 points: counted.reduce((sum, criterion) => sum + criterion.points!, 0),
@@ -143,8 +154,8 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
       </Card>
 
       {task.code !== null && (
-        <Card className="p-6">
-          <h2 className="text-lg font-bold">{t('results.submittedCode')}</h2>
+        <Card>
+          <h2 className="text-base font-bold">{t('results.submittedCode')}</h2>
           <CodeEditor
             value={task.code}
             readOnly
@@ -176,14 +187,15 @@ function CriteriaCard({
     task.criteria.length > 0 &&
     task.criteria.every((criterion) => criterion.removed && !criterion.keepAsBonus);
   const excluded = allRemoved || (task.removed && !task.keepAsBonus);
+  const commented = task.criteria.some((criterion) => criterion.comment);
   return (
-    <Card className="gap-2 p-6">
+    <Card className="gap-2">
       <section className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold break-words">{title}</h2>
+            <h2 className="text-base font-bold break-words">{title}</h2>
             {(task.removed || allRemoved) && (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t(excluded ? 'results.removed' : 'results.bonus')}
               </p>
             )}
@@ -195,47 +207,45 @@ function CriteriaCard({
           </div>
           {action}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="border-b text-[13px] text-muted-foreground">
-              <tr>
-                <th className="py-3 pr-3 font-semibold">{t('results.columns.criterion')}</th>
-                <th className="pr-3 font-semibold">{t('results.columns.points')}</th>
-                <th className="pr-3 font-semibold">{t('results.columns.reason')}</th>
-                <th className="font-semibold">{t('results.columns.comment')}</th>
+        <Table className="min-w-[520px]">
+          <thead>
+            <tr>
+              <Th>{t('results.columns.criterion')}</Th>
+              <Th>{t('results.columns.points')}</Th>
+              <Th>{t('results.columns.reason')}</Th>
+              {commented && <Th>{t('results.columns.comment')}</Th>}
+            </tr>
+          </thead>
+          <tbody>
+            {task.criteria.map((criterion) => (
+              <tr key={criterion.criterionId}>
+                <Td>
+                  {criterion.name}
+                  {criterion.removed && (
+                    <p className="text-sm text-muted-foreground">
+                      {/* points count only where every removal keeps them as a bonus (S50) */}
+                      {t(
+                        criterion.keepAsBonus && !excluded
+                          ? 'results.criterionBonus'
+                          : 'results.criterionRemoved',
+                      )}
+                    </p>
+                  )}
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {criterion.points === null
+                    ? t('results.noPoints')
+                    : t('results.points', {
+                        points: criterion.points,
+                        max: criterion.maxPoints,
+                      })}
+                </Td>
+                <Td>{criterion.reason || '—'}</Td>
+                {commented && <Td>{criterion.comment}</Td>}
               </tr>
-            </thead>
-            <tbody>
-              {task.criteria.map((criterion) => (
-                <tr key={criterion.criterionId} className="align-top [&>td]:py-3 [&>td]:pr-3">
-                  <td>
-                    {criterion.name}
-                    {criterion.removed && (
-                      <p className="text-[13px] text-muted-foreground">
-                        {/* points count only where every removal keeps them as a bonus (S50) */}
-                        {t(
-                          criterion.keepAsBonus && !excluded
-                            ? 'results.criterionBonus'
-                            : 'results.criterionRemoved',
-                        )}
-                      </p>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {criterion.points === null
-                      ? t('results.noPoints')
-                      : t('results.points', {
-                          points: criterion.points,
-                          max: criterion.maxPoints,
-                        })}
-                  </td>
-                  <td>{criterion.reason || '—'}</td>
-                  <td>{criterion.comment || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       </section>
     </Card>
   );

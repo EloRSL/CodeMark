@@ -7,7 +7,7 @@ export const MarkdownContent = memo(function MarkdownContent({ source }: { sourc
   if (!source) return null;
 
   return (
-    <div className="space-y-3 break-words [&_a]:text-primary [&_a]:underline [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:text-lg [&_h3]:font-medium [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5">
+    <div className="space-y-3 break-words [&_a]:text-primary [&_a]:underline [&_h1]:text-base [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-background [&_pre]:p-3 [&_pre]:text-sm [&_code]:font-mono [&_code]:text-sm [&_ul]:list-disc [&_ul]:pl-5">
       <Suspense fallback={<p className="whitespace-pre-wrap">{source}</p>}>
         <ReactMarkdown
           components={{

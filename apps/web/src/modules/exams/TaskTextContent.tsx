@@ -14,13 +14,13 @@ export function TaskTextContent({ task }: { task: TaskText }) {
       {task.instructions && <Instructions source={task.instructions} />}
       {task.tips && (
         <section>
-          <h4 className="font-medium">{t('exams.fields.tips')}</h4>
+          <h4 className="text-sm font-semibold">{t('exams.fields.tips')}</h4>
           <MarkdownContent source={task.tips} />
         </section>
       )}
       {task.starterCode && (
         <section>
-          <h4 className="font-medium">{t('exams.fields.starterCode')}</h4>
+          <h4 className="text-sm font-semibold">{t('exams.fields.starterCode')}</h4>
           <CodeEditor
             value={task.starterCode}
             readOnly

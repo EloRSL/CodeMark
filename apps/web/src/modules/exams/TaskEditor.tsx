@@ -14,6 +14,7 @@ export function TaskEditor({
   timeUnit,
   onTimeUnitChange,
   onChange,
+  readOnly,
   languageLocked,
   requestDraft,
 }: {
@@ -21,6 +22,8 @@ export function TaskEditor({
   timeUnit: TimeUnit;
   onTimeUnitChange: (unit: TimeUnit) => void;
   onChange: (task: Task) => void;
+  /** The exam is closed. The page disables the fields; the code editor isn't one, so it is told. */
+  readOnly: boolean;
   /** The task is published: answers already submitted would run as another language. */
   languageLocked: boolean;
   requestDraft?: RequestDraft;
@@ -36,11 +39,12 @@ export function TaskEditor({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-8">
       <TaskTextSection
         task={task}
         update={update}
         errorText={errorText}
+        readOnly={readOnly}
         languageLocked={languageLocked}
       />
       <TaskTestsSection

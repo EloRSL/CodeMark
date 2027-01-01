@@ -178,7 +178,7 @@ describe('ExamsPage create form', () => {
   it('creates the exam, closes the dialog and says so', async () => {
     fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
     fireEvent.click(screen.getByRole('button', { name: 'Ustvari izpit' }));
-    await screen.findByText('Izpit je bil uspešno ustvarjen.');
+    await screen.findByText('Izpit je ustvarjen.');
     expect(apiMock).toHaveBeenCalledWith('exams.create', {
       body: {
         title: 'Exam',
@@ -192,16 +192,16 @@ describe('ExamsPage create form', () => {
     expect(screen.queryByText('Ustvarili še niste nobenega izpita.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nov izpit' }));
     expect(screen.getByLabelText('Naslov izpita')).toHaveProperty('value', '');
-    expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull();
+    expect(screen.queryByText('Izpit je ustvarjen.')).toBeNull();
   });
 
   it('closes the message about the new exam with its x', async () => {
     fillCreateForm('2027-01-10T10:00', '2027-01-10T12:00');
     fireEvent.click(screen.getByRole('button', { name: 'Ustvari izpit' }));
-    await screen.findByText('Izpit je bil uspešno ustvarjen.');
+    await screen.findByText('Izpit je ustvarjen.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Zapri' }));
-    await waitFor(() => expect(screen.queryByText('Izpit je bil uspešno ustvarjen.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Izpit je ustvarjen.')).toBeNull());
   });
 
   it('keeps the dialog open and shows the error when creating fails', async () => {
@@ -254,72 +254,63 @@ describe('ExamsPage create form', () => {
 });
 
 describe('ExamsPage list', () => {
-  it('shows each exam with its state and its action', async () => {
+  it('shows each exam with its state', async () => {
     apiMock.mockImplementation(async () => ({ exams: [draft, closed] }));
     renderPage();
-    const first = (await screen.findByText(draft.title)).closest('a')!;
-    const second = screen.getByText(closed.title).closest('a')!;
-    expect(first.getAttribute('href')).toBe(`/exams/${draft.id}`);
-    expect(second.getAttribute('href')).toBe(`/exams/${closed.id}`);
+    const first = (await screen.findByText(draft.title)).closest('tr')!;
+    const second = screen.getByText(closed.title).closest('tr')!;
+    expect(within(first).getByRole('link').getAttribute('href')).toBe(`/exams/${draft.id}`);
+    expect(within(second).getByRole('link').getAttribute('href')).toBe(`/exams/${closed.id}`);
     expect(within(first).getByText('Osnutek')).toBeTruthy();
-    expect(within(first).getByText('Uredi')).toBeTruthy();
-    expect(within(second).getByText('Zaprt')).toBeTruthy();
-    expect(within(second).getByText('Preglej in oceni')).toBeTruthy();
+    expect(within(second).getByText('Za oceniti')).toBeTruthy();
   });
 
   it('writes the opening time in Ljubljana time without seconds, in both languages (#179)', async () => {
     apiMock.mockImplementation(async () => ({ exams: [draft] }));
     renderPage();
-    const row = (await screen.findByText(draft.title)).closest('a')!;
-    expect(within(row).getByText('1. 2. 2027 10:00')).toBeTruthy();
+    const row = (await screen.findByText(draft.title)).closest('tr')!;
+    expect(within(row).getByText('1. 2. 2027')).toBeTruthy();
     cleanup();
 
     await i18n.changeLanguage('en');
     renderPage();
-    const english = (await screen.findByText(draft.title)).closest('a')!;
-    expect(within(english).getByText('1 February 2027 10:00')).toBeTruthy();
+    const english = (await screen.findByText(draft.title)).closest('tr')!;
+    expect(within(english).getByText('1 February 2027')).toBeTruthy();
   });
 
   it.each([
-    ['scheduled', 'Načrtovan', 'Uredi'],
-    ['open', 'Odprt', 'Spremljaj'],
-    ['released', 'Objavljen', 'Preglej in oceni'],
-  ])('shows the state and the action of an exam that is %s', async (state, badge, action) => {
+    ['scheduled', 'Načrtovan'],
+    ['open', 'Odprt'],
+    ['released', 'Objavljen'],
+  ])('shows the state of an exam that is %s', async (state, badge) => {
     apiMock.mockImplementation(async () => ({ exams: [draft, { ...closed, state }] }));
     renderPage();
-    const row = (await screen.findByText(closed.title)).closest('a')!;
+    const row = (await screen.findByText(closed.title)).closest('tr')!;
     expect(within(row).getByText(badge)).toBeTruthy();
-    expect(within(row).getByText(action)).toBeTruthy();
   });
 
   it('sorts the exams and shows them in pages', async () => {
-    const exams = [3, 1, 6, 2, 5, 4].map((day) => ({
+    const exams = [3, 1, 6, 2, 5, 4, 7, 8, 9, 10, 11].map((day) => ({
       ...draft,
-      id: `${day}1111111-1111-4111-8111-111111111111`,
-      title: `Exam ${'FBDACE'[day - 1]}`, // the order of the titles isn't the order of the days
-      opensAt: `2027-01-0${day}T09:00:00.000Z`,
+      id: `${String(day).padStart(8, '1')}-1111-4111-8111-111111111111`,
+      title: `Exam ${'FBDACEGHIJK'[day - 1]}`, // the order of the titles isn't the order of the days
+      opensAt: `2027-01-${String(day).padStart(2, '0')}T09:00:00.000Z`,
     }));
     apiMock.mockImplementation(async () => ({ exams }));
     renderPage();
     await screen.findByText('Exam A');
     const titles = () => screen.getAllByText(/^Exam /).map((e) => e.textContent!.slice(-1));
-    const choose = (label: string, value: string) =>
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    expect(titles().join('')).toBe('ECADBF');
-    for (const label of ['Razvrsti', 'Izpitov na stran'])
-      // the shared Select, with its own arrow (#193)
-      expect(screen.getByLabelText(label).className).toContain('appearance-none');
-    choose('Razvrsti', 'opening-oldest');
-    expect(titles().join('')).toBe('FBDACE');
-    choose('Razvrsti', 'title-desc');
-    expect(titles().join('')).toBe('FEDCBA');
-    choose('Razvrsti', 'title-asc');
-    choose('Izpitov na stran', '5');
-    expect(titles().join('')).toBe('ABCDE');
+    const sortBy = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    // ten to a page, the newest first
+    expect(titles().join('')).toBe('KJIHGECADB');
+    sortBy('Dan');
+    expect(titles().join('')).toBe('FBDACEGHIJ');
+    sortBy('Naslov');
+    expect(titles().join('')).toBe('ABCDEFGHIJ');
     fireEvent.click(screen.getByRole('button', { name: 'Naslednja' }));
-    expect(titles().join('')).toBe('F');
-    choose('Razvrsti', 'title-desc'); // a new order starts on the first page
-    expect(titles().join('')).toBe('FEDCB');
+    expect(titles().join('')).toBe('K');
+    sortBy('Naslov'); // a new order starts on the first page
+    expect(titles().join('')).toBe('KJIHGFEDCB');
   });
 
   it('says that there are no exams yet, with nothing to search or sort', async () => {

@@ -47,7 +47,7 @@ export function LanguageSwitch({ segmented = false }: { segmented?: boolean }) {
       {(['sl', 'en'] as const).map((locale, index) => (
         <Fragment key={locale}>
           {index > 0 && !segmented && (
-            <span aria-hidden="true" className="px-px text-[13px] text-muted-foreground">
+            <span aria-hidden="true" className="px-px text-sm text-muted-foreground">
               ·
             </span>
           )}
@@ -57,7 +57,7 @@ export function LanguageSwitch({ segmented = false }: { segmented?: boolean }) {
             className={cn(
               segmented
                 ? 'h-6 rounded-md px-2.5 text-xs leading-4 font-semibold hover:bg-card max-sm:min-w-11 max-sm:rounded-[7px]'
-                : 'px-0.5 text-[13px] leading-4 font-normal hover:bg-transparent max-sm:min-w-9',
+                : 'px-0.5 text-sm leading-4 font-normal hover:bg-transparent max-sm:min-w-9',
               i18n.language !== locale
                 ? 'text-muted-foreground'
                 : segmented

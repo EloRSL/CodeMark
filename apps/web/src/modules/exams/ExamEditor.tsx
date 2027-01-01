@@ -1,4 +1,4 @@
-import { LIMITS, type ExamForProfessor, type Task } from '@codemark/contracts';
+import { LIMITS, Task as TaskSchema, type ExamForProfessor, type Task } from '@codemark/contracts';
 import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -106,6 +106,7 @@ export function ExamEditor({
   const { draft, setDraft, save, persistDraft } = drafting;
   const activeIndex = draft ? draft.tasks.findIndex((task) => task.id === activeTaskId) : -1;
   const activeTask = draft?.tasks[activeIndex];
+  const brokenTask = draft?.tasks.find((task) => !TaskSchema.safeParse(task).success);
   // A closed exam refuses its draft, so the preview opens without saving it.
   const leaveFor = (path: string) =>
     draft && !closed
@@ -121,7 +122,7 @@ export function ExamEditor({
       <div ref={header} className="sticky top-0 z-20 border-b bg-card">
         <ExamHeader
           professor={professor}
-          overview={tab === 'overview'}
+          tab={tab}
           hasDraft={draft !== null}
           saving={save.isPending}
           saved={save.isSuccess && !drafting.draftChanged}
@@ -139,21 +140,25 @@ export function ExamEditor({
             {drafting.takenOver && <Alert variant="warning">{t('exams.draftTakenOver')}</Alert>}
             {errors.map((error, index) => (
               <Alert key={index}>
-                {t(
-                  drafting.conflict && error === drafting.saveError
-                    ? 'exams.draftConflict'
-                    : errorKey(error),
-                )}
+                {error !== drafting.saveError
+                  ? t(errorKey(error))
+                  : drafting.conflict
+                    ? t('exams.draftConflict')
+                    : // the server says only that something is wrong: the page knows where
+                      errorKey(error) === 'errors.BAD_REQUEST' && brokenTask
+                      ? t(brokenTask.title === '' ? 'exams.taskNoTitle' : 'exams.taskInvalid', {
+                          number: draft!.tasks.indexOf(brokenTask) + 1,
+                        })
+                      : t(errorKey(error))}
               </Alert>
             ))}
           </div>
         )}
       </div>
       {closed && tab !== 'overview' && (
-        // the fill runs to both edges; the icon and the text stay where the padded page had them
-        <Alert role="status" className="rounded-none px-[30px] sm:px-[38px]">
+        <p role="status" className="border-b bg-muted px-4 py-2 text-sm sm:px-6">
           {t('exams.closedNotice')}
-        </Alert>
+        </p>
       )}
       <Tabs value={tab} onValueChange={(next) => onTabChange(next as ExamTab)} className="gap-0">
         <TabsList className="bg-card px-4 sm:px-6">
@@ -182,10 +187,11 @@ export function ExamEditor({
         </TabsContent>
         <TabsContent value="tasks" className="p-4 sm:p-6">
           {draft && (
-            <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+            <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)]">
               <TaskList
                 tasks={draft.tasks}
                 activeTaskId={activeTaskId}
+                locked={closed}
                 onSelect={onActiveTaskChange}
                 onRemove={(id) => {
                   const index = draft.tasks.findIndex((task) => task.id === id);
@@ -206,33 +212,37 @@ export function ExamEditor({
                 }}
               />
               {activeTask && (
-                <TaskEditor
-                  key={activeTask.id}
-                  task={activeTask}
-                  timeUnit={timeUnit}
-                  onTimeUnitChange={onTimeUnitChange}
-                  languageLocked={professor.finalVersionTasks.some(
-                    ({ id }) => id === activeTask.id,
-                  )}
-                  // a closed exam refuses the draft's save, so nothing drafted could be kept
-                  requestDraft={
-                    closed
-                      ? undefined
-                      : async (part) => {
-                          await persistDraft(draft);
-                          return api('grading.draft', {
-                            params: { examId, taskId: activeTask.id },
-                            body: { part },
-                          });
-                        }
-                  }
-                  onChange={(task) =>
-                    setDraft({
-                      ...draft,
-                      tasks: draft.tasks.map((item, i) => (i === activeIndex ? task : item)),
-                    })
-                  }
-                />
+                // a closed exam's tasks are for reading: nothing typed here could be saved
+                <fieldset disabled={closed} className="min-w-0">
+                  <TaskEditor
+                    key={activeTask.id}
+                    task={activeTask}
+                    timeUnit={timeUnit}
+                    onTimeUnitChange={onTimeUnitChange}
+                    readOnly={closed}
+                    languageLocked={professor.finalVersionTasks.some(
+                      ({ id }) => id === activeTask.id,
+                    )}
+                    // a closed exam refuses the draft's save, so nothing drafted could be kept
+                    requestDraft={
+                      closed
+                        ? undefined
+                        : async (part) => {
+                            await persistDraft(draft);
+                            return api('grading.draft', {
+                              params: { examId, taskId: activeTask.id },
+                              body: { part },
+                            });
+                          }
+                    }
+                    onChange={(task) =>
+                      setDraft({
+                        ...draft,
+                        tasks: draft.tasks.map((item, i) => (i === activeIndex ? task : item)),
+                      })
+                    }
+                  />
+                </fieldset>
               )}
             </div>
           )}

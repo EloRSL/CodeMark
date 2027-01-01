@@ -10,7 +10,10 @@ import { StatisticsPage } from './StatisticsPage';
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'sl' } }),
+  useTranslation: () => ({
+    t: (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    i18n: { language: 'sl' },
+  }),
 }));
 vi.mock('@/components/ui/app-header', () => ({ HeaderSlot: () => null }));
 vi.mock('@/lib/api', async (original) => ({
@@ -77,6 +80,15 @@ describe('StatisticsPage', () => {
     expect(document.title).toMatch(/^statistics\.title · /);
   });
 
+  it('names the grade of each count for a screen reader', async () => {
+    renderPage(() => Promise.resolve(statistics));
+    const bars = (await screen.findAllByRole('listitem')).map(
+      (bar) => bar.querySelector('.sr-only')!.textContent,
+    );
+    expect(bars).toHaveLength(6);
+    expect(bars[5]).toBe('statistics.gradeCount {"grade":10,"count":1}');
+  });
+
   it('shows no made-up numbers before anything is confirmed', async () => {
     renderPage(() =>
       Promise.resolve({
@@ -100,11 +112,13 @@ describe('StatisticsPage', () => {
     await screen.findByRole('table');
     // right after the exam closes: every share would divide by 0
     expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
+    expect(screen.getByText('statistics.noGrades')).toBeTruthy();
+    expect(screen.queryByText('statistics.averageGrade')).toBeNull();
   });
 
   it('warns about ungraded students', async () => {
     renderPage(() => Promise.resolve({ ...statistics, graded: 1 }));
-    expect((await screen.findByRole('alert')).textContent).toContain('statistics.notGraded');
+    expect(await screen.findByText(/statistics\.notGraded/)).toBeTruthy();
   });
 
   it('shows the error of a refused request', async () => {

@@ -44,7 +44,7 @@ export function LanguagePicker({
   const id = useId();
   return (
     <fieldset disabled={locked} aria-describedby={`${id}-note`} className="min-w-0">
-      <legend className="mb-2 text-[13px] leading-[1.2] font-semibold">
+      <legend className="mb-2 text-sm leading-[1.2] font-semibold">
         {t('exams.fields.language')} <span aria-hidden="true">*</span>
       </legend>
       <div className="flex flex-wrap gap-2">
@@ -54,7 +54,7 @@ export function LanguagePicker({
             <label
               key={language}
               className={cn(
-                'flex h-[84px] w-28 flex-col items-center justify-center gap-2 rounded-lg border text-[13px] has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                'flex h-[84px] w-28 flex-col items-center justify-center gap-2 rounded-lg border text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring',
                 chosen
                   ? 'border-primary bg-accent font-semibold text-primary-hover ring-1 ring-primary'
                   : 'border-border bg-card',
@@ -81,7 +81,7 @@ export function LanguagePicker({
           );
         })}
       </div>
-      <p id={`${id}-note`} className="mt-2 text-[13px] text-muted-foreground">
+      <p id={`${id}-note`} className="mt-2 text-sm text-muted-foreground">
         {t(locked ? 'exams.languageLocked' : 'exams.languageNote')}
       </p>
     </fieldset>

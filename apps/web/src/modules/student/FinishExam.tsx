@@ -3,7 +3,7 @@ import { sha256Hex } from '@codemark/core';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
-import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
+import { FlagCheckeredIcon } from '@phosphor-icons/react/dist/csr/FlagCheckered';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { useMutation } from '@tanstack/react-query';
 import { cn } from 'cn';
@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { STRIPED } from '@/components/ui/table';
 import {
   Dialog,
   DialogClose,
@@ -83,8 +84,8 @@ export function FinishExam({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" size="sm" disabled={disabled}>
-          <SignOutIcon aria-hidden="true" />
+        <Button type="button" size="sm" variant="secondary" disabled={disabled}>
+          <FlagCheckeredIcon aria-hidden="true" />
           {t('student.finish.button')}
         </Button>
       </DialogTrigger>
@@ -93,7 +94,7 @@ export function FinishExam({
         {changed === null ? (
           <p className="text-muted-foreground">{t('common.loading')}</p>
         ) : (
-          <ul className="divide-y border-b">
+          <ul className={STRIPED}>
             {tasks.map((task, index) => {
               // a task that a new version added while the dialog is open has nothing to compare
               const unsent = changed.has(task.id) ? changed.get(task.id) : false;
@@ -103,11 +104,11 @@ export function FinishExam({
                   ? [CheckCircleIcon, 'text-primary']
                   : [WarningCircleIcon, 'text-destructive'];
               return (
-                <li key={task.id} className="flex items-start gap-2.5 py-2.5">
+                <li key={task.id} className="flex items-start gap-2.5 px-3 py-2.5">
                   <Icon aria-hidden="true" className={cn('mt-0.5 size-4.5 shrink-0', colour)} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold break-words">
-                      {t('student.task', { number: index + 1 })} · {task.title}
+                      {t('student.task', { number: index + 1 })}: {task.title}
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {task.receipt
@@ -159,10 +160,11 @@ export function FinishExam({
           </DialogClose>
           <Button
             type="button"
+            variant="destructive"
             disabled={changed === null || finish.isPending || disabled}
             onClick={() => finish.mutate()}
           >
-            <SignOutIcon aria-hidden="true" />
+            <FlagCheckeredIcon aria-hidden="true" />
             {t('student.finish.button')}
           </Button>
         </DialogFooter>
@@ -186,31 +188,34 @@ export function FinishedExam({
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-6">
-      <Alert variant="success">
-        <p>{t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}</p>
-      </Alert>
+      <p role="status" className="px-3 text-sm">
+        {t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}
+      </p>
       {tasks?.map((task, index) => (
-        <section key={task.id} className="space-y-2 rounded-lg border bg-card p-3">
-          <h2 className="font-bold break-words">
-            {t('student.task', { number: index + 1 })} · {task.title}
+        <section key={task.id} className="text-sm">
+          <h2 className="bg-muted px-3 py-3 font-semibold break-words">
+            {t('student.task', { number: index + 1 })}: {task.title}
           </h2>
-          {task.receipt ? (
-            <>
-              <p className="font-semibold">
-                {t('student.submittedAt', {
-                  time: receiptTime(task.receipt.arrivedAt, i18n.language),
-                })}
-              </p>
-              <ReceiptDetails
-                receipt={task.receipt}
-                lateDecision={
-                  lateDecisions && (lateDecisions[task.receipt.submissionId] ?? 'pending')
-                }
-              />
-            </>
-          ) : (
-            <p className="text-muted-foreground">{t('student.finish.notSubmitted')}</p>
-          )}
+          <div className="space-y-2 bg-card px-3 py-3">
+            {task.receipt ? (
+              <>
+                <p className="font-semibold">
+                  {t('student.submittedAt', {
+                    time: receiptTime(task.receipt.arrivedAt, i18n.language),
+                  })}
+                </p>
+                <ReceiptDetails
+                  folded
+                  receipt={task.receipt}
+                  lateDecision={
+                    lateDecisions && (lateDecisions[task.receipt.submissionId] ?? 'pending')
+                  }
+                />
+              </>
+            ) : (
+              <p className="text-muted-foreground">{t('student.finish.notSubmitted')}</p>
+            )}
+          </div>
         </section>
       ))}
     </div>

@@ -4,7 +4,7 @@ import {
   type ExamForProfessor,
   type UpdateSettingsBody,
 } from '@codemark/contracts';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -166,11 +166,14 @@ const type = (label: string, value: string) => {
   showFieldOf(label);
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 };
-const click = (name: string) => {
+const click = (name: string | RegExp) => {
   if (name === 'exams.saveSettings' || name === 'exams.closeNow') show('exams.settings');
   if (name === 'exams.back')
     return fireEvent.click(screen.getByRole('link', { name: 'common.back' }));
   fireEvent.click(screen.getByRole('button', { name }));
+  // it asks first
+  if (name === 'exams.closeNow')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 };
 const valueOf = (label: string) => {
   showFieldOf(label);
@@ -299,7 +302,7 @@ describe('leaving after someone else saved a newer draft', () => {
     await openExam();
     refuseSaves();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await screen.findByText('exams.draftConflict');
 
     const beforeUnload = new Event('beforeunload', { cancelable: true });
@@ -318,7 +321,7 @@ describe("the page's Back while a save runs", () => {
     await openExam();
     const finishSave = holdNextCall();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(saves()).toHaveLength(1));
     type(taskTitle, 'Old title');
 
@@ -407,7 +410,7 @@ describe('a page opened again', () => {
     const { client } = await openExam();
     const finishSave = holdNextCall();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(saves()).toHaveLength(1));
 
     cleanup(); // the page closes while the save runs, then opens again
@@ -419,7 +422,7 @@ describe('a page opened again', () => {
     expect(valueOf(taskTitle)).toBe('New title');
 
     type('exams.fields.tips', 'A tip');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(savedDrafts).toHaveLength(2));
     expect(savedDrafts[1]?.tasks[0]).toMatchObject({ title: 'New title', tips: 'A tip' });
   });
@@ -428,7 +431,7 @@ describe('a page opened again', () => {
     const { client } = await openExam();
     const finishSave = holdNextCall();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(saves()).toHaveLength(1));
 
     cleanup();
@@ -661,7 +664,7 @@ describe('a change undone while it is saved', () => {
     await openExam();
     const finishSave = holdNextCall();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(saves()).toHaveLength(1));
     type(taskTitle, 'Old title');
     await finishSave();
@@ -771,7 +774,7 @@ describe('settings and tasks while a settings save runs', () => {
     await openExam();
     type(taskTitle, 'New title');
     const finishDraft = holdNextCall();
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(saves()).toHaveLength(1));
     type(examTitle, 'New exam title');
     const reload = Promise.withResolvers<void>();
@@ -798,7 +801,7 @@ describe('closing the tab', () => {
     await openExam();
     type(taskTitle, 'New title');
     const finishSave = holdNextCall();
-    click('exams.saveDraft');
+    click(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(saves()).toHaveLength(1));
     type(taskTitle, 'Old title'); // what the server had, but the save that runs changes it
 
@@ -852,8 +855,8 @@ describe('closing the tab', () => {
     vi.stubGlobal('fetch', fetchMock);
     await openExam();
     type(taskTitle, 'New title');
-    click('exams.saveDraft');
-    await screen.findByText('exams.saveSuccess');
+    click(/^exams\.save(Draft|Changes)$/);
+    await screen.findByText('exams.changesSaved');
 
     const beforeUnload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(beforeUnload);

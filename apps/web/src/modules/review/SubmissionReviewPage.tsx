@@ -14,6 +14,7 @@ import { useBlocker, useLocation, useNavigate, useOutletContext, useParams } fro
 import { Alert } from '@/components/ui/alert';
 import { useSignOutGuard } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
+import { Details } from '@/components/ui/details';
 import { Input } from '@/components/ui/input';
 import { TestCase } from '@/components/ui/test-case';
 import { Textarea } from '@/components/ui/textarea';
@@ -213,7 +214,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
             {name}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {task.title} ·{' '}
+            {task.title},{' '}
             {t('review.arrivedAt', {
               time: formatExamDateTime(submission.arrivedAt, i18n.language),
             })}
@@ -223,47 +224,8 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
         {reviewError}
         {acceptAll.isError && <Alert>{t(errorKey(acceptAll.error))}</Alert>}
 
-        <section className="rounded-xl border border-primary bg-card p-2">
-          <p role="status" className="px-1 pb-1 font-bold">
-            {check
-              ? t('review.check', { passed: check.passed, total: check.total })
-              : t('review.checkMissing')}
-          </p>
-          {contradicts && (
-            <p className="px-1 pb-1 text-[13px] font-semibold text-warning">
-              {t('review.fewTestsPass')}
-            </p>
-          )}
-          {check && check.tests.length > 0 && (
-            <div className="max-h-96 space-y-1.5 overflow-y-auto">
-              {check.tests.map((result, index) => {
-                const test = task.tests.find((one) => one.id === result.testId);
-                return (
-                  <TestCase
-                    key={result.testId}
-                    name={t(
-                      test?.visibility === 'public' ? 'student.publicTest' : 'review.hiddenTest',
-                      { number: index + 1 },
-                    )}
-                    input={test?.input}
-                    expectedOutput={test?.expectedOutput}
-                    result={result}
-                    language={task.language}
-                  >
-                    {result.stderr && (
-                      <pre className="font-mono break-words whitespace-pre-wrap">
-                        {result.stderr}
-                      </pre>
-                    )}
-                  </TestCase>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
         <div className="space-y-2">
-          <h3 className="text-[13px] font-semibold">{t('review.code')}</h3>
+          <h3 className="text-sm font-semibold">{t('review.code')}</h3>
           <CodeEditor
             value={submission.code}
             readOnly
@@ -279,6 +241,10 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
           <p className="text-xs text-muted-foreground">
             {t('review.rounds', { rounds: rounds.length, total: LIMITS.gradingRounds })}
           </p>
+        )}
+
+        {contradicts && (
+          <p className="text-sm font-semibold text-warning">{t('review.fewTestsPass')}</p>
         )}
 
         {task.criteria.map((criterion) => {
@@ -317,13 +283,51 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
           );
         })}
 
+        <Details
+          className="border-t pt-3"
+          summary={
+            <span role="status" className="font-bold">
+              {check
+                ? t('review.check', { passed: check.passed, total: check.total })
+                : t('review.checkMissing')}
+            </span>
+          }
+        >
+          {check && check.tests.length > 0 && (
+            <div className="mt-2 max-h-96 space-y-1.5 overflow-y-auto">
+              {check.tests.map((result, index) => {
+                const test = task.tests.find((one) => one.id === result.testId);
+                return (
+                  <TestCase
+                    key={result.testId}
+                    name={t(
+                      test?.visibility === 'public' ? 'student.publicTest' : 'review.hiddenTest',
+                      { number: index + 1 },
+                    )}
+                    input={test?.input}
+                    expectedOutput={test?.expectedOutput}
+                    result={result}
+                    language={task.language}
+                  >
+                    {result.stderr && (
+                      <pre className="font-mono break-words whitespace-pre-wrap">
+                        {result.stderr}
+                      </pre>
+                    )}
+                  </TestCase>
+                );
+              })}
+            </div>
+          )}
+        </Details>
+
         <ScoreHistory history={history} scoreRecords={scoreRecords} criteria={task.criteria} />
       </div>
 
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-card px-4 py-3 sm:px-6">
         <p className="text-xs text-muted-foreground">{t('review.autosave')}</p>
         <div className="flex flex-wrap items-center gap-4">
-          <p className="text-lg font-bold">{t('review.total', { total, max })}</p>
+          <p className="text-base font-bold">{t('review.total', { total, max })}</p>
           <Button disabled={acceptAll.isPending || (!canAcceptAll && !next)} onClick={confirmAndGo}>
             <CheckIcon aria-hidden="true" />
             {t(next ? 'review.confirmAndNext' : 'review.acceptAll')}
@@ -358,7 +362,7 @@ function CriterionReview({
   onFailed: (failed: boolean) => void;
   onSaved: () => Promise<boolean>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // What the professor typed; null shows the stored values, so a refetch never wipes typing.
   const [typedPoints, setTypedPoints] = useState<string | null>(null);
   const [typedComment, setTypedComment] = useState<string | null>(null);
@@ -441,7 +445,7 @@ function CriterionReview({
       </p>
       <form
         noValidate
-        className="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[180px_auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]"
+        className="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[180px_150px_minmax(0,1fr)] sm:grid-rows-[auto_1fr]"
         onSubmit={(event) => {
           event.preventDefault();
           save();
@@ -458,12 +462,12 @@ function CriterionReview({
           </h3>
           {/* where the score comes from (S35): the professor once confirmed */}
           {record?.state === 'confirmed' ? (
-            <p className="flex items-center gap-1 text-[11px] font-semibold text-primary-hover">
+            <p className="flex items-center gap-1 text-xs font-semibold text-primary-hover">
               <CheckIcon aria-hidden="true" />
               {t('review.confirmedState')}
             </p>
           ) : (
-            record && <p className="text-[11px] text-muted-foreground">{t(source)}</p>
+            record && <p className="text-xs text-muted-foreground">{t(source)}</p>
           )}
         </div>
         {!record ? (
@@ -489,11 +493,11 @@ function CriterionReview({
                 onWheel={(event) => event.currentTarget.blur()}
                 className="w-16 [appearance:textfield] text-right [&::-webkit-inner-spin-button]:appearance-none"
               />
-              <span className="text-[13px] whitespace-nowrap text-muted-foreground">
+              <span className="text-sm whitespace-nowrap text-muted-foreground">
                 {t('review.maxPoints', { max: criterion.maxPoints })}
               </span>
             </div>
-            <label className="flex items-start gap-3 text-[13px] text-muted-foreground sm:col-start-3 sm:row-span-2 sm:row-start-1">
+            <label className="flex items-start gap-3 text-sm text-muted-foreground sm:col-start-3 sm:row-span-2 sm:row-start-1">
               <span className="pt-2">{t('review.comment')}</span>
               <Textarea
                 // ConfirmBody's limit, so a long comment stops at the field, not at a 400.
@@ -506,7 +510,7 @@ function CriterionReview({
           </>
         )}
         {record && (
-          <div className="space-y-0.5 py-2 text-[13px] empty:hidden sm:col-span-2 sm:col-start-1 sm:row-start-2">
+          <div className="space-y-0.5 py-2 text-sm empty:hidden sm:col-span-2 sm:col-start-1 sm:row-start-2">
             {invalid && (
               <p id={`${id}-error`} role="alert" className="text-destructive">
                 {t('review.pointsInvalid', { max: criterion.maxPoints })}
@@ -563,7 +567,9 @@ function CriterionReview({
             )}
             {roundPoints && (
               <p className="font-semibold text-warning">
-                {t('review.disagreesPoints', { points: roundPoints.join(' · ') })}
+                {t('review.disagreesPoints', {
+                  points: roundPoints.map((one) => one.toLocaleString(i18n.language)).join('; '),
+                })}
               </p>
             )}
             {confirm.isError && <Alert>{t(errorKey(confirm.error))}</Alert>}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatch, useParams } from 'react-router';
 import { HeaderSlot, useSignOutGuard } from '@/components/ui/app-header';
+import { PageProblem } from '@/components/ui/page-problem';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { usePageTitle } from '@/lib/pageTitle';
 import { StudentExamPage } from '@/modules/student/StudentExamPage';
@@ -159,11 +160,7 @@ export function ExamPage() {
   }
 
   if (detail.isError && (!detail.data || !transientError))
-    return (
-      <p role="alert" className="text-destructive">
-        {t(errorKey(detail.error))}
-      </p>
-    );
+    return <PageProblem>{t(errorKey(detail.error))}</PageProblem>;
 
   if (!professorDetail) return null;
   if (!draft && savesRunning > 0) return <p>{t('common.loading')}</p>;

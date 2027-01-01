@@ -24,14 +24,23 @@ function localParts(epochMs: number): Record<string, string> {
 
 const monthName = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, month: 'long' });
 
-/** An exam's date and time for a person, in Ljubljana time and without seconds: `15. 12. 2026 10:00`, in English `15 December 2026 10:00` (#179). */
-export function formatExamDateTime(value: string, language: string): string {
+/** An exam's day for a person, in Ljubljana time: `15. 12. 2026`, in English `15 December 2026` (#179). */
+export function formatExamDay(value: string, language: string): string {
   const instant = Date.parse(value);
   const parts = localParts(instant);
-  const time = `${parts.hour}:${parts.minute}`;
   if (language.startsWith('en'))
-    return `${Number(parts.day)} ${monthName.format(instant)} ${parts.year} ${time}`;
-  return `${Number(parts.day)}. ${Number(parts.month)}. ${parts.year} ${time}`;
+    return `${Number(parts.day)} ${monthName.format(instant)} ${parts.year}`;
+  return `${Number(parts.day)}. ${Number(parts.month)}. ${parts.year}`;
+}
+
+export function formatExamTime(value: string): string {
+  const parts = localParts(Date.parse(value));
+  return `${parts.hour}:${parts.minute}`;
+}
+
+/** An exam's day and time for a person, without seconds: `15. 12. 2026 10:00`. */
+export function formatExamDateTime(value: string, language: string): string {
+  return `${formatExamDay(value, language)} ${formatExamTime(value)}`;
 }
 
 export function formatLjubljanaDateTime(value: string): string {

@@ -24,7 +24,11 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
 }
 
 /** 14 px; the active tab is 600 with a 2 px `primary` line on the bottom border (DESIGN.md section 5). */
-function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+function TabsTrigger({
+  className,
+  onMouseDown,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
@@ -32,6 +36,11 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
         "relative inline-flex items-center gap-2 px-0.5 py-2.5 text-sm whitespace-nowrap text-muted-foreground outline-none after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-primary after:opacity-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-disabled-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:after:opacity-100 max-sm:min-h-11 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
+      // Radix focuses the tab from script on mousedown, which Chrome can show as keyboard focus
+      onMouseDown={(event) => {
+        event.currentTarget.focus({ focusVisible: false } as FocusOptions);
+        onMouseDown?.(event);
+      }}
       {...props}
     />
   );

@@ -47,6 +47,7 @@ function renderTask(
       onTimeUnitChange={nothing}
       onChange={onChange}
       languageLocked={false}
+      readOnly={false}
       {...props}
     />,
   );
@@ -162,6 +163,7 @@ describe('TaskEditor number fields', () => {
           onTimeUnitChange={nothing}
           onChange={setTask}
           languageLocked={false}
+          readOnly={false}
         />
       );
     }
@@ -249,6 +251,7 @@ describe('TaskEditor edits', () => {
           onTimeUnitChange={nothing}
           onChange={setTask}
           languageLocked={false}
+          readOnly={false}
         />
       );
     }

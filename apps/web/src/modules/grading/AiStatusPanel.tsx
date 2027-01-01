@@ -56,9 +56,9 @@ export function AiStatusPanel({
   return (
     <section
       aria-labelledby="ai-status-title"
-      className={quiet ? 'text-[13px] text-muted-foreground' : 'rounded-xl border bg-card p-4'}
+      className={quiet ? 'text-sm text-muted-foreground' : 'border-t pt-3'}
     >
-      <h2 id="ai-status-title" className={quiet ? 'sr-only' : 'font-medium'}>
+      <h2 id="ai-status-title" className={quiet ? 'sr-only' : 'text-base font-bold'}>
         {t('grading.title')}
       </h2>
       {/* a failed refetch keeps the last status on screen, under the error, unless access was denied */}
@@ -71,12 +71,6 @@ export function AiStatusPanel({
         <div className={quiet ? 'flex flex-wrap gap-x-4' : 'mt-2 space-y-1 text-sm'}>
           <p>{t('grading.queued', { jobs: data.jobsQueued })}</p>
           {data.jobsFailed > 0 && <p>{t('grading.failed', { jobs: data.jobsFailed })}</p>}
-          <p>
-            {t('grading.neurons', {
-              used: Math.floor(data.neuronsUsedToday), // never shows a full budget the job still has room in
-              budget: data.dailyBudget,
-            })}
-          </p>
           {data.jobsQueued > 0 && (
             <p>
               {data.estimatedFinish

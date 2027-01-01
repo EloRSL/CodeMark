@@ -64,7 +64,9 @@ describe('SubmissionForm', () => {
     render(<SubmitCode {...props} />);
 
     const dialog = ask();
-    expect(dialog.getByText('Are you sure you want to submit your code for grading?')).toBeTruthy();
+    expect(
+      dialog.getByText('You can submit it again until the exam ends. The last submission counts.'),
+    ).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -76,11 +78,7 @@ describe('SubmissionForm', () => {
     render(<SubmitCode {...props} timeIsUp={true} />);
 
     const dialog = ask();
-    expect(
-      dialog.getByText(
-        'Time is up. Your submission may be marked late. Are you sure you want to submit your code for grading?',
-      ),
-    ).toBeTruthy();
+    expect(dialog.getByText('Time is up. Your submission may be marked late.')).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Submit for grading' }));
 
     await submitted();
@@ -159,13 +157,19 @@ describe('SubmissionForm', () => {
     );
   });
 
-  it('displays the receipt in Ljubljana time', () => {
+  it('displays the receipt in Ljubljana time, and opens its codes', async () => {
     vi.stubEnv('TZ', 'UTC');
     render(<SubmitCode {...props} receipt={receipt} />);
 
     expect(screen.getByText('Submitted at 16:00')).toBeTruthy();
-    expect(screen.getByText(receipt.submissionId)).toBeTruthy();
-    expect(screen.getByText(receipt.sha256)).toBeTruthy();
+    const open = screen.getByRole('button', { name: 'Receipt' });
+    fireEvent.click(open);
+    const dialog = within(screen.getByRole('dialog', { name: 'Submitted at 16:00' }));
+    expect(dialog.getByText(receipt.submissionId)).toBeTruthy();
+    expect(dialog.getByText(receipt.sha256)).toBeTruthy();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(open));
   });
 
   it('disables the button while submitting', async () => {
@@ -177,7 +181,7 @@ describe('SubmissionForm', () => {
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Submitting...',
+        name: 'Submitting …',
       }).disabled,
     ).toBe(true);
 
@@ -223,11 +227,11 @@ describe('SubmissionForm', () => {
 
     submit();
 
-    expect(screen.getByText('Connection lost. Retrying submission...')).toBeTruthy();
+    expect(screen.getByText('Connection lost. Retrying submission …')).toBeTruthy();
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Submitting...',
+        name: 'Submitting …',
       }).disabled,
     ).toBe(true);
 
@@ -235,7 +239,7 @@ describe('SubmissionForm', () => {
       finish(receipt);
     });
 
-    expect(screen.queryByText('Connection lost. Retrying submission...')).toBeNull();
+    expect(screen.queryByText('Connection lost. Retrying submission …')).toBeNull();
 
     expect(props.onSubmitted).toHaveBeenCalledWith(receipt);
   });
@@ -258,7 +262,7 @@ describe('SubmissionForm', () => {
       "The server isn't answering. Check your connection and try again.",
     );
 
-    expect(screen.queryByText('Connection lost. Retrying submission...')).toBeNull();
+    expect(screen.queryByText('Connection lost. Retrying submission …')).toBeNull();
 
     expect(
       screen.getByRole<HTMLButtonElement>('button', {

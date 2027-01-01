@@ -1,7 +1,6 @@
 import { LIMITS, type Runner } from '@codemark/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SavedAlert } from '../../components/ui/alert';
 import { errorKey } from '../../lib/api';
 import { useRunner } from '../../lib/runner/useRunner';
 import { runHiddenTestCheck } from './runHiddenTestCheck';
@@ -18,7 +17,6 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
   const [slow, setSlow] = useState(false);
   const [sandbox, setSandbox] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [closed, setClosed] = useState(false);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
 
   const onDoneRef = useRef(onDone);
@@ -64,7 +62,6 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
       setSlow(false);
       setSandbox(false);
       setFinished(false);
-      setClosed(false);
       setError(null);
 
       try {
@@ -96,15 +93,17 @@ export function HiddenTestCheck({ examId, onDone }: { examId: string; onDone?: (
     };
   }, [examId, runner]);
 
-  // done and nothing to report: a message that closes itself, like "saved"
+  // done and nothing to report: one quiet line
   if (finished && !error) {
-    return closed ? null : (
-      <SavedAlert onClose={() => setClosed(true)}>{t('submissions.checkDone')}</SavedAlert>
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t('submissions.checkDone')}
+      </p>
     );
   }
 
   return (
-    <section className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+    <section className="space-y-1 border-t pt-3 text-sm">
       <h2 className="font-semibold">{t('submissions.hiddenTestCheck')}</h2>
 
       <div role="status">

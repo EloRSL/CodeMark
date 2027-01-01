@@ -1,9 +1,10 @@
 import type { LateDecision, Receipt, StudentTask } from '@codemark/contracts';
 import { languageOf } from '@codemark/core';
 import { cn } from 'cn';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
+import { Table, Td, Th } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { Instructions } from '@/modules/exams/Instructions';
@@ -29,7 +30,6 @@ export function StudentTaskPanel({
   version,
   closesAt,
   timeIsUp,
-  timeLeft,
   practice = false,
   storageKey,
   submissionDisabled = false,
@@ -54,7 +54,6 @@ export function StudentTaskPanel({
   version: number;
   closesAt: string | null;
   timeIsUp: boolean;
-  timeLeft?: ReactNode;
   practice?: boolean;
   /** Where this task's code is saved in the browser (S14). */
   storageKey: string;
@@ -94,21 +93,19 @@ export function StudentTaskPanel({
       <div className="min-w-0 space-y-3.5 px-4 py-5 sm:px-6 lg:border-r lg:pt-[69px]">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5">
-            <h2 className="text-2xl font-bold break-words">{task.title}</h2>
+            <h2 className="text-xl font-bold break-words">{task.title}</h2>
             <p className="text-base text-muted-foreground">
               ({t('student.taskPoints', { count: points })})
             </p>
-            {language !== 'python' && <Badge variant="closed">{t(`languages.${language}`)}</Badge>}
             {practice && <Badge variant="open">{t('student.practice')}</Badge>}
           </div>
-          {timeLeft}
         </div>
 
-        <section className="text-[15px]">
+        <section className="text-base">
           <h3 className="sr-only">{t('student.instructions')}</h3>
           <Instructions source={task.instructions} />
           {language !== 'python' && (
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               {t(`student.languageHint.${language}`)}
             </p>
           )}
@@ -116,91 +113,93 @@ export function StudentTaskPanel({
 
         {task.tips && (
           <section className="space-y-2">
-            <h3 className="text-[13px] font-semibold">{t('student.tips')}</h3>
+            <h3 className="text-sm font-semibold">{t('student.tips')}</h3>
             <MarkdownContent source={task.tips} />
           </section>
         )}
 
-        <table className="w-full text-left text-[13px]">
+        <Table>
           <thead>
-            <tr className="border-b">
-              <th scope="col" className="py-1.5 font-bold">
-                {t('student.rubric')}
-              </th>
-              <th scope="col" className="py-1.5 text-right font-bold">
+            <tr>
+              <Th scope="col">{t('student.rubric')}</Th>
+              <Th scope="col" className="text-right">
                 {t('student.points')}
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {task.criteria.map((criterion) => (
-              <tr key={criterion.id} className="border-b align-top">
-                <td className="py-1.5 break-words">
+              <tr key={criterion.id}>
+                <Td className="break-words">
                   {criterion.name}
                   <div className="text-muted-foreground">
                     <MarkdownContent source={criterion.description} />
                   </div>
-                </td>
-                <td className="py-1.5 pl-3 text-right">{criterion.maxPoints}</td>
+                </Td>
+                <Td className="text-right">{criterion.maxPoints}</Td>
               </tr>
             ))}
           </tbody>
-        </table>
-
-        <PublicTests
-          task={task}
-          code={code}
-          results={results}
-          onTested={onTested}
-          saveNote={
-            saved === 'failed' ? (
-              <p>{t('student.autosaveOff')}</p>
-            ) : (
-              saved !== null && (
-                <p>{t('student.savedAt', { time: receiptTime(saved, i18n.language) })}</p>
-              )
-            )
-          }
-        />
-
-        {previousReceipt && previousReceipt.version < version && (
-          <Alert variant="warning" role="status">
-            <p>{t('student.canSubmitAgain')}</p>
-          </Alert>
-        )}
-
-        <SubmitCode
-          examId={examId}
-          taskId={task.id}
-          version={version}
-          closesAt={closesAt}
-          timeIsUp={timeIsUp}
-          disabled={submissionDisabled}
-          offScreen={offScreen}
-          code={code}
-          receipt={previousReceipt}
-          lateDecision={lateDecision}
-          onSubmitted={onSubmitted}
-          onFailed={onFailed}
-          onSubmittingChange={onSubmittingChange}
-          onRetryingChange={onRetryingChange}
-          onExamClosed={onExamClosed}
-          onNext={onNext}
-        />
+        </Table>
       </div>
 
       <section className="flex min-w-0 flex-col bg-background">
+        {/* over the code, so both buttons stay in view (below it on a phone) */}
+        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:order-last max-lg:border-t lg:sticky lg:top-0 lg:z-10 [&>[data-slot=alert]]:w-full">
+          {previousReceipt && previousReceipt.version < version && (
+            <Alert variant="warning" role="status">
+              <p>{t('student.canSubmitAgain')}</p>
+            </Alert>
+          )}
+          <PublicTests
+            task={task}
+            code={code}
+            results={results}
+            onTested={onTested}
+            saveNote={
+              saved === 'failed' ? (
+                <p>{t('student.autosaveOff')}</p>
+              ) : (
+                saved !== null && (
+                  <p>{t('student.savedAt', { time: receiptTime(saved, i18n.language) })}</p>
+                )
+              )
+            }
+          />
+          <SubmitCode
+            examId={examId}
+            taskId={task.id}
+            version={version}
+            closesAt={closesAt}
+            timeIsUp={timeIsUp}
+            disabled={submissionDisabled}
+            offScreen={offScreen}
+            code={code}
+            receipt={previousReceipt}
+            lateDecision={lateDecision}
+            onSubmitted={onSubmitted}
+            onFailed={onFailed}
+            onSubmittingChange={onSubmittingChange}
+            onRetryingChange={onRetryingChange}
+            onExamClosed={onExamClosed}
+            onNext={onNext}
+          />
+        </div>
+
         <CodeFileDrop
           code={code}
           onCode={onCodeChange}
           header={
             <div className="flex flex-1 flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-[15px] font-bold">{t('student.code')}</h3>
+              <h3 className="text-base font-bold">
+                {t('student.code')} ({t(`languages.${language}`)})
+              </h3>
               <p className="text-xs text-muted-foreground">{t('student.nameWarning')}</p>
             </div>
           }
         >
-          <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-96! [&_.cm-editor]:rounded-lg! [&_.cm-editor]:bg-card">
+          {/* lower on a small laptop, so the results under it are in view after a run */}
+          <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-[clamp(200px,calc(100dvh-440px),384px)]!">
             <CodeEditor
               value={code}
               onChange={onCodeChange}
