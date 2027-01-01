@@ -29,6 +29,7 @@ export function useLeaveGuard({
   conflict,
   persistDraft,
   draftRev,
+  unanswered,
 }: {
   examId: string;
   draft: ExamContent | null;
@@ -54,6 +55,8 @@ export function useLeaveGuard({
   persistDraft: (content: ExamContent) => Promise<void>;
   /** The revision of the stored draft that this page's draft started from. */
   draftRev: RefObject<number | undefined>;
+  /** The drafts sent without an answer: the server may have any of them. */
+  unanswered: RefObject<Set<string>>;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -139,6 +142,7 @@ export function useLeaveGuard({
     // it finishes while the browser asks.
     const saveOnExit = () => {
       if (!draftUnsaved) return;
+      unanswered.current.add(draftJson); // the browser's Back can bring this page to life again
       // `closing`: a save that still runs may arrive first and change the revision (api.md #14 rule 3)
       const query = `rev=${draftRev.current}&page=${PAGE_ID}&closing=true`;
       void fetch(`/api${saveDraftPath}?${query}`, {

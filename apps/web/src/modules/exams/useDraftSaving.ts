@@ -32,8 +32,6 @@ export function useDraftSaving({
   const rev = useRef<number | undefined>(undefined);
   /** The drafts sent without an answer since the last saved one: the server may have any of them. */
   const unanswered = useRef(new Set<string>());
-  /** Some are left and no save runs, so a draft changed back to the last saved one is sent too. */
-  const [unsure, setUnsure] = useState(false);
   const [savedDraftJsonForFeedback, setSavedDraftJsonForFeedback] = useState<string | null>(null);
   /** A save was refused, and the page has taken the newer draft over since. */
   const [takenOver, setTakenOver] = useState(false);
@@ -97,8 +95,10 @@ export function useDraftSaving({
       )
         void client.invalidateQueries({ queryKey: ['exam', examId] });
     },
-    onSettled: () => setUnsure(unanswered.current.size > 0),
   });
+
+  /** The last save got no answer, so the server may have another draft than the last saved one. */
+  const unsure = save.isError && unanswered.current.size > 0;
 
   /**
    * Saves after every save before it; a draft that is already saved isn't sent again, unless
@@ -129,7 +129,6 @@ export function useDraftSaving({
     // This page's own save, whose answer was lost: what was changed back since stays on the page.
     const own = unanswered.current.has(contentJson);
     unanswered.current.clear();
-    setUnsure(false);
     setTakenOver(!own && isConflict(save.error));
     save.reset(); // the refused save was of the draft replaced here
     initializedExamId.current = examId;
@@ -166,12 +165,17 @@ export function useDraftSaving({
     persistDraft,
     /** Nothing typed here would be lost when this is false, so the page can take a newer draft over. */
     edited,
+    unsure,
     /** Edited, or the server may have another draft than the page shows: leaving saves it first. */
     draftChanged,
-    /** Not once the draft is changed back to what is saved: it isn't sent again, so this would stay. */
-    saveError: draftChanged || conflict ? save.error : null,
+    /**
+     * Not once the draft is changed back to what is saved: it isn't sent again, so this would stay.
+     * Publishing sends also an unchanged draft, and then shows why that failed.
+     */
+    saveError: draftChanged || conflict || save.variables === draft ? save.error : null,
     conflict,
     takenOver: takenOver && !conflict, // a newer one again: this page no longer shows it
     rev,
+    unanswered,
   };
 }

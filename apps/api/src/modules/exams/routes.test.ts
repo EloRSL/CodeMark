@@ -1401,6 +1401,9 @@ describe('what each exam state allows', () => {
     const id = await newExam(professor, false);
     await db.update(exams).set({ draftRev: 0, draftPage: null }).where(eq(exams.id, id));
     const pages = { 1: crypto.randomUUID(), 2: crypto.randomUUID() };
+    // another exam that the same page saved last
+    const other = await newExam(professor, false);
+    await db.update(exams).set({ draftRev: 1, draftPage: pages[1] }).where(eq(exams.id, other));
 
     const got: number[] = [];
     for (const send of sends) {
@@ -1416,6 +1419,8 @@ describe('what each exam state allows', () => {
     expect(got).toEqual(statuses);
     const stored = await db.select().from(exams).where(eq(exams.id, id)).get();
     expect(stored?.draft.tasks[0]?.title).toBe('Last');
+    const untouched = await db.select().from(exams).where(eq(exams.id, other)).get();
+    expect(untouched?.draftRev).toBe(1);
   });
 
   it('refuses a new version after the release, and still exports the grades', async () => {

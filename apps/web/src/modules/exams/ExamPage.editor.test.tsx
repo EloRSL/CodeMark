@@ -808,6 +808,11 @@ describe('a draft that is also open somewhere else', () => {
     draft: { ...server.draft, tasks: [{ ...server.draft.tasks[0]!, title }] },
   });
   const taskField = () => screen.getByLabelText<HTMLInputElement>('exams.fields.taskTitle');
+  const closingAsks = () => {
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    return beforeUnload.defaultPrevented;
+  };
 
   it('sends the revision it started from, then the one of its last save', async () => {
     server = { ...detail(), draftRev: 4 };
@@ -980,7 +985,7 @@ describe('a draft that is also open somewhere else', () => {
     };
     vi.useFakeTimers();
     typeTask('Sent, then undone');
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(() => vi.advanceTimersByTimeAsync(2001));
     expect(pageAlerts()).toHaveLength(1);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(sentRevs()).toEqual([0]); // not again by itself
@@ -988,11 +993,91 @@ describe('a draft that is also open somewhere else', () => {
     handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 1 });
     typeTask('Old title');
     expect(pageAlerts()).toHaveLength(1);
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(() => vi.advanceTimersByTimeAsync(2001));
     expect(calls('exams.saveDraft').at(-1)![1]).toHaveProperty('body.tasks.0.title', 'Old title');
     expect(pageAlerts()).toEqual([]);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(sentRevs()).toEqual([0, 0]);
+    expect(closingAsks()).toBe(false);
+  });
+
+  it('still knows a save without an answer after the server refused the next one', async () => {
+    await openExam();
+    handlers['exams.saveDraft'] = ({ body }) => {
+      server = { ...server, draftRev: 1, draft: body as ExamForProfessor['draft'] };
+      throw new NetworkError('lost');
+    };
+    typeTask('Arrived');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    handlers['exams.saveDraft'] = () => {
+      throw new ApiClientError('BAD_REQUEST', 400, 'refused'); // and the page loads the exam again
+    };
+    typeTask('Refused');
+    press('exams.saveDraft');
+    await waitFor(() => expect(calls('exams.get')).toHaveLength(2));
+    handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 2 });
+    typeTask('Old title');
+    press('exams.saveDraft');
+    await waitFor(() => expect(sentRevs()).toEqual([0, 0, 1]));
+    expect(taskField().value).toBe('Old title');
+    expect(calls('exams.saveDraft').at(-1)![1]).toHaveProperty('body.tasks.0.title', 'Old title');
+  });
+
+  it.each([
+    ['never arrived', false],
+    ['arrived', true],
+  ])('knows what is stored once the exam closes after a save that %s', async (_, arrived) => {
+    const { client } = await openExam();
+    handlers['exams.saveDraft'] = ({ body }) => {
+      if (arrived) server = { ...server, draftRev: 1, draft: body as ExamForProfessor['draft'] };
+      throw new NetworkError('lost');
+    };
+    typeTask('Sent, then undone');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    typeTask('Old title');
+    expect(closingAsks()).toBe(true);
+    server = { ...server, exam: { ...server.exam, state: 'closed' } };
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await waitFor(() => expect(pageAlerts()).toEqual([]));
+    expect(closingAsks()).toBe(arrived); // then the server keeps the change that was undone here
+  });
+
+  it('goes on after the closing save when the browser brings the page back', async () => {
+    await openExam();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        server = { ...server, draftRev: 1, draft: JSON.parse(init.body as string) };
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }),
+    );
+    typeTask('Typed before leaving');
+    window.dispatchEvent(new Event('pagehide'));
+    handlers['exams.saveDraft'] = () =>
+      sentRevs().at(-1) === 1 ? { savedAt: '', rev: 2 } : conflict();
+    typeTask('Typed after coming back');
+    press('exams.saveDraft');
+    await waitFor(() => expect(sentRevs()).toEqual([0, 1]));
+    await screen.findByText('exams.saveSuccess');
+    expect(pageAlerts()).toEqual([]);
+  });
+
+  it('shows why Publish stopped when the server refuses an unchanged draft', async () => {
+    server = detail({ state: 'draft' });
+    await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new ApiClientError('UNAUTHENTICATED', 401, 'signed out');
+    };
+    press('exams.publish');
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'exams.publish' }),
+    );
+    await waitFor(() =>
+      expect(pageAlerts().map((alert) => alert.textContent)).toEqual(['errors.UNAUTHENTICATED']),
+    );
+    expect(calls('exams.publish')).toHaveLength(0);
   });
 
   it("takes someone else's newer draft over after such a change was undone", async () => {
@@ -1009,9 +1094,7 @@ describe('a draft that is also open somewhere else', () => {
     await waitFor(() => expect(taskField().value).toBe('Their title'));
     expect(pageAlerts()).toEqual([]);
     expect(sentRevs()).toEqual([0]);
-    const beforeUnload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(beforeUnload);
-    expect(beforeUnload.defaultPrevented).toBe(false); // nothing is left to save
+    expect(closingAsks()).toBe(false); // nothing is left to save
   });
 
   it('says only that the page is behind when a second newer one follows the first', async () => {

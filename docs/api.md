@@ -188,7 +188,7 @@ Index:
 - **Rules:**
   1. Replaces `exams.draft`, adds 1 to `draft_rev` and stores `page` in `draft_page` (null without one). It never changes a version; publishing or a new version does.
   2. `rev` is the `draftRev` the caller's draft started from. The update itself requires it, so of two tabs that start from the same draft, the second to save gets `CONFLICT` instead of overwriting the first. Without `rev`, the draft replaces whatever is stored; the editor always sends `rev` and `page`.
-  3. A page that closes sends its last draft with `closing`, maybe while another save of its own still runs. So a save with `closing` is also accepted when the stored `draft_rev` is `rev + 1` and `draft_page` is its own `page`: that save arrived first. Every other save needs the stored `rev`, so when the last draft arrives first, the older one that follows gets `CONFLICT`. The update itself decides this too.
+  3. A page that closes sends its last draft with `closing`, maybe while another save of its own still runs. So a save with `closing` is also accepted when the stored `draft_rev` is `rev + 1` and `draft_page` is its own `page`: that save arrived first. Every other save with a `rev` needs the stored one, so when the last draft arrives first, the older one that follows gets `CONFLICT`. The update itself decides this too.
   4. The editor also saves before it publishes or makes a new version, even with nothing changed, so it never publishes a draft that the page doesn't show.
 
 ### 15. `exams.updateSettings`: PATCH `/api/exams/{examId}/settings`
