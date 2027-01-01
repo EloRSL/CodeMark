@@ -34,6 +34,7 @@ function renderEditor(requestDraft: RequestDraft, patch: Partial<Task> = {}) {
     <QueryClientProvider client={new QueryClient()}>
       <TaskEditor
         languageLocked={false}
+        readOnly={false}
         task={{ ...task, ...patch }}
         timeUnit="milliseconds"
         onTimeUnitChange={() => undefined}
@@ -44,13 +45,13 @@ function renderEditor(requestDraft: RequestDraft, patch: Partial<Task> = {}) {
   );
   return onChange;
 }
-const ask = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Predlagaj teste z UI' });
+const ask = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Predlagaj teste z AI' });
 
 describe('AI draft', () => {
   it('reaches the task only when accepted, with the changes made to it', async () => {
     const onChange = renderEditor(() => Promise.resolve(answer));
     fireEvent.click(ask());
-    const draft = within(await screen.findByRole('group', { name: /Osnutek umetne inteligence/ }));
+    const draft = within(await screen.findByRole('group', { name: /Osnutek AI/ }));
     const input = draft.getByRole('textbox', { name: i18n.t('exams.fields.testInput') });
     fireEvent.change(input, { target: { value: '2' } });
     expect(onChange).not.toHaveBeenCalled();
@@ -82,7 +83,7 @@ describe('AI draft', () => {
     const old = { ...test, id: crypto.randomUUID(), input: '9', expectedOutput: '9' };
     const onChange = renderEditor(() => Promise.resolve(answer), { tests: [old] });
     fireEvent.click(ask());
-    const draft = within(await screen.findByRole('group', { name: /Osnutek umetne inteligence/ }));
+    const draft = within(await screen.findByRole('group', { name: /Osnutek AI/ }));
     // from sm up the row's own title is hidden: the draft repeats the column titles above it
     expect(draft.getAllByText(i18n.t('exams.fields.testInput'))).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Sprejmi osnutek' }));
@@ -102,7 +103,7 @@ describe('AI draft', () => {
     const onChange = renderEditor(() =>
       Promise.resolve({ part: 'rubric', criteria, neuronsUsed: 1, model: 'fake' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Predlagaj merila z UI' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Predlagaj merila z AI' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Sprejmi osnutek' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...task, criteria });
   });

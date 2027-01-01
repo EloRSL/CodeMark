@@ -67,6 +67,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Term | Code name | Meaning |
 | --- | --- | --- |
 | Score record | `score_records` row | The one record for each criterion of a counted submission. Its state is `suggested`, then `confirmed`; `releasedAt` is set on release. |
+| AI | (none) | The model that suggests points, a rubric or tests. The Slovenian texts call it "AI" too; only the label on released results writes it out ("Predlagala umetna inteligenca, potrdil vaš profesor"). |
 | Suggestion | `ScoreSuggestion` | Points, a reason and quoted lines for one criterion, from the AI (`source: 'ai'`) or the tests (`source: 'tests'`). Students never see a suggestion. |
 | Confirmed | `state: 'confirmed'` | The professor kept or changed the points. Only confirmed points count toward a grade. |
 | New suggestion | `newSuggestion: true` | A suggestion that arrived after the professor confirmed the score record. The confirmed points did not change; the review screen flags the record. |

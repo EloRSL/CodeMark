@@ -2,9 +2,8 @@ import { ErrorCode, OAuthProvider, safeReturnTo, type DemoUser } from '@codemark
 import { DEMO_USERS } from '@codemark/core';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo';
-import { GoogleLogoIcon } from '@phosphor-icons/react/dist/csr/GoogleLogo';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -29,10 +28,32 @@ export function pageZoom(width: number, height: number) {
   return Math.min(MAX_ZOOM, Math.max(1, Math.min(width / 1440, height / 680)));
 }
 
-const PROVIDER = {
-  google: { Icon: GoogleLogoIcon, variant: 'default' },
-  github: { Icon: GithubLogoIcon, variant: 'outline' },
-} as const satisfies Record<OAuthProvider, object>;
+/** Google's mark in its own colours, as its rules for sign-in buttons ask; Phosphor has only an outline. */
+const GoogleMark = () => (
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path
+      fill="#EA4335"
+      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+    />
+    <path
+      fill="#4285F4"
+      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+    />
+    <path
+      fill="#34A853"
+      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+    />
+  </svg>
+);
+
+const MARK = {
+  google: <GoogleMark />,
+  github: <GithubLogoIcon weight="fill" aria-hidden="true" />,
+} satisfies Record<OAuthProvider, ReactNode>;
 
 /**
  * The sign-in page (Figma A1): Google and GitHub, the demo accounts while VITE_DEMO_MODE is
@@ -81,17 +102,14 @@ export function SignInPage() {
           <h1 className="text-[28px] leading-tight font-bold">{t('accounts.signIn.title')}</h1>
           {callbackError.success && <Alert>{t(callbackErrorKey(callbackError.data))}</Alert>}
           {/* Full page loads: auth.start answers with a redirect to the provider. */}
-          {OAuthProvider.options.map((provider) => {
-            const { Icon, variant } = PROVIDER[provider];
-            return (
-              <Button key={provider} asChild variant={variant} className="h-[46px] w-full">
-                <a href={`/api/auth/${provider}/start?returnTo=${encodeURIComponent(returnTo)}`}>
-                  <Icon aria-hidden="true" />
-                  {t(`accounts.signIn.${provider}`)}
-                </a>
-              </Button>
-            );
-          })}
+          {OAuthProvider.options.map((provider) => (
+            <Button key={provider} asChild variant="outline" className="h-[46px] w-full">
+              <a href={`/api/auth/${provider}/start?returnTo=${encodeURIComponent(returnTo)}`}>
+                {MARK[provider]}
+                {t(`accounts.signIn.${provider}`)}
+              </a>
+            </Button>
+          ))}
           {import.meta.env.VITE_DEMO_MODE === 'true' && (
             <section aria-labelledby="demo-accounts" className="flex flex-col gap-3 pt-3">
               <h2

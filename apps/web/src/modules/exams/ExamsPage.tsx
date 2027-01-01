@@ -2,6 +2,7 @@ import { CreateExamBody } from '@codemark/contracts';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { cn } from 'cn';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, SavedAlert } from '@/components/ui/alert';
@@ -89,8 +90,18 @@ export function ExamsPage() {
 
   return (
     <div className="flex max-w-[1200px] flex-col gap-6 sm:py-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-3',
+          // with nothing under it, the button would be far from everything
+          list.data?.exams.length === 0 ? 'flex-col items-start gap-4' : 'justify-between',
+        )}
+      >
         <h1 className="text-[28px] leading-tight font-bold">{t('exams.title')}</h1>
+        {/* Not after a create: the new exam isn't in the list until it is loaded again. */}
+        {list.data?.exams.length === 0 && !create.isSuccess && (
+          <p className="text-sm text-muted-foreground">{t('exams.noExams')}</p>
+        )}
         {me?.role === 'professor' && (
           <Dialog
             open={dialogOpen}
@@ -230,10 +241,6 @@ export function ExamsPage() {
       )}
 
       {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-      {/* Not after a create: the new exam isn't in the list until it is loaded again. */}
-      {list.data?.exams.length === 0 && !create.isSuccess && (
-        <p className="text-sm text-muted-foreground">{t('exams.noExams')}</p>
-      )}
       {list.data && list.data.exams.length > 0 && (
         <>
           <div className="flex flex-col gap-3">

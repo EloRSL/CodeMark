@@ -372,22 +372,23 @@ describe('StudentExamPage', () => {
 
     renderPage();
 
-    await screen.findByText(receiptBNew.submissionId);
+    await screen.findByText('Submitted at 11:30');
 
     const panelA = screen.getByRole('article');
 
     expect(within(panelA).getByText('Task A')).toBeTruthy();
-    expect(within(panelA).getByText(receiptA.submissionId)).toBeTruthy();
     expect(within(panelA).getByText('Submitted at 11:15')).toBeTruthy();
 
     nextTask();
     const panelB = screen.getByRole('article');
 
     expect(within(panelB).getByText('Task B')).toBeTruthy();
-    expect(within(panelB).getByText(receiptBNew.submissionId)).toBeTruthy();
     expect(within(panelB).getByText('Submitted at 11:30')).toBeTruthy();
+    // receiptBOld
+    expect(screen.queryByText('Submitted at 11:00')).toBeNull();
 
-    expect(screen.queryByText(receiptBOld.submissionId)).toBeNull();
+    fireEvent.click(within(panelB).getByRole('button', { name: 'Receipt' }));
+    expect(within(screen.getByRole('dialog')).getByText(receiptBNew.submissionId)).toBeTruthy();
 
     expect(api).toHaveBeenCalledWith('submissions.mine', {
       params: { examId },
@@ -531,7 +532,7 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
 
@@ -628,7 +629,7 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     const onNotice = vi.mocked(useExamStatus).mock.calls.at(-1)?.[1]?.onNotice;
 
@@ -730,7 +731,7 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     expect(screen.getAllByRole('article')).toHaveLength(1);
     const editor = screen.getAllByRole('textbox', { name: 'Your code' })[0]!;
@@ -778,7 +779,7 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     const editor = screen.getAllByRole('textbox', {
       name: 'Your code',
@@ -913,7 +914,7 @@ describe('StudentExamPage', () => {
 
       const { rerenderPage } = renderPage();
 
-      await screen.findByText(receiptA.submissionId);
+      await screen.findByText('Submitted at 11:15');
 
       fireEvent.change(screen.getAllByRole('textbox')[0]!, {
         target: { value: 'print(123)' },
@@ -962,7 +963,7 @@ describe('StudentExamPage', () => {
       expect(api).toHaveBeenCalledWith('me.get', {});
       expect(editors[0]).toHaveProperty('value', expectedCode);
       if (student.id !== studentA.id) {
-        expect(screen.queryByText(receiptA.submissionId)).toBeNull();
+        expect(screen.queryByText('Submitted at 11:15')).toBeNull();
       }
     },
   );
@@ -1000,7 +1001,7 @@ describe('StudentExamPage', () => {
 
     const { rerenderPage } = renderPage();
 
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     vi.mocked(useExamStatus).mockReturnValue({
       status: openStatus,
@@ -1090,7 +1091,7 @@ describe('StudentExamPage', () => {
     const { client, rerenderPage } = renderPage();
     const receiptKey = ['my-submissions', examId, studentA.id];
 
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     let resolveReceipts!: (value: { receipts: Receipt[] }) => void;
 
@@ -1141,9 +1142,9 @@ describe('StudentExamPage', () => {
 
     rerenderPage();
 
-    await screen.findByText(receiptBNew.submissionId);
+    await screen.findByText('Submitted at 11:30');
 
-    expect(screen.queryByText(receiptA.submissionId)).toBeNull();
+    expect(screen.queryByText('Submitted at 11:15')).toBeNull();
   });
 
   it('still says after a reload that a changed task can be submitted again', async () => {
@@ -1158,7 +1159,7 @@ describe('StudentExamPage', () => {
     submissionsApi.mockResolvedValue({ receipts: [receiptA] });
 
     renderPage();
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
     nextTask();
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
 
@@ -1288,7 +1289,7 @@ describe('StudentExamPage', () => {
     submissionsApi.mockResolvedValue({ receipts: [receiptA, { ...receiptBOld, version: 2 }] });
 
     renderPage();
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
     fireEvent.keyDown(screen.getByRole('button', { name: 'Task 1' }), { key: 'Enter' });
 
     const [, second] = screen.getAllByRole('menuitem');
@@ -1492,7 +1493,7 @@ describe('StudentExamPage, finishing early (S53)', () => {
         key === 'exams.finish' ? { finishedAt } : { receipts: [receiptA] },
       )) as typeof api);
     renderPage();
-    await screen.findByText(receiptA.submissionId);
+    await screen.findByText('Submitted at 11:15');
 
     fireEvent.click(finishButton()!);
     const dialog = within(screen.getByRole('dialog'));
@@ -1670,7 +1671,7 @@ describe('StudentExamPage, finishing early (S53)', () => {
     const sent = { ...receiptA, sha256: await sha256Hex('print(1)') };
     vi.mocked(api).mockImplementation((() => Promise.resolve({ receipts: [sent] })) as typeof api);
     renderPage();
-    await screen.findByText(sent.submissionId);
+    await screen.findByText('Submitted at 11:15');
     const editor = screen.getByRole('textbox', { name: 'Your code' });
     const firstRow = async () => {
       fireEvent.click(finishButton()!);

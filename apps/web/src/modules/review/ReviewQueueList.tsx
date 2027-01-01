@@ -188,7 +188,6 @@ export function ReviewQueueList({ exam }: { exam: ExamForProfessor }) {
                 state={state}
                 className={cn(
                   'flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 hover:bg-accent',
-                  current && 'bg-accent',
                   done && !current && 'bg-muted text-muted-foreground',
                 )}
               >

@@ -12,12 +12,15 @@ import { pointsOf } from './criteria';
 export function TaskList({
   tasks,
   activeTaskId,
+  locked,
   onSelect,
   onRemove,
   onAdd,
 }: {
   tasks: Task[];
   activeTaskId: string | null;
+  /** The exam is closed: its tasks can only be opened. */
+  locked: boolean;
   onSelect: (id: string) => void;
   onRemove: (id: string) => void;
   onAdd: () => void;
@@ -68,24 +71,26 @@ export function TaskList({
                   {t(`languages.${languageOf(task)}`)}
                 </span>
               </button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`${t('exams.removeTask')}: ${task.title || `${t('exams.task')} ${index + 1}`}`}
-                onClick={(event) => {
-                  leaveRow(event.currentTarget);
-                  onRemove(task.id);
-                }}
-              >
-                <MinusCircleIcon aria-hidden="true" />
-                {t('exams.remove')}
-              </Button>
+              {!locked && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${t('exams.removeTask')}: ${task.title || `${t('exams.task')} ${index + 1}`}`}
+                  onClick={(event) => {
+                    leaveRow(event.currentTarget);
+                    onRemove(task.id);
+                  }}
+                >
+                  <MinusCircleIcon aria-hidden="true" />
+                  {t('exams.remove')}
+                </Button>
+              )}
             </div>
           );
         })}
       </div>
-      {tasks.length < LIMITS.tasksPerExam && (
+      {!locked && tasks.length < LIMITS.tasksPerExam && (
         <Button type="button" variant="outline" className="w-full" onClick={onAdd}>
           <PlusIcon aria-hidden="true" />
           {t('exams.addTask')}

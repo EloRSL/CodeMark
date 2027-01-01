@@ -1,11 +1,9 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import {
   createBrowserRouter,
   createRoutesFromElements,
-  Link,
   Navigate,
   Outlet,
   Route,
@@ -15,7 +13,7 @@ import {
 } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { AppFrame } from '@/components/ui/app-header';
-import { Button } from '@/components/ui/button';
+import { PageProblem } from '@/components/ui/page-problem';
 import { setLocale } from '@/i18n';
 import { ApiClientError, errorKey } from '@/lib/api';
 import { DemoBanner } from '@/lib/DemoBanner';
@@ -112,21 +110,18 @@ function Frame() {
 function NotFoundPage() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { me } = useMe();
   const text = t('common.notFound', { path: pathname });
   usePageTitle(text);
-  return (
-    <main className="space-y-4 p-6">
-      <div role="alert">
-        <h1 className="text-xl font-bold">{text}</h1>
-      </div>
-      <Button asChild variant="secondary">
-        <Link to="/">
-          <ArrowLeftIcon aria-hidden="true" />
-          {t('common.home')}
-        </Link>
-      </Button>
-    </main>
-  );
+  const problem = <PageProblem>{text}</PageProblem>;
+  // the same frame as a missing exam's, for who is signed in; after signing out the page reloads
+  if (me)
+    return (
+      <AppFrame me={me} onSignedOut={() => undefined}>
+        {problem}
+      </AppFrame>
+    );
+  return <main className="p-6">{problem}</main>;
 }
 
 /** A page that throws shows its error instead of a blank app. The router logs it too. */

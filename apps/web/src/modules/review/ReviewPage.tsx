@@ -128,6 +128,11 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
   // the list's first page: the counts are of the whole exam
   const queue = useReviewQueue(examId, undefined, undefined, isClosed(state));
   const count = queue.data && { graded: queue.data.graded, total: queue.data.total };
+  const missing = count && count.graded < count.total;
+  // The counts include what is removed from the grade, which the release doesn't wait for (api.md
+  // #28 rule 5, #32 rule 2): then only the server knows whether everything is graded.
+  const blocked =
+    missing && ![...exam.adjustments, ...exam.criterionAdjustments].some((one) => one.removed);
 
   return (
     <>
@@ -156,7 +161,15 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
               </Button>
             )}
             {state === 'closed' && (
-              <Button size="sm" disabled={release.isPending} onClick={() => setAsking(true)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={release.isPending}
+                onClick={() => {
+                  void queue.refetch(); // someone else may have graded the rest meanwhile
+                  setAsking(true);
+                }}
+              >
                 <MegaphoneIcon aria-hidden="true" />
                 {t('review.release')}
               </Button>
@@ -168,8 +181,10 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent>
           <DialogTitle>{t('review.release')}</DialogTitle>
-          <DialogDescription>{t('review.releaseConfirm')}</DialogDescription>
-          {count && count.graded < count.total && (
+          <DialogDescription>
+            {blocked ? t('review.releaseMissing', count) : t('review.releaseConfirm')}
+          </DialogDescription>
+          {missing && !blocked && (
             <p className="text-sm font-semibold text-warning">
               {t('review.releaseMissing', count)}
             </p>
@@ -183,6 +198,7 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
             </DialogClose>
             <Button
               variant="destructive"
+              disabled={blocked}
               onClick={() => {
                 setAsking(false);
                 release.mutate();
@@ -219,7 +235,7 @@ function ReleaseControls({ examId, exam }: { examId: string; exam: ExamForProfes
         </Alert>
       )}
       {state === 'released' && !release.isSuccess && (
-        <Alert variant="success">{t('review.released')}</Alert>
+        <p className="text-sm font-semibold">{t('review.released')}</p>
       )}
       {release.isError && !notReady && <Alert>{t(errorKey(release.error))}</Alert>}
       {queue.isError && (

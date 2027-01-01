@@ -23,11 +23,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { formatExamDateTime } from './dateTime';
+import type { ExamTab } from './ExamEditor';
 
 /** The band under the app's header: the exam's title and state, and what the professor can do (A2). */
 export function ExamHeader({
   professor,
-  overview,
+  tab,
   hasDraft,
   saving,
   saved,
@@ -41,8 +42,7 @@ export function ExamHeader({
   onPublish,
 }: {
   professor: ExamForProfessor;
-  /** The overview tab shows: it has the join code, and nothing of the draft. */
-  overview: boolean;
+  tab: ExamTab;
   hasDraft: boolean;
   saving: boolean;
   /** The draft was saved and hasn't changed since. */
@@ -61,6 +61,7 @@ export function ExamHeader({
   const [publishOpen, setPublishOpen] = useState(false);
   const { exam, joinCode } = professor;
   const isDraft = exam.state === 'draft';
+  const overview = tab === 'overview'; // it has the join code, and nothing of the draft
   const closed = isClosed(exam.state);
   const when = (value: string) => formatExamDateTime(value, i18n.language);
   // published now, the exam would be closed at once, and a closed exam never reopens
@@ -86,7 +87,7 @@ export function ExamHeader({
         role="status"
         className="min-w-32 flex-1 text-right text-sm leading-4 text-primary-hover max-sm:min-w-full max-sm:text-left max-sm:empty:hidden"
       >
-        {saved && t('exams.saveSuccess')}
+        {saved && t(isDraft ? 'exams.saveSuccess' : 'exams.changesSaved')}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {!overview && (
@@ -116,15 +117,19 @@ export function ExamHeader({
             </a>
           </Button>
         )}
-        {/* released: the grading is done, the page only corrects it */}
         {closed && (
-          <Button variant={exam.state === 'released' ? 'secondary' : 'default'} onClick={onReview}>
+          <Button onClick={onReview}>
             <PencilSimpleIcon aria-hidden="true" />
             {t(exam.state === 'released' ? 'results.title' : 'review.open')}
           </Button>
         )}
         {!closed && !overview && (
-          <Button variant="outline" disabled={saving || !hasDraft} onClick={onSaveDraft}>
+          <Button
+            // a draft's main button is Publish, and the Settings tab has its own Save
+            variant={!isDraft && tab === 'tasks' ? 'default' : 'outline'}
+            disabled={saving || !hasDraft}
+            onClick={onSaveDraft}
+          >
             <FloppyDiskIcon aria-hidden="true" />
             {t(isDraft ? 'exams.saveDraft' : 'exams.saveChanges')}
           </Button>

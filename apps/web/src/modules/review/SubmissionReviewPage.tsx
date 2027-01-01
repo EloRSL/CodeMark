@@ -6,7 +6,6 @@ import {
   type ScoreRecord,
   type SubmissionReview as Review,
 } from '@codemark/contracts';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +14,7 @@ import { useBlocker, useLocation, useNavigate, useOutletContext, useParams } fro
 import { Alert } from '@/components/ui/alert';
 import { useSignOutGuard } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
+import { Details } from '@/components/ui/details';
 import { Input } from '@/components/ui/input';
 import { TestCase } from '@/components/ui/test-case';
 import { Textarea } from '@/components/ui/textarea';
@@ -283,15 +283,16 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
           );
         })}
 
-        <details className="group border-t pt-3">
-          <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-            <CaretRightIcon aria-hidden="true" className="shrink-0 group-open:rotate-90" />
+        <Details
+          className="border-t pt-3"
+          summary={
             <span role="status" className="font-bold">
               {check
                 ? t('review.check', { passed: check.passed, total: check.total })
                 : t('review.checkMissing')}
             </span>
-          </summary>
+          }
+        >
           {check && check.tests.length > 0 && (
             <div className="mt-2 max-h-96 space-y-1.5 overflow-y-auto">
               {check.tests.map((result, index) => {
@@ -318,7 +319,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
               })}
             </div>
           )}
-        </details>
+        </Details>
 
         <ScoreHistory history={history} scoreRecords={scoreRecords} criteria={task.criteria} />
       </div>

@@ -1,6 +1,7 @@
 import type { Criterion, HistoryEntry, ScoreRecord } from '@codemark/contracts';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { cn } from 'cn';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Table, Td, Th } from '@/components/ui/table';
@@ -26,10 +27,8 @@ export function ScoreHistory({
 }) {
   const { t, i18n } = useTranslation();
   if (history.length === 0) return null;
-  const criterionName = (recordId: string) => {
-    const record = scoreRecords.find((one) => one.id === recordId);
-    return criteria.find((one) => one.id === record?.criterionId)?.name;
-  };
+  const criterionId = (recordId: string) =>
+    scoreRecords.find((one) => one.id === recordId)?.criterionId;
   // the server names the two that aren't people (api.md #29)
   const actor = (name: string) =>
     name === 'Tests' ? t('review.actorTests') : name === 'AI' ? t('review.actorAi') : name;
@@ -47,24 +46,25 @@ export function ScoreHistory({
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <DialogTitle>{t('review.history')}</DialogTitle>
-        {criteria.map((criterion) => {
-          const entries = history.filter(
-            (entry) => criterionName(entry.scoreRecordId) === criterion.name,
-          );
-          if (entries.length === 0) return null;
-          return (
-            <Table key={criterion.id} className="[&_td]:border-b-0">
-              <caption className="pb-1 text-left font-bold break-words">{criterion.name}</caption>
-              <thead className="sr-only">
-                <tr>
-                  <Th>{t('review.historyWho')}</Th>
-                  <Th>{t('review.points')}</Th>
-                  <Th>{t('review.historyWhen')}</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((entry, index) => (
-                  <tr key={index}>
+        <Table className="[&_td]:border-b-0">
+          <thead>
+            <tr>
+              <Th>{t('results.columns.criterion')}</Th>
+              <Th>{t('review.historyWho')}</Th>
+              <Th>{t('review.points')}</Th>
+              <Th>{t('review.historyWhen')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {criteria.flatMap((criterion) =>
+              history
+                .filter((entry) => criterionId(entry.scoreRecordId) === criterion.id)
+                .map((entry, index) => (
+                  <tr key={`${criterion.id}-${index}`}>
+                    {/* the name once, over what belongs to it */}
+                    <Td className="font-semibold break-words">
+                      <span className={cn(index > 0 && 'sr-only')}>{criterion.name}</span>
+                    </Td>
                     <Td className="break-words">
                       {actor(entry.actorName)}
                       {/* a suggestion's note is only its source, which the actor already says */}
@@ -85,11 +85,10 @@ export function ScoreHistory({
                       {formatExamDateTime(entry.at, i18n.language)}
                     </Td>
                   </tr>
-                ))}
-              </tbody>
-            </Table>
-          );
-        })}
+                )),
+            )}
+          </tbody>
+        </Table>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="secondary">

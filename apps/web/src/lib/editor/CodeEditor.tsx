@@ -152,6 +152,7 @@ const codeColours = syntaxHighlighting(HighlightStyle.define(CODE_COLOURS));
 const editorTheme = EditorView.theme({
   '&': {
     minHeight: '200px',
+    backgroundColor: 'var(--card)',
     border: '1px solid var(--input)',
     borderRadius: '8px',
     overflow: 'hidden',
@@ -167,6 +168,9 @@ const editorTheme = EditorView.theme({
     backgroundColor: 'var(--card)',
     color: 'var(--muted-foreground)',
     borderRight: '1px solid var(--border)',
+    // as high as the editor, also under a short program
+    height: 'auto',
+    alignSelf: 'stretch',
   },
   '.cm-activeLine': { backgroundColor: 'var(--secondary)' },
   '.cm-activeLineGutter': { backgroundColor: 'var(--secondary)' },

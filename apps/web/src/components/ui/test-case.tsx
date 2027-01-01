@@ -27,7 +27,7 @@ const Output = memo(function Output({
   // no output at all would look like a missing value
   const nothing = !isInput && value.replace(/\n$/, '') === '';
   return (
-    <p className={cn('value flex gap-[1ch]', failed && 'text-destructive')}>
+    <p className={cn('flex gap-[1ch]', !isInput && 'output', failed && 'text-destructive')}>
       <span className="shrink-0 font-sans">{label}:</span>
       <span className="min-w-0 break-words whitespace-pre-wrap">
         {nothing ? t('student.emptyOutput') : testValue(value, language, isInput)}
@@ -87,7 +87,7 @@ export function TestCase({
       <div
         className={cn(
           'grid gap-x-6 gap-y-1 pl-[26px] font-mono text-xs text-muted-foreground',
-          '[&>p]:flex-col sm:grid-cols-3 sm:[&>:not(.value)]:col-span-full',
+          'sm:grid-cols-2 sm:[&>:not(.output)]:col-span-full',
         )}
       >
         {input !== undefined && (

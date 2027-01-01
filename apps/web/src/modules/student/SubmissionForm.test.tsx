@@ -64,7 +64,9 @@ describe('SubmissionForm', () => {
     render(<SubmitCode {...props} />);
 
     const dialog = ask();
-    expect(dialog.getByText('You can submit it again until the exam ends.')).toBeTruthy();
+    expect(
+      dialog.getByText('You can submit it again until the exam ends. The last submission counts.'),
+    ).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -155,13 +157,19 @@ describe('SubmissionForm', () => {
     );
   });
 
-  it('displays the receipt in Ljubljana time', () => {
+  it('displays the receipt in Ljubljana time, and opens its codes', async () => {
     vi.stubEnv('TZ', 'UTC');
     render(<SubmitCode {...props} receipt={receipt} />);
 
     expect(screen.getByText('Submitted at 16:00')).toBeTruthy();
-    expect(screen.getByText(receipt.submissionId)).toBeTruthy();
-    expect(screen.getByText(receipt.sha256)).toBeTruthy();
+    const open = screen.getByRole('button', { name: 'Receipt' });
+    fireEvent.click(open);
+    const dialog = within(screen.getByRole('dialog', { name: 'Submitted at 16:00' }));
+    expect(dialog.getByText(receipt.submissionId)).toBeTruthy();
+    expect(dialog.getByText(receipt.sha256)).toBeTruthy();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(open));
   });
 
   it('disables the button while submitting', async () => {

@@ -146,7 +146,7 @@ export function StudentTaskPanel({
 
       <section className="flex min-w-0 flex-col bg-background">
         {/* over the code, so both buttons stay in view (below it on a phone) */}
-        <div className="flex flex-wrap items-center justify-end gap-2 border-b bg-card px-4 py-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:order-last max-lg:border-t lg:sticky lg:top-0 lg:z-10 [&>[data-slot=alert]]:w-full">
+        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:order-last max-lg:border-t lg:sticky lg:top-0 lg:z-10 [&>[data-slot=alert]]:w-full">
           {previousReceipt && previousReceipt.version < version && (
             <Alert variant="warning" role="status">
               <p>{t('student.canSubmitAgain')}</p>
@@ -199,7 +199,8 @@ export function StudentTaskPanel({
             </div>
           }
         >
-          <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-96! [&_.cm-editor]:rounded-lg! [&_.cm-editor]:bg-card">
+          {/* lower on a small laptop, so the results under it are in view after a run */}
+          <div className="px-5 pt-2 pb-3 [&_.cm-content]:min-h-[clamp(200px,calc(100dvh-440px),384px)]!">
             <CodeEditor
               value={code}
               onChange={onCodeChange}

@@ -48,7 +48,7 @@ export function StatisticsPage() {
         </div>
       )}
       <div className="max-w-[1200px] space-y-6 px-4 py-6 sm:px-6">
-        <h1 className="text-base font-bold">{t('statistics.title')}</h1>
+        <h1 className="text-xl font-bold">{t('statistics.title')}</h1>
         {error && <Alert>{t(errorKey(error))}</Alert>}
         {statistics.isLoading && (
           <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
@@ -168,7 +168,7 @@ function Statistics({ data }: { data: ExamStatistics }) {
       <section className={PANEL}>
         <h2 className="text-base font-bold">{t('statistics.tasks')}</h2>
         {hasGrades && <p className="text-sm text-muted-foreground">{t('statistics.tasksNote')}</p>}
-        <Table className="min-w-[560px] [&_td]:align-middle">
+        <Table className="min-w-[560px] [&_td]:align-middle [&_tr:last-child>td]:border-b-0">
           <thead>
             <tr>
               <Th>{t('statistics.task')}</Th>
@@ -223,7 +223,7 @@ function Statistics({ data }: { data: ExamStatistics }) {
 
 function Fact({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 border-b py-2.5">
+    <div className="flex flex-wrap items-baseline gap-x-3 border-b py-2.5 last:border-b-0">
       <dt className="text-sm max-sm:basis-full sm:w-48">{label}</dt>
       <dd className="text-xl font-bold">{value}</dd>
       <dd className="text-sm text-muted-foreground">{note}</dd>

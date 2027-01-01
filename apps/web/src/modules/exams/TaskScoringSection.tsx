@@ -44,7 +44,7 @@ function CriterionFields({
       aria-label={t('exams.criterionNumber', { number })}
       data-row
       tabIndex={-1}
-      className="grid items-start gap-x-3 gap-y-2 border-b pb-3 sm:grid-cols-[minmax(0,1fr)_160px_80px_auto]"
+      className="grid items-start gap-x-3 gap-y-2 border-b pb-3 sm:grid-cols-[minmax(0,1fr)_160px_80px_104px]"
     >
       <Field data-invalid={nameError !== null}>
         <FieldTitle className="sm:sr-only">{t('exams.fields.criterionName')}</FieldTitle>
@@ -148,12 +148,11 @@ export function TaskScoringSection({
     <SectionCard title={t('exams.sections.scoring')}>
       <div
         aria-hidden="true"
-        className="hidden gap-x-3 text-sm font-semibold text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_160px_80px_auto]"
+        className="hidden gap-x-3 text-sm font-semibold text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_160px_80px_104px]"
       >
         <span>{t('exams.fields.criterionName')}</span>
         <span>{t('exams.fields.criterionKind')}</span>
         <span>{t('exams.fields.criterionPoints')}</span>
-        <span className="w-24" />
       </div>
       {task.criteria.map((criterion, index) => (
         <CriterionFields

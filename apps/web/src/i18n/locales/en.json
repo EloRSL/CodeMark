@@ -104,6 +104,9 @@
     "publish": "Publish exam",
     "saveDraft": "Save draft",
     "saveSuccess": "Draft saved.",
+    "changesSaved": "Saved. Students see the changes once you publish a new version.",
+    "taskNoTitle": "Task {{number}} has no title.",
+    "taskInvalid": "Task {{number}} has an error. It is described at the field.",
     "task": "Task",
     "tasks": "Exam tasks",
     "defaultTaskTitle": "Task {{number}}",
@@ -130,6 +133,8 @@
     "saveSettings": "Save settings",
     "settingsSaveSuccess": "Settings saved.",
     "closeNow": "Close now",
+    "closeNowTitle": "Close the exam?",
+    "closeNowNote": "The exam closes for every student. A closed exam can't be opened again.",
     "percent": "Percent",
     "points": "Points",
     "autocomplete": "Editor autocomplete",
@@ -309,7 +314,7 @@
     "submissionsUnavailable": "Your earlier submissions couldn't be loaded. They are stored; reload to see their receipts.",
     "submittedLate": "Submitted late",
     "submit": "Submit for grading",
-    "submitConfirm": "You can submit it again until the exam ends.",
+    "submitConfirm": "You can submit it again until the exam ends. The last submission counts.",
     "submitLateConfirm": "Time is up. Your submission may be marked late.",
     "unsubmittedChanges": "Unsubmitted changes",
     "codeHashUnavailable": "Could not check for unsubmitted changes.",
@@ -488,9 +493,9 @@
     "notClosed": "The review opens once the exam has closed.",
     "filter": "Show",
     "filters": {
-      "needs-review": "Needs review",
-      "not-checked": "Not checked",
-      "confirmed": "Confirmed",
+      "needs-review": "To review",
+      "not-checked": "New",
+      "confirmed": "Done",
       "all": "All"
     },
     "empty": "No submissions here.",
@@ -498,8 +503,8 @@
     "checked": "Checked",
     "notCheckedYet": "Not checked",
     "ai": {
-      "waiting": "Waiting",
-      "done": "Done",
+      "waiting": "no AI points yet",
+      "done": "AI suggested points",
       "manual": "Grade by hand"
     },
     "confirmedCount": "criteria: {{confirmed}} of {{criteria}}",
@@ -586,7 +591,7 @@
     }
   },
   "trial": {
-    "hint": "Trial grading: sample student code that the AI grades by the rubric above. The grade is not saved.",
+    "hint": "Trial grading: sample student code that the AI grades by the task's criteria. The grade is not saved.",
     "code": "Sample code for the task {{title}}",
     "run": "Try the grading",
     "suggestion": "Suggestion",

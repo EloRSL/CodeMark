@@ -203,6 +203,7 @@ export function FinishedExam({
                 })}
               </p>
               <ReceiptDetails
+                folded
                 receipt={task.receipt}
                 lateDecision={
                   lateDecisions && (lateDecisions[task.receipt.submissionId] ?? 'pending')

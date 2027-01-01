@@ -106,6 +106,16 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/ni-strani');
   });
 
+  it('keeps the header for a signed-in user on a page that does not exist', async () => {
+    window.history.replaceState(null, '', '/ni-strani');
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(professor)));
+    render(<App />);
+    expect(await screen.findByRole('button', { name: sl.common.signOut })).toBeTruthy();
+    expect(within(screen.getByRole('main')).getByRole('alert').textContent).toBe(
+      sl.common.notFound.replace('{{path}}', '/ni-strani'),
+    );
+  });
+
   it('shows a page that crashes as an error, until the user goes to another page', async () => {
     // an answer without its list makes the exam list throw while it renders
     vi.stubGlobal('fetch', (url: string) =>

@@ -1,8 +1,18 @@
 import { LIMITS, type ExamForProfessor } from '@codemark/contracts';
 import { LockIcon } from '@phosphor-icons/react/dist/csr/Lock';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useTranslation } from 'react-i18next';
 import { Alert, SavedAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -84,15 +94,45 @@ export function CloseNowButton({
     (exam.state === 'open' ||
       (exam.state === 'draft' && serverNow !== null && Date.parse(exam.opensAt) <= serverNow));
   if (!canClose) return null;
-  return (
-    <Button
-      variant="destructive"
-      disabled={serverNow === null || saving}
-      onClick={settings.closeNow}
-    >
+  const label = (
+    <>
       <LockIcon aria-hidden="true" />
       {t('exams.closeNow')}
-    </Button>
+    </>
+  );
+  const disabled = serverNow === null || saving;
+  // a draft has no students, and its closing time can still be changed
+  if (exam.state === 'draft')
+    return (
+      <Button variant="destructive" disabled={disabled} onClick={settings.closeNow}>
+        {label}
+      </Button>
+    );
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="destructive" disabled={disabled}>
+          {label}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>{t('exams.closeNowTitle')}</DialogTitle>
+        <DialogDescription>{t('exams.closeNowNote')}</DialogDescription>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="secondary">
+              <XIcon aria-hidden="true" />
+              {t('common.cancel')}
+            </Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="destructive" disabled={disabled} onClick={settings.closeNow}>
+              {label}
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

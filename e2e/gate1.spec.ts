@@ -588,14 +588,14 @@ test.describe.serial('Gate 1', () => {
 
       const receiptDialog = page.getByRole('dialog', { name: submittedAt });
       await expect(receiptDialog.getByText(receipt.submissionId, { exact: true })).toBeVisible();
-      // One task, so the dialog only closes; the receipt stays on the page.
+      // One task, so the dialog only closes; the receipt opens again from the page.
       await receiptDialog.getByRole('button', { name: sl.student.close }).click();
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
-      // the codes are folded away, under one line
-      await page.getByText(sl.student.receipt, { exact: true }).click();
-      await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
-      await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: sl.student.receipt, exact: true }).click();
+      await expect(receiptDialog.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+      await expect(receiptDialog.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await receiptDialog.getByRole('button', { name: sl.student.close }).click();
       await expect(page.getByText(sl.student.codeHashUnavailable)).toBeHidden();
       await expect(page.getByText(sl.student.unsubmittedChanges)).toBeHidden();
       await page.locator('.cm-content').fill(`${code[user]}\n# changed`);
@@ -614,11 +614,11 @@ test.describe.serial('Gate 1', () => {
 
       await expect(page.getByText(submittedAt, { exact: true })).toBeVisible();
 
-      // the codes are folded away, under one line
-      await page.getByText(sl.student.receipt, { exact: true }).click();
-      await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: sl.student.receipt, exact: true }).click();
+      await expect(receiptDialog.getByText(receipt.submissionId, { exact: true })).toBeVisible();
 
-      await expect(page.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await expect(receiptDialog.getByText(receipt.sha256, { exact: true })).toBeVisible();
+      await receiptDialog.getByRole('button', { name: sl.student.close }).click();
     }
 
     await checkStudentResponses();
@@ -679,6 +679,7 @@ test.describe.serial('Gate 1', () => {
     // Close now sends the server's time, whatever the browser's clock says.
     await page.getByRole('tab', { name: sl.exams.settings, exact: true }).click();
     await page.getByRole('button', { name: sl.exams.closeNow }).click();
+    await page.getByRole('dialog').getByRole('button', { name: sl.exams.closeNow }).click();
     const exam = ExamSummary.parse(await (await response).json());
     expect(exam.state).toBe('open');
     if (deployed) expectBetween(exam.closesAt!, before, await serverNow('professor'));
@@ -752,9 +753,9 @@ test.describe.serial('Gate 1', () => {
 
     await page.getByRole('dialog').getByRole('button', { name: sl.student.close }).click();
     await expect(page.getByText(sl.student.submittedLate)).toBeVisible();
-    // the codes are folded away, under one line
-    await page.getByText(sl.student.receipt, { exact: true }).click();
+    await page.getByRole('button', { name: sl.student.receipt, exact: true }).click();
     await expect(page.getByText(receipt.submissionId, { exact: true })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: sl.student.close }).click();
 
     await checkStudentResponses();
 

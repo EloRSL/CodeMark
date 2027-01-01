@@ -5,6 +5,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useEffect, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Details } from '@/components/ui/details';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { NumberInput } from '@/components/ui/number-input';
@@ -188,10 +189,9 @@ export function TaskTestsSection({
       {language === 'sql' && (
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>{t('exams.testsHint.sql')}</p>
-          <details>
-            <summary className="w-fit cursor-pointer">{t('exams.testsHint.more')}</summary>
+          <Details summary={t('exams.testsHint.more')}>
             <p className="mt-1">{t('exams.testsHint.sqlMore')}</p>
-          </details>
+          </Details>
         </div>
       )}
       {task.tests.length > 0 && columnTitles}

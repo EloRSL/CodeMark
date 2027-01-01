@@ -106,6 +106,9 @@
     "publish": "Objavi izpit",
     "saveDraft": "Shrani osnutek",
     "saveSuccess": "Osnutek je shranjen.",
+    "changesSaved": "Shranjeno. Študenti spremembe vidijo, ko objavite novo različico.",
+    "taskNoTitle": "Nalogi {{number}} manjka naslov.",
+    "taskInvalid": "V nalogi {{number}} je napaka. Opisana je ob polju.",
     "task": "Naloga",
     "tasks": "Naloge izpita",
     "defaultTaskTitle": "Naloga {{number}}",
@@ -132,6 +135,8 @@
     "saveSettings": "Shrani nastavitve",
     "settingsSaveSuccess": "Nastavitve so shranjene.",
     "closeNow": "Zapri zdaj",
+    "closeNowTitle": "Zaprem izpit?",
+    "closeNowNote": "Izpit se zapre vsem študentom. Zaprtega izpita ni mogoče znova odpreti.",
     "percent": "Odstotek",
     "points": "Točke",
     "autocomplete": "Samodopolnjevanje urejevalnika",
@@ -154,7 +159,7 @@
     "hiddenTests": "Skriti testi",
     "publicTests": "Javni testi",
     "criterionKinds": {
-      "ai": "AI predlog",
+      "ai": "Predlog AI",
       "runs": "Iz testov"
     },
     "markdownSupported": "Lahko uporabite Markdown.",
@@ -319,7 +324,7 @@
     "submissionsUnavailable": "Prejšnjih oddaj ni bilo mogoče naložiti. Oddaje so shranjene; ponovno naložite stran za ogled potrdil.",
     "submittedLate": "Oddano po roku",
     "submit": "Oddaj v ocenjevanje",
-    "submitConfirm": "Do konca izpita jo lahko oddate še enkrat.",
+    "submitConfirm": "Do konca izpita jo lahko oddate znova. Velja zadnja oddaja.",
     "submitLateConfirm": "Čas je potekel. Oddaja bo morda označena kot pozna.",
     "unsubmittedChanges": "Neoddane spremembe",
     "codeHashUnavailable": "Neoddanih sprememb ni bilo mogoče preveriti.",
@@ -348,14 +353,14 @@
     "submitFailedElsewhere": "Naloge {{number}} ni bilo mogoče oddati.",
     "retryingElsewhere": "Povezava je prekinjena. Oddaja naloge {{number}} se pošilja ponovno, zato strani še ne zaprite.",
     "openTask": "Odpri nalogo {{number}}",
-    "testCrashed": "Program se je končal z napako. Podrobnosti so v zavihku »Izhod programa«.",
+    "testCrashed": "Program se je končal z napako. Podrobnosti so v zavihku »Izpis programa«.",
     "taskPoints_one": "{{count}} točka",
     "taskPoints_two": "{{count}} točki",
     "taskPoints_few": "{{count}} točke",
     "taskPoints_other": "{{count}} točk",
     "testResults": "Rezultati javnih testov",
-    "programOutput": "Izhod programa",
-    "noOutput": "Zaženite javne teste, da se tukaj pokaže izhod programa.",
+    "programOutput": "Izpis programa",
+    "noOutput": "Zaženite javne teste, da se tukaj pokaže izpis programa.",
     "resubmitHint": "Nalogo lahko oddate večkrat. Velja zadnja oddaja, po roku pa le, če jo profesor sprejme.",
     "deadline": "Rok oddaje: {{time}}",
     "nextTaskButton": "Naslednja naloga",
@@ -397,7 +402,7 @@
     "opensNote": "Naloge se takrat prikažejo na tej strani."
   },
   "grading": {
-    "title": "Ocenjevanje z umetno inteligenco",
+    "title": "Ocenjevanje z AI",
     "queued": "Čaka na oceno: {{jobs}}",
     "failed": "Ocenjevanje ni uspelo: {{jobs}}",
     "finish": "Predvideni konec: {{time}}",
@@ -488,7 +493,7 @@
     "LIMIT_EXCEEDED": "Dosežena je omejitev.",
     "RELEASE_NOT_READY": "Rezultatov še ni mogoče objaviti.",
     "DEMO_DISABLED": "Demo prijava je izklopljena.",
-    "AI_UNAVAILABLE": "Ocenjevanje z umetno inteligenco trenutno ni na voljo. Poskusite znova pozneje.",
+    "AI_UNAVAILABLE": "Ocenjevanje z AI trenutno ni na voljo. Poskusite znova pozneje.",
     "NOT_IMPLEMENTED": "Ta funkcija še ni na voljo.",
     "INTERNAL": "Prišlo je do napake. Poskusite znova."
   },
@@ -498,9 +503,9 @@
     "notClosed": "Pregled bo na voljo, ko se izpit zapre.",
     "filter": "Prikaži",
     "filters": {
-      "needs-review": "Za pregled",
-      "not-checked": "Nepreverjene",
-      "confirmed": "Potrjene",
+      "needs-review": "Čaka",
+      "not-checked": "Novo",
+      "confirmed": "Končano",
       "all": "Vse"
     },
     "empty": "Tu ni oddaj.",
@@ -508,8 +513,8 @@
     "checked": "Preverjeno",
     "notCheckedYet": "Ni preverjeno",
     "ai": {
-      "waiting": "Čaka",
-      "done": "Končano",
+      "waiting": "AI še ni predlagal točk",
+      "done": "AI je predlagal točke",
       "manual": "Ročno ocenjevanje"
     },
     "confirmedCount": "meril: {{confirmed}} od {{criteria}}",
@@ -596,18 +601,18 @@
     }
   },
   "trial": {
-    "hint": "Preizkus ocenjevanja: vzorec študentove kode, ki ga umetna inteligenca oceni po lestvici zgoraj. Ocena se ne shrani.",
+    "hint": "Preizkus ocenjevanja: vzorec študentove kode, ki ga AI oceni po merilih naloge. Ocena se ne shrani.",
     "code": "Vzorec kode za nalogo {{title}}",
     "run": "Preizkusi ocenjevanje",
     "suggestion": "Predlog",
     "line": "{{name}}: {{points, number}} od {{max, number}}."
   },
   "aiDraft": {
-    "rubric": "Predlagaj merila z UI",
-    "tests": "Predlagaj teste z UI",
-    "rubricNote": "Osnutek umetne inteligence (meril: {{number}}). V nalogo pride šele, ko ga sprejmete, in zamenja sedanja merila.",
-    "testsNote": "Osnutek umetne inteligence (testov: {{number}}). V nalogo pride šele, ko ga sprejmete, in zamenja sedanje teste.",
-    "pending": "Umetna inteligenca pripravlja osnutek.",
+    "rubric": "Predlagaj merila z AI",
+    "tests": "Predlagaj teste z AI",
+    "rubricNote": "Osnutek AI (meril: {{number}}). V nalogo pride šele, ko ga sprejmete, in zamenja sedanja merila.",
+    "testsNote": "Osnutek AI (testov: {{number}}). V nalogo pride šele, ko ga sprejmete, in zamenja sedanje teste.",
+    "pending": "AI pripravlja osnutek.",
     "accept": "Sprejmi osnutek",
     "reject": "Zavrni osnutek"
   }

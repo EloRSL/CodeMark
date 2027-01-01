@@ -46,7 +46,7 @@ function renderHeader(
       publishing={false}
       serverNow={serverNow}
       onPreview={nothing}
-      overview={false}
+      tab="tasks"
       onStudents={nothing}
       onReview={nothing}
       onStatistics={onStatistics}
@@ -109,6 +109,10 @@ it('says that the draft is saved, and nothing once it has changed', async () => 
   await i18n.changeLanguage('sl');
   renderHeader({}, true);
   expect(screen.getByRole('status').textContent).toBe('Osnutek je shranjen.');
+  cleanup();
+  // a published exam has no draft for the professor: students see the change with the next version
+  renderHeader({ state: 'open' }, true);
+  expect(screen.getByRole('status').textContent).toContain('ko objavite novo različico');
   cleanup();
   renderHeader();
   expect(screen.getByRole('status').textContent).toBe('');

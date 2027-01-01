@@ -2,9 +2,9 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { isClosed } from '@/lib/examState';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useMatch, useParams } from 'react-router';
+import { Outlet, useMatch, useParams } from 'react-router';
 import { HeaderSlot, useSignOutGuard } from '@/components/ui/app-header';
-import { Alert } from '@/components/ui/alert';
+import { PageProblem } from '@/components/ui/page-problem';
 import { api, ApiClientError, errorKey, NetworkError } from '@/lib/api';
 import { usePageTitle } from '@/lib/pageTitle';
 import { StudentExamPage } from '@/modules/student/StudentExamPage';
@@ -160,14 +160,7 @@ export function ExamPage() {
   }
 
   if (detail.isError && (!detail.data || !transientError))
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <Alert>{t(errorKey(detail.error))}</Alert>
-        <Link to="/" className="text-sm font-semibold text-primary-hover underline">
-          {t('common.home')}
-        </Link>
-      </div>
-    );
+    return <PageProblem>{t(errorKey(detail.error))}</PageProblem>;
 
   if (!professorDetail) return null;
   if (!draft && savesRunning > 0) return <p>{t('common.loading')}</p>;

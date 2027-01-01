@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { ApiClientError, errorKey } from '@/lib/api';
-import { ReceiptDetails, receiptTime } from './ReceiptDetails';
+import { LateNote, ReceiptDetails, receiptTime } from './ReceiptDetails';
 import { submitCode } from './submitCode';
 
 export function SubmitCode({
@@ -62,9 +62,12 @@ export function SubmitCode({
 }) {
   const { t, i18n } = useTranslation();
   const [asking, setAsking] = useState(false);
-  const [justSubmitted, setJustSubmitted] = useState<Receipt | null>(null);
+  /** The receipt dialog: it opens after a submission, and again from the bar. */
+  const [shown, setShown] = useState<Receipt | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submitButton = useRef<HTMLButtonElement>(null);
+  /** What opened the receipt dialog, and gets the focus back. */
+  const receiptOpener = useRef<HTMLButtonElement | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
   const [hashCheck, setHashCheck] = useState<{
@@ -101,7 +104,7 @@ export function SubmitCode({
 
   // closed for good, so neither comes back later
   if (asking && (disabled || offScreen)) setAsking(false);
-  if (justSubmitted && offScreen) setJustSubmitted(null);
+  if (shown && offScreen) setShown(null);
 
   // the confirm dialog couldn't give the focus back to the button while it was disabled
   useEffect(() => {
@@ -127,7 +130,8 @@ export function SubmitCode({
         onRetryingChange?.(true);
       });
       onSubmitted(result);
-      setJustSubmitted(result);
+      receiptOpener.current = submitButton.current;
+      setShown(result);
     } catch (error: unknown) {
       console.error(error);
       setError(errorKey(error));
@@ -146,16 +150,6 @@ export function SubmitCode({
 
   return (
     <section className="contents">
-      {receipt &&
-        hashCheck &&
-        (hashCheck.sha256 === null ? (
-          <Alert>{t('student.codeHashUnavailable')}</Alert>
-        ) : hashCheck.sha256 !== receipt.sha256 ? (
-          <Alert variant="warning" role="status">
-            <p>{t('student.unsubmittedChanges')}</p>
-          </Alert>
-        ) : null)}
-
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogTrigger asChild>
           <Button
@@ -188,7 +182,39 @@ export function SubmitCode({
         </DialogContent>
       </Dialog>
 
-      <p className="mr-auto text-xs text-muted-foreground">{t('student.resubmitHint')}</p>
+      {/* no higher than the buttons, so submitting and typing never move the code under the bar */}
+      {receipt ? (
+        <div
+          role="status"
+          className="ml-1 flex items-center gap-x-4 text-sm leading-5 max-xl:w-full xl:flex-col xl:items-start"
+        >
+          <p className="flex items-center gap-3">
+            <span>{submittedAt(receipt)}</span>
+            <Button
+              type="button"
+              variant="link"
+              className="p-0 leading-5 underline max-sm:min-h-11"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                receiptOpener.current = event.currentTarget;
+                setShown(receipt);
+              }}
+            >
+              {t('student.receipt')}
+            </Button>
+          </p>
+          {hashCheck?.sha256 && hashCheck.sha256 !== receipt.sha256 && (
+            <p className="font-semibold text-warning">{t('student.unsubmittedChanges')}</p>
+          )}
+        </div>
+      ) : (
+        <p className="ml-1 min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+          {t('student.resubmitHint')}
+        </p>
+      )}
+
+      {receipt && hashCheck?.sha256 === null && <Alert>{t('student.codeHashUnavailable')}</Alert>}
+      {receipt && <LateNote receipt={receipt} lateDecision={lateDecision} />}
 
       {error && <Alert>{t(error)}</Alert>}
 
@@ -198,51 +224,48 @@ export function SubmitCode({
         </Alert>
       )}
 
-      {receipt && (
-        <div role="status" className="w-full space-y-1">
-          <p className="font-semibold">{submittedAt(receipt)}</p>
-          <ReceiptDetails receipt={receipt} lateDecision={lateDecision} />
-        </div>
-      )}
-
       <Dialog
-        open={justSubmitted !== null}
+        open={shown !== null}
         onOpenChange={(open) => {
-          if (!open) setJustSubmitted(null);
+          if (!open) setShown(null);
         }}
       >
-        {justSubmitted && (
+        {shown && (
           <DialogContent
             aria-describedby={undefined}
             // this dialog has no trigger to give the focus back to
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              submitButton.current?.focus();
+              receiptOpener.current?.focus();
             }}
           >
-            <DialogTitle>{submittedAt(justSubmitted)}</DialogTitle>
+            <DialogTitle>{submittedAt(shown)}</DialogTitle>
             {closesAt && (
               <p className="text-muted-foreground">
                 {t('student.deadline', { time: receiptTime(closesAt, i18n.language) })}
               </p>
             )}
-            <ReceiptDetails receipt={justSubmitted} open />
+            <ReceiptDetails
+              receipt={shown}
+              lateDecision={shown.submissionId === receipt?.submissionId ? lateDecision : undefined}
+            />
             <DialogFooter>
-              {onNext ? (
+              <DialogClose asChild>
+                <Button type="button" variant={onNext ? 'secondary' : 'default'}>
+                  {t('student.close')}
+                </Button>
+              </DialogClose>
+              {onNext && (
                 <Button
                   type="button"
                   onClick={() => {
-                    setJustSubmitted(null);
+                    setShown(null);
                     onNext();
                   }}
                 >
                   {t('student.nextTaskButton')}
                   <CaretRightIcon aria-hidden="true" />
                 </Button>
-              ) : (
-                <DialogClose asChild>
-                  <Button type="button">{t('student.close')}</Button>
-                </DialogClose>
               )}
             </DialogFooter>
           </DialogContent>

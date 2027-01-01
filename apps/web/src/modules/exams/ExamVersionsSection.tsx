@@ -1,6 +1,5 @@
 import { NewVersionBody, type ExamForProfessor } from '@codemark/contracts';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { MinusCircleIcon } from '@phosphor-icons/react/dist/csr/MinusCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { StarIcon } from '@phosphor-icons/react/dist/csr/Star';
@@ -8,6 +7,7 @@ import { isClosed } from '@/lib/examState';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Details } from '@/components/ui/details';
 import { PANEL } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -201,12 +201,15 @@ export function ExamVersionsSection({
                     onAdjust={(values) => onAdjustTask({ taskId: task.id, ...values })}
                   />
                   {criteria.length > 0 && (
-                    <details className="group">
-                      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden">
-                        <CaretRightIcon aria-hidden="true" className="group-open:rotate-90" />
-                        {t('student.rubric')}
-                        <span className="sr-only">: {task.title}</span>
-                      </summary>
+                    <Details
+                      className="pt-1 text-sm"
+                      summary={
+                        <span className="text-muted-foreground">
+                          {t('student.rubric')}
+                          <span className="sr-only">: {task.title}</span>
+                        </span>
+                      }
+                    >
                       <ul className="flex flex-col gap-3 pt-1">
                         {criteria.map((criterion) => (
                           <li key={criterion.id}>
@@ -229,7 +232,7 @@ export function ExamVersionsSection({
                           </li>
                         ))}
                       </ul>
-                    </details>
+                    </Details>
                   )}
                 </li>
               );

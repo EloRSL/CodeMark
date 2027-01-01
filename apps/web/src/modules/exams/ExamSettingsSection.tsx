@@ -175,7 +175,8 @@ export function ExamSettingsSection({
       ))}
       <div className="flex flex-wrap gap-3">
         <Button
-          variant="outline"
+          // a draft's main button is Publish, in the header
+          variant={exam.state === 'draft' ? 'outline' : 'default'}
           disabled={
             !changed ||
             saving ||

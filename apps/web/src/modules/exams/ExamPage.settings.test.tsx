@@ -4,7 +4,7 @@ import {
   type ExamForProfessor,
   type UpdateSettingsBody,
 } from '@codemark/contracts';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router';
@@ -209,6 +209,9 @@ describe('ExamPage settings', () => {
       key === 'exams.get' ? Promise.reject(new NetworkError()) : answer(key, args),
     );
     fireEvent.click(screen.getByRole('button', { name: 'exams.closeNow' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'exams.closeNow' }),
+    );
     await waitFor(() => expect(client.isMutating()).toBe(0));
     expect(closesAt.value).toBe('2026-12-01T11:30');
     expect(saveButton()).toHaveProperty('disabled', true);

@@ -152,11 +152,14 @@ export function AppFrame({
             ref={setActions}
             className="flex flex-wrap items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full"
           />
-          {/* one box: it wraps as a whole and stays on the right, next to sign-out */}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-4">
+          {/* one box on the right; under lg the page's buttons leave it for a row of their own */}
+          <div className="ml-auto flex items-center justify-end gap-2 max-lg:contents sm:gap-4 [&>:first-child]:ml-auto">
             <UserLabel me={me} />
             <LanguageSwitch />
-            <div ref={setEnd} className="flex items-center gap-3 empty:hidden" />
+            <div
+              ref={setEnd}
+              className="flex items-center gap-3 empty:hidden max-lg:order-last max-lg:basis-full max-lg:justify-between"
+            />
             <Button
               variant="secondary"
               size="sm"

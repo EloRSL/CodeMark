@@ -137,7 +137,7 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
     <>
       {exam.isError && <Alert>{t(errorKey(exam.error))}</Alert>}
       <p className="text-xs text-muted-foreground">
-        {exam.data && `${exam.data.exam.title} · `}
+        {exam.data && `${exam.data.exam.title}, `}
         {t('student.task', { number })}
       </p>
       <Card className="gap-0">

@@ -496,12 +496,54 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('tab', { name: /filters\.all/ }).ariaSelected).toBe('true');
   });
 
+  /** Every submission is graded, so the release can be confirmed. */
+  const gradeAll = () => {
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'review.queue'
+        ? Promise.resolve({ ...firstPage, graded: firstPage.total })
+        : base(key, args),
+    );
+  };
   const confirmRelease = () =>
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'review.release' }),
     );
 
+  it('asks for the missing grades instead of a release the server would refuse', async () => {
+    renderAt(`/exams/${EXAM}/review`);
+    await screen.findByText(/review\.gradedTotal/);
+    fireEvent.click(screen.getByRole('button', { name: 'review.release' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('review.releaseMissing {"graded":0,"total":5}')).toBeTruthy();
+    expect(dialog.queryByText('review.releaseConfirm')).toBeNull();
+    expect(dialog.getByRole('button', { name: 'review.release' })).toHaveProperty('disabled', true);
+  });
+
+  it('leaves it to the server when something is removed from the grade', async () => {
+    // the counts include the removed task, which the release doesn't wait for (api.md #32 rule 2)
+    const base = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((key: string, args: unknown) =>
+      key === 'exams.get'
+        ? Promise.resolve({
+            ...exam('closed'),
+            adjustments: [{ taskId: TASK, removed: true, keepAsBonus: false }],
+          })
+        : base(key, args),
+    );
+    renderAt(`/exams/${EXAM}/review`);
+    await screen.findByText(/review\.gradedTotal/);
+    fireEvent.click(screen.getByRole('button', { name: 'review.release' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('review.releaseMissing {"graded":0,"total":5}')).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'review.release' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
   it('shows the not-ready counts when the release fails, and the time when it succeeds', async () => {
+    gradeAll();
     const base = apiMock.getMockImplementation()!;
     let ready = false;
     apiMock.mockImplementation((key: string, args: unknown) => {
@@ -549,6 +591,7 @@ describe('ReviewPage', () => {
   });
 
   it('keeps the release time when the exam fails to load again after it', async () => {
+    gradeAll();
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) => {
       if (key === 'review.release')
@@ -567,6 +610,7 @@ describe('ReviewPage', () => {
   });
 
   it('shows the error code when a release fails without the counts', async () => {
+    gradeAll();
     const base = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((key: string, args: unknown) =>
       key === 'review.release'
@@ -1239,19 +1283,10 @@ describe('SubmissionReviewPage', () => {
     );
     renderAt(fromQueue(S1));
     fireEvent.click(await screen.findByRole('button', { name: 'review.history' }));
-    expect(
-      within(screen.getByRole('dialog'))
-        .getAllByRole('table')
-        .map((table) => [
-          table.querySelector('caption')!.textContent,
-          ...[...table.querySelectorAll('tbody tr')].map((row) => row.textContent),
-        ]),
-    ).toEqual([
-      ['Uses a loop', 'Demo ProfessorGood.review.confirmed {"points":2}1 December 2026 13:00'],
-      [
-        'Handles negatives',
-        'review.actorTestsreview.suggested {"points":0.5}1 December 2026 12:00',
-      ],
+    const table = within(screen.getByRole('dialog')).getByRole('table');
+    expect([...table.querySelectorAll('tbody tr')].map((row) => row.textContent)).toEqual([
+      'Uses a loopDemo ProfessorGood.review.confirmed {"points":2}1 December 2026 13:00',
+      'Handles negativesreview.actorTestsreview.suggested {"points":0.5}1 December 2026 12:00',
     ]);
   });
 

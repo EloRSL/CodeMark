@@ -14,11 +14,13 @@ export function TaskTextSection({
   task,
   update,
   errorText,
+  readOnly,
   languageLocked,
 }: {
   task: Task;
   update: (patch: Partial<Task>) => void;
   errorText: (...path: (string | number)[]) => string | null;
+  readOnly: boolean;
   languageLocked: boolean;
 }) {
   const { t } = useTranslation();
@@ -67,6 +69,7 @@ export function TaskTextSection({
         <CodeEditor
           value={task.starterCode}
           onChange={(starterCode) => update({ starterCode })}
+          readOnly={readOnly}
           autocomplete={false}
           language={task.language}
           label={t('exams.fields.starterCode')}

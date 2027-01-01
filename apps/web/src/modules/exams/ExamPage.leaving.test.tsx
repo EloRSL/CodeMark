@@ -4,7 +4,7 @@ import {
   type ExamForProfessor,
   type UpdateSettingsBody,
 } from '@codemark/contracts';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -171,6 +171,9 @@ const click = (name: string | RegExp) => {
   if (name === 'exams.back')
     return fireEvent.click(screen.getByRole('link', { name: 'common.back' }));
   fireEvent.click(screen.getByRole('button', { name }));
+  // it asks first
+  if (name === 'exams.closeNow')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 };
 const valueOf = (label: string) => {
   showFieldOf(label);
@@ -853,7 +856,7 @@ describe('closing the tab', () => {
     await openExam();
     type(taskTitle, 'New title');
     click(/^exams\.save(Draft|Changes)$/);
-    await screen.findByText('exams.saveSuccess');
+    await screen.findByText('exams.changesSaved');
 
     const beforeUnload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(beforeUnload);

@@ -159,7 +159,12 @@ const typeTask = (value: string) => {
   show('exams.tasks');
   fireEvent.change(screen.getByLabelText(taskTitle), { target: { value } });
 };
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  // on an open exam it asks first
+  const dialog = name === 'exams.closeNow' && screen.queryByRole('dialog');
+  if (dialog) fireEvent.click(within(dialog).getByRole('button', { name }));
+};
 const typeSetting = (field: string, value: string) => {
   show('exams.settings');
   fireEvent.change(screen.getByLabelText(`exams.fields.${field}`), { target: { value } });
@@ -313,9 +318,20 @@ describe('leaving and signing out', () => {
     await openExam();
     typeTask('New title');
     press(/^exams\.save(Draft|Changes)$/);
-    await screen.findByText('exams.saveSuccess');
+    await screen.findByText('exams.changesSaved');
     typeTask('Newer title');
-    expect(screen.queryByText('exams.saveSuccess')).toBeNull();
+    expect(screen.queryByText('exams.changesSaved')).toBeNull();
+  });
+
+  it('names the task a save is refused for, which the server does not', async () => {
+    await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new ApiClientError('BAD_REQUEST', 400, 'invalid');
+    };
+    typeTask('');
+    press(/^exams\.save(Draft|Changes)$/);
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    expect(pageAlerts()[0]!.textContent).toContain('exams.taskNoTitle');
   });
 
   it('drops the error of a save once the draft is changed back to what is saved', async () => {
@@ -541,6 +557,16 @@ describe('Close now', () => {
     expect(screen.queryByText('exams.settingsSaveSuccess')).toBeNull();
   });
 
+  it('asks first, and closes nothing when the professor cancels', async () => {
+    await openExam();
+    show('exams.settings');
+    fireEvent.click(screen.getByRole('button', { name: 'exams.closeNow' }));
+    expect(screen.getByRole('dialog').textContent).toContain('exams.closeNowNote');
+    press('common.cancel');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('exams.updateSettings')).toHaveLength(0);
+  });
+
   it('says so only while it is true: not after a later closing time, and not once closed', async () => {
     const { client } = await openExam();
     show('exams.settings');
@@ -732,7 +758,7 @@ describe('a reload of the exam', () => {
     await client.prefetchQuery({ queryKey: ['exam', 'another'], queryFn: another });
     typeTask('New title');
     press(/^exams\.save(Draft|Changes)$/);
-    await screen.findByText('exams.saveSuccess');
+    await screen.findByText('exams.changesSaved');
     expect(another).toHaveBeenCalledOnce();
   });
 
@@ -813,7 +839,7 @@ describe('a draft that is also open somewhere else', () => {
     await openExam();
     typeTask('First');
     press(/^exams\.save(Draft|Changes)$/);
-    await screen.findByText('exams.saveSuccess');
+    await screen.findByText('exams.changesSaved');
     typeTask('Second');
     press(/^exams\.save(Draft|Changes)$/);
     await waitFor(() => expect(sentRevs()).toEqual([4, 5]));

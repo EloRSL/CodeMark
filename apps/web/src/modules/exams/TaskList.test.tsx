@@ -38,7 +38,15 @@ const tasks: Task[] = [
 
 function renderList(overrides: Partial<Parameters<typeof TaskList>[0]> = {}) {
   const handlers = { onSelect: vi.fn(), onRemove: vi.fn(), onAdd: vi.fn() };
-  render(<TaskList tasks={tasks} activeTaskId={tasks[1]!.id} {...handlers} {...overrides} />);
+  render(
+    <TaskList
+      tasks={tasks}
+      activeTaskId={tasks[1]!.id}
+      locked={false}
+      {...handlers}
+      {...overrides}
+    />,
+  );
   return handlers;
 }
 
@@ -54,6 +62,14 @@ describe('TaskList', () => {
     expect(second!.textContent).toContain('exams.pointCount:5');
     expect(second!.textContent).toContain('exams.testCount:4, languages.sql');
     expect(first!.textContent).toContain('exams.testCount:1, languages.javascript');
+  });
+
+  it('only opens the tasks of a closed exam', () => {
+    const { onSelect } = renderList({ locked: true });
+    // one button for each task: no Remove and no Add
+    expect(screen.getAllByRole('button')).toHaveLength(tasks.length);
+    fireEvent.click(screen.getAllByRole('button')[0]!);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(tasks[0]!.id);
   });
 
   it('marks only the open task, and picks, removes and adds', () => {

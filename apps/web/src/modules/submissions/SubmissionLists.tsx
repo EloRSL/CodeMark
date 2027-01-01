@@ -96,7 +96,13 @@ export function SubmissionLists({
   const members = list.data?.members;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div
+      className={cn(
+        'flex min-w-0 flex-col gap-6',
+        // the first on the closed exam's page: nothing to separate it from
+        closed && '[&>*:first-child]:border-t-0 [&>*:first-child]:pt-0',
+      )}
+    >
       {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
       {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {members?.length === 0 && (

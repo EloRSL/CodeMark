@@ -1,12 +1,13 @@
 import { EnrolmentNo, JoinExamBody, type Me } from '@codemark/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SignInIcon } from '@phosphor-icons/react/dist/csr/SignIn';
+import { cn } from 'cn';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { PANEL } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ApiClientError, api, errorKey } from '@/lib/api';
@@ -58,17 +59,7 @@ export function StudentHomePage({ me }: { me: Me }) {
 
   return (
     <div className="flex max-w-[1200px] flex-col gap-8 sm:py-2">
-      <section className="flex flex-col gap-3">
-        <h1 className="text-[28px] leading-tight font-bold">{t('accounts.home.myExams')}</h1>
-        {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-        {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
-        {list.data?.exams.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t('accounts.home.noExams')}</p>
-        )}
-        {!!list.data?.exams.length && <ExamTable exams={list.data.exams} />}
-      </section>
-
-      <Card>
+      <section>
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -76,7 +67,7 @@ export function StudentHomePage({ me }: { me: Me }) {
             join.mutate();
           }}
         >
-          <h2 className="text-base font-bold">{t('accounts.home.joinTitle')}</h2>
+          <h1 className="text-base font-bold">{t('accounts.home.joinTitle')}</h1>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Field className="sm:w-[360px]">
               <FieldLabel htmlFor="join-code">{t('accounts.home.joinCode')}</FieldLabel>
@@ -126,7 +117,17 @@ export function StudentHomePage({ me }: { me: Me }) {
             </Alert>
           )}
         </form>
-      </Card>
+      </section>
+
+      <section className={cn(PANEL, 'flex flex-col gap-3')}>
+        <h2 className="text-[28px] leading-tight font-bold">{t('accounts.home.myExams')}</h2>
+        {list.isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+        {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
+        {list.data?.exams.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t('accounts.home.noExams')}</p>
+        )}
+        {!!list.data?.exams.length && <ExamTable exams={list.data.exams} />}
+      </section>
     </div>
   );
 }

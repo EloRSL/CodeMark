@@ -1,4 +1,4 @@
-import { LIMITS, type ExamForProfessor, type Task } from '@codemark/contracts';
+import { LIMITS, Task as TaskSchema, type ExamForProfessor, type Task } from '@codemark/contracts';
 import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -106,6 +106,7 @@ export function ExamEditor({
   const { draft, setDraft, save, persistDraft } = drafting;
   const activeIndex = draft ? draft.tasks.findIndex((task) => task.id === activeTaskId) : -1;
   const activeTask = draft?.tasks[activeIndex];
+  const brokenTask = draft?.tasks.find((task) => !TaskSchema.safeParse(task).success);
   // A closed exam refuses its draft, so the preview opens without saving it.
   const leaveFor = (path: string) =>
     draft && !closed
@@ -121,7 +122,7 @@ export function ExamEditor({
       <div ref={header} className="sticky top-0 z-20 border-b bg-card">
         <ExamHeader
           professor={professor}
-          overview={tab === 'overview'}
+          tab={tab}
           hasDraft={draft !== null}
           saving={save.isPending}
           saved={save.isSuccess && !drafting.draftChanged}
@@ -139,11 +140,16 @@ export function ExamEditor({
             {drafting.takenOver && <Alert variant="warning">{t('exams.draftTakenOver')}</Alert>}
             {errors.map((error, index) => (
               <Alert key={index}>
-                {t(
-                  drafting.conflict && error === drafting.saveError
-                    ? 'exams.draftConflict'
-                    : errorKey(error),
-                )}
+                {error !== drafting.saveError
+                  ? t(errorKey(error))
+                  : drafting.conflict
+                    ? t('exams.draftConflict')
+                    : // the server says only that something is wrong: the page knows where
+                      errorKey(error) === 'errors.BAD_REQUEST' && brokenTask
+                      ? t(brokenTask.title === '' ? 'exams.taskNoTitle' : 'exams.taskInvalid', {
+                          number: draft!.tasks.indexOf(brokenTask) + 1,
+                        })
+                      : t(errorKey(error))}
               </Alert>
             ))}
           </div>
@@ -185,6 +191,7 @@ export function ExamEditor({
               <TaskList
                 tasks={draft.tasks}
                 activeTaskId={activeTaskId}
+                locked={closed}
                 onSelect={onActiveTaskChange}
                 onRemove={(id) => {
                   const index = draft.tasks.findIndex((task) => task.id === id);
@@ -212,6 +219,7 @@ export function ExamEditor({
                     task={activeTask}
                     timeUnit={timeUnit}
                     onTimeUnitChange={onTimeUnitChange}
+                    readOnly={closed}
                     languageLocked={professor.finalVersionTasks.some(
                       ({ id }) => id === activeTask.id,
                     )}
