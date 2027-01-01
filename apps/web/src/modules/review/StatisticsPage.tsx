@@ -2,6 +2,7 @@ import type { ExamStatistics } from '@codemark/contracts';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from 'cn';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -62,111 +63,182 @@ function Statistics({ data }: { data: ExamStatistics }) {
   const { t, i18n } = useTranslation();
   const number = (value: number) =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value);
-  const percent = (value: number | null) =>
-    value === null
-      ? '—'
-      : new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(
-          value / 100,
-        );
-  const share = ({ count, total }: { count: number; total: number }) =>
-    percent(total === 0 ? null : (count / total) * 100);
+  const percent = (value: number) =>
+    new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(
+      value / 100,
+    );
+  const share = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100);
   const hasGrades = data.graded > 0;
+  const hasAi = data.ai.total > 0;
   const tallest = Math.max(...data.grades, 1);
   const tasks = data.tasks.toSorted((a, b) => (a.averagePercent ?? 0) - (b.averagePercent ?? 0));
 
+  const counts = ({ count, total }: { count: number; total: number }) =>
+    total === 0 ? (
+      '—'
+    ) : (
+      <>
+        <span className="font-bold">{percent(share(count, total))}</span>{' '}
+        <span className="ml-1 whitespace-nowrap text-muted-foreground">
+          {t('statistics.of', { count, total })}
+        </span>
+      </>
+    );
+
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        {t('statistics.submitted', { submitted: data.submitted, students: data.students })}{' '}
-        {t('statistics.confirmedOnly')}
-      </p>
       {data.graded < data.submitted && (
         <p className="text-sm font-semibold">
-          {t('statistics.notGraded', { graded: data.graded, submitted: data.submitted })}
+          {hasGrades
+            ? t('statistics.notGraded', { graded: data.graded, submitted: data.submitted })
+            : t('statistics.noGrades')}
         </p>
       )}
-      {hasGrades && (
-        <>
-          <p className="max-w-[65ch] text-base">
-            {[
-              data.averageGrade !== null &&
-                data.medianGrade !== null &&
-                t('statistics.summaryGrade', {
-                  average: number(data.averageGrade),
-                  median: number(data.medianGrade),
-                }),
-              t('statistics.summaryPassed', { passed: data.passed, graded: data.graded }),
-              data.averagePoints !== null &&
-                t('statistics.summaryPoints', {
-                  points: number(data.averagePoints),
-                  max: number(data.max),
-                  percent: percent(data.averagePercent),
-                }),
-              data.ai.total > 0 && t('statistics.summaryAi', { share: share(data.ai), ...data.ai }),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </p>
+      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-2">
+        <section>
+          <h2 className="text-base font-bold">{t('statistics.summary')}</h2>
+          <dl className="mt-2">
+            <Fact
+              label={t('statistics.submitted')}
+              value={t('statistics.of', { count: data.submitted, total: data.students })}
+              note={percent(share(data.submitted, data.students))}
+            />
+            {hasGrades && (
+              <>
+                <Fact
+                  label={t('statistics.passed')}
+                  value={t('statistics.of', { count: data.passed, total: data.graded })}
+                  note={percent(share(data.passed, data.graded))}
+                />
+                <Fact
+                  label={t('statistics.averageGrade')}
+                  value={number(data.averageGrade!)}
+                  note={t('statistics.median', { median: number(data.medianGrade!) })}
+                />
+                <Fact
+                  label={t('statistics.averagePoints')}
+                  value={t('statistics.of', {
+                    count: number(data.averagePoints!),
+                    total: number(data.max),
+                  })}
+                  note={percent(data.averagePercent!)}
+                />
+              </>
+            )}
+          </dl>
+        </section>
 
-          <section className={PANEL}>
+        {hasGrades && (
+          <section>
             <h2 className="text-base font-bold">{t('statistics.distribution')}</h2>
-            <ul className="mt-4 flex max-w-md items-end gap-3 border-b sm:gap-5">
+            <p className="text-sm text-muted-foreground">{t('statistics.distributionNote')}</p>
+            <ul className="mt-4 grid max-w-xl grid-cols-6 items-end border-b">
               {data.grades.map((count, index) => (
-                <li key={index} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                  <span className="text-sm font-bold">{count}</span>
+                <li key={index} className="flex flex-col items-center gap-1">
+                  <span className="sr-only">
+                    {t('statistics.gradeCount', { grade: index + 5, count })}
+                  </span>
+                  <span aria-hidden="true" className="text-base font-bold">
+                    {count}
+                  </span>
                   <span
                     aria-hidden="true"
-                    className={cn('w-8', index === 0 ? 'bg-destructive' : 'bg-primary')}
-                    style={{ height: `${(count / tallest) * 120}px` }}
+                    className={cn(
+                      'w-10 rounded-t-sm',
+                      index === 0 ? 'bg-destructive' : 'bg-primary',
+                    )}
+                    style={{ height: `${(count / tallest) * 150}px` }}
                   />
                 </li>
               ))}
             </ul>
-            <div aria-hidden="true" className="flex max-w-md gap-3 pt-1 sm:gap-5">
+            <div aria-hidden="true" className="grid max-w-xl grid-cols-6 pt-1 text-center text-sm">
               {data.grades.map((_, index) => (
-                <span key={index} className="flex-1 text-center text-sm text-muted-foreground">
+                <span key={index} className="font-semibold">
                   {index + 5}
                 </span>
               ))}
+              <span className="text-muted-foreground">{t('statistics.failing')}</span>
+              <span className="col-span-5 text-muted-foreground">{t('statistics.passing')}</span>
             </div>
           </section>
-        </>
-      )}
+        )}
+      </div>
 
       <section className={PANEL}>
         <h2 className="text-base font-bold">{t('statistics.tasks')}</h2>
-        <p className="mb-2 text-sm text-muted-foreground">{t('statistics.tasksNote')}</p>
-        <Table className="min-w-[560px] [&_td]:border-b-0 [&_td]:align-middle">
+        {hasGrades && <p className="text-sm text-muted-foreground">{t('statistics.tasksNote')}</p>}
+        <Table className="min-w-[560px] [&_td]:align-middle">
           <thead>
             <tr>
               <Th>{t('statistics.task')}</Th>
-              <Th>{t('statistics.averagePoints')}</Th>
+              {hasGrades && <Th>{t('statistics.taskPoints')}</Th>}
               <Th>{t('statistics.testsPassed')}</Th>
-              <Th>{t('statistics.aiKept')}</Th>
+              {hasAi && <Th>{t('statistics.aiKept')}</Th>}
             </tr>
           </thead>
           <tbody>
             {tasks.map((task) => (
               <tr key={task.taskId}>
                 <Td className="font-semibold">{task.title}</Td>
-                <Td>
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden="true" className="h-2 w-30 rounded-full bg-muted">
-                      <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${task.averagePercent ?? 0}%` }}
-                      />
-                    </span>
-                    <span className="font-bold">{percent(task.averagePercent)}</span>
-                  </span>
-                </Td>
-                <Td>{share(task.tests)}</Td>
-                <Td>{share(task.ai)}</Td>
+                {hasGrades && (
+                  <Td>
+                    <Bar percent={task.averagePercent!}>{percent(task.averagePercent!)}</Bar>
+                  </Td>
+                )}
+                <Td>{counts(task.tests)}</Td>
+                {hasAi && <Td>{counts(task.ai)}</Td>}
               </tr>
             ))}
           </tbody>
         </Table>
       </section>
+
+      {hasAi && (
+        <section className={PANEL}>
+          <h2 className="text-base font-bold">{t('statistics.ai')}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t('statistics.aiNote', { total: data.ai.total })}
+          </p>
+          <dl className="mt-3 grid max-w-xl grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2 text-sm">
+            {(['count', 'higher', 'lower'] as const).map((key) => (
+              <Fragment key={key}>
+                <dt>{t(`statistics.aiPoints.${key}`)}</dt>
+                <dd>
+                  <Bar percent={share(data.ai[key], data.ai.total)}>
+                    {data.ai[key]}{' '}
+                    <span className="ml-1 font-normal text-muted-foreground">
+                      {percent(share(data.ai[key], data.ai.total))}
+                    </span>
+                  </Bar>
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </section>
+      )}
     </>
+  );
+}
+
+function Fact({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 border-b py-2.5">
+      <dt className="text-sm max-sm:basis-full sm:w-48">{label}</dt>
+      <dd className="text-xl font-bold">{value}</dd>
+      <dd className="text-sm text-muted-foreground">{note}</dd>
+    </div>
+  );
+}
+
+/** A share as a bar; the number next to it says it for everyone. */
+function Bar({ percent, children }: { percent: number; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span aria-hidden="true" className="h-3 w-24 rounded-sm bg-muted sm:w-40 lg:w-64">
+        <span className="block h-full rounded-sm bg-primary" style={{ width: `${percent}%` }} />
+      </span>
+      <span className="font-bold whitespace-nowrap">{children}</span>
+    </span>
   );
 }
