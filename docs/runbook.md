@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when something on the live site (`https://codemark.elorsl.workers.dev`) doesn't work, and how to reset the demo. Most steps need one of the three Cloudflare administrators: EloRSL, timursic2 or tzuntar (D23). Run the commands from `apps/api`, after `pnpm install` and `pnpm exec wrangler login`.
+What to do when something on the live site (`https://codemark.elorsl.workers.dev`) doesn't work, and how to reset the demo. Most steps need one of the three Cloudflare administrators: EloRSL, timursic2 or tzuntar (D23). Run the commands from `apps/api`, after `pnpm install` and `pnpm exec wrangler login`; only those of section 8 run from the repository root.
 
 | What you see | Go to |
 | --- | --- |
@@ -57,6 +57,7 @@ The AI status on the review screen shows how many gradings wait, how many failed
 | Gradings wait, and today's Neurons are at the budget (`LIMITS.aiDailyGradingBudget`) | they go on at 00:05 UTC the next day | wait |
 | Gradings wait, and today's Neurons are far below the budget | Workers AI refused a call (error 3036 or 4006), and the job tries again an hour later; or the cron doesn't run (section 1) | look at Workers AI in the Cloudflare dashboard: other use of the same account counts too |
 | Gradings failed | the AI failed five times on a submission, so its criteria have no suggestion | the professor sets those points by hand |
+| Nothing waits or failed, but a submission says "Grade by hand" | its code is longer than `LIMITS.aiCodeBytes`, so it isn't sent to the AI | the professor sets those points by hand |
 
 If the AI stays down and the demo still needs suggestions, Rok sets the repository variable `AI_PROVIDER` to `fake` and runs the newest "Deploy" run again. The fake's points mean nothing, so say that when you show them, and set the variable back afterwards.
 
@@ -83,6 +84,6 @@ What the reset deletes and keeps is in `demo-data.md`. Never run it during a gat
 ## 8. During the presentation
 
 1. Show the recording of the rehearsal, or
-2. run the app on a computer: `pnpm db:reset`, then `pnpm dev`, and open `http://localhost:5173`. It has the same demo accounts and exams, needs no Cloudflare login, and grades with the AI fake. The cron runs only when you start it, with `pnpm cron`: once to close an exam, and once more for each grading job.
+2. run the app on a computer, from the repository root: `pnpm db:reset`, then `pnpm dev`, and open `http://localhost:5173`. It has the same demo accounts and exams, needs no Cloudflare login, and grades with the AI fake. The cron runs only when you start it, with `pnpm cron`: once to close an exam, and once more for each grading job.
 
 Prepare the second one on the presenting computer the day before: `pnpm install` and the first start need the internet.

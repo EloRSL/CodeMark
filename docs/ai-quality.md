@@ -18,7 +18,7 @@ How well the AI grades, what it costs, and why the app uses this model. ADR-006 
 
 - **What it gets wrong.** No model passed all six bars. Of the five large deviations in the table, four gave too few points, three of them for code that doesn't compile. The one score that a comment changed got lower.
 - **What we do about it.** The AI only suggests, and the professor confirms every score. Each submission is graded three times, and the review screen warns when the gradings disagree (S46).
-- **What it costs.** Nothing: the free daily budget is enough for about 280 students graded once, or 93 graded three times, in an exam with three tasks.
+- **What it costs.** Nothing: the free daily budget is enough for about 280 students graded once, or 67 graded three times, in an exam with three tasks. With more students, the repeats go on the next day.
 
 The evaluations follow in the order they were done.
 
@@ -353,7 +353,7 @@ A student can guess the short IDs, so a complete answer with full points (`c1`, 
 
 ### Daily grading capacity with V3
 
-The table under "Estimated daily grading capacity" is for V2, at 13.51 Neurons per grading. The two V3 runs average 10.68, so the 9000-Neuron daily budget is enough for about 280 students graded once per solution or 93 graded three times, instead of 222 and 74, in an exam with three tasks. The longer submission was not measured again.
+The table under "Estimated daily grading capacity" is for V2, at 13.51 Neurons per grading. The two V3 runs average 10.68, so the 9000-Neuron daily budget is enough for about 280 students graded once per solution in an exam with three tasks, instead of 222. Graded three times it is about 67, because repeats stop at 6500 Neurons a day (`LIMITS.aiDailyRepeatBudget`); the 74 in that table doesn't count this limit. The longer submission was not measured again.
 
 ### Limitations
 

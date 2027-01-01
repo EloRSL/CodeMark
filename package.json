@@ -10,7 +10,7 @@
     "dev": "pnpm -r --parallel dev",
     "db:reset": "pnpm --filter @codemark/api db:reset",
     "db:generate": "pnpm --filter @codemark/api db:generate",
-    "cron": "node -e \"fetch('http://localhost:8787/__scheduled').then(r => r.text()).then(console.log, () => { console.error('pnpm cron needs pnpm dev running'); process.exitCode = 1; })\"",
+    "cron": "node -e \"fetch('http://localhost:8787/cdn-cgi/handler/scheduled').then(r => r.text()).then(console.log, () => { console.error('pnpm cron needs pnpm dev running'); process.exitCode = 1; })\"",
     "test": "vitest run",
     "mutate": "stryker run && stryker run stryker.api.config.mjs",
     "e2e": "pnpm --filter @codemark/e2e e2e",

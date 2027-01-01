@@ -382,7 +382,7 @@ const jobHandlers: JobHandlers = {
 };
 ```
 
-Locally, `pnpm cron` triggers one run (wrangler's `/__scheduled` endpoint, with `wrangler dev --test-scheduled`).
+Locally, `pnpm cron` triggers one run (the `/cdn-cgi/handler/scheduled` address of `wrangler dev`).
 
 ## 5. Browser
 
