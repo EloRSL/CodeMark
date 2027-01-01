@@ -618,7 +618,9 @@ describe('ExamPage', () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByRole('heading', { name: 'exams.preview' });
+    // the exam's title in the header is the page's h1
+    expect((await screen.findByRole('heading', { name: 'exams.preview' })).tagName).toBe('H2');
+    expect(document.title).toContain(`exams.preview · ${examDetail.exam.title} · `);
     expect(apiMock.mock.calls.filter(([key]) => key === 'exams.get')).toHaveLength(1);
 
     apiMock.mockRejectedValueOnce(new NetworkError('Connection lost'));

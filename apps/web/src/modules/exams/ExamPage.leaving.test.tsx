@@ -623,6 +623,37 @@ describe('Publish, New version and a change of a published task', () => {
     expect(beforeUnload.defaultPrevented).toBe(true);
     await finish();
   });
+
+  it('send a criterion to its own endpoint (S50)', async () => {
+    const criterionId = crypto.randomUUID();
+    const taskId = server.draft.tasks[0]!.id;
+    server = {
+      ...server,
+      exam: { ...server.exam, state: 'closed' },
+      finalVersionTasks: [
+        { id: taskId, title: 'Sum', criteria: [{ id: criterionId, name: 'Loop', maxPoints: 2 }] },
+      ],
+    };
+    const finish = hold('exams.adjustCriterion', () => ({}));
+    renderExam();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Sum, Loop: exams.removeForGrade',
+        hidden: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(apiMock).toHaveBeenCalledWith('exams.adjustCriterion', {
+        params: { examId, taskId, criterionId },
+        body: { removed: true, keepAsBonus: false },
+      }),
+    );
+    expect(sent('exams.adjustTask')).toBe(false);
+    expect(
+      screen.getByRole('button', { name: 'Sum, Loop: exams.keepAsBonus', hidden: true }),
+    ).toHaveProperty('disabled', true);
+    await finish();
+  });
 });
 
 describe('a change undone while it is saved', () => {

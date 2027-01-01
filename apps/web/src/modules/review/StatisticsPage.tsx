@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { PANEL } from '@/components/ui/card';
 import { Table, Td, Th } from '@/components/ui/table';
 import { api, errorKey } from '@/lib/api';
+import { usePageTitle } from '@/lib/pageTitle';
 
 /** The professor's class statistics of a closed exam (A2-statistika). */
 export function StatisticsPage() {
@@ -26,6 +27,7 @@ export function StatisticsPage() {
   });
   const error = statistics.error ?? exam.error;
   const summary = exam.data?.exam;
+  usePageTitle(t('statistics.title'), summary?.title);
 
   return (
     <div className="-m-4 min-h-[calc(100dvh-4rem)] bg-background sm:-m-6">

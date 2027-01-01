@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { forceParsing, indentUnit } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Language } from '@codemark/contracts';
 import { CodeEditor } from './CodeEditor';
 
 afterEach(cleanup);
@@ -47,6 +49,18 @@ describe('CodeEditor', () => {
     await coloured('1'); // in Python only the number has a colour
     rerender(<CodeEditor value="const n = 1" autocomplete={false} language="javascript" />);
     await coloured('const');
+  });
+
+  it('lets the keyboard reach code that is only to read, so a long line can be scrolled', () => {
+    const { container, rerender } = render(
+      <CodeEditor value="x = 1" autocomplete={false} label="Code" readOnly />,
+    );
+    const content = () => container.querySelector('.cm-content')!;
+    const attributes = () =>
+      ['tabindex', 'aria-readonly', 'aria-label'].map((name) => content().getAttribute(name));
+    expect(attributes()).toEqual(['0', 'true', 'Code']);
+    rerender(<CodeEditor value="x = 1" autocomplete={false} label="Code" />);
+    expect(attributes()).toEqual([null, null, 'Code']);
   });
 
   it('drops the minimum height with fitContent, for a short read-only code', () => {
@@ -114,7 +128,7 @@ describe('CodeEditor', () => {
     expect(view.state.facet(EditorView.editable)).toBe(true);
   });
 
-  it.each([
+  it.each<[string, string, string, Language?]>([
     ['four spaces, as Python code usually is', 'def f(n):\n    total = 0', '    '],
     ['four spaces in a new block', 'x = 1\ndef f(n):', '    '],
     ['two spaces in code that has two', 'def f(n):\n  total = 0', '  '],
@@ -129,8 +143,159 @@ describe('CodeEditor', () => {
     ['four below a comment further in', 'def f(n):\n        # why\n    x = 1', '    '],
     ['two in a block that has only a comment yet', 'def f(n):\n  # your code', '  '],
     ['two inside a method of a class', 'class A:\n  def f(self):\n    x = 1', '    '],
-  ])('indents by %s', (_, code, indent) => {
-    const { container } = render(<CodeEditor value={code} autocomplete={false} />);
+    ['two in JavaScript without a block yet', 'function f(n) {', '  ', 'javascript'],
+    ['four in JavaScript that has four', 'function f(n) {\n    let x = 0;', '    ', 'javascript'],
+    [
+      'four in a new JavaScript block',
+      'function f() {\n    g();\n}\nif (a) {',
+      '    ',
+      'javascript',
+    ],
+    ['a tab in JavaScript that has tabs', 'function f(n) {\n\tlet x = 0;', '\t', 'javascript'],
+    ['four after a JavaScript comment', 'if (a) { // why\n\n    b();', '    ', 'javascript'],
+    [
+      'four below a JavaScript comment with an example',
+      '/**\n * f({\n *   a: 1,\n * })\n */\nfunction f(o) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript comment further in',
+      'if (a) {\n        // why\n    b();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below a long JavaScript comment that is less far in',
+      'if (a) {\n/* why\n *\n * it is\n */\n    b();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript whose parameters are further in',
+      'function f(\n    a,\n) {\n  g();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript object that starts on the line of its bracket',
+      'const p = { x: 1,\n            y: 2 };\nif (a) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four in JavaScript with a comment before the code',
+      'function f() {\n    /* x */ if (a) {\n        g();',
+      '        ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript comment without stars',
+      '/*\nf({\n  a: 1\n})\n*/\nfunction f(o) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript text of several lines',
+      'g("x");\nconst a = `\nf({\n  \\`a: 1\n})`;\nif (a) {\n    g();',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four below JavaScript texts that look like comments',
+      `const a = ["/*", '/*', "\\"/*", '\\'/*']; // /* \`\nif (a) {\n    g();`,
+      '    ',
+      'javascript',
+    ],
+    [
+      'two in a JavaScript block that has only a long comment at its start',
+      'function f() {\n/*\n * todo\n */',
+      '  ',
+      'javascript',
+    ],
+    [
+      'four in a JavaScript block that has only a /* */ comment yet',
+      'function f(n) {\n    /* your code */',
+      '    ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript with a template inside a template',
+      "const a = `${b.map((x) => `\n  it's {\n      c\n  }`)}`;\nfunction f() {\n  g();",
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript with a backtick in a regular expression',
+      'const r = /`/;\nconst t = `\nul {\n    c\n}`;\nfunction f() {\n  g();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in JavaScript with a bracket at the end of a comment',
+      'const a = b // {\n    + c;\nfunction f() {\n  g();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two below an empty JavaScript block that ends further in',
+      'f(function () {\n    });\nfunction g() {\n  b();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two below a JavaScript object that is further in',
+      'f({\n      a: 1,\n    });\nfunction g() {\n  b();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in a JavaScript class below such an object',
+      'f({\n      a: 1,\n});\nclass A {\n  b = 1;',
+      '  ',
+      'javascript',
+    ],
+    [
+      'two in a JavaScript switch below such an object',
+      'f({\n      a: 1,\n});\nswitch (a) {\n  case 1:',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four in a JavaScript object without any block',
+      'const a = {\n    b: 1,',
+      '    ',
+      'javascript',
+    ],
+    [
+      'two below a JavaScript block that is very far in',
+      'if (a) {\n         b();\n}\nif (c) {\n  d();',
+      '  ',
+      'javascript',
+    ],
+    [
+      'four below a JavaScript block of tabs and spaces',
+      '\tif (a) {\n    b();\n\t}\nif (c) {\n    d();',
+      '    ',
+      'javascript',
+    ],
+    ['two tabs in JavaScript that starts a tab in', '\tif (a) {\n\t\tb();', '\t\t', 'javascript'],
+    [
+      'four in a JavaScript block that has only a comment yet',
+      'function f(n) {\n    // your\n      // code',
+      '    ',
+      'javascript',
+    ],
+    [
+      'four inside a JavaScript generator',
+      'class A {\n    * f() {\n        g();',
+      '        ',
+      'javascript',
+    ],
+  ])('indents by %s', (_, code, indent, language) => {
+    const { container } = render(
+      <CodeEditor value={code} autocomplete={false} language={language} />,
+    );
     const view = getEditor(container);
     const enter = () =>
       runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'Enter' }), 'editor');
@@ -139,15 +304,37 @@ describe('CodeEditor', () => {
     expect(view.state.doc.toString()).toBe(`${code}\n${indent}`);
   });
 
-  it.each([
+  it('indents long JavaScript by its own step once CodeMirror has read all of it', () => {
+    const code = `${'x = [1, 2];\n'.repeat(8_000)}if (a) {\n    b();`;
+    const { container } = render(
+      <CodeEditor value={code} autocomplete={false} language="javascript" />,
+    );
+    const view = getEditor(container);
+    act(() => void forceParsing(view, code.length, 10_000)); // it goes on in the background
+    expect(view.state.facet(indentUnit)).toBe('    ');
+  });
+
+  it.each<[string, string, Language?]>([
     ['many empty lines', `"""\nif 0${':#'.repeat(25_600)}\n${'\n'.repeat(51_000)}"""\n`],
     // line breaks for a regular expression, but not for Python
     ['U+2028', `if 0${':#'.repeat(51_000)}\u2028`],
     ['U+2029', `if 0${':#'.repeat(51_000)}\u2029`],
-  ])('opens code made to slow it down at once: %s', (_, code) => {
+    ['JavaScript that takes long to parse', '(a='.repeat(34_000), 'javascript'],
+  ])('opens code made to slow it down at once: %s', (_, code, language) => {
     // a student could send this: the professor's review screen stood still for 9 seconds
     const start = performance.now();
-    render(<CodeEditor value={code} autocomplete={false} readOnly />);
+    render(<CodeEditor value={code} autocomplete={false} readOnly language={language} />);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('reads the blocks of a very long JavaScript line at once', () => {
+    // side by side: the parser itself can run out of stack on thousands of nested ones
+    const code = ' '.repeat(100_000) + '{a}'.repeat(17_000);
+    const { container } = render(
+      <CodeEditor value={code} autocomplete={false} readOnly language="javascript" />,
+    );
+    const start = performance.now();
+    expect(forceParsing(getEditor(container), code.length, 10_000)).toBe(true);
     expect(performance.now() - start).toBeLessThan(2000);
   });
 

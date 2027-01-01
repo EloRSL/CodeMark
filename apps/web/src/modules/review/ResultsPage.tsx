@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
+import { usePageTitle } from '@/lib/pageTitle';
 import { useExamStatus } from '@/lib/status';
 import { pointsOf } from '@/modules/exams/criteria';
 
@@ -38,14 +39,14 @@ export function ResultsPage() {
 
   const index = results.data?.tasks.findIndex((task) => task.taskId === taskId) ?? -1;
   const open = results.data?.released ? results.data.tasks[index] : undefined;
+  const title = open ? open.title : t('results.title');
+  usePageTitle(title);
 
   return (
     <div className="-m-4 min-h-[calc(100dvh-4rem)] bg-background sm:-m-6">
       <HeaderSlot back={open ? `/exams/${examId}/results` : `/exams/${examId}`} />
       <div className="mx-auto max-w-[960px] space-y-4 px-4 py-8">
-        <h1 className="text-[28px] font-bold break-words">
-          {open ? open.title : t('results.title')}
-        </h1>
+        <h1 className="text-[28px] font-bold break-words">{title}</h1>
 
         {/* A failed reload keeps the old data, so the results stay on screen under the error. */}
         {results.isError && <Alert>{t(errorKey(results.error))}</Alert>}
@@ -150,6 +151,7 @@ function TaskDetail({ task, number }: { task: TaskResult; number: number }) {
             fitContent
             autocomplete={false}
             language={language}
+            label={t('results.submittedCode')}
           />
         </Card>
       )}
@@ -169,15 +171,20 @@ function CriteriaCard({
   action?: ReactNode;
 }) {
   const { t } = useTranslation();
+  // a task whose criteria are all removed without bonus counts as a removed task (S50)
+  const allRemoved =
+    task.criteria.length > 0 &&
+    task.criteria.every((criterion) => criterion.removed && !criterion.keepAsBonus);
+  const excluded = allRemoved || (task.removed && !task.keepAsBonus);
   return (
     <Card className="gap-2 p-6">
       <section className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold break-words">{title}</h2>
-            {task.removed && (
+            {(task.removed || allRemoved) && (
               <p className="text-[13px] text-muted-foreground">
-                {t(task.keepAsBonus ? 'results.bonus' : 'results.removed')}
+                {t(excluded ? 'results.removed' : 'results.bonus')}
               </p>
             )}
             <p className="text-sm">
@@ -201,7 +208,19 @@ function CriteriaCard({
             <tbody>
               {task.criteria.map((criterion) => (
                 <tr key={criterion.criterionId} className="align-top [&>td]:py-3 [&>td]:pr-3">
-                  <td>{criterion.name}</td>
+                  <td>
+                    {criterion.name}
+                    {criterion.removed && (
+                      <p className="text-[13px] text-muted-foreground">
+                        {/* points count only where every removal keeps them as a bonus (S50) */}
+                        {t(
+                          criterion.keepAsBonus && !excluded
+                            ? 'results.criterionBonus'
+                            : 'results.criterionRemoved',
+                        )}
+                      </p>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap">
                     {criterion.points === null
                       ? t('results.noPoints')

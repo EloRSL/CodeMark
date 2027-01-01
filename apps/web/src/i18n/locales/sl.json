@@ -45,7 +45,9 @@
         "results": "Rezultati preverjanja",
         "passed": "Uspešni testi: {{passed}} od {{total}}",
         "submitted": "Naloga oddana",
-        "caption": "Kodo lahko pred oddajo preverite z javnimi testi."
+        "caption": "Kodo lahko pred oddajo preverite z javnimi testi.",
+        "stop": "Ustavi animacijo",
+        "play": "Predvajaj animacijo"
       }
     },
     "home": {
@@ -110,6 +112,7 @@
     "defaultCriterionName": "Pravilnost",
     "tests": "Testi",
     "addCriterion": "Dodaj merilo",
+    "criterionNumber": "Merilo {{number}}",
     "removeCriterion": "Odstrani merilo",
     "removeTest": "Odstrani test",
     "keepAsBonus": "Obdrži kot bonus",
@@ -141,6 +144,9 @@
       "excluded": "Izključena iz ocenjevanja"
     },
     "restoreTask": "Vrni nalogo",
+    "restoreCriterion": "Vrni merilo",
+    "restoreAfterReleaseConfirm": "Če to po objavi vrnete v oceno, se največje število točk študentov takoj poveča, ocene z nepotrjenimi točkami pa se znižajo. Nadaljujem?",
+    "criterionExcluded": "Izključeno iz ocenjevanja",
     "removeForGrade": "Odstrani iz ocene",
     "downloadCsv": "Prenesi CSV ocen",
     "hiddenTests": "Skriti testi",
@@ -294,6 +300,7 @@
     "testInput": "Vhod",
     "expectedOutput": "Pričakovan izpis",
     "actualOutput": "Dobljen izpis",
+    "emptyOutput": "(brez izpisa)",
     "testStderr": "Izpis napak",
     "testTimedOut": "Časovna omejitev je prekoračena",
     "testExitCode": "Izhodna koda: {{code}}",
@@ -313,6 +320,10 @@
     "nameWarning": "V kodo ne pišite svojega imena.",
     "timeLeft": "Preostali čas",
     "timeIsUp": "Čas je potekel",
+    "timeLeftUnder_one": "Do konca je manj kot {{count}} minuta.",
+    "timeLeftUnder_two": "Do konca sta manj kot {{count}} minuti.",
+    "timeLeftUnder_few": "Do konca so manj kot {{count}} minute.",
+    "timeLeftUnder_other": "Do konca je manj kot {{count}} minut.",
     "opensAt": "Izpit se začne ob {{time}}.",
     "taskChanged": "Naloge izpita so se spremenile.",
     "canSubmitAgain": "Ta naloga se je spremenila. Oddate jo lahko ponovno.",
@@ -390,6 +401,8 @@
     "checkMissing": "Skriti preizkusi: ni rezultata",
     "removed": "Odstranjena iz ocene.",
     "bonus": "Odstranjena iz ocene; njene točke štejejo kot bonus.",
+    "criterionRemoved": "Odstranjeno iz ocene.",
+    "criterionBonus": "Odstranjeno iz ocene; njegove točke štejejo kot bonus.",
     "columns": {
       "criterion": "Merilo",
       "points": "Točke",
@@ -520,6 +533,8 @@
     "sourceTests": "iz testov",
     "sourceAi": "predlog UI",
     "autosave": "Spremembe se shranijo samodejno.",
+    "scoreSaved": "Shranjeno: {{criterion}}",
+    "quotedLines": "Navedene vrstice: {{lines}}",
     "unsavedConfirm": "Ocena ni shranjena. Želite vseeno zapustiti stran?",
     "total": "Skupaj: {{total, number}} od {{max, number}}",
     "confirmAndNext": "Potrdi oceno in nadaljuj",

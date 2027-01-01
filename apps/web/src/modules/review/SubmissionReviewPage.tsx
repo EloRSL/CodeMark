@@ -1,6 +1,7 @@
 import {
   ConfirmBody,
   type Criterion,
+  type ExamForProfessor,
   LIMITS,
   type ScoreRecord,
   type SubmissionReview as Review,
@@ -9,7 +10,7 @@ import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlocker, useLocation, useNavigate, useParams } from 'react-router';
+import { useBlocker, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { useSignOutGuard } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ import { TestCase } from '@/components/ui/test-case';
 import { Textarea } from '@/components/ui/textarea';
 import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
+import { usePageTitle } from '@/lib/pageTitle';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { ScoreHistory } from './ScoreHistory';
 import { storeInQueue, type QueueState } from './ReviewQueueList';
@@ -128,6 +130,21 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
     onSettled: refresh,
   });
 
+  const student = review.data?.submission;
+  const name =
+    student &&
+    (student.enrolmentNo ? `${student.studentName} (${student.enrolmentNo})` : student.studentName);
+  usePageTitle(student?.studentName, useOutletContext<ExamForProfessor>().exam.title);
+  // The green button of the submission before is gone, and the focus with it: it goes to the next
+  // student's name. Not when a link in the list still has it, or when this is the first page.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const loaded = name !== undefined;
+  useEffect(() => {
+    const at = document.activeElement;
+    if (loaded && location.key !== 'default' && (at === document.body || at?.matches('main')))
+      heading.current?.focus();
+  }, [loaded]);
+
   // A failed refetch keeps the old data, so the forms and what was typed in them stay.
   const reviewError = review.isError && <Alert>{t(errorKey(review.error))}</Alert>;
   if (!review.data) {
@@ -192,11 +209,9 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
       <div className="min-w-0 flex-1 space-y-3 px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-baseline gap-x-3">
           {/* name and number as one, as the header names a student (S5) */}
-          <h1 className="text-xl font-bold break-words">
-            {submission.enrolmentNo
-              ? `${submission.studentName} (${submission.enrolmentNo})`
-              : submission.studentName}
-          </h1>
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-bold break-words outline-none">
+            {name}
+          </h2>
           <p className="text-sm text-muted-foreground">
             {task.title} ·{' '}
             {t('review.arrivedAt', {
@@ -248,7 +263,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
         </section>
 
         <div className="space-y-2">
-          <h2 className="text-[13px] font-semibold">{t('review.code')}</h2>
+          <h3 className="text-[13px] font-semibold">{t('review.code')}</h3>
           <CodeEditor
             value={submission.code}
             readOnly
@@ -256,6 +271,7 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
             autocomplete={false}
             highlightLines={quotedLines}
             language={task.language}
+            label={t('review.code')}
           />
         </div>
 
@@ -403,6 +419,9 @@ function CriterionReview({
   }
 
   const id = `criterion-${criterion.id}`;
+  const quoted = [...new Set(record?.suggestion?.quotes.map((quote) => quote.line))].sort(
+    (a, b) => a - b,
+  );
   const source = !record?.suggestion
     ? 'review.sourceNone'
     : record.suggestion.source === 'tests'
@@ -410,7 +429,16 @@ function CriterionReview({
       : 'review.sourceAi';
 
   return (
-    <section>
+    // named, or every criterion's fields are only "Points" and "Comment" to a screen reader; the
+    // margin keeps a focused field out from under the bar at the bottom
+    <section
+      role="group"
+      aria-labelledby={`${id}-name`}
+      className="[&_input]:scroll-mb-28 [&_textarea]:scroll-mb-28"
+    >
+      <p role="status" className="sr-only">
+        {confirm.isSuccess && !dirty && t('review.scoreSaved', { criterion: criterion.name })}
+      </p>
       <form
         noValidate
         className="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[180px_auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]"
@@ -425,7 +453,9 @@ function CriterionReview({
         }}
       >
         <div>
-          <h2 className="text-sm font-bold break-words">{criterion.name}</h2>
+          <h3 id={`${id}-name`} className="text-sm font-bold break-words">
+            {criterion.name}
+          </h3>
           {/* where the score comes from (S35): the professor once confirmed */}
           {record?.state === 'confirmed' ? (
             <p className="flex items-center gap-1 text-[11px] font-semibold text-primary-hover">
@@ -483,8 +513,10 @@ function CriterionReview({
               </p>
             )}
             {record.suggestion ? (
-              // no reason and nothing changed: no line and no room for one
-              (points !== String(record.suggestion.points) || record.suggestion.reason !== '') && (
+              // no reason, no quote and nothing changed: no line and no room for one
+              (points !== String(record.suggestion.points) ||
+                record.suggestion.reason !== '' ||
+                quoted.length > 0) && (
                 <p className="text-muted-foreground">
                   {/* the field holds the suggestion until the professor changes it */}
                   {points !== String(record.suggestion.points) && (
@@ -495,6 +527,12 @@ function CriterionReview({
                   {record.suggestion.reason && (
                     <span className="inline-block rounded-md bg-muted px-2 py-0.5">
                       {record.suggestion.reason}
+                    </span>
+                  )}
+                  {/* the code marks the lines, but not whose they are */}
+                  {quoted.length > 0 && (
+                    <span className="ml-1.5 text-xs">
+                      {t('review.quotedLines', { lines: quoted.join(', ') })}
                     </span>
                   )}
                 </p>

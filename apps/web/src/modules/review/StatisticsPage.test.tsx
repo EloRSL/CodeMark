@@ -74,6 +74,7 @@ describe('StatisticsPage', () => {
       'Easy',
     ]);
     expect(rows[1]!.textContent).toMatch(/25\s%/); // Slovene spaces the sign
+    expect(document.title).toMatch(/^statistics\.title · /);
   });
 
   it('shows no made-up numbers before anything is confirmed', async () => {

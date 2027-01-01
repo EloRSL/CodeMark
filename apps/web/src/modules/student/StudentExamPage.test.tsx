@@ -220,6 +220,37 @@ const openStatus: ExamStatus = {
   latestNoticeId: 0,
 };
 describe('StudentExamPage', () => {
+  it('tells a screen reader when little time is left, once for each mark, and when it is up', async () => {
+    submissionsApi.mockResolvedValue({ receipts: [] });
+    vi.mocked(useExamStatus).mockReturnValue({
+      status: openStatus,
+      serverOffsetMs: 0,
+      error: null,
+      refresh: vi.fn(),
+    });
+    const said = (remainingMs: number | null) => {
+      vi.mocked(useCountdown).mockReturnValue(remainingMs);
+      page.rerenderPage();
+      return announcement()!.textContent;
+    };
+    const announcement = () => document.querySelector('p.sr-only[role=status]');
+    const page = renderPage();
+    const region = announcement();
+    const minute = 60_000;
+    expect(said(null)).toBe('');
+    expect(said(10 * minute + 1)).toBe('');
+    expect(said(10 * minute)).toBe('Less than 10 minutes left.');
+    expect(said(5 * minute + 1)).toBe('Less than 10 minutes left.');
+    expect(said(5 * minute)).toBe('Less than 5 minutes left.');
+    expect(said(minute)).toBe('Less than 1 minute left.');
+    expect(said(0)).toBe('Time is up');
+    expect(announcement()).toBe(region); // the same element all along
+
+    // who has finished has no time left to run out
+    page.rerenderPage({ ...detail, finishedAt: '2026-12-08T11:00:00.000Z' });
+    expect(announcement()!.textContent).toBe('');
+  });
+
   it('reloads failed exam details after status recovery without losing code', async () => {
     submissionsApi.mockResolvedValue({ receipts: [] });
     vi.mocked(api<'exams.get'>).mockResolvedValueOnce(detail);
@@ -853,7 +884,8 @@ describe('StudentExamPage', () => {
     renderPage();
 
     expect(screen.getByText('00:00')).toBeTruthy();
-    expect(screen.getByText('Time is up')).toBeTruthy();
+    // under the countdown, and in the text for a screen reader
+    expect(screen.getAllByText('Time is up')).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit for grading' }));
 
@@ -1606,12 +1638,10 @@ describe('StudentExamPage, finishing early (S53)', () => {
     await dialog.findAllByRole('listitem');
     fireEvent.click(dialog.getByRole('button', { name: 'Finish exam' }));
 
-    await vi.waitFor(() =>
-      expect(dialog.getByRole('button', { name: 'Back to the exam' })).toHaveProperty(
-        'disabled',
-        true,
-      ),
-    );
+    // the dialog put the focus on it, so it keeps that while it is off (Button)
+    const back = dialog.getByRole('button', { name: 'Back to the exam' });
+    await vi.waitFor(() => expect(back.getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(back);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.getByRole('dialog')).toBeTruthy();
     await act(async () => done({ finishedAt }));
@@ -1883,12 +1913,17 @@ describe('StudentExamPage, the language of a task (S55)', () => {
   const input = 'CREATE TABLE t(a TEXT DEFAULT "x\'y");';
   const publicTests = [{ id: crypto.randomUUID(), input, expectedOutput: 'a|NULL' }];
 
-  it('names SQL, says where the tables are, and shows the tests without quotes', async () => {
+  it('names SQL, says where the tables are, and quotes only the text in the rows', async () => {
     open({ ...makeTask('Averages'), language: 'sql', publicTests });
     expect(await screen.findByText('SQL')).toBeTruthy();
     expect(screen.getByText(hint)).toBeTruthy();
-    expect(screen.getByText(input)).toBeTruthy();
-    expect(screen.getByText('a|NULL')).toBeTruthy();
+    // the hint is one article and the test another
+    const shown = screen
+      .getAllByRole('article')
+      .map((one) => one.textContent)
+      .join();
+    expect(shown).toContain(input);
+    expect(shown).toContain("'a'|NULL");
     expect(screen.getByRole('textbox').dataset.language).toBe('sql');
   });
 

@@ -242,6 +242,13 @@ export function StudentExamPage({
     </div>
   );
 
+  // For a screen reader, which can't see the countdown: when it passes 10, 5 and 1 minutes and when
+  // the time is up. The text changes only then, so it isn't read out every second.
+  const mark =
+    remainingMs === null || finishedAt !== null
+      ? undefined
+      : [0, 1, 5, 10].find((minutes) => remainingMs <= minutes * 60_000);
+
   return (
     <div
       className={cn(
@@ -264,6 +271,11 @@ export function StudentExamPage({
       )}
 
       <div hidden={hidden}>
+        {/* always here, also empty: a new element's text isn't always read out */}
+        <p role="status" className="sr-only">
+          {mark !== undefined &&
+            (mark === 0 ? t('student.timeIsUp') : t('student.timeLeftUnder', { count: mark }))}
+        </p>
         {/* not while hidden: the header is outside this div */}
         {!hidden && (
           <HeaderSlot

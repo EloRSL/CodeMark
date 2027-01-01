@@ -110,6 +110,7 @@ describe('ExamsPage create form', () => {
     const first = fillCreateForm('2027-03-28T02:30', '2027-03-28T10:00');
     expect(first).toMatchObject({ opens: skipped, closes: null });
     expect([describedBy('Čas odpiranja'), describedBy('Čas zapiranja')]).toEqual([skipped, null]);
+    expect(document.title).toBe('Izpiti · CodeMark');
     expect(first.create).toHaveProperty('disabled', true);
     cleanup();
     const second = fillCreateForm('2027-03-27T10:00', '2027-03-28T02:15');

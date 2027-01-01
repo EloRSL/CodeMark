@@ -5,18 +5,18 @@ import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { sql, SQLite } from '@codemirror/lang-sql';
 import { autocompletion } from '@codemirror/autocomplete';
-import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
-import { tags } from '@lezer/highlight';
+import { HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import {
   Annotation,
   Compartment,
   EditorState,
+  StateField,
   Transaction,
   type Extension,
 } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
 import { cn } from 'cn';
-import { PYTHON_COLOURS } from './pythonColours';
+import { CODE_COLOURS } from './codeColours';
 
 export interface CodeEditorProps {
   value: string;
@@ -57,11 +57,47 @@ function blockIndent(code: string): string {
 const BLOCK_HEADER =
   /^([ \t]*)(?:async[ \t]+)?(?:def|class|if|elif|else|for|while|with|try|except|finally|match|case)\b.*:[ \t]*(?:#.*)?$/s;
 
+/**
+ * The same for JavaScript, else two spaces. It reads the tree the editor has parsed so far: parsing
+ * here would take half a minute for code made to slow it down.
+ */
+function javascriptIndent(state: EditorState): string {
+  let fallback: string | undefined; // the step of a comment or an object, for code without a block
+  const cursor = syntaxTree(state).cursor();
+  do {
+    if (cursor.name !== '{') continue;
+    const header = state.doc.lineAt(cursor.from);
+    const stepTo = (pos: number) => {
+      const line = state.doc.lineAt(pos);
+      if (line.number === header.number) return undefined; // only for speed, on a very long line
+      const indent = /^[ \t]*/.exec(header.text)![0];
+      return line.text.startsWith(indent)
+        ? /^( {1,8}|\t)\S/.exec(line.text.slice(indent.length))?.[1]
+        : undefined;
+    };
+    let next = cursor.node.nextSibling;
+    for (; next?.name.endsWith('Comment'); next = next.nextSibling) fallback ??= stepTo(next.from);
+    // an error is where an open block ends, not code
+    if (!next || next.type.isError || next.name === '}') continue;
+    const step = stepTo(next.from);
+    if (step && /^(Block|ClassBody|SwitchBody)$/.test(next.parent!.name)) return step;
+    fallback ??= step;
+  } while (cursor.next());
+  return fallback ?? '  ';
+}
+// with the tree, which CodeMirror finishes in the background for long code
+const javascriptIndentField = StateField.define({
+  create: javascriptIndent,
+  update: (indent, { startState, state }) =>
+    syntaxTree(state) === syntaxTree(startState) ? indent : javascriptIndent(state),
+  provide: (field) => indentUnit.from(field),
+});
+
 // a Record, so a new language doesn't compile until it's here
 const languages: Record<Language, Extension> = {
   python: [python(), indentUnit.compute(['doc'], ({ doc }) => blockIndent(doc.toString()))],
   sql: sql({ dialect: SQLite }),
-  javascript: javascript(),
+  javascript: [javascript(), javascriptIndentField],
 };
 
 const languageConfig = new Compartment();
@@ -76,7 +112,12 @@ function labelExtension(label: string | undefined) {
 const externalUpdate = Annotation.define<boolean>();
 
 function readOnlyExtension(readOnly: boolean) {
-  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
+  return [
+    EditorState.readOnly.of(readOnly),
+    EditorView.editable.of(!readOnly),
+    // code that can't be edited is no stop for the Tab key by itself, and the arrow keys scroll it
+    EditorView.contentAttributes.of(readOnly ? { tabindex: '0', 'aria-readonly': 'true' } : {}),
+  ];
 }
 
 function autocompleteExtension(enabled: boolean) {
@@ -104,18 +145,7 @@ function highlightExtension(lines: number[]) {
   });
 }
 
-const codeColours = syntaxHighlighting(
-  HighlightStyle.define([
-    { tag: tags.comment, color: PYTHON_COLOURS.comment },
-    { tag: tags.string, color: PYTHON_COLOURS.string },
-    { tag: tags.keyword, color: PYTHON_COLOURS.keyword },
-    { tag: [tags.number, tags.bool, tags.null], color: PYTHON_COLOURS.number },
-    {
-      tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
-      color: PYTHON_COLOURS.function,
-    },
-  ]),
-);
+const codeColours = syntaxHighlighting(HighlightStyle.define(CODE_COLOURS));
 
 const editorTheme = EditorView.theme({
   '&': {
@@ -134,6 +164,8 @@ const editorTheme = EditorView.theme({
   },
   '.cm-highlighted-code-line': {
     backgroundColor: 'var(--warning-bg)',
+    // the background alone is too pale to see for some
+    boxShadow: 'inset 3px 0 0 var(--warning)',
   },
 });
 

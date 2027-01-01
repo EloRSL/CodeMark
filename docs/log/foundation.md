@@ -4,9 +4,19 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ## Added
 
+### `usePageTitle(...parts)`
+- Where: `apps/web/src/lib/pageTitle.ts`; every page calls it.
+- What: the page's name in the browser's tab, which a screen reader says first, for example "Students · Exam 1 · CodeMark". Call it before any early return, and pass what is still loading as undefined.
+- Added: 2026-12-30.
+
+### The focus stays where the user is
+- Where: `Button` in `apps/web/src/components/ui/button.tsx`, `AppFrame` in `app-header.tsx`, `leaveRow(button)` in `apps/web/src/lib/leaveRow.ts`.
+- What: a `Button` that turns off while it has the focus keeps it, with `aria-disabled` instead of `disabled`, and does nothing while it is off. `AppFrame` puts the focus on the page when opening it left it nowhere. Call `leaveRow` before you remove the row of the pressed button: the row needs `data-row`, and the focus goes to the next one.
+- Added: 2026-12-30.
+
 ### The languages' names, and `TestCase`'s `language` (S55)
-- Where: the texts `languages.*`; `apps/web/src/components/ui/test-case.tsx`.
-- What: the names of the languages, the same in both translations. `TestCase` shows a value as a Python literal, and as plain text for a task in another language.
+- Where: the texts `languages.*`; `apps/web/src/components/ui/test-case.tsx`, `apps/web/src/lib/editor/testValue.tsx`.
+- What: the names of the languages, the same in both translations. `testValue` colours a test's value by the task's language: a Python or JavaScript literal, an SQL input as SQL, SQL output rows cell by cell. `TestCase` says so when an SQL or JavaScript program printed nothing.
 - Added: 2026-12-27.
 
 ### `NumberInput`
