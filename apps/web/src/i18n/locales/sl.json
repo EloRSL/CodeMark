@@ -45,7 +45,9 @@
         "results": "Rezultati preverjanja",
         "passed": "Uspešni testi: {{passed}} od {{total}}",
         "submitted": "Naloga oddana",
-        "caption": "Kodo lahko pred oddajo preverite z javnimi testi."
+        "caption": "Kodo lahko pred oddajo preverite z javnimi testi.",
+        "stop": "Ustavi animacijo",
+        "play": "Predvajaj animacijo"
       }
     },
     "home": {
