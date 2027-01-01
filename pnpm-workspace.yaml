@@ -29,7 +29,7 @@ catalog:
   cn: 0.5.2 # shadcn CLI
   codemirror: 6.0.2
   drizzle-orm: 0.45.4
-  hono: 4.13.19
+  hono: 4.13.28
   i18next: 27.2.1
   pyodide: 314.0.8
   radix-ui: 1.8.1 # shadcn CLI
@@ -41,7 +41,7 @@ catalog:
   tailwindcss: 4.3.5
   zod: 4.6.7
   # Build, test and lint (dev only)
-  '@cloudflare/vitest-plugin': 1.8.5
+  '@cloudflare/vitest-plugin': 1.11.1
   '@eslint/js': 10.0.1
   '@playwright/test': 1.65.1
   # mutation testing: changes the code and checks that a test fails (pnpm mutate)
@@ -72,4 +72,12 @@ catalog:
   tsx: 4.23.15
   vite: 8.3.8
   vitest: 5.1.1
-  wrangler: 4.165.0
+  wrangler: 4.172.1
+
+# Fixed versions of packages that other packages pin to one with a security advisory.
+# Remove a line once `pnpm why <package>` shows its parents asking for a fixed version themselves.
+overrides:
+  minimatch: 11.0.33 # Stryker asks for 10.2, the shadcn CLI for 10
+  qs: 6.17.2 # Stryker's typed-rest-client pins 6.15.1
+  ws: 8.23.4 # miniflare (wrangler) pins 8.23.1
+  '@esbuild-kit/core-utils>esbuild': 0.25.12 # drizzle-kit's old loader asks for 0.18
