@@ -62,7 +62,7 @@ function GrowingTextarea({ className, ...props }: ComponentProps<typeof Textarea
 
 /** The widths of the design's columns; the two fields share what is left on a narrower window. */
 const ROW =
-  'sm:grid sm:grid-cols-[94px_minmax(0,43fr)_minmax(0,33fr)_128px] sm:items-start sm:gap-3';
+  'sm:grid sm:grid-cols-[minmax(0,43fr)_minmax(0,33fr)_80px_6rem] sm:items-start sm:gap-3';
 
 /** One test of a task, or of an AI draft of its tests. */
 function TestRow({
@@ -90,20 +90,6 @@ function TestRow({
       tabIndex={-1}
       className={`${ROW} flex flex-col gap-3`}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="w-fit sm:mt-1"
-        aria-label={t('exams.removeTest')}
-        onClick={(event) => {
-          leaveRow(event.currentTarget);
-          onRemove();
-        }}
-      >
-        <MinusCircleIcon aria-hidden="true" />
-        {t('exams.remove')}
-      </Button>
       <Field data-invalid={inputError !== null}>
         <FieldTitle className="sm:sr-only">{t('exams.fields.testInput')}</FieldTitle>
         <GrowingTextarea
@@ -143,6 +129,20 @@ function TestRow({
           {t('exams.fields.hiddenTest')}
         </FieldLabel>
       </Field>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-fit sm:mt-1"
+        aria-label={t('exams.removeTest')}
+        onClick={(event) => {
+          leaveRow(event.currentTarget);
+          onRemove();
+        }}
+      >
+        <MinusCircleIcon aria-hidden="true" />
+        {t('exams.remove')}
+      </Button>
     </div>
   );
 }
@@ -173,10 +173,10 @@ export function TaskTestsSection({
   // from sm up the rows hide their own titles, so their tests and the AI's draft need these
   const columnTitles = (
     <div aria-hidden="true" className={`${ROW} hidden text-sm font-semibold text-muted-foreground`}>
-      <span />
       <span>{t('exams.fields.testInput')}</span>
       <span>{t('exams.fields.testOutput')}</span>
       <span className="text-center">{t('exams.fields.hiddenTest')}</span>
+      <span />
     </div>
   );
 

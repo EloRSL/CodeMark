@@ -36,7 +36,7 @@ export function TaskEditor({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-8">
       <TaskTextSection
         task={task}
         update={update}

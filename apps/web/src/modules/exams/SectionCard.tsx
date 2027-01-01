@@ -6,9 +6,9 @@ export function SectionCard({ title, children }: { title: string; children: Reac
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-4 border-t pt-5 first:border-t-0 first:pt-0"
+      className="flex flex-col gap-4 border-t pt-6 first:border-t-0 first:pt-0"
     >
-      <h2 id={titleId} className="text-base font-bold">
+      <h2 id={titleId} className="text-xl font-bold">
         {title}
       </h2>
       {children}

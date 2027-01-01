@@ -44,12 +44,12 @@ No dark mode.
 - **Figtree** for all text (`font-sans`), **IBM Plex Mono** for code, test input and output, IDs and hashes (`font-mono`). Both come from `@fontsource` packages in the build; never a font from another site.
 - Weights: 400, 600 and 700 for Figtree; 400 and 500 for IBM Plex Mono.
 
-| Role                                                    | Size / weight                      |
-| ------------------------------------------------------- | ---------------------------------- |
-| Page title, grade on the results page                   | 28 (`text-[28px]`) / 700; grade 48 |
-| Exam header, task title, dialog title                   | `text-xl` (20) / 700               |
-| Section title, instructions, body text, field, button   | `text-base` or `text-sm`           |
-| Table head, hint, meta text, badge, code and test input | `text-sm` / `text-xs`              |
+| Role                                                     | Size / weight                      |
+| -------------------------------------------------------- | ---------------------------------- |
+| Page title, grade on the results page                    | 28 (`text-[28px]`) / 700; grade 48 |
+| Exam header, task title, dialog and editor section title | `text-xl` (20) / 700               |
+| Other section titles, instructions, body, field, button  | `text-base` or `text-sm`           |
+| Table head, hint, meta text, badge, code and test input  | `text-sm` / `text-xs`              |
 
 Only the Tailwind steps `text-xs`, `text-sm`, `text-base`, `text-xl`, `text-[28px]` and larger: no 11, 13 or 15 px.
 
