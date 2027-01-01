@@ -135,6 +135,7 @@ Index `(exam_id, id)` for the newest notice, and `(exam_id, user_id, id)` for th
 | settings | text (JSON) | `ExamSettings` |
 | draft | text (JSON) | `ExamContent`; read only by the professor's editor, publish and new version (CAP-5) |
 | draft_rev | integer | not null, default 0; one more with every saved draft, so an older one can't overwrite a newer one (`exams.saveDraft`) |
+| draft_page | text | null; the page that saved the draft, so its last save on closing can follow its own one (`exams.saveDraft` rule 3) |
 | current_version | integer | not null, default 0; 0 means not published |
 | closed_at | integer | null; set once by the cron (ADR-002) |
 | released_at | integer | null; set once by release |

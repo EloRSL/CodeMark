@@ -20,6 +20,7 @@ import {
   RunnerResponse,
   safeReturnTo,
   SandboxNextQuery,
+  SaveDraftQuery,
   SaveDraftResponse,
   type StoredTestResult,
   Task,
@@ -232,6 +233,12 @@ describe('contracts', () => {
     expect(ok(UpdateMeBody, { locale: undefined })).toBe(false);
     expect(ok(UpdateSettingsBody, { title: undefined })).toBe(false);
     expect(ok(UpdateMeBody, { locale: 'en' })).toBe(true);
+  });
+
+  it('reads closing=false in a query as false, not as a text that is there', () => {
+    const query = (closing: string) => SaveDraftQuery.parse({ rev: '3', page: id(1), closing });
+    expect(query('true')).toEqual({ rev: 3, page: id(1), closing: true });
+    expect(query('false').closing).toBe(false);
   });
 
   it('keeps firstFailure null exactly when every test passed', () => {

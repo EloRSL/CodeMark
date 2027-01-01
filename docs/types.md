@@ -425,7 +425,11 @@ type ExamForStudent = {
 
 type ExamDetail = ExamForProfessor | ExamForStudent;   // discriminated on role
 
-type SaveDraftQuery = { rev?: number };   // the draftRev the draft started from; absent: replace whatever is stored
+type SaveDraftQuery = {
+  rev?: number;                   // the draftRev the draft started from; absent: replace whatever is stored
+  page?: Uuid;                    // the page that saves, a new ID each time it loads
+  closing?: boolean;              // the last save of a page that closes: exams.saveDraft rule 3
+};
 type SaveDraftResponse = { savedAt: IsoDateTime; rev: number };   // rev: the new draftRev
 
 type UpdateSettingsBody = {
