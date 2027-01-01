@@ -1,10 +1,10 @@
 # Architecture
 
-This file fixes these things for Part 1: the components, the stack, the decisions D1 to D28, the limits, the environments and the deployment, the security rules, the capacity rules and the failure handling. The interfaces are in `types.md`, `api.md` and `internal-interfaces.md`.
+The components, the stack, the decisions D1 to D28, the limits, the environments and the deployment, the security rules, the capacity rules and the failure handling. The README has a diagram of the parts. The interfaces are in `types.md`, `api.md` and `internal-interfaces.md`, and what to do when something breaks is in `runbook.md`.
 
 ## 1. Components
 
-There are four deployed parts and three outside services.
+Four parts are ours: the Worker, the runner site, the server sandbox and the app in the browser. The others are services they use.
 
 | Component | What it is | Serves | Talks to |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Facts every agent MUST respect:
 
 ## 2. Stack
 
-These are the only runtime dependencies allowed without Rok's approval (G16). EloRSL pins their exact versions in M1.
+These are the only runtime dependencies allowed without Rok's approval (G16).
 
 | Area | Use exactly | Notes |
 | --- | --- | --- |
@@ -122,6 +122,7 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `runnerReadyMs` | 20000 | how long the app waits for the runner iframe's `ready` message, and the runner page for `clear.txt` before each request |
 | `pyodideLoadMs` | 60000 | how long the runner page waits for a new Web Worker to load Pyodide; the first load in a browser downloads about 10 MB |
 | `aiReasonChars` | 600 | |
+| `aiCodeBytes` | 20000 | a submission whose code is longer with its line numbers, as the AI gets it, isn't sent to the AI: the professor grades it by hand. 100 KB would cost hundreds of Neurons a grading, so a few of them could use up the day for every exam |
 | `aiDailyNeuronQuota` | 10000 | Workers AI free quota per UTC day |
 | `aiDailyGradingBudget` | 9000 | grading jobs stop here; the rest is for trial grading and AI drafts |
 | `aiUnavailableWaitMs` | 3600000 | wait one hour after Workers AI errors 3036 and 4006 without spending a job attempt |
@@ -143,9 +144,11 @@ All limits live in `LIMITS` in `packages/contracts/src/limits.ts` (G12). Names a
 | `reviewPageSize` | 50 | review queue items per page |
 | `identicalShown` | 5 | identical solutions that `review.queue` names for one submission (S49) |
 
-The limits test ran on 2026-11-27 on a temporary copy of the Worker on the free plan, with a 512 KB exam. CPU times: saving the exam 9 to 36 ms, publishing it 10 to 22 ms, making a new version 17 to 27 ms. A cron run took 4 to 5 ms with no job, 24 ms with one stand-in grading job, and 27 to 58 ms with two. The times were about the same for a 25 KB exam. Cloudflare stopped none of these runs. But Cloudflare allows a Worker to go over 10 ms only now and then, and it stops a Worker that does so consistently. So `jobsPerCronRun` went from 2 to 1. Those limits count for each run, and `cronRunsPerMinute` starts four runs a minute (issue #185). On 2026-12-22 four triggers started exactly four runs a minute with no job due: 4 to 13 ms of CPU, and Cloudflare stopped none. Runs with real grading jobs aren't measured separately: Rok looks for `exceededCpu` in the live site's logs after the trial run on 2026-12-28 (#185). `versionBytes` stays as it is, because a smaller exam saves barely faster (25 KB: 9 to 17 ms).
+**What was measured.** A run on the free plan has 10 ms of CPU time. Cloudflare allows a Worker to go over it now and then, and stops one that does so consistently (`exceededCpu` in the logs).
 
-The CPU benchmark (#173) ran on 2026-12-21 to 2026-12-23 on a temporary Worker with a separate D1 database, using commit `1271fa3`. CPU times were measured using `$workers.cpuTimeMs` in Workers Logs. The large exam snapshot was 524,160 bytes, and the normal snapshot was 655 bytes. The maximum recheck workload used 16 hidden tests per submission, with 10 KiB of stdout and stderr per test.
+- **Limits test, 2026-11-27**, with a 512 KB exam: saving the exam took 9 to 36 ms, publishing it 10 to 22 ms, a new version 17 to 27 ms. A cron run took 4 to 5 ms without a job, 24 ms with one stand-in grading job and 27 to 58 ms with two, so `jobsPerCronRun` went from 2 to 1. A 25 KB exam took about as long (saving it 9 to 17 ms), so `versionBytes` stays as it is. Cloudflare stopped none of these runs.
+- **Four cron runs a minute, 2026-12-22** (`cronRunsPerMinute`, issue #185), because the 10 ms count for each run: 4 to 13 ms with no job due, and none stopped. After the trial run on the live site on 2026-12-29, with real grading jobs, the logs had no `exceededCpu` either.
+- **CPU benchmark, 2026-12-21 to 2026-12-23** (issue #173), on a temporary Worker and database at commit `1271fa3`. "Large" is an exam of 524,160 bytes, "normal" one of 655 bytes. The hidden-test check had 16 tests per submission, with 10 KiB of stdout and stderr per test:
 
 | Scenario | Runs | Min (ms) | Median (ms) | Max (ms) |
 | --- | ---: | ---: | ---: | ---: |
@@ -164,7 +167,7 @@ The CPU benchmark (#173) ran on 2026-12-21 to 2026-12-23 on a temporary Worker w
 | Workers AI, normal, round 3 | 5 | 13 | 17 | 76 |
 | Idle cron, single trigger | 6 | 4 | 6.5 | 10 |
 
-All 30 Workers AI grading rounds succeeded using `@cf/google/gemma-4-26b-a4b-it`, with a total recorded usage of 224.212 Neurons. No measured invocation ended with `exceededCpu`. However, all maximum-workload recheck requests and all grading invocations exceeded 10 ms. `recheckBatchSize` stays 10 and `jobsPerCronRun` stays 1 (#173). The temporary Worker and database were deleted after testing.
+Every large check and every grading went over 10 ms, and Cloudflare stopped none of them. A smaller batch doesn't get under 10 ms, so `recheckBatchSize` stays 10 and `jobsPerCronRun` stays 1. The 30 gradings with Workers AI used 224 Neurons.
 
 ## 5. Environments and configuration
 
@@ -180,7 +183,7 @@ Worker variables and secrets. Names MUST be exactly these.
 | --- | --- | --- | --- |
 | `APP_ENV` | variable | `local`, `test`, `production` | test endpoints exist only when `test` |
 | `APP_ORIGIN` | variable | e.g. `http://localhost:5173` | Origin check, OAuth redirect URLs |
-| `RUNNER_ORIGIN` | variable | e.g. `http://localhost:5174` | not read by API code in Part 1. It is there so that `wrangler.toml` holds both origins, and the deploy workflow copies it into `VITE_RUNNER_ORIGIN` |
+| `RUNNER_ORIGIN` | variable | e.g. `http://localhost:5174` | not read by API code. It is there so that `wrangler.toml` holds both origins, and the deploy workflow copies it into `VITE_RUNNER_ORIGIN` |
 | `DEMO_MODE` | variable | `"true"` or `"false"` | `POST /api/auth/demo` |
 | `AI_PROVIDER` | variable | `fake` or `workers-ai` | grading module |
 | `AI_MODEL` | variable | a Workers AI model ID, e.g. `@cf/google/gemma-4-26b-a4b-it` | grading module |
@@ -210,8 +213,8 @@ The server sandbox runs separately from the Cloudflare deployment. Its TypeScrip
 | --- | --- |
 | `SANDBOX_API_ORIGIN` | HTTPS origin of the App Worker |
 | `SANDBOX_SECRET` | The same secret as the Worker's sandbox API secret |
-| `SANDBOX_IMAGE` | The locally available Python image pinned by SHA-256 digest |
-| `SANDBOX_TEST_IMAGE` | Image used by the Podman integration tests; unset skips those tests |
+| `SANDBOX_IMAGE` | The image built from `apps/sandbox/Containerfile`, pinned by SHA-256 digest |
+| `SANDBOX_TEST_IMAGE`, `SANDBOX_TEST_PYTHON` | Only for its tests; see `apps/sandbox/README.md` |
 
 The service opens no listening port. It polls the API, executes one batch at a time and sends bounded results back. Configuration containing secrets stays outside the repository. See `apps/sandbox/README.md` for build, testing and operation.
 
@@ -252,8 +255,8 @@ The job stops after 15 minutes; a deploy takes about a minute. Migrations go liv
 - Only `main` can use the environment `production`, so a workflow on another branch can't read the deploy credentials. If the token leaks, Rok rolls it (Cloudflare: Manage Account → Account API Tokens) and puts the new token in the environment.
 - The public Actions logs show every repository variable. `PROFESSOR_EMAILS` would hold real emails, so it stays unset until Rok decides how to set it; until then nobody gets the professor role through OAuth.
 - The four OAuth secrets are Cloudflare secrets on the Worker, set by a Cloudflare administrator with `wrangler secret put`. `apps/api/wrangler.toml` lists them under `[secrets] required`, so `wrangler types` types them and a deploy fails while one isn't set. `SANDBOX_SECRET` is set the same way but isn't required: without it the sandbox is off.
-- The `AI` binding is in `wrangler.toml`. The deployment grades with Workers AI (issue #91). To go back to the AI fake, set `AI_PROVIDER` to `fake` and deploy again.
-- The deployment's database got the four demo users on 2026-11-21; the rest of the demo seed comes with issue #91. A Cloudflare administrator loads it, and puts it back as often as needed, with the demo reset of `docs/demo-data.md` (issue #183). Only a Cloudflare administrator runs it, after a backup, and never during a gate run; while a grading job of these exams runs, it changes nothing and says so.
+- The `AI` binding is in `wrangler.toml`. The deployment grades with Workers AI. How to go back to the AI fake is in `runbook.md` section 4.
+- The deployment's database holds the demo data. A Cloudflare administrator puts it back as often as needed with the demo reset (`runbook.md` section 6).
 
 ## 6. Security rules
 
@@ -297,7 +300,7 @@ A change that touches these rules gets the security reviews in `docs/review.md` 
 | The student's browser crashes | the code is back in the editor after reload | autosave to `localStorage` every 5 seconds (S14) |
 | A cron run is late or fails | nothing | `stateOf` uses the clock; the next run closes the exam and claims jobs |
 | Endless loops in the hidden-test check | a slower progress bar | each test stops at its time limit |
-| The server sandbox cannot execute a submission | hidden-test checking may take longer | omit the failed submission; the API eventually allows the professor's browser to check it |
+| The server sandbox can't run a submission | hidden-test checking may take longer | omit the failed submission; the API eventually allows the professor's browser to check it |
 | A sandbox API response is lost | hidden-test checking may take longer | retry after `LIMITS.sandboxPollMs`, keeping pending results in memory |
 | The sandbox API rejects submitted results with HTTP 400, 404 or 409 | hidden-test checking may take longer | discard pending results, log the rejection and request the next batch |
 | A permanent sandbox API error occurs | hidden-test checking falls back to the professor's browser after the sandbox lease expires | stop the sandbox process with an error |

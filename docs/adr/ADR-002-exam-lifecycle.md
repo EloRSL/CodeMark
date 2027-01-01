@@ -30,14 +30,4 @@ Every exam is in one of five states: `draft`, `scheduled`, `open`, `closed`, `re
 
 - Deadline edge cases are tested in one place, and the Gate 1 script moves time with the fake clock in CI.
 - Every module depends on `stateOf`, so it was built first.
-- Part 2's per-student extensions change only the inside of `stateOf` and `isOnTime`, which already take `studentId`.
-
-## Action items
-
-| Item | Who | By |
-| --- | --- | --- |
-| `stateOf` and `isOnTime` with their edge-case tests | butarca | M1 |
-| The fake clock used by the Gate 1 script | EloRSL | M1 |
-| Call `stateOf` instead of comparing times | everyone | always |
-| Test that an accepted late submission is graded before and after release | bjaksic84 | M4 |
-| Tests at 1 s before closing, inside the grace period, at exactly `closes_at + 60 s`, and 1 s after | butarca | M1 |
+- A later deadline for one student (S51, not built) would change only the inside of `stateOf` and `isOnTime`, which already take `studentId`.

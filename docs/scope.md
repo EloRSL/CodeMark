@@ -1,8 +1,6 @@
 # Scope
 
-Part 1 is the basic platform. Its tasks are in Python only, and no student code runs on our server: the server stores data, checks results and calls the AI.
-
-Part 2 adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, more reliable grading, and tasks in SQL and JavaScript. Since 2026-12-16 it is built next to what is left of Part 1, by two teams (`conventions.md` section 4): the backend team builds the server side of both parts, and the frontend team every screen, with what the design still needs from the server. Everything is handed in on 2027-01-05, and both parts are used only with demo and test users.
+Part 1 is the basic platform, with tasks in Python and the hidden tests in the professor's browser. Part 2 adds a server sandbox for the hidden tests, AI drafts of rubrics and tests, more reliable grading, and tasks in SQL and JavaScript. Two teams build them (`conventions.md` section 4): the backend team the server side, and the frontend team every screen, with what the design still needs from the server. Everything is handed in on 2027-01-05, and both parts are used only with demo and test users.
 
 Rules for this file:
 
@@ -24,9 +22,9 @@ Rules for this file:
 | M5 | Gate 1 | The Gate 1 script runs on the deployed platform with the real AI. | A25 | 2026-12-30 |
 | M6 | Gate 2 and hand-in | Every screen is in the new design, and Part 2 works and is handed in: the server sandbox gives the same results as the browser runner on the shared cases and runs the hidden-test check, the AI drafts rubrics and tests, and repeated grading warns when its suggestions disagree. | A24, A31, A32, A33, A34 | 2027-01-05 |
 
-The activities (A) are those of the project plan. A0, project management, runs the whole time and ends with the final report. From M4 on, the two teams work side by side: nobody waits for the other team's part of a milestone. The screens of the Core items are in the new design by M5, but Gate 1 doesn't wait for them: it runs with the screens that are in `main`. Only 31 December and 1 January are off, for everyone. bjaksic84 has little time from 27 to 30 December, so nothing of his is due then.
+M1 to M5 are reached: Gate 1 passed on 2026-12-30 (`gate1.md`). The activities (A) are those of the project plan. A0, project management, runs the whole time and ends with the final report. Only 31 December and 1 January are off, for everyone.
 
-A scope item belongs to the activity of the milestone in its "By" column. At M3, the items under "The professor sets up an exam", "Students take the exam" and "Changes to the exam", and the accounts items, are A22; the items under "Hidden tests", "Grading after the deadline", "The professor reviews" and "Students see their results" are A23. The M3 parts of S40 and S43 (the full demo data and the Gate 1 script with the real parts) are both A22 and A23, because they test the work of both.
+**The activity of an item.** The accounts items and the ones under "The professor sets up an exam", "Students take the exam" and "Changes to the exam" are A22; the ones under "Hidden tests", "Grading after the deadline", "The professor reviews" and "Students see their results" are A23. What was left of Part 1 after M3, the new design of its screens included, is A24. S44 is A31, S45 is A32, and S46 to S56 are A33, each with its screen. A fix has the activity of the item it fixes.
 
 | Activity | Dates | Delivers |
 | --- | --- | --- |
@@ -37,30 +35,22 @@ A scope item belongs to the activity of the milestone in its "By" column. At M3,
 | A22 Exam setup and taking the exam | 2026-12-07 to 2026-12-15 | the working exam setup and exam page |
 | A23 Grading, review and results | 2026-12-07 to 2026-12-15 | the working grading, review and results |
 | A24 Finishing Part 1 | 2026-12-16 to 2026-12-30 | by M4, Part 1's server side, `docs/ai-quality.md` and the finished design; by 2026-12-30, every Part 1 screen in the new design |
-| A25 Gate 1 | 2026-12-28 to 2026-12-30 | the Gate 1 run on the deployment |
+| A25 Gate 1 | 2026-12-28 to 2026-12-30 | the Gate 1 run on the deployment (`gate1.md`) |
 | A31 Server sandbox | 2026-12-16 to 2027-01-03 | the sandbox for the hidden tests |
 | A32 AI help with exam setup | 2026-12-16 to 2027-01-03 | AI drafts of rubrics and tests |
 | A33 More reliable grading and the other Part 2 features | 2026-12-16 to 2027-01-03 | repeated grading and the Part 2 features |
 | A34 Gate 2 and hand-in | 2027-01-04 to 2027-01-05 | everything in "What we hand in" |
 
-### Who finishes what by when
+### What is left, by date
 
-**Only two dates are fixed:** the Gate 1 run on 2026-12-30 and the hand-in on 2027-01-05. Every other date is a target that keeps the order. The tasks at the top matter most, so when one takes longer, the rest moves and nobody works at night for a target. Tell Rok when yours moves, so he can shift a task to someone with time. Nothing is due on 2026-12-17, because of other courses.
+**Only the hand-in on 2027-01-05 is fixed.** The other dates keep the order. Tell Rok when yours moves.
 
-The milestones M4 to M6 now only group the work. The role files have the details of each task.
-
-| Target | lukaazman | butarca | timursic2 | bjaksic84 | EloRSL |
-| --- | --- | --- | --- | --- | --- |
-| Sun 2026-12-20 | the design of every screen by Sat 2026-12-19, with help from tzuntar; the shared parts and the app's frame | issue #110; access to the sandbox's server for timursic2 | the `AI` binding (issue #91), issue #122 | `submissions.lateDecision` with issue #132 | the design approved |
-| Wed 2026-12-23 | sign-in, the home pages, the exam list and the exam editor, with the checklist in issue #127 | each screen reviewed, fixed and merged, here and in every row below; the Gate 1 script for the deployment, tried once (issue #137) | `docs/ai-quality.md`, the CPU measurements | `exams.classList`, the late-submission test, the contracts of S44, S45 and S46 | Workers AI switched on; the three contracts approved; the checkpoint on the screens ("What can go wrong") |
-| Sat 2026-12-26 | the student exam page with issue #133, the review screen, the results and the members page | the screens | the sandbox program on its server | S45, the API side of S44, and S46 begun | nothing due |
-| **Wed 2026-12-30** | the missing Part 1 screens, with the checklist in issue #133 | the screens; `grading.trial` (issue #138) | S44, the demo seed (issue #91) | nothing due | **the Gate 1 run**, in the morning, recorded |
-| Sat 2027-01-02 | everyone: the team test (below) | | | | the list of what must be fixed |
-| Sun 2027-01-03 | the screens of S44, S45 and S46 | the screens | the clean-up of the live demo (`gate1.md`), fixes | S46 | the user guide, the draft of the presentation |
-| Mon 2027-01-04 | everyone: what is still open, one rehearsal of the presentation | | | | Gate 2 |
-| **Tue 2027-01-05** | everyone: the presentation and demo | | | | the final report, **the hand-in** |
-
-S47 to S52 and S54 to S56 have no date. Take the next one when everything of yours above is finished or waits for someone; what isn't done when we agree to stop (SC-6) stays out. EloRSL builds S55 and S56, so the teams don't wait for them.
+| Date | What |
+| --- | --- |
+| Sat 2027-01-02 | everyone: the team test (below), then the fixes it needs |
+| Sun 2027-01-03 | fixes; the screens of S49 and then S47 (lukaazman, butarca), which are left out when they aren't in `main` by the evening; the demo reset (timursic2, issue #183) |
+| Mon 2027-01-04 | Gate 2 (EloRSL); one rehearsal of the presentation, recorded; the demo reset again (timursic2); the user guide and the final report ready (EloRSL) |
+| **Tue 2027-01-05** | everyone: the presentation and demo; **the hand-in** (EloRSL) |
 
 ### What we hand in
 
@@ -68,44 +58,33 @@ The course's teaching assistant answered on 2026-12-16: around 2027-01-05 the wh
 
 Rok owns the list and everything in it that has no other name.
 
-| What | Who | Draft | Ready |
-| --- | --- | --- | --- |
-| The platform, live, with the demo accounts | both teams | 2027-01-02 | 2027-01-05 |
-| The public repository with its licence, README and docs | EloRSL | | 2027-01-05 |
-| A user guide for professors and students (`docs/guide.md`), with pictures of the new screens | EloRSL, with pictures from butarca | 2027-01-03 | 2027-01-05 |
-| The report on the AI's quality (`docs/ai-quality.md`) | whoever runs the test | | 2026-12-23 |
-| The recording of the Gate 1 run | EloRSL | | 2026-12-30 |
-| The presentation and a live demo. Each team prepares the part on its own work | EloRSL, with one person from each team | 2027-01-03 | 2027-01-04 |
-| The final report | EloRSL | in the last week | 2027-01-05 |
+| What | Who | Ready |
+| --- | --- | --- |
+| The platform, live, with the demo accounts | both teams | 2027-01-05 |
+| The public repository with its licence, README and docs | EloRSL | 2027-01-05 |
+| A user guide for professors and students, in Slovenian and English, with pictures of the screens | EloRSL | 2027-01-04 |
+| The report on the AI's quality (`ai-quality.md`) | timursic2 | ready |
+| The presentation, about 10 minutes, with a live demo | everyone | 2027-01-04 |
+| The final report, a PDF in Slovenian | EloRSL | 2027-01-05 |
 
 ### The team test
 
-On 2027-01-02 everyone takes one whole exam on the live site, in about an hour: one person is the professor, the others are students, on their own computers and one on a phone. Rok opens one issue for the whole test, and each person writes all their problems there in one comment: what they did, what they saw and what they expected. The same day Rok turns them into one list in the issue's description, each problem once: what must be fixed before the hand-in and by whom, and below it the rest, which goes in the final report as known limits.
+On 2027-01-02 everyone takes one whole exam on the live site, in about an hour, with one task each in Python, SQL and JavaScript. One person is the professor, the others are students, on their own computers and one on a phone. Rok opens one issue for the whole test, and each person writes all their problems there in one comment: what they did, what they saw and what they expected. The same day Rok turns them into one list in the issue's description, each problem once: what must be fixed before the hand-in and by whom, and below it the rest, which goes in the final report as known limits.
 
 ### What can go wrong
 
-Rok looks at this table on every date above. The sign decides, not the hope that it will still work out.
-
 | Sign | What we do |
 | --- | --- |
-| On 2026-12-23 the exam editor isn't open yet | Rok decides the same day which screens keep their old look, and whether butarca also writes the small missing ones (S11, S13, S14), which lukaazman then approves |
-| No AI model passes all six quality bars by 2026-12-23 | We use the best one. `docs/ai-quality.md` and the final report say which bar it misses. The professor confirms every score anyway (ADR-003) |
-| Cloudflare stops a run because of its CPU time (`exceededCpu` in the logs) | Both `recheck.submit` and the grading job go over 10 ms, but the measurement had no stopped run, and a smaller batch doesn't get under it (#173). So the limits stay. Rok checks the live site's logs before Gate 1 and decides again if a run was stopped |
-| The trial run of the Gate 1 script fails | Its fixes come before S44, S45 and S46 |
-| The Gate 1 run fails on 2026-12-30 | What breaks an exam is fixed first. Rok repeats the run on 2027-01-02 |
-| The sandbox program doesn't run on its server by 2026-12-28 | It has to be finished before the hand-in, so Rok decides the same day who helps timursic2 and which tasks move for it |
-| S45 isn't in `main` by 2026-12-26, or S46 has no pull request yet | Rok decides the same day who goes on with it while bjaksic84 has little time: timursic2 after S44, or butarca |
-| butarca has more than two screens waiting | The Gate 1 script or `grading.trial` goes to someone else, or tzuntar reviews a screen |
+| The team test or Gate 2 finds something that breaks an exam | It is fixed before anything else, and Rok runs the failed part again |
+| Cloudflare stops a run because of its CPU time (`exceededCpu` in the logs) | `recheck.submit` and the grading job both go over 10 ms, but neither the measurement nor the trial run had a stopped run, and a smaller batch doesn't get under 10 ms (#173). The job of a stopped run starts again by itself (`internal-interfaces.md` section 3). If it happens often, Rok decides about the limits again |
 | Someone can't work for more than a day | They say so in the team chat. Their issues get a new owner the same day, and their pushed branch shows how far they got |
-| The live site, the AI or the sandbox is down during the presentation | We show the recording, or the app on our own computer with the demo data (`pnpm dev`) |
+| The live site, the AI or the sandbox is down | `runbook.md`; during the presentation, its section 8 |
 
-After M4, the activity follows the item, not the milestone: everything left of Part 1, the new design of existing screens included, is A24; S44 is A31, S45 is A32, and S46 to S56 are A33, each with its screen.
-
-If time runs short, the Part 2 items that aren't Core are left out first, from the last one in the table up. The server sandbox isn't one of them: we finish it before the hand-in. Part 1's screens are never dropped for a Part 2 item. If the Core screens aren't all in the new design by 2026-12-26, the missing Part 1 screens still start then, and the rest of the new design follows them: a working screen with the old look is better than a missing one.
+If time runs short, the open items of Part 2 are left out first.
 
 ## Part 1 items
 
-"Owner" builds the item, or built it. "With" builds a part of it. "By" is the milestone it must be done by; what is still open is under "State" in `conventions.md` section 12. Whose code it is today is in section 6 there.
+All of them are in `main`. "Owner" built the item, and "With" a part of it. "By" is the milestone it was planned for. Whose code it is today is in `conventions.md` section 6.
 
 ### Accounts and language
 
@@ -163,7 +142,7 @@ If time runs short, the Part 2 items that aren't Core are left out first, from t
 
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
-| S28 | Core | Each counted submission is sent to the AI with the task, the "ai" criteria, the numbered code and the check summary. The AI never gets a name, an enrolment number, a user ID, a test input or an expected output. | lukaazman | | M3 |
+| S28 | Core | Each counted submission is sent to the AI with the task, the "ai" criteria, the numbered code and the check summary, unless its code is longer than `LIMITS.aiCodeBytes`: the professor grades that one. The AI never gets a name, an enrolment number, a user ID, a test input or an expected output. | lukaazman | | M3 |
 | S29 | Core | The "runs" criterion gets its points from the hidden tests (`runsPoints`). For the other criteria, the AI suggests points and a reason, quoting the code, even if the code doesn't compile. | lukaazman | | M3 |
 | S30 | Core | If the AI is down or the daily budget is used, grading waits and continues later. | lukaazman | EloRSL (jobs) | M3 |
 
@@ -191,29 +170,29 @@ If time runs short, the Part 2 items that aren't Core are left out first, from t
 | ID | Core | Item | Owner | With | By |
 | --- | --- | --- | --- | --- | --- |
 | S40 | Core | Demo accounts and demo data (`docs/demo-data.md`). The demo professor creates an exam, the demo students submit, and setting the closing time to now closes the exam; opening the review screen then starts the hidden-test check and the grading. | timursic2 | everyone (fixtures) | M1 (accounts), M3 (data) |
-| S41 | Core | A README with setup steps, the demo accounts and a walk-through of one whole exam. It says that hidden tests run in the professor's browser until Part 2, that the platform assumes a supervised exam, and that Part 1 is for demo and test users only. | EloRSL | | M4 |
+| S41 | Core | A README with setup steps, the demo accounts and a walk-through of one whole exam. It says where the hidden tests run, that the platform assumes a supervised exam, and that it is for demo and test users only. | EloRSL | | M4 |
 | S42 | | For the hidden tests, Part 2 changes only where they run. Submissions, arrival times, comparison and grading MUST work unchanged when a server runner replaces the browser runner. | everyone | | always |
 | S43 | Core | The Gate 1 script runs as an automated Playwright test with the AI fake and the fake clock (`docs/gate1.md`). | EloRSL | everyone | M2 (stand-ins), M3 (real parts) |
 
 ## Part 2 items
 
-"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds each half, and "By" is the target for the server half; its screen is built at the same time from the contract. The non-Core items are in the order they are built, after S44, S45 and S46 or while those wait for someone.
+"Core" here means that Gate 2 needs it. "Server" and "Screen" name who builds, or built, each half. "State" says what is in `main`.
 
-| ID | Core | Item | Server | Screen | By |
+| ID | Core | Item | Server | Screen | State |
 | --- | --- | --- | --- | --- | --- |
-| S44 | Core | **Server sandbox.** After the exam closes, a sandbox on a server of the team runs the hidden tests through the runner contract (ADR-004, SEC-14), with the same results as the browser runner on the shared cases. Nothing else changes (S42). While the sandbox is off or doesn't answer, the professor's browser runs the tests as in Part 1. | timursic2 (the program), bjaksic84 (the API side) | lukaazman | 2026-12-30 |
-| S45 | Core | **AI drafts.** The AI drafts a task's rubric and its tests from the instructions. The professor changes and accepts each draft; nothing reaches the exam without that. | bjaksic84 | lukaazman | 2026-12-26 |
-| S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | 2027-01-03 |
-| S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | if there is time |
-| S48 | | The professor sees how often they kept the AI's points. | lukaazman | lukaazman | if there is time |
-| S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | if there is time |
-| S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | if there is time |
-| S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | timursic2 | lukaazman | if there is time |
-| S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | timursic2 | lukaazman | if there is time |
-| S53 | | **Finish early.** A student finishes the exam before the closing time, after an overview that shows every task without a submission or with changes that weren't submitted (S17). It is final: they can't submit anything more in that exam. What they submitted before counts as usual, the hidden-test check and the grading still wait for the closing time, the professor's live list (S31) shows who has finished, and a practice exam can't be finished (#144). | butarca | lukaazman | 2026-12-30 |
-| S54 | | **Class statistics.** After an exam closes, the professor opens one page about the whole class: how many students submitted, the average and median grade, how many passed, how the grades are spread, and for each task the average points and the hidden tests that passed. Only confirmed points count. It also shows S48. | lukaazman | lukaazman | if there is time |
-| S55 | | **SQL tasks.** The professor chooses the language of each task before it is published; a task without one is Python. In an SQL task, a test's input holds the tables (`CREATE TABLE`, `INSERT`), the student writes the statements, and each row prints as one line with `\|` between the columns, compared as every output is (ADR-004). The hidden tests run in the server sandbox, and in the professor's browser when the sandbox can't run the language. The AI drafts no tests for SQL. | EloRSL | EloRSL | if there is time |
-| S56 | | **JavaScript tasks.** The same as S55 for JavaScript: a program reads the input with `readline()` and prints with `console.log()`. | EloRSL | EloRSL | if there is time |
+| S44 | Core | **Server sandbox.** After the exam closes, a sandbox on a server of the team runs the hidden tests through the runner contract (ADR-004, SEC-14), with the same results as the browser runner on the shared cases. Nothing else changes (S42). While the sandbox is off or doesn't answer, the professor's browser runs the tests as in Part 1. | timursic2 (the program), bjaksic84 (the API side) | lukaazman | done |
+| S45 | Core | **AI drafts.** The AI drafts a task's rubric and its tests from the instructions. The professor changes and accepts each draft; nothing reaches the exam without that. | bjaksic84 | lukaazman | done |
+| S46 | Core | **Repeated grading.** The AI grades each submission several times within the daily budget (ADR6-5), and the review screen warns when its suggestions disagree. | bjaksic84 | lukaazman | done |
+| S47 | | Students see whether a submission is being graded or graded, without any points before the release. | bjaksic84 | lukaazman | server done, screen open |
+| S48 | | The professor sees how often they kept the AI's points. | lukaazman | lukaazman | done, with S54 |
+| S49 | | The review screen flags identical solutions to the same task. | bjaksic84 | lukaazman | server done, screen open |
+| S50 | | The professor removes a single criterion from the grade, as S26 does for a task. | bjaksic84 | lukaazman | done |
+| S51 | | The professor gives one student a later deadline (`stateOf` and `isOnTime` already take `studentId`). | | | not built; after the hand-in |
+| S52 | | After the release, a student asks for a re-check of a score, and the professor answers. | | | not built; after the hand-in |
+| S53 | | **Finish early.** A student finishes the exam before the closing time, after an overview that shows every task without a submission or with changes that weren't submitted (S17). It is final: they can't submit anything more in that exam. What they submitted before counts as usual, the hidden-test check and the grading still wait for the closing time, the professor's live list (S31) shows who has finished, and a practice exam can't be finished (#144). | butarca | lukaazman | done |
+| S54 | | **Class statistics.** After an exam closes, the professor opens one page about the whole class: how many students submitted, the average and median grade, how many passed, how the grades are spread, and for each task the average points and the hidden tests that passed. Only confirmed points count. It also shows S48. | lukaazman | lukaazman | done |
+| S55 | | **SQL tasks.** The professor chooses the language of each task before it is published; a task without one is Python. In an SQL task, a test's input holds the tables (`CREATE TABLE`, `INSERT`), the student writes the statements, and each row prints as one line with `\|` between the columns, compared as every output is (ADR-004). The hidden tests run in the server sandbox, and in the professor's browser when the sandbox can't run the language. The AI drafts no tests for SQL. | EloRSL | EloRSL | done |
+| S56 | | **JavaScript tasks.** The same as S55 for JavaScript: a program reads the input with `readline()` and prints with `console.log()`. | EloRSL | EloRSL | done |
 
 ## Gate 2
 
@@ -233,7 +212,8 @@ Gate 2 ends Part 2. Rok runs it on the deployment on 2027-01-04, with the real A
 | AI drafting of whole tasks | Part 3 |
 | Languages other than Python, SQL and JavaScript | Part 3 |
 | Common-mistake summaries, statistics over several exams | Part 3 |
-| Sign in with Microsoft, passwords, email sign-in | Not planned (Microsoft is reviewed at Gate 1) |
+| Sign-in with a university (Microsoft) account | After the hand-in |
+| Passwords, email sign-in | Not planned |
 | An admin page | Not planned |
 | Email or push notifications | Not planned |
 | WebSockets or server-sent events | Not planned (polling only, D11) |

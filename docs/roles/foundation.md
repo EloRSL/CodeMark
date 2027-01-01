@@ -2,7 +2,7 @@
 
 **Goal:** both teams always know what to build next, nobody waits for you longer than a day, and the project is handed in on 2027-01-05.
 
-You do no development except S55 and S56 (`scope.md`). You plan, write the docs, approve the contracts and the other files `.github/CODEOWNERS` gives you, run Gate 1 and Gate 2, and hand the project in. Until 2026-12-09 you built the foundation; its modules now belong to the two teams (`conventions.md` section 6).
+You plan, write the docs, approve the contracts and the other files `.github/CODEOWNERS` gives you, run the gates, and hand the project in. You built the foundation, whose modules now belong to the two teams (`conventions.md` section 6), and the SQL and JavaScript tasks (S55, S56).
 
 **Read before your first task, and later only what a task needs:** `conventions.md`, `glossary.md`, `scope.md`, `architecture.md`, `gate1.md`, every ADR.
 
@@ -19,26 +19,15 @@ You do no development except S55 and S56 (`scope.md`). You plan, write the docs,
 
 ## Tasks in order
 
-Project management (A0) runs alongside every task: the risk register, a short progress report at each milestone, and the final report. On every date in "Who finishes what by when" (`scope.md`), compare the table with `main` and the open issues. For everything that is missing, decide the same day: help, a new owner, or out. Then look through "What can go wrong".
+Project management (A0) runs alongside every task: the risk register, a short progress report at each milestone, and the final report. On every date in "What is left, by date" (`scope.md`), compare the table with `main` and the open issues. For everything that is missing, decide the same day: help, a new owner, or out.
 
-### By 2026-12-20
-
-1. From now to the hand-in: answer every contract change within one working day, before your other tasks, and look once a day for what waits (pull requests without a review, issues that wait for another one), because the author builds on it meanwhile. Check that it does what the scope item says and nothing more, that the docs and `packages/contracts` say the same, and that it keeps the security and capacity rules (`architecture.md` sections 6 and 7). The first ones are the AI drafts (S45), repeated grading (S46) and how the sandbox gets its work (S44).
-2. Review the six ADRs (ADR-R3) against those contracts.
-3. Look at lukaazman's design on the day it is finished, and say yes or what has to change.
-4. The README (S41) has its setup, demo accounts, walk-through and Part 1 statements. What is left is the database export after every release (`wrangler d1 export codemark-db --remote`), which stays in a private folder that only the Cloudflare administrators can open (D23).
-
-### By 2026-12-30
-
-5. By 2026-12-23, set `AI_MODEL` from the recommendation in `docs/ai-quality.md`, and `AI_PROVIDER=workers-ai` once the `AI` binding is in `main` (issue #91).
-6. After the trial run on 2026-12-28 (issue #137), look for `exceededCpu` in the live site's logs in the Cloudflare dashboard. If Cloudflare stopped a run, decide about the limits again (#173). In the morning of 2026-12-30, run the Gate 1 script on the deployment (`gate1.md`) and record it. The recording and the live address go to the course professor and the assistant with the hand-in, not before. Afterwards, check the request and D1 usage in the Cloudflare dashboard. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
-
-### By 2027-01-05
-
-7. From 27 to 30 December, approve timursic2's pull requests, because bjaksic84 has little time.
-8. In the last week, write the final report. It answers each result we promised the course, with its proof: one whole exam on the live site (Gate 1), the AI's quality (`docs/ai-quality.md`), no hidden test data in any response (the tests), no cost (the usage after Gate 1), Part 2 (Gate 2), and the open repository with its docs. It also says what we changed and why.
-9. Lead the team test on 2027-01-02 (`scope.md`). Write the user guide.
-10. Run Gate 2 (`scope.md`) on 2027-01-04 and rehearse the presentation once with the team. Change the README's note "This is Part 1" to what is true then. Hand everything in on 2027-01-05 (A34).
+1. Up to the hand-in: answer every contract change within one working day, before your other tasks, and look once a day for what waits (pull requests without a review, issues that wait for another one). Check that a contract does what the scope item says and nothing more, that the docs and `packages/contracts` say the same, and that it keeps the security and capacity rules (`architecture.md` sections 6 and 7).
+2. After the Gate 1 run: write down the day's requests and D1 usage from the Cloudflare dashboard, and look for `exceededCpu` in the logs. An exam with 300 students is about 36,000 requests in two hours, and the total must stay under the 100,000 requests a day, at no cost.
+3. On 2027-01-02, lead the team test (`scope.md`).
+4. On 2027-01-04, run Gate 2 (`scope.md`), rehearse the presentation once with the team, and finish the user guide.
+5. Write the final report. It answers each result we promised the course, with its proof: one whole exam on the live site (Gate 1), the AI's quality (`docs/ai-quality.md`), no hidden test data in any response (the tests), no cost (the usage after Gate 1), Part 2 (Gate 2), and the open repository with its docs. It also says what we changed and why.
+6. After every release of results, export the database (`runbook.md` section 7), which stays in a private folder that only the Cloudflare administrators can open (D23).
+7. Hand everything in on 2027-01-05 (A34).
 
 ## When someone is away
 
@@ -53,4 +42,4 @@ When you are away yourself, say so beforehand and answer every open contract and
 
 ## Done when
 
-Gate 1 and Gate 2 have passed on the deployment, and the project, its docs and its final report are handed in.
+Gate 2 has passed on the deployment too, and the project, its docs and its final report are handed in.

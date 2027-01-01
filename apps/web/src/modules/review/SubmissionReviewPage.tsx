@@ -163,6 +163,16 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
   const canAcceptAll = scoreRecords.some(
     (record) => record.state === 'suggested' && record.suggestion,
   );
+  // Many points from the AI, but few tests pass: the student may have fooled it, or made one small
+  // mistake. The professor decides, so this only asks for a look before accepting.
+  const fromAi = scoreRecords.filter(
+    (record) => record.state === 'suggested' && record.suggestion?.source === 'ai',
+  );
+  const aiPoints = fromAi.reduce((sum, record) => sum + record.suggestion!.points, 0);
+  const aiMax = task.criteria
+    .filter((criterion) => fromAi.some((record) => record.criterionId === criterion.id))
+    .reduce((sum, criterion) => sum + criterion.maxPoints, 0);
+  const contradicts = !!check && check.passed < check.total / 2 && aiPoints > aiMax / 2;
   const total = task.criteria.reduce((sum, criterion) => sum + (typed[criterion.id] ?? 0), 0);
   const max = task.criteria.reduce((sum, criterion) => sum + criterion.maxPoints, 0);
 
@@ -231,6 +241,10 @@ function SubmissionReview({ examId, submissionId }: { examId: string; submission
           <p className="text-xs text-muted-foreground">
             {t('review.rounds', { rounds: rounds.length, total: LIMITS.gradingRounds })}
           </p>
+        )}
+
+        {contradicts && (
+          <p className="text-sm font-semibold text-warning">{t('review.fewTestsPass')}</p>
         )}
 
         {task.criteria.map((criterion) => {

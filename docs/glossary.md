@@ -57,9 +57,10 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | Hidden-test check | "the check" | Running every counted submission against the hidden tests of the final version, after the exam closes: in the server sandbox (S44), or in the professor's browser while the sandbox is off or doesn't answer. Endpoint names use `recheck`; prose always says "hidden-test check". |
 | Check result | `hidden_results` row, `CheckResult` | The stored outcome of the hidden-test check for one submission: per-test pass or fail, output and errors. |
 | Comparison rule | `outputsMatch()` | Expected and actual output are equal after: (1) line endings become `\n`, (2) spaces and tabs at the end of each line are removed, (3) empty lines at the end are removed. Everything else counts. |
-| Runner | `Runner` | Code that runs a student's program: `run(code, inputs, timeLimitMs, language)`. In Part 1, the runner site does this. |
+| Runner | `Runner` | Code that runs a student's program: `run(code, inputs, timeLimitMs, language)`. There are two: the runner site and the server sandbox. |
 | Runner site | `apps/runner` | A static site on Cloudflare Pages, a different site from the app. The app embeds it as a hidden iframe. |
-| Fresh interpreter | (none) | A new Web Worker with a new Pyodide instance. Every runner request (one submission's tests) gets one. |
+| Server sandbox | `apps/sandbox` | A program on a server of the team that runs the hidden tests after the exam closes, each test in its own new container (S44, SEC-14). |
+| Fresh interpreter | (none) | In the runner site, a new Web Worker with a new Pyodide instance: every runner request (one submission's tests) gets one, and in JavaScript every single test. In the server sandbox, a new container for every test. |
 
 ## Scores and grades
 
@@ -79,7 +80,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 
 | Term | Code name | Meaning |
 | --- | --- | --- |
-| Job | `jobs` row | Work done outside a request, run by the cron. Part 1 has one job type: `grade.submission`. Repeated grading (S46) adds `grade.repeat`. |
+| Job | `jobs` row | Work done outside a request, run by the cron. There are two job types: `grade.submission`, and `grade.repeat` for repeated grading (S46). |
 | Cron run | `scheduled()` | `LIMITS.cronRunsPerMinute` runs start every minute. Each closes due exams, then runs one due job (`LIMITS.jobsPerCronRun`). |
 | Notice | `notices` row, `Notice` | A message to the browser, picked up by the next status poll. There are five kinds; their payloads and recipients are in `docs/types.md`. |
 | Status poll | `GET /api/exams/{examId}/status` | The exam page asks every 60 seconds for the state, times, version and new notices. It pauses in hidden tabs. |
@@ -93,7 +94,7 @@ Every term below has exactly one meaning. Use it exactly as written, in code nam
 | --- | --- |
 | Course professor | The teacher who grades this project and agrees to changes in its scope (SC-5). Not a user of the app; in the app, "professor" always means the user role. |
 | Core item | A scope item the Gate 1 script needs. Core items are built before every other item (`docs/scope.md`). |
-| Gate 1 | The test that ends Part 1: the Gate 1 script runs without help on the deployed platform with the real AI (`docs/gate1.md`). |
+| Gate 1 | The test that ends Part 1: the Gate 1 script runs without help on the deployed platform with the real AI (`docs/gate1.md`). Passed on 2026-12-30. |
 | Part 2 | The work of S44 to S56 (`docs/scope.md`): the server sandbox, AI drafts of rubrics and tests, more reliable grading, and tasks in SQL and JavaScript. |
 | Gate 2 | The test that ends Part 2 at M6. Its steps are in `docs/scope.md`. |
 | Team test | The whole team takes one exam together on the live site on 2027-01-02 (`docs/scope.md`). |

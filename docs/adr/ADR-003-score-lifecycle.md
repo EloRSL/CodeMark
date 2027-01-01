@@ -29,16 +29,6 @@ The review module owns one score record per criterion per counted submission (`s
 
 ## Consequences
 
-- The score history and Part 2's measure of "how often the professor keeps the AI's points" both come from one table.
+- The score history and the measure of how often the professor keeps the AI's points (S48) both come from one table.
 - Grading and review can't change the suggestion shape without Rok changing `types.md`.
 - The class statistics (S54) are computed from these records. Part 3 may add a stored summary later, filled from them.
-
-## Action items
-
-| Item | Who | By |
-| --- | --- | --- |
-| `score_records`, `score_history`, `suggest` with the batch rule | bjaksic84 | M1 (stub), M2 (real) |
-| Write suggestions only through `suggest`; use a stand-in until it exists | lukaazman | M2 |
-| `grade()` with table-driven tests: both scales, removed task with and without bonus, cap at 10 | butarca | M2 |
-| `getCheckResult` for the "runs" criterion | bjaksic84 | M2 |
-| Test: a late AI suggestion never overwrites a confirmed score | bjaksic84 | M3 |

@@ -29,6 +29,7 @@ export const LIMITS = {
   runnerReadyMs: 20000,
   pyodideLoadMs: 60000,
   aiReasonChars: 600,
+  aiCodeBytes: 20000, // of the code with its line numbers, as the AI gets it
   aiDailyNeuronQuota: 10000,
   aiDailyGradingBudget: 9000,
   aiUnavailableWaitMs: 3_600_000,
