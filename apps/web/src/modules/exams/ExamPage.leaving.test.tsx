@@ -963,10 +963,11 @@ describe('closing the tab', () => {
   });
 
   it.each([
-    ['starts anew once its save is stored', 200, null, 1],
-    ['stays when its save failed', 500, null, 0],
-    ['stays when more was typed since', 200, 'Typed since', 0],
-  ])('a page that the browser brings back %s', async (_, status, typed, reloads) => {
+    ['starts anew once its save is stored', 200, () => undefined, 1],
+    ['stays when its save failed', 500, () => undefined, 0],
+    ['stays when more was typed since', 200, () => type(taskTitle, 'Typed since'), 0],
+    ['stays when the settings are unsaved', 200, () => type(examTitle, 'New exam title'), 0],
+  ])('a page that the browser brings back %s', async (_, status, change, reloads) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status }));
     vi.stubGlobal('fetch', fetchMock);
@@ -980,7 +981,7 @@ describe('closing the tab', () => {
     window.dispatchEvent(new Event('pagehide'));
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(reload).not.toHaveBeenCalled(); // not while the page is left
-    if (typed) type(taskTitle, typed);
+    change();
     window.dispatchEvent(new Event('pageshow'));
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(reload).toHaveBeenCalledTimes(reloads);
@@ -991,6 +992,30 @@ describe('closing the tab', () => {
     expect(beforeUnload.defaultPrevented).toBe(reloads === 0);
     window.dispatchEvent(new Event('pagehide'));
     expect(fetchMock).toHaveBeenCalledTimes(reloads === 0 ? 2 : 1);
+
+    // but what is typed while it reloads is saved
+    type(taskTitle, 'Typed during the reload');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetchMock.mock.lastCall?.[1]?.body).toContain('Typed during the reload');
+  });
+
+  it('does not reload the page that the professor went on to', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new Event('pageshow')); // the pages that the tests before this one closed
+    await new Promise((resolve) => setTimeout(resolve));
+    reload.mockClear();
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(answer.promise));
+    await openExam();
+    type(taskTitle, 'New title');
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pageshow'));
+    click('exams.back');
+    await screen.findByText('Open the exam');
+    answer.resolve(new Response(null, { status: 200 }));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('saves nothing once the exam is closed', async () => {

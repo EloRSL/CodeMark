@@ -60,6 +60,7 @@ export function useLeaveGuard({
   // What the professor typed while a save ran, for the save that follows it.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
+  useEffect(() => () => void (latestDraft.current = null), []);
   const blocker = useBlocker(
     ({ nextLocation }) =>
       (draftChanged || settingsChanged || saving || settingsSaving || actionRunning) &&
@@ -110,8 +111,8 @@ export function useLeaveGuard({
   };
   /** The question was answered with yes, and the saves before leaving still run. */
   const leaving = useRef(false);
-  /** The page reloads itself, with nothing left to save or to ask. */
-  const reloading = useRef(false);
+  /** The stored draft that the page reloads itself with: nothing to ask, and only newer text to save. */
+  const reloading = useRef<string | null>(null);
   useEffect(() => {
     if (blocker.state !== 'blocked' || leaving.current) return;
     if (!askToLeave()) return blocker.reset();
@@ -140,7 +141,7 @@ export function useLeaveGuard({
     // refuses a keepalive body over 64 KiB: then only the save started by beforeunload can help, if
     // it finishes while the browser asks.
     const saveOnExit = () => {
-      if (!draftUnsaved || reloading.current) return;
+      if (!draftUnsaved || reloading.current === draftJson) return;
       const broughtBack = new Promise((resolve) =>
         window.addEventListener('pageshow', resolve, { once: true }),
       );
@@ -156,17 +157,18 @@ export function useLeaveGuard({
           if (!response.ok)
             return console.error('Saving the draft on leaving failed', response.status);
           // The browser's Back can bring this page to life again, with a revision from before this
-          // save. It starts anew, as in a browser that keeps no pages, unless more was typed since.
+          // save. It starts anew, as in a browser that keeps no pages, unless that would lose something
+          // or the professor has left the editor.
           await broughtBack;
-          if (JSON.stringify(latestDraft.current) !== draftJson) return;
-          reloading.current = true;
+          if (JSON.stringify(latestDraft.current) !== draftJson || settingsUnsaved()) return;
+          reloading.current = draftJson;
           window.location.reload();
         },
         (error: unknown) => console.error('Saving the draft on leaving failed', error),
       );
     };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (reloading.current) return;
+      if (reloading.current === draftJson) return;
       if (client.getQueryData(ME_QUERY_KEY) === null) return; // signed out: the page has asked already
       if (draftChanged || settingsChanged || saving || settingsSaving || actionRunning) {
         event.preventDefault();
