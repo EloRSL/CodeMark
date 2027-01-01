@@ -45,7 +45,9 @@
         "results": "Test results",
         "passed": "Tests passed: {{passed}} of {{total}}",
         "submitted": "Task submitted",
-        "caption": "You can check your code with the public tests before you submit it."
+        "caption": "You can check your code with the public tests before you submit it.",
+        "stop": "Stop animation",
+        "play": "Play animation"
       }
     },
     "home": {
