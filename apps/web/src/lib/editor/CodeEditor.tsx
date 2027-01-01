@@ -117,6 +117,8 @@ function readOnlyExtension(readOnly: boolean) {
     EditorView.editable.of(!readOnly),
     // code that can't be edited is no stop for the Tab key by itself, and the arrow keys scroll it
     EditorView.contentAttributes.of(readOnly ? { tabindex: '0', 'aria-readonly': 'true' } : {}),
+    // shown code keeps the plain border; editable code gets the field border (WCAG 1.4.11)
+    EditorView.editorAttributes.of({ class: readOnly ? 'cm-code-readonly' : '' }),
   ];
 }
 
@@ -150,9 +152,12 @@ const codeColours = syntaxHighlighting(HighlightStyle.define(CODE_COLOURS));
 const editorTheme = EditorView.theme({
   '&': {
     minHeight: '200px',
-    border: '1px solid var(--border)',
+    border: '1px solid var(--input)',
     borderRadius: '8px',
     overflow: 'hidden',
+  },
+  '&.cm-code-readonly': {
+    border: '1px solid var(--border)',
   },
   '&.cm-focused': {
     outline: '2px solid var(--ring)',
