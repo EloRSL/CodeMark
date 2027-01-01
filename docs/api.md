@@ -89,6 +89,7 @@ Index:
   3. Find the user by `oauth_accounts (provider, provider_user_id)`. If there is none, find a user by email and add an `oauth_accounts` row. If there is still none, create a user (locale `sl`, `demo` 0) and its `oauth_accounts` row.
   4. Set `role` on every sign-in: `professor` if the email is in `PROFESSOR_EMAILS`, otherwise `student` (SEC-11). Set `name` from the profile only when the user is created (Google: `name`, or the email when there's none; GitHub: `name`, or `login` when `name` is empty); a later sign-in, with either provider, keeps it.
   5. Create a session (SEC-5) and set the cookie.
+  6. Every request to Google or GitHub has the time limit `LIMITS.requestMs`; after it, the answer is the redirect with `INTERNAL`.
 
 ### 3. `auth.demo`: POST `/api/auth/demo`
 
@@ -323,7 +324,8 @@ Index:
   2. `GradingRequest` with `check: null`. Same checks and one retry as a grading job (`internal-interfaces.md` section 3, grading).
   3. Record each AI call in `ai_requests` with `kind` `trial` and `submission_id` null. Record them also when the browser leaves before the answer (`waitUntil`).
   4. Stores no score records.
-  5. The response MUST arrive within `LIMITS.requestMs`, after which the app's `api()` gives up. So stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`.
+  5. The response MUST arrive within `LIMITS.requestMs`, after which the app's `api()` gives up. So stop waiting for the AI, the retry included, `LIMITS.requestMs` minus 5 seconds after the request arrives, and answer `503 AI_UNAVAILABLE`. No call starts once that time is up.
+  6. The suggestions come in the rubric's order, and `neuronsUsed` counts both calls when there was a retry. Trials and drafts that run at the same time read today's Neurons before any of them is recorded, so together they can go over either limit.
 
 ### 27. `grading.aiStatus`: GET `/api/exams/{examId}/ai-status`
 
@@ -359,7 +361,7 @@ Index:
   1. Items are counted submissions only.
   2. `checked`: a `hidden_results` row exists. `ai`: `waiting` when the submission has no score records; `manual` when a record of an "ai" criterion has no suggestion; `done` otherwise.
   3. Filters: `not-checked` = not checked. `needs-review` = checked, has records, and some record isn't confirmed or has `newSuggestion`. `confirmed` = every criterion has a confirmed record and none has `newSuggestion`. `all` = everything. Removing a task or a criterion changes neither these filters nor the counts: the professor may put it back, and then its scores have to be confirmed.
-  4. Order: enrolment number, then task position in the final version, then `submissionId` (Figma A4, #200). `cursor` is base64url JSON of the last item's `{ t, e, s }`. Page size `LIMITS.reviewPageSize`.
+  4. Order: enrolment number, then task position in the final version, then `submissionId` (Figma A4, #200). A student without an enrolment number comes first. `cursor` is base64url JSON of the last item's `{ t, e, s }`; anything else answers `400 BAD_REQUEST`. Page size `LIMITS.reviewPageSize`.
   5. `notChecked`, `needsReview`, `confirmed`, `graded` and `total` count the whole exam, whatever the filter: the counted submissions of the `not-checked`, `needs-review` and `confirmed` filters, those with every criterion confirmed (also with a `newSuggestion`), and all of them. The screen shows the filters' counts on the tabs, and `graded` of `total` in its header. `studentGraded` and `studentTotal` count `graded` and `total` for all of the item's student's work. Each read reads the whole exam, so the screen puts a saved score into the pages it has instead of reading them again (CAP-8).
   6. `disagrees`: `disagreeing` (`internal-interfaces.md` section 2) finds an "ai" criterion of the final version in the item's `grading_rounds`, and `rounds` counts them (S46). It reads only the rounds of the page's items. The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning, so a warning still to come doesn't look like rounds that agree.
   7. `identical` counts the other students' counted submissions of the same task with the same code, whatever the filter, and `identicalTo` names the first `LIMITS.identicalShown` of them in the order of rule 4 (S49). The same code means the same stored `sha256`, so a changed space or variable name already makes it different. Empty code, and the task's unchanged starter code from any version of the exam, are never flagged. The screen says that the code is the same, not that someone copied it. It is a hint for the professor: it changes no score, and no student sees it.
@@ -368,28 +370,29 @@ Index:
 
 - **Response:** `SubmissionReview`.
 - **Errors:** `404 NOT_FOUND` when the submission's task isn't in the final version. The queue never lists such a submission, so only a typed URL reaches it.
-- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`). `rounds` are the submission's `grading_rounds`, and `disagreeing` is `disagreeing` over them for the task's "ai" criteria (S46). The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning.
+- **Rules:** any submission of the exam may be opened, counted or not. `task` comes from the final version. It reads only this submission's rows, never the whole exam's: the review screen's "Next" steps through the queue page it came from (`review.queue`). A `history` row without an actor is `Tests` for the "runs" criterion and `AI` for the others. `rounds` are the submission's `grading_rounds`, and `disagreeing` is `disagreeing` over them for the task's "ai" criteria (S46). The screen shows how many of the `LIMITS.gradingRounds` gradings are in next to the warning.
 
 ### 30. `review.confirm`: POST `/api/score-records/{scoreRecordId}/confirm`
 
 - **Body:** `ConfirmBody`. **Response:** `ScoreRecord`.
-- **Errors:** `409 CONFLICT` unless the state is `closed` or `released`; `400 BAD_REQUEST` when `points` is absent and the record has no suggestion, or `points` exceeds the criterion's `maxPoints`.
+- **Errors:** `409 CONFLICT` unless the state is `closed` or `released`, or when the record changed while it was being confirmed (rule 5); `400 BAD_REQUEST` when `points` is absent and the record has no suggestion, or `points` exceeds the criterion's `maxPoints`.
 - **Rules:**
   1. New points: `points`, or the suggested points when absent. A given `comment` replaces the stored one; an absent `comment` keeps it.
   2. In one batch: update the record (`state` `confirmed`, `points`, `comment`, `confirmed_by`, `confirmed_at`, `new_suggestion` 0, and `released_at` = `now` when the exam is released), and add a `score_history` row with the comment as `note`.
   3. If nothing changes (same state, points and comment, no `newSuggestion`), write nothing and return the record.
   4. In state `released`, when the points changed or the record wasn't released before, add a `grade_changed` notice `{ taskId }` for that student in the same batch.
+  5. When a suggestion or another confirm changed the record between the endpoint's read and its write, write nothing and answer `409 CONFLICT`: otherwise the write would undo the other one, or confirm a suggestion the professor never saw. A release meanwhile isn't such a change; the record is then released.
 
 ### 31. `review.confirmAll`: POST `/api/submissions/{submissionId}/confirm-all`
 
 - **Response:** `ConfirmAllResponse`.
-- **Errors:** `409 CONFLICT` unless the state is `closed` or `released`.
+- **Errors:** `409 CONFLICT` unless the state is `closed` or `released`, or when one of the records changed meanwhile (#30 rule 5).
 - **Rules:** confirm, at the suggested points, every record of the submission with `state` `suggested` and a suggestion. Leave records without a suggestion and records already confirmed unchanged. Write everything in one batch with the history rows, and in state `released` add one `grade_changed` notice when at least one record was confirmed.
 
 ### 32. `review.release`: POST `/api/exams/{examId}/release`
 
 - **Response:** `ReleaseResponse`.
-- **Errors:** `409 RELEASE_NOT_READY` when the exam is a practice exam, the state is neither `closed` nor `released`, or the exam isn't ready. `details`: `{ notChecked: number, notConfirmed: number }`.
+- **Errors:** `409 RELEASE_NOT_READY` when the exam is a practice exam, the state is neither `closed` nor `released`, or the exam isn't ready. `details`: `{ notChecked: number, notConfirmed: number }`, both 0 for a practice exam, and the counts so far for an exam that isn't closed yet.
 - **Rules:**
   1. State `released`: return the stored `releasedAt` and change nothing.
   2. Ready means: every counted submission of every task, except tasks removed without bonus, has a check result and a confirmed record for every criterion of its task, except criteria removed without bonus (S50). A task whose criteria are all removed without bonus counts as removed without bonus. Of those counted submissions, `notChecked` counts the ones without a check result, and `notConfirmed` the ones missing a confirmed record for at least one criterion. An unchecked submission has no confirmed records yet, so it counts in both.
