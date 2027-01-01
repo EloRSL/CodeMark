@@ -7,6 +7,9 @@ import { api, ApiClientError, NetworkError } from '@/lib/api';
 export const isConflict = (error: unknown) =>
   error instanceof ApiClientError && error.code === 'CONFLICT';
 
+/** This page, for the server to tell its own saves from another tab's (api.md #14 rule 3). */
+export const PAGE_ID = crypto.randomUUID();
+
 /**
  * The professor's draft of the tasks and how it is saved: by hand, 2 seconds after the last change,
  * and before the page is left. All of it lives here, not in the sections: the editor unmounts while
@@ -29,6 +32,8 @@ export function useDraftSaving({
   const rev = useRef<number | undefined>(undefined);
   /** The drafts sent without an answer since the last saved one: the server may have any of them. */
   const unanswered = useRef(new Set<string>());
+  /** Some are left and no save runs, so a draft changed back to the last saved one is sent too. */
+  const [unsure, setUnsure] = useState(false);
   const [savedDraftJsonForFeedback, setSavedDraftJsonForFeedback] = useState<string | null>(null);
   /** A save was refused, and the page has taken the newer draft over since. */
   const [takenOver, setTakenOver] = useState(false);
@@ -41,16 +46,16 @@ export function useDraftSaving({
         unanswered.current.add(JSON.stringify(content));
         return api('exams.saveDraft', {
           params: { examId },
-          query: { rev: rev.current },
+          query: { rev: rev.current, page: PAGE_ID },
           body: content,
         });
       };
       try {
         return await send();
       } catch (error) {
-        if (!isConflict(error)) throw error;
+        if (!(error instanceof ApiClientError) || error.status >= 500) throw error;
         unanswered.current = lost; // this one was refused, so it isn't stored
-        if (lost.size === 0) throw error;
+        if (!isConflict(error) || lost.size === 0) throw error;
         // The newer draft may be this page's own: a save that arrived although its answer was lost.
         const stored = await api('exams.get', { params: { examId } });
         if (stored.role !== 'professor' || !lost.has(JSON.stringify(stored.draft))) throw error;
@@ -92,6 +97,7 @@ export function useDraftSaving({
       )
         void client.invalidateQueries({ queryKey: ['exam', examId] });
     },
+    onSettled: () => setUnsure(unanswered.current.size > 0),
   });
 
   /**
@@ -102,7 +108,8 @@ export function useDraftSaving({
     (content: ExamContent, always = false) => {
       const contentJson = JSON.stringify(content);
       const operation = saveQueue.current.then(async () => {
-        if (savedDraftJson.current === contentJson && !always) return;
+        const stored = savedDraftJson.current === contentJson && unanswered.current.size === 0;
+        if (stored && !always) return;
         await save.mutateAsync(content);
         savedDraftJson.current = contentJson;
         setSavedDraftJsonForFeedback(contentJson);
@@ -122,6 +129,7 @@ export function useDraftSaving({
     // This page's own save, whose answer was lost: what was changed back since stays on the page.
     const own = unanswered.current.has(contentJson);
     unanswered.current.clear();
+    setUnsure(false);
     setTakenOver(!own && isConflict(save.error));
     save.reset(); // the refused save was of the draft replaced here
     initializedExamId.current = examId;
@@ -137,7 +145,8 @@ export function useDraftSaving({
   useEffect(() => {
     if (!draft || !autosave || conflict || initializedExamId.current !== examId) return;
     // The state, not the ref: a save that ends runs this again, for a change undone while it ran.
-    if (JSON.stringify(draft) === savedDraftJsonForFeedback) return;
+    // `unsure` isn't a dependency, or a save whose answer was lost would be sent again by itself.
+    if (JSON.stringify(draft) === savedDraftJsonForFeedback && !unsure) return;
     const timer = window.setTimeout(() => {
       void persistDraft(draft).catch(() => undefined);
     }, 2000);
@@ -145,7 +154,8 @@ export function useDraftSaving({
   }, [draft, examId, autosave, conflict, persistDraft, savedDraftJsonForFeedback]);
 
   // The state, not the ref, so a save that ends shows here (a change undone while it ran).
-  const draftChanged = draft !== null && JSON.stringify(draft) !== savedDraftJsonForFeedback;
+  const edited = draft !== null && JSON.stringify(draft) !== savedDraftJsonForFeedback;
+  const draftChanged = edited || unsure;
 
   return {
     draft,
@@ -154,6 +164,9 @@ export function useDraftSaving({
     initialized,
     save,
     persistDraft,
+    /** Nothing typed here would be lost when this is false, so the page can take a newer draft over. */
+    edited,
+    /** Edited, or the server may have another draft than the page shows: leaving saves it first. */
     draftChanged,
     /** Not once the draft is changed back to what is saved: it isn't sent again, so this would stay. */
     saveError: draftChanged || conflict ? save.error : null,

@@ -4,7 +4,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useBlocker } from 'react-router';
 import { ME_QUERY_KEY } from '@/lib/me';
-import { isConflict } from './useDraftSaving';
+import { isConflict, PAGE_ID } from './useDraftSaving';
 
 /**
  * Every way of leaving the editor (its Back, Students and Review, the browser's Back, closing the
@@ -139,11 +139,9 @@ export function useLeaveGuard({
     // it finishes while the browser asks.
     const saveOnExit = () => {
       if (!draftUnsaved) return;
-      // shortcut: no revision while a save runs, because that save changes it and this draft is the
-      // newer one. When that save is refused, this one replaces someone else's draft; the server
-      // would have to know the page to tell the two apart.
-      const query = saving || draftRev.current === undefined ? '' : `?rev=${draftRev.current}`;
-      void fetch(`/api${saveDraftPath}${query}`, {
+      // `closing`: a save that still runs may arrive first and change the revision (api.md #14 rule 3)
+      const query = `rev=${draftRev.current}&page=${PAGE_ID}&closing=true`;
+      void fetch(`/api${saveDraftPath}?${query}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: draftJson,

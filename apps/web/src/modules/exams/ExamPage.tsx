@@ -48,12 +48,12 @@ export function ExamPage() {
       settings.initialize(professorDetail);
       // set once: an exam that isn't open yet starts on its tasks, and stays there when it opens
       if (professorDetail.exam.state === 'scheduled') setTab('tasks');
-    } else if (professorDetail.draftRev > (drafting.rev.current ?? 0) && !draftChanged) {
+    } else if (professorDetail.draftRev > (drafting.rev.current ?? 0) && !drafting.edited) {
       // saved in another tab or by someone else, and nothing was changed here
       initialize(professorDetail);
       setActiveTaskId((id) => (tasks.some((task) => task.id === id) ? id : (tasks[0]?.id ?? null)));
     }
-  }, [professorDetail, savesRunning, initialized, draftChanged]);
+  }, [professorDetail, savesRunning, initialized, drafting.edited]);
 
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),

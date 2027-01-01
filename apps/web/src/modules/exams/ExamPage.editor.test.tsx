@@ -318,10 +318,12 @@ describe('leaving and signing out', () => {
     expect(screen.queryByText('exams.saveSuccess')).toBeNull();
   });
 
-  it('drops the error of a save once the draft is changed back to what is saved', async () => {
+  it('drops the error of a refused save once the draft is changed back to what is saved', async () => {
     await openExam();
     const before = screen.getByLabelText<HTMLInputElement>(taskTitle).value;
-    handlers['exams.saveDraft'] = fail;
+    handlers['exams.saveDraft'] = () => {
+      throw new ApiClientError('BAD_REQUEST', 400, 'refused');
+    };
     typeTask('New title');
     press('exams.saveDraft');
     await waitFor(() => expect(pageAlerts()).toHaveLength(1));
@@ -969,6 +971,47 @@ describe('a draft that is also open somewhere else', () => {
     expect(taskField().value).toBe('Old title');
     expect(sentRevs()).toEqual([0, 1]);
     expect(calls('exams.saveDraft').at(-1)![1]).toHaveProperty('body.tasks.0.title', 'Old title');
+  });
+
+  it('saves a change that was undone after a save whose answer was lost, and only then', async () => {
+    await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new NetworkError('lost');
+    };
+    vi.useFakeTimers();
+    typeTask('Sent, then undone');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(pageAlerts()).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(sentRevs()).toEqual([0]); // not again by itself
+
+    handlers['exams.saveDraft'] = () => ({ savedAt: '', rev: 1 });
+    typeTask('Old title');
+    expect(pageAlerts()).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(calls('exams.saveDraft').at(-1)![1]).toHaveProperty('body.tasks.0.title', 'Old title');
+    expect(pageAlerts()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(sentRevs()).toEqual([0, 0]);
+  });
+
+  it("takes someone else's newer draft over after such a change was undone", async () => {
+    const { client } = await openExam();
+    handlers['exams.saveDraft'] = () => {
+      throw new NetworkError('offline');
+    };
+    typeTask('Never arrives');
+    press('exams.saveDraft');
+    await waitFor(() => expect(pageAlerts()).toHaveLength(1));
+    typeTask('Old title');
+    server = stored('Their title', 1);
+    await act(() => client.invalidateQueries({ queryKey: ['exam', examId] }));
+    await waitFor(() => expect(taskField().value).toBe('Their title'));
+    expect(pageAlerts()).toEqual([]);
+    expect(sentRevs()).toEqual([0]);
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(false); // nothing is left to save
   });
 
   it('says only that the page is behind when a second newer one follows the first', async () => {

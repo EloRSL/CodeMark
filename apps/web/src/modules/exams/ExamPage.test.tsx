@@ -12,6 +12,7 @@ import {
 } from 'react-router';
 import { ExamPage } from './ExamPage';
 import { ExamPreviewPage } from './ExamPreviewPage';
+import { PAGE_ID } from './useDraftSaving';
 import { ApiClientError, NetworkError } from '@/lib/api';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
@@ -510,7 +511,7 @@ describe('ExamPage', () => {
     window.dispatchEvent(new Event('pagehide'));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/exams/00000000-0000-4000-8000-000000000057/draft?rev=3',
+      `/api/exams/00000000-0000-4000-8000-000000000057/draft?rev=3&page=${PAGE_ID}&closing=true`,
       expect.objectContaining({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
