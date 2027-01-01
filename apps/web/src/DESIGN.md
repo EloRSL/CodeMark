@@ -19,21 +19,21 @@ How every screen of `apps/web` looks. Read it before you build or change a scree
 
 Only these colours, only through the tokens in `src/index.css`. No hex value, `rgb()` or Tailwind palette colour (`blue-700`, `amber-100`) in a component.
 
-| Token (Tailwind class)          | Hex                  | Use                                                                 |
-| ------------------------------- | -------------------- | ------------------------------------------------------------------- |
-| `primary`                       | `#1E7F4F`            | primary button, active tab, focus ring, check mark                  |
-| `primary-hover`                 | `#17663F`            | text on `accent`, outline button, links, hover of `primary`         |
-| `accent`                        | `#E3F3EA`            | selected row, hover of a row that opens a page                      |
-| `secondary`                     | `#F2F9F5`            | light selection background                                          |
-| `foreground`                    | `#14231C`            | text; dialog overlay at 45 %                                        |
-| `muted-foreground`              | `#55655D`            | secondary text, header icons, hints                                 |
-| `border`                        | `#D5DED9`            | lines between the editor's sections (`SectionCard`), button borders |
-| `input`                         | `#7B8781`            | field and outline button borders, 3:1 on white (WCAG 1.4.11)        |
-| `background`                    | `#F7F9F8`            | page background of professor screens                                |
-| `card`, `popover`               | `#FFFFFF`            | header, fields, dialogs, the student's exam page                    |
-| `destructive`, `destructive-bg` | `#B42318`, `#FEF1F0` | errors, failed test                                                 |
-| `warning`, `warning-bg`         | `#8A4B00`, `#FFF1D6` | warnings, "Draft" badge, Demo banner, "late"                        |
-| `muted`, `disabled-foreground`  | `#E8EDEA`, `#7B8781` | disabled button, hover of an outline button, task tab strip         |
+| Token (Tailwind class)          | Hex                  | Use                                                          |
+| ------------------------------- | -------------------- | ------------------------------------------------------------ |
+| `primary`                       | `#1E7F4F`            | primary button, active tab, focus ring, check mark           |
+| `primary-hover`                 | `#17663F`            | text on `accent`, outline button, links, hover of `primary`  |
+| `accent`                        | `#E3F3EA`            | selected row, hover of a row that opens a page               |
+| `secondary`                     | `#F2F9F5`            | light selection background                                   |
+| `foreground`                    | `#14231C`            | text; dialog overlay at 45 %                                 |
+| `muted-foreground`              | `#55655D`            | secondary text, header icons, hints                          |
+| `border`                        | `#D5DED9`            | header and pane edges, button borders                        |
+| `input`                         | `#7B8781`            | field and outline button borders, 3:1 on white (WCAG 1.4.11) |
+| `background`                    | `#F7F9F8`            | page background of professor screens                         |
+| `card`, `popover`               | `#FFFFFF`            | header, fields, dialogs, the student's exam page             |
+| `destructive`, `destructive-bg` | `#B42318`, `#FEF1F0` | errors, failed test                                          |
+| `warning`, `warning-bg`         | `#8A4B00`, `#FFF1D6` | warnings, "Draft" badge, Demo banner, "late"                 |
+| `muted`, `disabled-foreground`  | `#E8EDEA`, `#7B8781` | disabled button, hover of an outline button, task tab strip  |
 
 Python syntax colours (a CodeMirror `HighlightStyle` in `src/lib/editor/CodeEditor.tsx`, which also sets `font-mono`): comment `#55655D`, string `#17663F`, keyword `#7A3E9D`, number and `True`/`False` `#8A4B00`, function call `#1D5FA7`. Each passes 4.5:1 on white and on `background`.
 
@@ -60,7 +60,7 @@ No uppercase labels with letter spacing, no italics for emphasis.
 - 4 px grid. Use only 4, 6, 8, 10, 12, 16, 20, 24, 28 and 32. The component sizes in section 5 (5, 9 and 14 in badges, buttons, fields and alerts) are exceptions.
 - Header: 60 high, padding 0 24, gap 16, bottom border, white.
 - A page's content starts at the left, at most 1200 wide, with 24 between its sections. Only the preview is centred (960).
-- Sections are flat: 20 above the title (`PANEL`, `Card`), no box, fill, rounded frame or line (#241). The one exception is the task editor: `SectionCard` has a line between its sections.
+- Sections are flat: 20 above the title (`PANEL`, `Card`), no box, fill, rounded frame or line (#241).
 - The exam list is one table (`ExamTable`): title, state, day, time (#241). The whole row opens the exam. The professor sorts by a click on the title or day head, and a closed exam says "Za oceniti".
 - Table: no lines. The head row is `muted` with 14 / 600 `foreground`; rows are `card` and `secondary` in turn (`STRIPED` for a list that is not a table), 12 above, below and at the sides.
 - Radius: 5 checkbox (`rounded-sm`), 8 buttons, fields, alerts and code (`rounded-lg`), 10 top corners of a task tab (`rounded-t-[10px]`), 16 dialogs (`rounded-2xl`).
