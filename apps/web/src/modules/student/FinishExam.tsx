@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { STRIPED } from '@/components/ui/table';
 import {
   Dialog,
   DialogClose,
@@ -93,7 +94,7 @@ export function FinishExam({
         {changed === null ? (
           <p className="text-muted-foreground">{t('common.loading')}</p>
         ) : (
-          <ul className="divide-y border-b">
+          <ul className={STRIPED}>
             {tasks.map((task, index) => {
               // a task that a new version added while the dialog is open has nothing to compare
               const unsent = changed.has(task.id) ? changed.get(task.id) : false;
@@ -103,7 +104,7 @@ export function FinishExam({
                   ? [CheckCircleIcon, 'text-primary']
                   : [WarningCircleIcon, 'text-destructive'];
               return (
-                <li key={task.id} className="flex items-start gap-2.5 py-2.5">
+                <li key={task.id} className="flex items-start gap-2.5 px-3 py-2.5">
                   <Icon aria-hidden="true" className={cn('mt-0.5 size-4.5 shrink-0', colour)} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold break-words">
@@ -187,32 +188,34 @@ export function FinishedExam({
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-6">
-      <p className="text-base font-semibold">
+      <p role="status" className="px-3 text-sm">
         {t('student.finish.done', { time: formatExamDateTime(finishedAt, i18n.language) })}
       </p>
       {tasks?.map((task, index) => (
-        <section key={task.id} className="space-y-2 border-t pt-4">
-          <h2 className="font-bold break-words">
+        <section key={task.id} className="text-sm">
+          <h2 className="bg-muted px-3 py-3 font-semibold break-words">
             {t('student.task', { number: index + 1 })}: {task.title}
           </h2>
-          {task.receipt ? (
-            <>
-              <p className="font-semibold">
-                {t('student.submittedAt', {
-                  time: receiptTime(task.receipt.arrivedAt, i18n.language),
-                })}
-              </p>
-              <ReceiptDetails
-                folded
-                receipt={task.receipt}
-                lateDecision={
-                  lateDecisions && (lateDecisions[task.receipt.submissionId] ?? 'pending')
-                }
-              />
-            </>
-          ) : (
-            <p className="text-muted-foreground">{t('student.finish.notSubmitted')}</p>
-          )}
+          <div className="space-y-2 bg-card px-3 py-3">
+            {task.receipt ? (
+              <>
+                <p className="font-semibold">
+                  {t('student.submittedAt', {
+                    time: receiptTime(task.receipt.arrivedAt, i18n.language),
+                  })}
+                </p>
+                <ReceiptDetails
+                  folded
+                  receipt={task.receipt}
+                  lateDecision={
+                    lateDecisions && (lateDecisions[task.receipt.submissionId] ?? 'pending')
+                  }
+                />
+              </>
+            ) : (
+              <p className="text-muted-foreground">{t('student.finish.notSubmitted')}</p>
+            )}
+          </div>
         </section>
       ))}
     </div>

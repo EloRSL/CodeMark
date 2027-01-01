@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@/components/ui/alert';
+import { Table, Td, Th } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { CodeEditor } from '@/lib/editor/CodeEditor';
 import { Instructions } from '@/modules/exams/Instructions';
@@ -117,31 +118,29 @@ export function StudentTaskPanel({
           </section>
         )}
 
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b">
-              <th scope="col" className="py-1.5 font-bold">
-                {t('student.rubric')}
-              </th>
-              <th scope="col" className="py-1.5 text-right font-bold">
+            <tr>
+              <Th scope="col">{t('student.rubric')}</Th>
+              <Th scope="col" className="text-right">
                 {t('student.points')}
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {task.criteria.map((criterion) => (
-              <tr key={criterion.id} className="border-b align-top">
-                <td className="py-1.5 break-words">
+              <tr key={criterion.id}>
+                <Td className="break-words">
                   {criterion.name}
                   <div className="text-muted-foreground">
                     <MarkdownContent source={criterion.description} />
                   </div>
-                </td>
-                <td className="py-1.5 pl-3 text-right">{criterion.maxPoints}</td>
+                </Td>
+                <Td className="text-right">{criterion.maxPoints}</Td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       <section className="flex min-w-0 flex-col bg-background">

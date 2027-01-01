@@ -46,7 +46,7 @@ export function ScoreHistory({
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <DialogTitle>{t('review.history')}</DialogTitle>
-        <Table className="[&_td]:border-b-0">
+        <Table>
           <thead>
             <tr>
               <Th>{t('results.columns.criterion')}</Th>

@@ -6,7 +6,7 @@ What the foundation code (and the `accounts` module until 2026-12-09) adds to th
 
 ### The look of the shared components (A24, issue #235)
 - Where: `apps/web/src/components/ui/`, described in `apps/web/src/DESIGN.md`.
-- What: `Card` and `PANEL` are a top line without a box, `Badge` is plain text, `TestCase` shows values without quotes and `(brez izpisa)` for no output, and the dark theme block is gone. `Details` is every part that folds, and `PageProblem` stands in for a page that can't be shown or doesn't exist.
+- What: `Card` and `PANEL` are space without a box or line, `Table` has a `muted` head row and rows in two tints without lines (`STRIPED` gives a list the same tints), `Badge` is plain text, `TestCase` shows values without quotes and `(brez izpisa)` for no output, and the dark theme block is gone. `Details` is every part that folds, and `PageProblem` stands in for a page that can't be shown or doesn't exist.
 - Added: 2026-12-31; changed 2027-01-01.
 
 ### `usePageTitle(...parts)`

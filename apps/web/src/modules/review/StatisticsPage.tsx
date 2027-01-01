@@ -10,7 +10,7 @@ import { HeaderSlot } from '@/components/ui/app-header';
 import { Badge, EXAM_STATE_BADGE } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PANEL } from '@/components/ui/card';
-import { Table, Td, Th } from '@/components/ui/table';
+import { STRIPED, Table, Td, Th } from '@/components/ui/table';
 import { api, errorKey } from '@/lib/api';
 import { usePageTitle } from '@/lib/pageTitle';
 
@@ -97,7 +97,7 @@ function Statistics({ data }: { data: ExamStatistics }) {
       <div className="grid gap-x-16 gap-y-8 lg:grid-cols-2">
         <section>
           <h2 className="text-base font-bold">{t('statistics.summary')}</h2>
-          <dl className="mt-2">
+          <dl className={cn('mt-2', STRIPED)}>
             <Fact
               label={t('statistics.submitted')}
               value={t('statistics.of', { count: data.submitted, total: data.students })}
@@ -168,7 +168,7 @@ function Statistics({ data }: { data: ExamStatistics }) {
       <section className={PANEL}>
         <h2 className="text-base font-bold">{t('statistics.tasks')}</h2>
         {hasGrades && <p className="text-sm text-muted-foreground">{t('statistics.tasksNote')}</p>}
-        <Table className="min-w-[560px] [&_td]:align-middle [&_tr:last-child>td]:border-b-0">
+        <Table className="min-w-[560px] [&_td]:align-middle">
           <thead>
             <tr>
               <Th>{t('statistics.task')}</Th>
@@ -223,7 +223,7 @@ function Statistics({ data }: { data: ExamStatistics }) {
 
 function Fact({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 border-b py-2.5 last:border-b-0">
+    <div className="flex flex-wrap items-baseline gap-x-3 px-3 py-2.5">
       <dt className="text-sm max-sm:basis-full sm:w-48">{label}</dt>
       <dd className="text-xl font-bold">{value}</dd>
       <dd className="text-sm text-muted-foreground">{note}</dd>

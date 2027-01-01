@@ -3,9 +3,8 @@ import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { PANEL } from '@/components/ui/card';
+import { SECTION } from '@/components/ui/card';
 import { isClosed } from '@/lib/examState';
 import {
   HiddenTestsCard,
@@ -15,8 +14,6 @@ import {
 import { CloseNowButton, closingTimeIssue, ClosingTimeField, SettingsMessages } from './closing';
 import { formatExamDateTime, formatLjubljanaDateTime } from './dateTime';
 import type { useExamSettings } from './useExamSettings';
-
-const CARD = cn(PANEL, 'flex flex-col gap-3');
 
 /**
  * The first tab of a published exam (A2): while it runs, the join code, the closing time and the
@@ -36,7 +33,7 @@ export function ExamOverview({
 
   if (isClosed(exam.state))
     return (
-      <div className="flex w-full max-w-[1200px] flex-col gap-6 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+      <div className="flex w-full max-w-[1200px] flex-col gap-6 [&>*:first-child]:pt-0">
         <SubmissionLists examId={exam.id} closesAt={exam.closesAt} closed />
         <HiddenTestsCard examId={exam.id} />
         {versions}
@@ -45,11 +42,11 @@ export function ExamOverview({
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-      <div className="flex min-w-0 flex-col gap-6 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+      <div className="flex min-w-0 flex-col gap-6 [&>*:first-child]:pt-0">
         <SubmissionCounts examId={exam.id} />
         <SubmissionLists examId={exam.id} closesAt={exam.closesAt} />
       </div>
-      <div className="flex min-w-0 flex-col gap-6 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+      <div className="flex min-w-0 flex-col gap-6 [&>*:first-child]:pt-0">
         <JoinCode code={professor.joinCode} />
         <Times exam={exam} settings={settings} />
         {versions}
@@ -62,7 +59,7 @@ function JoinCode({ code }: { code: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState<'copied' | 'copyFailed' | null>(null);
   return (
-    <div className={`${CARD} items-start`}>
+    <div className={`${SECTION} items-start`}>
       <p className="text-sm text-muted-foreground">{t('exams.joinCode')}</p>
       <code className="font-mono text-6xl font-bold break-all max-sm:text-4xl">{code}</code>
       <Button
@@ -110,7 +107,7 @@ function Times({
       </p>
     );
   return (
-    <div className={CARD}>
+    <div className={SECTION}>
       <p className="text-sm">
         {t('exams.overview.opensAt', { time: formatExamDateTime(exam.opensAt, i18n.language) })}
       </p>

@@ -44,7 +44,7 @@ function CriterionFields({
       aria-label={t('exams.criterionNumber', { number })}
       data-row
       tabIndex={-1}
-      className="grid items-start gap-x-3 gap-y-2 border-b pb-3 sm:grid-cols-[minmax(0,1fr)_160px_80px_104px]"
+      className="grid items-start gap-x-3 gap-y-2 pb-3 sm:grid-cols-[minmax(0,1fr)_160px_80px_104px]"
     >
       <Field data-invalid={nameError !== null}>
         <FieldTitle className="sm:sr-only">{t('exams.fields.criterionName')}</FieldTitle>

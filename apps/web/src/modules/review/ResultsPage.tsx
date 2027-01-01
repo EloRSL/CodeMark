@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { HeaderSlot } from '@/components/ui/app-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Table, Td, Th } from '@/components/ui/table';
 import { api, errorKey } from '@/lib/api';
 import { CodeEditor } from '@/lib/editor';
 import { usePageTitle } from '@/lib/pageTitle';
@@ -206,47 +207,45 @@ function CriteriaCard({
           </div>
           {action}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="border-b text-sm text-muted-foreground">
-              <tr>
-                <th className="py-3 pr-3 font-semibold">{t('results.columns.criterion')}</th>
-                <th className="pr-3 font-semibold">{t('results.columns.points')}</th>
-                <th className="pr-3 font-semibold">{t('results.columns.reason')}</th>
-                {commented && <th className="font-semibold">{t('results.columns.comment')}</th>}
+        <Table className="min-w-[520px]">
+          <thead>
+            <tr>
+              <Th>{t('results.columns.criterion')}</Th>
+              <Th>{t('results.columns.points')}</Th>
+              <Th>{t('results.columns.reason')}</Th>
+              {commented && <Th>{t('results.columns.comment')}</Th>}
+            </tr>
+          </thead>
+          <tbody>
+            {task.criteria.map((criterion) => (
+              <tr key={criterion.criterionId}>
+                <Td>
+                  {criterion.name}
+                  {criterion.removed && (
+                    <p className="text-sm text-muted-foreground">
+                      {/* points count only where every removal keeps them as a bonus (S50) */}
+                      {t(
+                        criterion.keepAsBonus && !excluded
+                          ? 'results.criterionBonus'
+                          : 'results.criterionRemoved',
+                      )}
+                    </p>
+                  )}
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {criterion.points === null
+                    ? t('results.noPoints')
+                    : t('results.points', {
+                        points: criterion.points,
+                        max: criterion.maxPoints,
+                      })}
+                </Td>
+                <Td>{criterion.reason || '—'}</Td>
+                {commented && <Td>{criterion.comment}</Td>}
               </tr>
-            </thead>
-            <tbody>
-              {task.criteria.map((criterion) => (
-                <tr key={criterion.criterionId} className="align-top [&>td]:py-3 [&>td]:pr-3">
-                  <td>
-                    {criterion.name}
-                    {criterion.removed && (
-                      <p className="text-sm text-muted-foreground">
-                        {/* points count only where every removal keeps them as a bonus (S50) */}
-                        {t(
-                          criterion.keepAsBonus && !excluded
-                            ? 'results.criterionBonus'
-                            : 'results.criterionRemoved',
-                        )}
-                      </p>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {criterion.points === null
-                      ? t('results.noPoints')
-                      : t('results.points', {
-                          points: criterion.points,
-                          max: criterion.maxPoints,
-                        })}
-                  </td>
-                  <td>{criterion.reason || '—'}</td>
-                  {commented && <td>{criterion.comment}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       </section>
     </Card>
   );

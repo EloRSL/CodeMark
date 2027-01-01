@@ -8,13 +8,11 @@ import { cn } from 'cn';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PANEL } from '@/components/ui/card';
+import { SECTION } from '@/components/ui/card';
 import { Table, Td, Th } from '@/components/ui/table';
 import { api, ApiClientError, errorKey } from '@/lib/api';
 import { formatExamDateTime } from '@/modules/exams/dateTime';
 import { receiptTime } from '@/modules/student/ReceiptDetails';
-
-const CARD = PANEL;
 
 type LateRow = {
   submissionId: string;
@@ -50,7 +48,7 @@ export function SubmissionCounts({ examId }: { examId: string }) {
     (member) => member.tasks.length > 0 && submittedTasks(member) === member.tasks.length,
   ).length;
   return (
-    <div className={CARD}>
+    <div className={SECTION}>
       <p className="font-bold">{t('submissions.list.joined', { count: members.length })}</p>
       <p>{t('submissions.list.allDone', { count: allDone })}</p>
       <p>{t('submissions.list.tasksDone', { done, total })}</p>
@@ -68,7 +66,7 @@ export function HiddenTestsCard({ examId }: { examId: string }) {
   if (!data || !counted?.length) return null;
   const [first, second] = data.checkedBy;
   return (
-    <section className={cn(CARD, 'space-y-1 text-sm')}>
+    <section className={cn(SECTION, 'text-sm')}>
       <h2 className="text-base font-bold">{t('submissions.hiddenTests.title')}</h2>
       <p>{t(`submissions.hiddenTests.${second ? 'both' : (first ?? 'none')}`)}</p>
       {first && counted.some((task) => !task.checked) && (
@@ -100,7 +98,7 @@ export function SubmissionLists({
       className={cn(
         'flex min-w-0 flex-col gap-6',
         // the first on the closed exam's page: nothing to separate it from
-        closed && '[&>*:first-child]:border-t-0 [&>*:first-child]:pt-0',
+        closed && '[&>*:first-child]:pt-0',
       )}
     >
       {list.isError && <Alert>{t(errorKey(list.error))}</Alert>}
@@ -122,9 +120,9 @@ function Students({ members }: { members: SubmissionListMember[] }) {
   const { t, i18n } = useTranslation();
   const anyFinished = members.some((member) => member.finishedAt !== null);
   return (
-    <section className={CARD}>
+    <section className={SECTION}>
       <h2 className="text-base font-bold">{t('submissions.list.students')}</h2>
-      <Table className="[&_td]:border-b-0">
+      <Table>
         <thead>
           <tr>
             <Th>{t('submissions.list.student')}</Th>
@@ -210,16 +208,14 @@ function Late({
   if (rows.length === 0 && !decide.isError) return null;
 
   return (
-    <section className={CARD}>
+    <section className={SECTION}>
       <h2 ref={heading} tabIndex={-1} className="text-base font-bold">
         {t('submissions.late.title')}
       </h2>
       {decide.isError && (
-        <Alert className="my-2">
-          {t(conflict ? 'submissions.late.alreadyDecided' : errorKey(decide.error))}
-        </Alert>
+        <Alert>{t(conflict ? 'submissions.late.alreadyDecided' : errorKey(decide.error))}</Alert>
       )}
-      <Table className="[&_td]:border-b-0 [&_td]:align-middle">
+      <Table className="[&_td]:align-middle">
         <thead>
           <tr>
             <Th>{t('submissions.list.student')}</Th>

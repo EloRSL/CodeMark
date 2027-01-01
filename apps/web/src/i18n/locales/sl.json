@@ -164,13 +164,6 @@
     },
     "markdownSupported": "Lahko uporabite Markdown.",
     "search": "Išči po naslovu",
-    "sort": "Razvrsti",
-    "sortOptions": {
-      "openingNewest": "Čas začetka: najnovejši najprej",
-      "openingOldest": "Čas začetka: najstarejši najprej",
-      "titleAsc": "Naslov: A–Ž",
-      "titleDesc": "Naslov: Ž–A"
-    },
     "pageSize": "Izpitov na stran",
     "previousPage": "Prejšnja",
     "nextPage": "Naslednja",
@@ -289,12 +282,13 @@
     "saveChanges": "Shrani spremembe",
     "versionLine": "Različica {{number}}, objavljena {{time}}",
     "columns": {
-      "opens": "Odpiranje",
-      "closes": "Zapiranje",
+      "day": "Dan",
+      "time": "Ura",
       "state": "Stanje",
-      "never": "brez roka"
+      "from": "od {{time}}, brez roka"
     },
-    "noTasks": "Dodajte prvo nalogo."
+    "noTasks": "Dodajte prvo nalogo.",
+    "toGrade": "Za oceniti"
   },
   "student": {
     "instructions": "Navodila",

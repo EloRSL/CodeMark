@@ -8,13 +8,10 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Details } from '@/components/ui/details';
-import { PANEL } from '@/components/ui/card';
+import { SECTION } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from 'cn';
 import { formatExamDateTime } from './dateTime';
-
-const CARD = cn(PANEL, 'flex flex-col gap-4');
 
 type Adjustment = { removed: boolean; keepAsBonus: boolean };
 
@@ -127,7 +124,7 @@ export function ExamVersionsSection({
 
   return (
     <>
-      <section aria-labelledby={`${id}-title`} className={CARD}>
+      <section aria-labelledby={`${id}-title`} className={SECTION}>
         <h2 id={`${id}-title`} className="text-base font-bold">
           {t('exams.versions')}
         </h2>
@@ -168,11 +165,11 @@ export function ExamVersionsSection({
         )}
       </section>
       {isClosed(state) && (
-        <section aria-labelledby={`${id}-tasks`} className={CARD}>
+        <section aria-labelledby={`${id}-tasks`} className={SECTION}>
           <h2 id={`${id}-tasks`} className="text-base font-bold">
             {t('exams.overview.tasksInGrade')}
           </h2>
-          <ul>
+          <ul className="flex flex-col gap-4">
             {professor.finalVersionTasks.map((task) => {
               const adjustment = professor.adjustments.find((item) => item.taskId === task.id);
               const criteria = task.criteria.map((criterion) => ({
@@ -186,7 +183,7 @@ export function ExamVersionsSection({
                 criteria.length > 0 &&
                 criteria.every(({ adjustment }) => adjustment?.removed && !adjustment.keepAsBonus);
               return (
-                <li key={task.id} className="border-b py-3 last:border-b-0">
+                <li key={task.id}>
                   <GradingRow
                     name={task.title}
                     label={task.title}
@@ -210,7 +207,7 @@ export function ExamVersionsSection({
                         </span>
                       }
                     >
-                      <ul className="flex flex-col gap-3 pt-1">
+                      <ul className="flex flex-col gap-3 pt-1 pl-5">
                         {criteria.map((criterion) => (
                           <li key={criterion.id}>
                             <GradingRow

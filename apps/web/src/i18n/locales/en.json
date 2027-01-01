@@ -162,13 +162,6 @@
     },
     "markdownSupported": "You can use Markdown.",
     "search": "Search by title",
-    "sort": "Sort",
-    "sortOptions": {
-      "openingNewest": "Opening time: newest first",
-      "openingOldest": "Opening time: oldest first",
-      "titleAsc": "Title: A to Z",
-      "titleDesc": "Title: Z to A"
-    },
     "pageSize": "Exams per page",
     "previousPage": "Previous",
     "nextPage": "Next",
@@ -279,12 +272,13 @@
     "saveChanges": "Save changes",
     "versionLine": "Version {{number}}, published {{time}}",
     "columns": {
-      "opens": "Opens",
-      "closes": "Closes",
+      "day": "Day",
+      "time": "Time",
       "state": "State",
-      "never": "no end"
+      "from": "from {{time}}, no end"
     },
-    "noTasks": "Add the first task."
+    "noTasks": "Add the first task.",
+    "toGrade": "To grade"
   },
   "student": {
     "instructions": "Instructions",

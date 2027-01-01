@@ -89,11 +89,20 @@ describe('StudentHomePage', () => {
     expect(document.title).toBe(`${sl.accounts.home.myExams} · CodeMark`);
   });
 
+  it('writes the time of an exam that ends another day, and of one without an end', async () => {
+    const overnight = { ...exam, closesAt: '2026-12-02T08:00:00.000Z' };
+    const endless = { ...otherExam, closesAt: null };
+    renderPage(ana, [overnight, endless], () => Promise.reject(new Error('no join')));
+    expect(await screen.findByText('11:10–2. 12. 2026 09:00')).toBeTruthy();
+    expect(screen.getByText('od 09:00, brez roka')).toBeTruthy();
+  });
+
   it('writes the opening time in English in full, without seconds (#179)', async () => {
     setLocale('en');
     onTestFinished(() => setLocale('sl'));
     renderPage(ana, [exam], () => Promise.reject(new Error('no join')));
-    expect(await screen.findByText('1 December 2026 11:10')).toBeTruthy();
+    expect(await screen.findByText('1 December 2026')).toBeTruthy();
+    expect(screen.getByText('11:10–12:10')).toBeTruthy();
   });
 
   // A scheduled exam isn't open yet: grey like a closed one, never the warning colour of a draft.

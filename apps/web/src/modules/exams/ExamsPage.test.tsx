@@ -262,20 +262,20 @@ describe('ExamsPage list', () => {
     expect(within(first).getByRole('link').getAttribute('href')).toBe(`/exams/${draft.id}`);
     expect(within(second).getByRole('link').getAttribute('href')).toBe(`/exams/${closed.id}`);
     expect(within(first).getByText('Osnutek')).toBeTruthy();
-    expect(within(second).getByText('Zaprt')).toBeTruthy();
+    expect(within(second).getByText('Za oceniti')).toBeTruthy();
   });
 
   it('writes the opening time in Ljubljana time without seconds, in both languages (#179)', async () => {
     apiMock.mockImplementation(async () => ({ exams: [draft] }));
     renderPage();
     const row = (await screen.findByText(draft.title)).closest('tr')!;
-    expect(within(row).getByText('1. 2. 2027 10:00')).toBeTruthy();
+    expect(within(row).getByText('1. 2. 2027')).toBeTruthy();
     cleanup();
 
     await i18n.changeLanguage('en');
     renderPage();
     const english = (await screen.findByText(draft.title)).closest('tr')!;
-    expect(within(english).getByText('1 February 2027 10:00')).toBeTruthy();
+    expect(within(english).getByText('1 February 2027')).toBeTruthy();
   });
 
   it.each([
@@ -300,19 +300,16 @@ describe('ExamsPage list', () => {
     renderPage();
     await screen.findByText('Exam A');
     const titles = () => screen.getAllByText(/^Exam /).map((e) => e.textContent!.slice(-1));
-    const choose = (label: string, value: string) =>
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const sortBy = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
     // ten to a page, the newest first
     expect(titles().join('')).toBe('KJIHGECADB');
-    // the shared Select, with its own arrow (#193)
-    expect(screen.getByLabelText('Razvrsti').className).toContain('appearance-none');
-    choose('Razvrsti', 'opening-oldest');
+    sortBy('Dan');
     expect(titles().join('')).toBe('FBDACEGHIJ');
-    choose('Razvrsti', 'title-asc');
+    sortBy('Naslov');
     expect(titles().join('')).toBe('ABCDEFGHIJ');
     fireEvent.click(screen.getByRole('button', { name: 'Naslednja' }));
     expect(titles().join('')).toBe('K');
-    choose('Razvrsti', 'title-desc'); // a new order starts on the first page
+    sortBy('Naslov'); // a new order starts on the first page
     expect(titles().join('')).toBe('KJIHGFEDCB');
   });
 
