@@ -560,6 +560,8 @@ describe('gradeSubmissionJob', () => {
     ['one character too long', 'x'.repeat(LIMITS.aiCodeBytes - 2), 0],
     ['letters of three bytes', '語'.repeat(LIMITS.aiCodeBytes / 2), 0],
     ['a few KB of empty lines', '\n'.repeat(4000), 0],
+    // 20,000 bytes with the line number, 29,998 once the prompt has put its spaces in
+    ['marks the prompt makes longer', `x${'<|'.repeat(LIMITS.aiCodeBytes / 2 - 2)}`, 0],
     ['as long as it may be', 'x'.repeat(LIMITS.aiCodeBytes - 3), 1],
   ])('asks the AI only about code that is short enough: %s', async (_case, code, calls) => {
     await seedExam();

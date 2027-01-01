@@ -9,6 +9,7 @@ import { suggest, type SuggestInput } from '../review';
 import { getCheckResult, getCountedSubmissions, getSubmission } from '../submissions';
 import { AiUnavailableError, askAi, gradingRequest, runsSuggestion, type Graded } from './answer';
 import { budgetResumesAt, neuronSum, startOfDay } from './budget';
+import { defuse } from './prompt';
 import { createAiProvider } from './provider';
 import { recordAiCall } from './record';
 import { aiRequests, gradingRounds } from './schema';
@@ -180,7 +181,8 @@ export const gradeSubmissionJob: JobHandlerDef<'grade.submission'> = {
     }
 
     // 100 KB costs hundreds of Neurons a grading, so a few of them could end the day for every exam
-    const tooLong = new TextEncoder().encode(numberLines(code)).length > LIMITS.aiCodeBytes;
+    const inPrompt = new TextEncoder().encode(defuse(numberLines(code)));
+    const tooLong = inPrompt.length > LIMITS.aiCodeBytes;
     if (tooLong || !task.criteria.some((c) => c.kind === 'ai')) {
       const suggestions = buildSuggestions(task, code, results, null);
       await suggest(db, { submissionId, aiRequestId: null, suggestions }, now);
