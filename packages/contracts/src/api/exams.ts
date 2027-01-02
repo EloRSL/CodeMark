@@ -91,8 +91,11 @@ export type ExamForStudent = z.infer<typeof ExamForStudent>;
 export const ExamDetail = z.discriminatedUnion('role', [ExamForProfessor, ExamForStudent]);
 export type ExamDetail = z.infer<typeof ExamDetail>;
 
-/** rev: the draftRev this draft started from. Absent: the draft replaces whatever is stored. */
-export const SaveDraftQuery = z.object({ rev: z.coerce.number().int().min(0).optional() });
+export const SaveDraftQuery = z.object({
+  rev: z.coerce.number().int().min(0).optional(), // the draftRev this draft started from; absent: replace whatever is stored
+  page: Uuid.optional(), // the page that saves, a new ID each time it loads
+  closing: z.stringbool().optional(), // the last save of a page that closes (api.md #14 rule 3)
+});
 export type SaveDraftQuery = z.infer<typeof SaveDraftQuery>;
 
 export const SaveDraftResponse = z.object({ savedAt: IsoDateTime, rev: z.number() });

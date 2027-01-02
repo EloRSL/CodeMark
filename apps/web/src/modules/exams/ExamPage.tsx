@@ -48,12 +48,26 @@ export function ExamPage() {
       settings.initialize(professorDetail);
       // set once: an exam that isn't open yet starts on its tasks, and stays there when it opens
       if (professorDetail.exam.state === 'scheduled') setTab('tasks');
-    } else if (professorDetail.draftRev > (drafting.rev.current ?? 0) && !draftChanged) {
-      // saved in another tab or by someone else, and nothing was changed here
+    } else if (
+      !drafting.edited &&
+      (professorDetail.draftRev > (drafting.rev.current ?? 0) ||
+        (closed && drafting.unsure && !detail.isError))
+    ) {
+      // Saved in another tab or by someone else, and nothing was changed here. Or no save can tell any
+      // more which draft the server has, because the exam closed: this one is it,
+      // unless the reload failed (a settings save marks the exam closed beside the old draft).
       initialize(professorDetail);
       setActiveTaskId((id) => (tasks.some((task) => task.id === id) ? id : (tasks[0]?.id ?? null)));
     }
-  }, [professorDetail, savesRunning, initialized, draftChanged]);
+  }, [
+    professorDetail,
+    savesRunning,
+    initialized,
+    drafting.edited,
+    closed,
+    drafting.unsure,
+    detail.isError,
+  ]);
 
   const publish = useMutation({
     mutationFn: () => api('exams.publish', { params: { examId } }),

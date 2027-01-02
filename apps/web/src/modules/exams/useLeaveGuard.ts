@@ -4,7 +4,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useBlocker } from 'react-router';
 import { ME_QUERY_KEY } from '@/lib/me';
-import { isConflict } from './useDraftSaving';
+import { isConflict, PAGE_ID } from './useDraftSaving';
 
 /**
  * Every way of leaving the editor (its Back, Students and Review, the browser's Back, closing the
@@ -60,6 +60,7 @@ export function useLeaveGuard({
   // What the professor typed while a save ran, for the save that follows it.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
+  useEffect(() => () => void (latestDraft.current = null), []);
   const blocker = useBlocker(
     ({ nextLocation }) =>
       (draftChanged || settingsChanged || saving || settingsSaving || actionRunning) &&
@@ -110,6 +111,8 @@ export function useLeaveGuard({
   };
   /** The question was answered with yes, and the saves before leaving still run. */
   const leaving = useRef(false);
+  /** The stored draft that the page reloads itself with: nothing to ask, and only newer text to save. */
+  const reloading = useRef<string | null>(null);
   useEffect(() => {
     if (blocker.state !== 'blocked' || leaving.current) return;
     if (!askToLeave()) return blocker.reset();
@@ -138,24 +141,34 @@ export function useLeaveGuard({
     // refuses a keepalive body over 64 KiB: then only the save started by beforeunload can help, if
     // it finishes while the browser asks.
     const saveOnExit = () => {
-      if (!draftUnsaved) return;
-      // shortcut: no revision while a save runs, because that save changes it and this draft is the
-      // newer one. When that save is refused, this one replaces someone else's draft; the server
-      // would have to know the page to tell the two apart.
-      const query = saving || draftRev.current === undefined ? '' : `?rev=${draftRev.current}`;
-      void fetch(`/api${saveDraftPath}${query}`, {
+      if (!draftUnsaved || reloading.current === draftJson) return;
+      const broughtBack = new Promise((resolve) =>
+        window.addEventListener('pageshow', resolve, { once: true }),
+      );
+      // `closing`: a save that still runs may arrive first and change the revision (api.md #14 rule 3)
+      const query = `rev=${draftRev.current}&page=${PAGE_ID}&closing=true`;
+      void fetch(`/api${saveDraftPath}?${query}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: draftJson,
         keepalive: true,
       }).then(
-        (response) => {
-          if (!response.ok) console.error('Saving the draft on leaving failed', response.status);
+        async (response) => {
+          if (!response.ok)
+            return console.error('Saving the draft on leaving failed', response.status);
+          // The browser's Back can bring this page to life again, with a revision from before this
+          // save. It starts anew, as in a browser that keeps no pages, unless that would lose something
+          // or the professor has left the editor.
+          await broughtBack;
+          if (JSON.stringify(latestDraft.current) !== draftJson || settingsUnsaved()) return;
+          reloading.current = draftJson;
+          window.location.reload();
         },
         (error: unknown) => console.error('Saving the draft on leaving failed', error),
       );
     };
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (reloading.current === draftJson) return;
       if (client.getQueryData(ME_QUERY_KEY) === null) return; // signed out: the page has asked already
       if (draftChanged || settingsChanged || saving || settingsSaving || actionRunning) {
         event.preventDefault();

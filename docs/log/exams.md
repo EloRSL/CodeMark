@@ -15,8 +15,8 @@ What the exams code adds to the docs, and where it differs from them. Read it be
 - Added: 2026-12-26.
 
 ### A draft that is open twice
-- Where: `useDraftSaving.ts` (`rev`, `isConflict`), `ExamPage.tsx`.
-- What: every save sends the revision the page started from (`api.md` #14). When a newer draft is stored, the page keeps what was typed and says so; a page where nothing was changed takes the newer draft over. After saves whose answers were lost, the page compares the stored draft with what it sent, so its own save isn't a conflict. A refused page saves nothing more by itself, and leaving it asks whether to lose the changes.
+- Where: `useDraftSaving.ts` (`rev`, `PAGE_ID`, `isConflict`, `unsure`), `useLeaveGuard.ts`, `ExamPage.tsx`.
+- What: every save sends the revision the page started from and the page's ID, and the one on closing the tab `closing` too (`api.md` #14). When a newer draft is stored, the page keeps what was typed and says so; a page where nothing was changed takes the newer draft over. After saves whose answers were lost, the page compares the stored draft with what it sent, so its own save isn't a conflict. Until it knows, a draft changed back to the last saved one is saved again too, at the latest before the page is left. A page that the browser's Back brings to life after a stored save on closing reloads itself, because its revision is old by then. A refused page saves nothing more by itself, and leaving it asks whether to lose the changes.
 - Added: 2026-12-24.
 
 ### AI drafts in the task editor (S45)

@@ -1354,6 +1354,75 @@ describe('what each exam state allows', () => {
     expect((await save('Tab one again', draftRev + 1)).status).toBe(200);
   });
 
+  // Every page starts from revision 0. `closing` marks the last save of a page that closes.
+  it.each<[string, { title: string; page?: 1 | 2; rev?: number; closing?: boolean }[], number[]]>([
+    [
+      'the save that still ran arrives first',
+      [{ title: 'Running' }, { title: 'Last', closing: true }],
+      [200, 200],
+    ],
+    [
+      'the last save arrives first',
+      [{ title: 'Last', closing: true }, { title: 'Running' }],
+      [200, 409],
+    ],
+    [
+      'another page saved instead of the save that still ran',
+      [{ title: 'Last', page: 2 }, { title: 'Running' }, { title: 'Mine', closing: true }],
+      [200, 409, 409],
+    ],
+    [
+      'another page saved after the save that still ran',
+      [{ title: 'Running' }, { title: 'Last', page: 2, rev: 1 }, { title: 'Mine', closing: true }],
+      [200, 200, 409],
+    ],
+    [
+      'two later saves of its own',
+      [{ title: 'Running' }, { title: 'Last', rev: 1 }, { title: 'Late', closing: true }],
+      [200, 200, 409],
+    ],
+    [
+      'a save that says it is not the last one',
+      [{ title: 'Last' }, { title: 'Next', closing: false }],
+      [200, 409],
+    ],
+    [
+      'a save without a page after its answered one',
+      [
+        { title: 'Running' },
+        { title: 'Last', page: undefined, rev: 1 },
+        { title: 'Mine', rev: 1, closing: true },
+      ],
+      [200, 200, 409],
+    ],
+  ])('keeps the newest draft of a closing page: %s', async (_case, sends, statuses) => {
+    clock.set(T0);
+    const professor = await signIn('professor');
+    const id = await newExam(professor, false);
+    await db.update(exams).set({ draftRev: 0, draftPage: null }).where(eq(exams.id, id));
+    const pages = { 1: crypto.randomUUID(), 2: crypto.randomUUID() };
+    // another exam that the same page saved last
+    const other = await newExam(professor, false);
+    await db.update(exams).set({ draftRev: 1, draftPage: pages[1] }).where(eq(exams.id, other));
+
+    const got: number[] = [];
+    for (const send of sends) {
+      const { title, page, rev = 0, closing } = { page: 1 as const, ...send };
+      const query = new URLSearchParams({
+        rev: String(rev),
+        ...(page && { page: pages[page] }),
+        ...(closing !== undefined && { closing: String(closing) }),
+      });
+      const res = await professor.request('PUT', `/exams/${id}/draft?${query}`, draftWith(title));
+      got.push(res.status);
+    }
+    expect(got).toEqual(statuses);
+    const stored = await db.select().from(exams).where(eq(exams.id, id)).get();
+    expect(stored?.draft.tasks[0]?.title).toBe('Last');
+    const untouched = await db.select().from(exams).where(eq(exams.id, other)).get();
+    expect(untouched?.draftRev).toBe(1);
+  });
+
   it('refuses a new version after the release, and still exports the grades', async () => {
     clock.set(T0);
     const professor = await signIn('professor');

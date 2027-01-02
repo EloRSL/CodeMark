@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  type ExamContent,
   DEFAULT_SETTINGS,
   type ExamForProfessor,
   type UpdateSettingsBody,
@@ -15,7 +16,8 @@ import {
   RouterProvider,
 } from 'react-router';
 import { ExamPage } from './ExamPage';
-import { ApiClientError } from '@/lib/api';
+import { PAGE_ID } from './useDraftSaving';
+import { ApiClientError, NetworkError } from '@/lib/api';
 
 // Issue #110: edits lost or brought back when the professor leaves the exam editor.
 
@@ -791,6 +793,64 @@ describe('settings and tasks while a settings save runs', () => {
   });
 });
 
+describe('a change undone after a save that got no answer', () => {
+  /** The server stores the draft, but the page never hears of it; then the change is undone. */
+  const loseAnswerAndUndo = async (error: Error = new NetworkError('lost')) => {
+    apiMock.mockRejectedValueOnce(error);
+    type(taskTitle, 'New title');
+    click('exams.saveDraft');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    await screen.findByText(/^(errors|common.networkError)/);
+    type(taskTitle, 'Old title');
+  };
+  const sentTitles = () =>
+    saves().map(([, args]) => (args as { body: ExamContent }).body.tasks[0]?.title);
+
+  it.each([
+    ['no answer', new NetworkError('lost')],
+    ['a server error', new ApiClientError('INTERNAL', 500, 'broken')],
+  ])('is saved before the page is left: %s', async (_case, error) => {
+    await openExam();
+    await loseAnswerAndUndo(error);
+    click('exams.back');
+    await screen.findByText('Open the exam');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(sentTitles()).toEqual(['New title', 'Old title']);
+  });
+
+  it('keeps the professor here, with the error, while it still gets none', async () => {
+    await openExam();
+    await loseAnswerAndUndo();
+    apiMock.mockRejectedValueOnce(new NetworkError('still offline'));
+    click('exams.back');
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    await staysHere();
+    expect(screen.getByText(/^(errors|common.networkError)/)).toBeTruthy();
+  });
+
+  it('is saved when the tab closes', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await openExam();
+    await loseAnswerAndUndo();
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('Old title');
+    await waitFor(() => expect(sentTitles()).toEqual(['New title', 'Old title']));
+  });
+
+  it('needs no save when the server refused the one before', async () => {
+    await openExam();
+    await loseAnswerAndUndo(new ApiClientError('BAD_REQUEST', 400, 'refused'));
+    click('exams.back');
+    await screen.findByText('Open the exam');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(saves()).toHaveLength(1);
+  });
+});
+
 describe('closing the tab', () => {
   it('asks, and saves a change undone while the save before it still runs', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
@@ -808,8 +868,11 @@ describe('closing the tab', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('Old title');
-    // without a revision: the running save is about to change it, and this draft is the newer one
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(`/api/exams/${examId}/draft`);
+    // the same revision and page as the running save, which may arrive first (api.md #14 rule 3)
+    expect(saves()[0]?.[1]).toHaveProperty('query', { rev: 0, page: PAGE_ID });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      `/api/exams/${examId}/draft?rev=0&page=${PAGE_ID}&closing=true`,
+    );
     await finishSave();
     await waitFor(() => expect(server.draft.tasks[0]?.title).toBe('Old title'));
   });
@@ -897,6 +960,62 @@ describe('closing the tab', () => {
 
     window.dispatchEvent(new Event('pagehide'));
     await waitFor(() => expect(log).toHaveBeenCalledWith(expect.any(String), 500));
+  });
+
+  it.each([
+    ['starts anew once its save is stored', 200, () => undefined, 1],
+    ['stays when its save failed', 500, () => undefined, 0],
+    ['stays when more was typed since', 200, () => type(taskTitle, 'Typed since'), 0],
+    ['stays when the settings are unsaved', 200, () => type(examTitle, 'New exam title'), 0],
+  ])('a page that the browser brings back %s', async (_, status, change, reloads) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status }));
+    vi.stubGlobal('fetch', fetchMock);
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new Event('pageshow')); // the pages that the tests before this one closed
+    await new Promise((resolve) => setTimeout(resolve));
+    reload.mockClear();
+    await openExam();
+    type(taskTitle, 'New title');
+    window.dispatchEvent(new Event('pagehide'));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(reload).not.toHaveBeenCalled(); // not while the page is left
+    change();
+    window.dispatchEvent(new Event('pageshow'));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(reload).toHaveBeenCalledTimes(reloads);
+
+    // the reload asks nothing and saves nothing again
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(reloads === 0);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetchMock).toHaveBeenCalledTimes(reloads === 0 ? 2 : 1);
+
+    // but what is typed while it reloads is saved
+    type(taskTitle, 'Typed during the reload');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetchMock.mock.lastCall?.[1]?.body).toContain('Typed during the reload');
+  });
+
+  it('does not reload the page that the professor went on to', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new Event('pageshow')); // the pages that the tests before this one closed
+    await new Promise((resolve) => setTimeout(resolve));
+    reload.mockClear();
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(answer.promise));
+    await openExam();
+    type(taskTitle, 'New title');
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pageshow'));
+    click('exams.back');
+    await screen.findByText('Open the exam');
+    answer.resolve(new Response(null, { status: 200 }));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('saves nothing once the exam is closed', async () => {
