@@ -554,6 +554,36 @@ describe('gradeSubmissionJob', () => {
     expect(await recordsOf(submissionId)).toEqual(records);
   });
 
+  // 1 KB of empty lines takes 7 KB with its line numbers, so the text for the AI counts, not the code;
+  // in bytes, because no token is shorter than one
+  it.each([
+    ['one character too long', 'x'.repeat(LIMITS.aiCodeBytes - 2), 0],
+    ['letters of three bytes', '語'.repeat(LIMITS.aiCodeBytes / 2), 0],
+    ['a few KB of empty lines', '\n'.repeat(4000), 0],
+    // 20,000 bytes with the line number, 29,998 once the prompt has put its spaces in
+    ['marks the prompt makes longer', `x${'<|'.repeat(LIMITS.aiCodeBytes / 2 - 2)}`, 0],
+    ['as long as it may be', 'x'.repeat(LIMITS.aiCodeBytes - 3), 1],
+  ])('asks the AI only about code that is short enough: %s', async (_case, code, calls) => {
+    await seedExam();
+    const submissionId = await addSubmission(1, code);
+    await addCheck(submissionId, [true, false, true]);
+
+    expect(await run(submissionId)).toEqual({ kind: 'done' });
+
+    expect(await aiRows()).toHaveLength(calls);
+    const records = await recordsOf(submissionId);
+    expect(records.map((r) => r.suggestedPoints !== null)).toEqual([
+      !!calls,
+      !!calls,
+      !!calls,
+      true,
+    ]);
+    expect(records[3]).toMatchObject({ suggestedPoints: 2, source: 'tests' });
+    // left for manual grading, so nothing repeats it either
+    expect(await db.select().from(jobs)).toHaveLength(calls);
+    expect(await db.select().from(gradingRounds)).toHaveLength(calls);
+  });
+
   it('throws when a counted task is missing from the final snapshot', async () => {
     await seedExam({
       snapshot: { schemaVersion: 1, tasks: [{ ...task(), id: id(299) }] },

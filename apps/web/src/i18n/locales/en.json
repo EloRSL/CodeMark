@@ -499,6 +499,7 @@
     "acceptAll": "Accept all and confirm",
     "check": "Hidden tests: {{passed}} of {{total}} passed",
     "checkMissing": "Hidden tests: not checked yet",
+    "fewTestsPass": "Fewer than half of the hidden tests pass, but the AI suggests many points. Check them before you confirm.",
     "maxPoints": "of {{max, number}}",
     "waiting": "Waiting for grading.",
     "suggested": "Suggested points: {{points, number}}",

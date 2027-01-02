@@ -1,6 +1,6 @@
 # Data model
 
-CodeMark uses one D1 database with 17 tables. Each table has one owner module, and only that module's code writes to the table (G3).
+CodeMark uses one D1 database with 19 tables. Each table has one owner module, and only that module's code writes to the table (G3).
 
 Conventions:
 
@@ -261,7 +261,7 @@ Written only by `sandbox.next`. Read by `recheck.next` (`sandbox`).
 | attempt | integer | not null; 1, or 2 for the retry with the error attached |
 | input_tokens | integer | not null, 0 if unknown |
 | output_tokens | integer | not null, 0 if unknown |
-| neurons | real | not null; 0 for the fake; for a call stopped by its time limit, the estimate of `docs/log/grading.md` |
+| neurons | real | not null; 0 for the fake; for a call stopped by its time limit, the estimate of `internal-interfaces.md` section 3 ("Time limit") |
 | status | text | `ok` (answer passed the checks), `invalid` (answer failed the checks), `error` (the call failed) |
 | error | text | null |
 | latency_ms | integer | not null |

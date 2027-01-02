@@ -7,7 +7,7 @@ How the team builds CodeMark, the AI-Assisted Programming Exam Platform: how to 
 - **MUST** and **MUST NOT** are hard rules. **SHOULD** means do it unless a doc says otherwise. **MAY** means optional.
 - Every rule has an ID, such as `G4` or `SEC-2`. Pull request descriptions name the IDs they implement or rely on.
 - Terms have one meaning each, defined in `glossary.md`. Use the exact term and never a synonym: write "hidden-test check", never "re-run" or "verification".
-- There are no diagrams. Every flow is written out as numbered steps in `flows.md`.
+- The only diagrams are in the README. Every flow is written out as numbered steps in `flows.md`.
 - If the docs don't say how to do something a task needs, choose the simplest way that fits the code around it, write it in a comment on the pull request and go on. Three things need Rok's approval (section 2). A contract: never invent an endpoint, a field, a table, a column, an error code, a job type or a notice kind in the code, but propose it and build on it while Rok looks at it. A new library (G16): ask first, except the frontend team, which adds it in its pull request, where Rok approves it. Anything that loosens a security rule (`architecture.md` section 6): ask first. While you wait, do the rest of the task. What others use, or what differs from a doc, goes into the role log (G20).
 
 ## 2. Who decides
@@ -95,7 +95,7 @@ CodeMark/
                            schema.ts (Drizzle tables), service.ts (logic),
                            routes.ts (endpoints), index.ts (public functions)
     runner/                runner site on Cloudflare Pages: runner page, Web Worker, Pyodide files
-    sandbox/               server sandbox for the hidden-test check (from S44 on)
+    sandbox/               server sandbox for the hidden-test check (S44)
   packages/
     contracts/             zod schemas and types; matches docs/types.md and docs/api.md
     core/                  pure shared code: stateOf, isOnTime, the comparison rule, grade(),
@@ -124,7 +124,7 @@ A module's owner answers its questions and gets its issues. An issue about `apps
 
 ## 7. Commands
 
-These commands exist since M1. Run them from the repository root. They work the same in PowerShell on Windows and in bash (CI).
+Run these from the repository root. They work the same in PowerShell on Windows and in bash (CI).
 
 | Command | What it does |
 | --- | --- |
@@ -159,24 +159,7 @@ These commands exist since M1. Run them from the repository root. They work the 
 
 ## 9. Every document and what it answers
 
-| File | Answers |
-| --- | --- |
-| `docs/glossary.md` | what each term means |
-| `docs/scope.md` | what Part 1 (S1 to S43) and Part 2 (S44 to S56) include, with the Core items marked, who builds what is still open, what is excluded, the milestones with their activities, who finishes what by when, what we hand in, what can go wrong, and Gate 2 |
-| `docs/architecture.md` | the stack, decisions D1 to D28, limits, security rules, environments, the deployment, failure handling |
-| `docs/data-model.md` | every table, column, constraint and owner |
-| `docs/types.md` | every shared type: exam content, API bodies and responses, errors, jobs, notices, runner, AI |
-| `docs/api.md` | all 39 endpoints: access, body, response, errors and rules |
-| `docs/internal-interfaces.md` | the functions modules call on each other, job and notice rules, the runner protocol, the AI interface, the cron |
-| `docs/flows.md` | the exam lifecycle and every main flow as numbered steps |
-| `docs/adr/` | the six architecture decisions and the rules that follow from them |
-| `docs/conventions.md` | how to read the docs, who decides, the team, global rules, layout, commands, definition of done, what is not in git, role logs, access, first-time setup, pull requests, merging and the current state |
-| `docs/review.md` | how each team reviews, fixes and merges its pull requests, what to check when the other team changed your files, what is checked before every merge, and the checklist |
-| `docs/roles/` | what each team and Rok own, their tasks in order with dates, the tests they write and what they must not do (section 4) |
-| `apps/web/src/DESIGN.md` | how every screen looks: the link to the design in Figma, colours, type, spacing, components, layouts and states. The frontend team keeps it |
-| `docs/gate1.md` | the Gate 1 script step by step, with expected results |
-| `docs/demo-data.md` | the demo accounts, exams and submissions the seed creates |
-| `docs/log/` | what the code adds to the other docs and where it differs from them (G20, section 11) |
+The README lists every document with what it answers (its section "Documentation"). A new document gets its line there.
 
 ## 10. What is not in git
 
@@ -249,18 +232,23 @@ Newest entry first in its section, one entry per item, at most five lines per en
 
 ### First-time setup
 
-1. Install Node 22 or newer (CI uses 26) and pnpm 10.34.9 with `npm install -g pnpm@10.34.9`. The root `package.json` pins this pnpm version.
+1. Install Node and pnpm in the versions the README's "Getting started" names. The root `package.json` pins the pnpm version.
 2. Accept the GitHub invitation (from the email, or at `https://github.com/EloRSL/CodeMark/invitations`), then clone with `git clone https://github.com/EloRSL/CodeMark.git`.
 3. `AGENTS.md` comes with the clone; any AI agent you use MUST read it before it starts a task. If your agent doesn't read it on its own, like Claude Code (it reads `CLAUDE.md`) or Gemini CLI (`GEMINI.md`), add the line `@AGENTS.md` to that file in the root of your clone, or create the file with only that line. The line loads `AGENTS.md` into every session, and your own instructions in the file stay as they are. Both files are in `.gitignore` (section 10). Also install, once, the plugins the reviews in `docs/review.md` use (lukaazman needs them only to review). In Claude Code: `/plugin marketplace add DietrichGebert/ponytail`, then `/plugin install ponytail@ponytail`; `/plugin install pr-review-toolkit@claude-plugins-official`; `/plugin marketplace add trailofbits/skills`, then `/plugin install differential-review@trailofbits`. For another agent, as each plugin's install guide says (ponytail's is its [`INSTALL.md`](https://github.com/DietrichGebert/ponytail/blob/main/INSTALL.md)).
-4. Run `pnpm install`, `pnpm db:reset` and `pnpm dev`, then open `http://localhost:5173`. The sign-in page has a button for each demo account.
-5. You need no `wrangler login` and no Cloudflare account: local work uses a local database and the AI fake. `apps/api/.dev.vars` is needed only to try Google or GitHub sign-in locally: it holds the four OAuth secrets (`architecture.md` section 5) of your own Google and GitHub OAuth apps, whose callback is `http://localhost:5173/api/auth/{provider}/callback`. Without it, `pnpm dev` warns, the Google and GitHub buttons answer 500, and demo sign-in still works.
-6. Run `pnpm db:reset` again after you pull a new migration (`apps/api/drizzle/`) or a change to the seed (`apps/api/seed/`).
+4. Start the app as the README's "Getting started" says. You need no `wrangler login` and no Cloudflare account: local work uses a local database and the AI fake.
+5. Run `pnpm db:reset` again after you pull a new migration (`apps/api/drizzle/`) or a change to the seed (`apps/api/seed/`).
 
 ### Branches and pull requests
 
 1. Start every feature from an up-to-date `main` (`git switch main`, then `git pull`), or from an open branch it needs ("Nobody waits" below), on a new branch named after its activity and the feature: the activity, a hyphen and a few lowercase words joined by hyphens (D19), for example `A22-runner-timeouts`. Git doesn't allow spaces in branch names. Nothing checks the name, so a wrong one is no reason for a new branch or pull request. One branch and one pull request per feature (one screen, one task, or a few small tasks of your role file), never one branch for a whole activity: an activity spans several people and weeks, and its branch could only be reviewed at the end. The activity of a task is in `docs/scope.md`. A fix uses the activity of the feature it fixes; work that belongs to no feature, such as docs, CI or tooling, uses A0.
 2. Push the branch and open a pull request into `main`. Its title is the activity, ` - ` and a G19 title, for example `A22 - Add runner timeouts`, at most 60 characters in all. Its description starts with the scope and rule IDs, like `S12, S13, SEC-1`, then one to three plain sentences on what the feature adds or changes, with `Closes #N.` when it finishes an issue (GitHub then closes the issue at the merge) or `Part of #N.` when some of its boxes stay open, and ends with the reviews line and the role log line (section 8). A new pull request starts with this layout from `.github/pull_request_template.md`; replace every part in square brackets with your own, because the description becomes the commit description on `main` as it is.
-3. CI (`.github/workflows/ci.yml`) runs on every pull request and on every push to it, in two jobs side by side. Job `static-and-unit` runs `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:i18n`, a check that `pnpm db:generate` creates no new migration (so every `schema.ts` change comes with its migration) and `pnpm test --coverage`. Job `e2e` runs `pnpm install --frozen-lockfile`, `pnpm build`, then Chromium for Playwright and `pnpm e2e`. Job `check` passes only when both passed. After a failed check the others still run, so one run shows every failure; a failed `pnpm e2e` keeps its traces and a failed `pnpm test --coverage` its coverage report, both downloadable from the run's summary page for seven days. A newer push cancels the run still going for the older one, and each job stops after 15 minutes. It takes about four minutes. A second workflow, `.github/workflows/pr-format.yml` (job `pr-format`), checks the title and that the description is filled in (step 2 and G19) when a pull request is opened, edited or pushed to, and names every problem it finds; edit the title or description and it runs again. Dependabot's pull requests and those of GitHub's **Revert** button (branch `revert-...`) skip it. A third workflow, `.github/workflows/mutation.yml`, runs Stryker on the code lines a pull request adds or changes (job `changed-lines`, section 8; its job `plan` skips the run when no code line changed), and every night and from the Actions tab on everything in `main` (job `everything`, in parts that run side by side, each up to about three hours and with its own report, kept for 30 days). A fourth workflow, `.github/workflows/merge-check.yml`, sets the `merge-check` status after every push, comment and review (step 5). A pull request can't be merged until `check`, `pr-format` and `merge-check` pass. Once a month Dependabot opens a pull request when an action the workflows use has a new version; Rok merges it.
+3. Four workflows in `.github/workflows/` run on every pull request and on every push to it. A pull request can't be merged until `check`, `pr-format` and `merge-check` pass.
+   - **`ci.yml`** takes about four minutes. Job `static-and-unit` runs the typecheck, lint, formatting and translation checks, a check that `pnpm db:generate` creates no new migration (so every `schema.ts` change comes with its migration), and `pnpm test --coverage`. Job `e2e` runs `pnpm build` and `pnpm e2e`. Job `check` passes only when both passed. After a failed check the others still run, so one run shows every failure. The traces of a failed `pnpm e2e` and the coverage report of a failed test run can be downloaded from the run's summary page for seven days. A newer push cancels the older run.
+   - **`pr-format.yml`** checks the title and that the description is filled in (step 2 and G19), and names every problem it finds. Edit the title or the description and it runs again. Dependabot's pull requests and those of GitHub's **Revert** button skip it.
+   - **`mutation.yml`** runs Stryker on the code lines the pull request adds or changes (job `changed-lines`, section 8). Every night, and from the Actions tab, it runs on everything in `main` (job `everything`), with reports kept for 30 days.
+   - **`merge-check.yml`** sets the `merge-check` status after every push, comment and review (step 5).
+
+   Once a month Dependabot opens a pull request when an action the workflows use has a new version; Rok merges it.
 4. GitHub asks the people `.github/CODEOWNERS` names for a review, and a pull request can't be merged until a name on each matching line approves it. `docs/review.md` says what each of them does:
    - **Frontend.** lukaazman writes a screen, with what it needs from the server, and opens the pull request. butarca takes all of it over: runs the reviews, fixes what they find on the same branch, tries it, approves it and merges it. butarca's own pull requests (fixes) are approved by lukaazman.
    - **Backend.** timursic2 and bjaksic84 approve each other's pull requests. The author runs the reviews before opening it, fixes what they and the reviewer find, and merges.
@@ -296,17 +284,14 @@ Every merge to `main` deploys (`.github/workflows/deploy.yml`, `architecture.md`
 
 ### When not to merge, and how to undo a merge
 
-- **During a gate run nobody merges.** Every merge changes the site Rok is testing. He writes in the team chat when he starts and when he is done (Gate 1 in the morning of 2026-12-30, Gate 2 on 2027-01-04).
-- **After a merge, stay until it's deployed,** about a minute, then open the live site and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. A revert is an emergency (step 5): Rok merges it without waiting for approvals; if he isn't there, anyone `.github/CODEOWNERS` names approves it at once. A revert doesn't undo a migration, so tell Rok when the pull request had one.
-- **When the site can't wait for a revert** (CI and the deploy take about five minutes), a Cloudflare administrator first puts the version before it back, which takes seconds: in the Cloudflare dashboard under Workers & Pages → `codemark` → Deployments → **Rollback** in that version's menu, or with `pnpm exec wrangler rollback` in `apps/api`. This changes neither the database nor the runner site, and the next merge deploys `main` again, so the revert still has to follow.
+- **During a gate run nobody merges.** Every merge changes the site Rok is testing. He writes in the team chat when he starts and when he is done (Gate 2 on 2027-01-04).
+- **After a merge, stay until it's deployed,** about a minute, then open the live site and try what you changed. If it broke something, press **Revert** on your pull request first, and look for the cause afterwards. `runbook.md` section 2 says who merges the revert, and how a Cloudflare administrator puts the version before it back within seconds.
 
-### State on 2026-12-24
+### State on 2026-12-30
 
-- M1 to M3 are done on the server. The Gate 1 script runs in CI with the AI fake and on the deployment (`gate1.md`), the CSV step included.
+- Gate 1 has passed on the live site (`gate1.md`). Part 1 is finished. Part 2 runs too, except the items `scope.md` marks as open ("Part 2 items").
 - Every endpoint in `main` works. A new one that isn't built yet is listed in `NOT_BUILT` (`apps/api/src/modules/accounts/access.test.ts`) and answers `501 NOT_IMPLEMENTED`. The test endpoints answer `404` on the deployment, as they must outside `APP_ENV=test`.
-- Missing in the app: trial grading in the preview (S10) and the screens of the AI drafts (S45). Smaller points of the other screens are in issues #193, #195, #198 and #200.
-- The new design (`apps/web/src/DESIGN.md`) is on every screen that exists.
-- The deployment grades with Workers AI (issue #91). The full demo seed comes next, with the reset of issue #183. `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
-- The cron runs `LIMITS.cronRunsPerMinute` (4) times a minute (issue #185). Each run closes due exams, then runs one job (`LIMITS.jobsPerCronRun`, lowered from 2 by the limits test). In that test, a stand-in job with 10 D1 queries took about 24 ms of CPU against the 10 ms limit (`architecture.md` section 4); the CPU times of `gradeSubmissionJob` and `recheck.submit` on Cloudflare are in issue #173.
+- Every screen that exists is in the new design (`apps/web/src/DESIGN.md`).
 - There are no stand-ins in the app or the API (G21). The Gate 1 script still calls the API instead of a screen in step 10 (`// stand-in` in `e2e/gate1.spec.ts`).
-- What comes next, by person, is in `docs/roles/`.
+- The live site grades with Workers AI, the server sandbox checks the hidden tests in all three languages, and the demo data is loaded. `PROFESSOR_EMAILS` is unset (`architecture.md` section 5).
+- What is left, by person, is in `scope.md` and `docs/roles/`.
